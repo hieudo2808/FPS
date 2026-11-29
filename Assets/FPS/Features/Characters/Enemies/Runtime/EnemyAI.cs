@@ -115,6 +115,13 @@ namespace FPS
         private float lastAnimatorSpeed;
         private bool hasDesiredDestination;
         private bool hasSubmittedAgentDestination;
+        private float lastPathRecoveryTime = float.NegativeInfinity;
+        private Transform checkedMeleeTarget;
+        private Vector3 checkedMeleePosition;
+        private Vector3 checkedActorPosition;
+        private float nextMeleeApproachCheck;
+        private bool cachedMeleeApproach;
+        private static RaycastHit[] meleeObstructions = new RaycastHit[12];
         private bool loggedMissingPlayer;
         private ushort serverActionSequence;
         private int serverActionStartTick;
@@ -137,11 +144,21 @@ namespace FPS
 
         public float AttackDamage => attackDamage;
         public bool IsMotionLocked => activeMotionLockId != 0;
+        internal float MeleeRange => attackRange;
+        internal NavMeshAgent NavigationAgent => agent;
+        internal bool IsOnNavigationMesh => IsAgentReady();
+        internal bool HasCommittedMelee => meleeAttack.HasPendingDamage || meleeAttack.IsActionLocked(Time.time);
+        private bool UsesAttackSlots => this is not SpecialInfectedBase;
+        private bool RequiresAttackSlot => UsesAttackSlots && (AttackSlotManager.Instance != null
+            || NetworkManager.Singleton is { IsListening: true });
+        private bool IsDespawnedInMatch => UsesAttackSlots && !IsSpawned
+            && NetworkManager.Singleton is { IsListening: true };
 
         /// <summary>Begin an authoritative directed encounter without expanding ambient detection.</summary>
         public void BeginDirectorPursuit(Transform target)
         {
-            if (!CanRunServerLogic() || !UsesGenericServerBrain || currentState == State.Dead || !IsValidTarget(target)) return;
+            if (!CanRunServerLogic() || !UsesGenericServerBrain || IsDespawnedInMatch || currentState == State.Dead || !IsValidTarget(target)) return;
+            if (UsesAttackSlots && HasCommittedMelee && IsValidTarget(player)) return;
             int targetIndex = PlayerProfiler.Instance?.GetProfileByTransform(target)?.playerIndex ?? -1;
             SetCurrentTarget(target, targetIndex);
             SwitchState(State.Chase);
@@ -242,6 +259,7 @@ namespace FPS
         public override void OnNetworkDespawn()
         {
             pressureRoster.Remove(this);
+            ClearAttackSlot();
             CancelMotionLock();
             replicatedState.OnValueChanged -= OnReplicatedStateChanged;
             base.OnNetworkDespawn();
@@ -250,6 +268,7 @@ namespace FPS
         protected virtual void OnDisable()
         {
             pressureRoster.Remove(this);
+            ClearAttackSlot();
             CancelMotionLock();
         }
 
@@ -272,7 +291,7 @@ namespace FPS
 
         protected virtual void Update()
         {
-            if (!CanRunServerLogic()) return;
+            if (!CanRunServerLogic() || GameplayClock.IsPaused || IsDespawnedInMatch) return;
             if (currentState == State.Dead) return;
 
             brainTickCount++;
@@ -292,6 +311,7 @@ namespace FPS
 
             if (!IsValidTarget(player))
             {
+                if (UsesAttackSlots && !ReferenceEquals(player, null)) SetCurrentTarget(null, -1);
                 FindPlayer(forceRefresh: true);
                 if (player == null)
                 {
@@ -309,10 +329,12 @@ namespace FPS
                 loggedMissingPlayer = false;
             }
 
-            UpdateTarget();
+            if (!UsesAttackSlots || !HasCommittedMelee) UpdateTarget();
             ProcessPendingAttackDamage();
 
             float distToPlayer = Vector3.Distance(transform.position, player.position);
+            if (UsesAttackSlots && (currentState is State.Chase or State.Attack))
+                AttackSlotManager.Instance?.Register(this, player);
 
             switch (currentState)
             {
@@ -322,14 +344,15 @@ namespace FPS
                     break;
 
                 case State.Chase:
-                    if (distToPlayer <= attackRange)
+                    if (CanAttackCurrentTarget(distToPlayer))
                         SwitchState(State.Attack);
                     else
                         ChaseBehavior();
                     break;
 
                 case State.Attack:
-                    if (distToPlayer > attackRange)
+                    if (UsesAttackSlots && HasCommittedMelee) break;
+                    if (!CanAttackCurrentTarget(distToPlayer))
                     {
                         if (IsAttackMovementLocked())
                             break;
@@ -383,26 +406,40 @@ namespace FPS
 
         private void ChaseBehavior()
         {
-            if (player == null) return;
+            if (player == null || UsesAttackSlots && IsMotionLocked) return;
             if (!ShouldRefreshPath())
                 return;
 
-            Vector3 destination;
-            if (AttackSlotManager.Instance != null && currentTargetIndex >= 0)
+            Vector3 destination = player.position;
+            bool reachedStaleDestination = UsesAttackSlots && IsAgentReady() && hasSubmittedAgentDestination && !agent.pathPending
+                && Vector3.Distance(transform.position, lastSubmittedAgentDestination) <= agent.stoppingDistance + 0.15f;
+            bool pathFailed = UsesAttackSlots && IsAgentReady() && hasSubmittedAgentDestination && !agent.pathPending
+                && (!agent.hasPath && Vector3.Distance(transform.position, lastSubmittedAgentDestination) > agent.stoppingDistance + 0.15f
+                    || agent.hasPath && agent.pathStatus != NavMeshPathStatus.PathComplete);
+            bool mayRetry = pathFailed && Time.time - lastPathRecoveryTime >= AttackSlotManager.RetryInterval;
+            lastDestinationRequestTime = Time.time;
+            hasDesiredDestination = true;
+            if (UsesAttackSlots && AttackSlotManager.Instance is { } slots
+                && !slots.TryGetChaseDestination(this, player, mayRetry, out destination))
             {
-                destination = AttackSlotManager.Instance.GetDestinationFor(this, currentTargetIndex, player);
-            }
-            else
-            {
-                destination = player.position;
+                if (hasSubmittedAgentDestination || IsAgentReady() && !agent.isStopped) StopAgentMotion();
+                hasSubmittedAgentDestination = false;
+                lastDesiredDestination = transform.position;
+                return;
             }
 
             lastDesiredDestination = destination;
-            lastDestinationRequestTime = Time.time;
             intentDestinationRequestCount++;
-            hasDesiredDestination = true;
+            if (UsesAttackSlots && IsAgentReady() && agent.isStopped) ResumeAgentMotion();
 
-            TrySubmitAgentDestination(destination);
+            if (reachedStaleDestination && (destination - lastSubmittedAgentDestination).sqrMagnitude > 0.04f)
+                hasSubmittedAgentDestination = false;
+            if (mayRetry)
+            {
+                lastPathRecoveryTime = Time.time;
+                hasSubmittedAgentDestination = false;
+            }
+            if (!pathFailed || mayRetry) TrySubmitAgentDestination(destination);
         }
 
         private bool ShouldRefreshPath()
@@ -439,6 +476,8 @@ namespace FPS
         private void AttackBehavior()
         {
             if (player == null) return;
+            if (UsesAttackSlots && IsMotionLocked) return;
+            if (RequiresAttackSlot && !(AttackSlotManager.Instance?.CanStartAttack(this, player) ?? false)) return;
             if (!meleeAttack.TryBegin(transform, player, Time.time)) return;
 
             genericAttackMotionLock = AcquireMotionLock(attackActionLockDuration);
@@ -456,6 +495,69 @@ namespace FPS
             ProcessPendingAttackDamage(forceImpact: true);
         }
 
+        private bool CanAttackCurrentTarget(float distance)
+        {
+            return distance <= attackRange && (!RequiresAttackSlot
+                || AttackSlotManager.Instance != null && AttackSlotManager.Instance.CanStartAttack(this, player)
+                    && HasMeleeApproach(player));
+        }
+
+        internal bool IsPursuingActor(Transform target)
+        {
+            return target != null && player == target && (currentState is State.Chase or State.Attack) && IsValidTarget(target);
+        }
+
+        internal bool HasMeleeApproach(Transform target)
+        {
+            if (target == null || Vector3.Distance(transform.position, target.position) > attackRange || !IsAgentReady()) return false;
+            if (target != checkedMeleeTarget || Time.time >= nextMeleeApproachCheck
+                || (transform.position - checkedMeleePosition).sqrMagnitude > 0.04f
+                || (target.position - checkedActorPosition).sqrMagnitude > 0.04f)
+            {
+                checkedMeleeTarget = target;
+                checkedMeleePosition = transform.position;
+                checkedActorPosition = target.position;
+                nextMeleeApproachCheck = Time.time + Mathf.Max(0.02f, pathRefreshInterval);
+                cachedMeleeApproach = HasClearApproachFrom(agent.nextPosition, target);
+            }
+            return cachedMeleeApproach;
+        }
+
+        internal bool HasClearApproachFrom(Vector3 position, Transform target)
+        {
+            var filter = new NavMeshQueryFilter { agentTypeID = agent.agentTypeID, areaMask = agent.areaMask };
+            return NavMesh.SamplePosition(target.position, out NavMeshHit actorGround, 0.75f, filter)
+                && Mathf.Abs(actorGround.position.y - target.position.y) <= 0.75f
+                && !NavMesh.Raycast(position, actorGround.position, out _, filter)
+                && !HasMeleeObstruction(position, target);
+        }
+
+        private bool HasMeleeObstruction(Vector3 position, Transform target)
+        {
+            Vector3 origin = position + Vector3.up * 0.85f;
+            Vector3 delta = target.position + Vector3.up * 0.85f - origin;
+            float distance = delta.magnitude;
+            if (distance < 0.01f) return false;
+
+            int count;
+            while ((count = Physics.RaycastNonAlloc(origin, delta / distance, meleeObstructions, distance,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) == meleeObstructions.Length)
+            {
+                if (meleeObstructions.Length >= 96) return true;
+                System.Array.Resize(ref meleeObstructions, meleeObstructions.Length * 2);
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                Collider obstacle = meleeObstructions[i].collider;
+                Transform hit = obstacle.transform;
+                if (hit.IsChildOf(transform) || hit.IsChildOf(target)) continue;
+                if (obstacle.GetComponentInParent<EnemyAI>() != null || obstacle.GetComponentInParent<PlayerHealth>() != null) continue;
+                return true;
+            }
+            return false;
+        }
+
         protected virtual void FindPlayer(bool forceRefresh = false)
         {
             if (GetType() == typeof(EnemyAI)
@@ -463,8 +565,7 @@ namespace FPS
                 && InfectionThreatService.Instance.TryGetPriorityTarget(transform.position, out Transform threatTarget)
                 && IsValidTarget(threatTarget))
             {
-                player = threatTarget;
-                currentTargetIndex = -1;
+                SetCurrentTarget(threatTarget, -1);
                 return;
             }
 
@@ -514,8 +615,12 @@ namespace FPS
                 }
             }
 
-            player = bestTarget;
-            currentTargetIndex = bestIndex;
+            if (UsesAttackSlots) SetCurrentTarget(bestTarget, bestIndex);
+            else
+            {
+                player = bestTarget;
+                currentTargetIndex = bestIndex;
+            }
         }
 
         protected virtual void UpdateTarget()
@@ -572,7 +677,7 @@ namespace FPS
                 score += 15f;
 
             if (AttackSlotManager.Instance != null)
-                score -= AttackSlotManager.Instance.GetZombiesTargeting(profileIndex) * 12f;
+                score -= AttackSlotManager.Instance.GetZombiesTargeting(profile.playerTransform) * 12f;
 
             if (TeamAnalyzer.Instance != null)
             {
@@ -660,6 +765,7 @@ namespace FPS
 
         public virtual void ResetAI()
         {
+            ClearAttackSlot();
             currentState = State.Idle;
             lastTargetSwitchTime = 0f;
             currentTargetIndex = -1;
@@ -1016,9 +1122,8 @@ namespace FPS
 
         private int GetServerTick()
         {
-            return NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Tick
-                : Mathf.FloorToInt((float)(Time.timeAsDouble * GetNetworkTickRate()));
+            // These ticks describe gameplay animation age; NGO transport ticks keep running during a reading pause.
+            return Mathf.FloorToInt((float)(GameplayClock.Now(NetworkManager) * GetNetworkTickRate()));
         }
 
         private int ServerTimeToTick(double serverTime)
@@ -1055,11 +1160,12 @@ namespace FPS
 
         private void ProcessPendingAttackDamage(bool forceImpact = false)
         {
+            if (!CanRunServerLogic() || GameplayClock.IsPaused || IsDespawnedInMatch) return;
             if (!meleeAttack.TryConsumeImpact(transform, player, Time.time, forceImpact, out Transform target, out float damage))
                 return;
-
-            if (!CanRunServerLogic()) return;
             if (!IsValidTarget(target)) return;
+            if (RequiresAttackSlot && (target != player || Vector3.Distance(transform.position, target.position) > attackRange
+                || !IsAgentReady() || !HasClearApproachFrom(agent.nextPosition, target))) return;
 
             IDamageable damageable = GetDamageable(target);
             if (damageable is IAttributedDamageable attributed)
@@ -1222,6 +1328,8 @@ namespace FPS
         {
             if (target == null) return false;
             if (!target.gameObject.activeInHierarchy) return false;
+            if (UsesAttackSlots && NetworkManager.Singleton is { IsListening: true }
+                && target.TryGetComponent<NetworkObject>(out var actor) && !actor.IsSpawned) return false;
 
             // Dùng cache từ PlayerProfiler thay vì GetComponent mỗi frame
             if (PlayerProfiler.Instance != null)
@@ -1247,16 +1355,39 @@ namespace FPS
             return target.TryGetComponent<IDamageable>(out var damageable) ? damageable : null;
         }
 
-        protected void SetCurrentTarget(Transform target, int targetIndex, bool releaseAttackSlot = true)
+        protected void SetCurrentTarget(Transform target, int targetIndex)
         {
-            if (releaseAttackSlot && target != player)
-                AttackSlotManager.Instance?.ReleaseSlot(this);
+            if (UsesAttackSlots && !ReferenceEquals(target, player))
+            {
+                ClearAttackSlot();
+                if (currentState == State.Attack) SwitchState(State.Chase);
+                StopAgentMotion();
+            }
 
             player = target;
             currentTargetIndex = targetIndex;
             lastTargetSwitchTime = Time.time;
-            loggedMissingPlayer = target == null;
+            if (target != null) loggedMissingPlayer = false;
             ForcePathRefresh();
+        }
+
+        protected void SetCurrentTarget(Transform target, int targetIndex, bool releaseAttackSlot)
+        {
+            SetCurrentTarget(target, targetIndex);
+        }
+
+        private void ClearAttackSlot()
+        {
+            if (!UsesAttackSlots) return;
+            AttackSlotManager.Instance?.ReleaseSlot(this);
+            meleeAttack.CancelPendingDamage();
+            meleeAttack.ClearActionLock();
+            lastPathRecoveryTime = float.NegativeInfinity;
+            checkedMeleeTarget = null;
+            hasDesiredDestination = false;
+            hasSubmittedAgentDestination = false;
+            lastDesiredDestination = transform.position;
+            lastSubmittedAgentDestination = transform.position;
         }
 
         protected bool CanRunServerLogic()
