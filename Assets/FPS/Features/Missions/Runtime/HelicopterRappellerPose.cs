@@ -10,7 +10,7 @@ namespace FPS
         public AnimationClip armedIdle, armedEquip;
         [Min(0)] public float footSoleHeight = .14f;
         public bool IsArmed => readyWeapon != null && readyWeapon.activeInHierarchy;
-        public float EquipEnd => .45f + (armedEquip != null ? armedEquip.length : 0);
+        public float EquipEnd => armedEquip != null ? armedEquip.length : 0f;
         [SerializeField] private Transform[] joints;
         [SerializeField] private Quaternion[] restRotations;
         [SerializeField] private Vector3 pelvisRest;
@@ -42,7 +42,9 @@ namespace FPS
             if(leftFoot!=null)leftFootRest=Quaternion.Inverse(transform.rotation)*leftFoot.rotation;
             if(rightFoot!=null)rightFootRest=Quaternion.Inverse(transform.rotation)*rightFoot.rotation;
         }
-        public void Pose(float hanging, float time, float touchdown = 4.25f)
+        public void Pose(float hanging, float time, float touchdown = 4.25f) => SamplePose(hanging, time - touchdown);
+
+        internal void SamplePose(float hanging, float groundedTime)
         {
             if(joints==null||joints.Length==0)CaptureRest();
             // Full reset makes seeking back from an armed pose deterministic.
@@ -53,8 +55,8 @@ namespace FPS
                         poseTransforms[i].localPosition=posePositions[i];
                         poseTransforms[i].localRotation=poseRotations[i];
                     }
-            bool grounded=time>=touchdown;
-            if(readyWeapon!=null)readyWeapon.SetActive(time>=touchdown+.45f);
+            bool grounded = groundedTime >= 0f;
+            if (readyWeapon != null) readyWeapon.SetActive(groundedTime >= Mathf.Min(.15f, EquipEnd));
             for(int i=0;i<joints.Length;i++)if(joints[i]!=null)joints[i].localRotation=restRotations[i];
             if(pelvis==null)return;
             pelvis.localPosition=pelvisRest;
@@ -72,7 +74,9 @@ namespace FPS
                 new Vector3(.21f,-height+.12f+.16f*hanging,-.06f));
             if(leftFoot!=null)leftFoot.rotation=transform.rotation*leftFootRest;
             if(rightFoot!=null)rightFoot.rotation=transform.rotation*rightFootRest;
-            if(grounded && armedIdle!=null)
+            bool equipping = armedEquip != null && groundedTime < EquipEnd;
+            var clip = equipping ? armedEquip : armedIdle;
+            if (grounded && clip != null)
             {
                 if(landingPositions==null)
                 {
@@ -84,9 +88,7 @@ namespace FPS
                     landingPositions[i]=poseTransforms[i].localPosition;
                     landingRotations[i]=poseTransforms[i].localRotation;
                 }
-                bool equipping=armedEquip!=null && time<touchdown+EquipEnd;
-                var clip=equipping ? armedEquip : armedIdle;
-                float clipTime=Mathf.Max(0,time-touchdown-(equipping ? .45f : EquipEnd));
+                float clipTime = equipping ? groundedTime : groundedTime - EquipEnd;
                 clip.SampleAnimation(gameObject, equipping ? Mathf.Min(clipTime,clip.length) : Mathf.Repeat(clipTime,Mathf.Max(.01f,clip.length)));
                 for(int i=0;i<poseTransforms.Length;i++)
                     if(poseTransforms[i]!=transform)
@@ -97,16 +99,44 @@ namespace FPS
             }
             if(leftFoot!=null && rightFoot!=null)
             {
-                float plant=Mathf.SmoothStep(0,1,Mathf.Clamp01((time-touchdown+.15f)/.15f));
+                float plant=Mathf.SmoothStep(0,1,Mathf.Clamp01((groundedTime + .15f) / .15f));
                 pelvis.position+=Vector3.up*(transform.position.y+footSoleHeight-Mathf.Min(leftFoot.position.y,rightFoot.position.y))*plant;
             }
         }
-        private void Limb(Transform upper,Transform middle,Transform end,Vector3 bend,Vector3 target)
+        internal void StepToArrival(Vector3 landing, Vector3 arrival, float progress)
         {
-            if(upper==null||middle==null||end==null)return;
-            Vector3 origin=pelvis.position;
-            Vector3 goal=origin+transform.rotation*target;
-            Vector3 pole=origin+transform.rotation*bend;
+            var travel = Vector3.ProjectOnPlane(arrival - landing, Vector3.up);
+            if (pelvis == null || leftFoot == null || rightFoot == null || travel.sqrMagnitude < .01f) return;
+            bool leftFirst = Vector3.Dot(travel, transform.right) < 0f;
+            float weight = Mathf.SmoothStep(0f, 1f, progress / .12f) * Mathf.SmoothStep(0f, 1f, (1f - progress) / .12f);
+            PlantStep(leftHip, leftKnee, leftFoot, new Vector3(-.21f, 0f, .07f), landing, arrival, progress, leftFirst ? 0 : 1, weight);
+            PlantStep(rightHip, rightKnee, rightFoot, new Vector3(.21f, 0f, -.06f), landing, arrival, progress, leftFirst ? 1 : 0, weight);
+        }
+
+        private void PlantStep(Transform hip, Transform knee, Transform foot, Vector3 stance, Vector3 landing,
+            Vector3 arrival, float progress, int firstStep, float weight)
+        {
+            // Alternate four short steps. Each foot holds its ground point between swings.
+            float frame = progress * 4f;
+            int step = frame < firstStep + 2f ? firstStep : firstStep + 2;
+            float swing = Mathf.Clamp01(frame - step);
+            float previous = step < 2 ? 0f : (step - 1f) / 3f;
+            float next = Mathf.Min(1f, (step + 1f) / 3f);
+            float stride = Mathf.Lerp(previous, next, Mathf.SmoothStep(0f, 1f, swing));
+            float lift = Mathf.Sin(swing * Mathf.PI) * .12f;
+            Vector3 goal = Vector3.Lerp(landing, arrival, stride) + transform.rotation * stance + Vector3.up * (footSoleHeight + lift);
+            Quaternion orientation = foot.rotation;
+            Vector3 pole = pelvis.position + transform.rotation * new Vector3(stance.x, -.38f, .28f);
+            SolveLimb(hip, knee, foot, pole, Vector3.Lerp(foot.position, goal, weight));
+            foot.rotation = orientation;
+        }
+
+        private void Limb(Transform upper, Transform middle, Transform end, Vector3 bend, Vector3 target) =>
+            SolveLimb(upper, middle, end, pelvis.position + transform.rotation * bend, pelvis.position + transform.rotation * target);
+
+        private static void SolveLimb(Transform upper, Transform middle, Transform end, Vector3 pole, Vector3 goal)
+        {
+            if (upper == null || middle == null || end == null) return;
             float a=Vector3.Distance(upper.position,middle.position), b=Vector3.Distance(middle.position,end.position);
             Vector3 delta=goal-upper.position;
             float distance=Mathf.Clamp(delta.magnitude,Mathf.Abs(a-b)+.001f,a+b-.001f);

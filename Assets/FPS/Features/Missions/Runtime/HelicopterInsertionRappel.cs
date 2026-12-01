@@ -9,7 +9,33 @@ namespace FPS
     public sealed class HelicopterInsertionRappel : MonoBehaviour
     {
         public const float AuthoredDuration = 28f;
-        private const float RopeRetractStart = 17.8f, RopeRetractEnd = 19.8f;
+        private const float ApproachSeconds = 5.5f;
+        private const float RopeDropStart = 7f;
+        private const float FirstExit = 8.2f;
+        private const float CabinExitSeconds = .65f;
+        private const float ReleaseSeconds = .22f;
+        private const float DismountSeconds = 1.35f;
+        private const float ReelSeconds = 2f;
+        private const float DepartureShotSeconds = 2.25f;
+        private const float DepartureMarkerTravelSeconds = 4.5f;
+        private const float SpawnLift = .15f;
+
+        private readonly struct RappelSchedule
+        {
+            public readonly float descent;
+            public readonly float reelStart;
+            public float DepartureStart => reelStart + ReelSeconds;
+            public float CameraHandoff => DepartureStart + DepartureShotSeconds;
+            public float Touchdown => CabinExitSeconds + descent;
+
+            public RappelSchedule(int count, float descentSeconds)
+            {
+                descent = Mathf.Max(.1f, descentSeconds);
+                reelStart = ExitStart(Mathf.Max(0, count - 1)) + CabinExitSeconds + descent;
+            }
+
+            public static float ExitStart(int slot) => FirstExit + (slot % 2) * .7f + (slot / 2) * 4.6f;
+        }
         [Header("Aircraft and flight markers")]
         public GameObject visuals;
         public Transform approach, hover, departure, mainRotor, tailRotor;
@@ -37,7 +63,6 @@ namespace FPS
         private readonly Dictionary<Camera, bool> hiddenPlayerCameras = new();
         private Vector3[] localRopeAnchors;
         private Renderer[] floorLeads;
-        private Vector3 flightOffset;
         public IReadOnlyList<HelicopterRappellerPose> Actors => actors;
         public CampaignInsertionParticipant Participant(int slot) => participants[slot];
 
@@ -54,9 +79,9 @@ namespace FPS
                 if (ropeAnchors[i] != null)
                 {
                     localRopeAnchors[i] = transform.InverseTransformPoint(ropeAnchors[i].position);
-                    if (i < ropes.Length && ropes[i] != null)
+                    if (i < ropes.Length && ropes[i] != null && ropes[i].GetComponentInChildren<Renderer>(true) is Renderer ropeRenderer)
                     {
-                        var ropeMaterial = ropes[i].GetComponentInChildren<Renderer>(true).sharedMaterial;
+                        var ropeMaterial = ropeRenderer.sharedMaterial;
                         foreach (var renderer in ropeAnchors[i].GetComponentsInChildren<Renderer>(true))
                             if (renderer.sharedMaterial == ropeMaterial) floorLeads[i] = renderer;
                     }
@@ -112,7 +137,7 @@ namespace FPS
             // Weapon presentation can re-enable its camera in Update between visibility scans.
             foreach (var camera in hiddenPlayerCameras.Keys) if (camera != null) camera.enabled = false;
             float seconds = (float)(campaign.Now - campaign.PhaseStarted);
-            Evaluate(seconds * AuthoredDuration / Mathf.Max(.01f, campaign.settings.insertionSeconds));
+            Evaluate(seconds * AuthoredDuration / Mathf.Max(.01f, campaign.settings.insertionSeconds), live: true);
             if (shotCamera != null && shotCamera.isActiveAndEnabled)
                 NetworkGameManager.Instance?.NotifyInsertionPresented();
         }
@@ -154,106 +179,151 @@ namespace FPS
             actors.Clear(); participants.Clear();
         }
 
-        /// <summary>Deterministic sampling also used by the editor review; no NetworkObject is moved.</summary>
-        public void Evaluate(float seconds)
+        public float DurationForParty(int count, float configuredSeconds) =>
+            new RappelSchedule(count, descentSeconds).CameraHandoff * Mathf.Max(.01f, configuredSeconds) / AuthoredDuration;
+
+        /// <summary>Samples the presentation in authored seconds without moving any NetworkObject.</summary>
+        public void Evaluate(float seconds) => Evaluate(seconds, live: false);
+
+        private void Evaluate(float seconds, bool live)
         {
             Initialize();
             presenting = true;
-            float t = Mathf.Clamp(seconds, 0, AuthoredDuration);
             if (visuals == null || approach == null || hover == null || departure == null) return;
+            var schedule = new RappelSchedule(participants.Count, descentSeconds);
+            float t = Mathf.Max(0f, seconds);
+            // A client can reach the scheduled cut before the new phase is replicated.
+            bool visible = live || t < schedule.CameraHandoff;
             Vector3 center = Vector3.zero;
             foreach (var arrival in arrivals) center += arrival.position / arrivals.Length;
-            int lanes = Mathf.Min(2, participants.Count);
-            float duration = Mathf.Max(.1f, descentSeconds);
-            Vector3 drop = Vector3.zero;
-            for (int lane = 0; lane < lanes; lane++) drop += (hover.position + hover.rotation * localRopeAnchors[lane]) / lanes;
-            flightOffset = lanes > 0 ? Vector3.ProjectOnPlane(center - drop, Vector3.up) : Vector3.zero;
-            visuals.SetActive(t < AuthoredDuration);
-            if (t < 5.5f) SetFlight(approach, hover, Smooth(t / 5.5f));
-            else if (t > 21.2f) SetFlight(hover, departure, Smooth((t-21.2f)/6.8f));
-            else transform.SetPositionAndRotation(hover.position + flightOffset + Vector3.up * (Mathf.Sin(t*2.2f)*.035f), hover.rotation);
+            int lanes = Mathf.Min(ropeAnchors.Length, Mathf.Min(2, participants.Count));
+            Vector3 dropCenter = Vector3.zero;
+            for (int lane = 0; lane < lanes; lane++) dropCenter += HoverAnchor(lane) / lanes;
+            Vector3 flightOffset = lanes > 0 ? Vector3.ProjectOnPlane(center - dropCenter, Vector3.up) : Vector3.zero;
+
+            visuals.SetActive(visible);
+            SampleFlight(t, schedule.DepartureStart, flightOffset);
             if (mainRotor != null) mainRotor.localRotation = Quaternion.AngleAxis(t * 1440f, mainAxis) * mainRest;
             if (tailRotor != null) tailRotor.localRotation = Quaternion.AngleAxis(t * 2280f, tailAxis) * tailRest;
             if (doorModel != null && doorOpen != null && doorClose != null)
             {
-                if (t < 20f) doorOpen.SampleAnimation(doorModel, Mathf.Clamp(t-5.5f, 0, doorOpen.length));
-                else doorClose.SampleAnimation(doorModel, Mathf.Clamp(t-20f, 0, doorClose.length));
+                if (t < schedule.DepartureStart)
+                    doorOpen.SampleAnimation(doorModel, Mathf.Clamp(t - ApproachSeconds, 0, doorOpen.length));
+                else
+                    doorClose.SampleAnimation(doorModel, Mathf.Min(t - schedule.DepartureStart, doorClose.length));
             }
             for (int lane = 0; lane < ropes.Length; lane++)
-            {
-                if (ropes[lane] == null || ropeAnchors[lane] == null) continue;
-                bool occupied = false;
-                for (int slot = lane; slot < participants.Count; slot += 2) occupied |= participants[slot].connected;
-                bool visible = occupied && t >= 7f && t < AuthoredDuration;
-                ropes[lane].gameObject.SetActive(visible && t < RopeRetractEnd);
-                ropeAnchors[lane].gameObject.SetActive(visible);
-                if (floorLeads[lane] != null) floorLeads[lane].enabled = t < RopeRetractEnd;
-                if (!visible || t >= RopeRetractEnd) continue;
-                Vector3 top = ropeAnchors[lane].position;
-                Vector3 bottom = participants[lane].arrival - Vector3.up*.11f;
-                // Let the free end sway to the next landing point before that pair descends.
-                for (int slot=lane+2;slot<participants.Count;slot+=2)
-                {
-                    float previousLanding = 8.2f + lane*.7f + (slot/2-1)*4.6f + .65f + duration + .45f;
-                    bottom = Vector3.Lerp(bottom,participants[slot].arrival-Vector3.up*.11f,
-                        Smooth((t-previousLanding)/Mathf.Max(.1f,4.6f-.65f-duration-.45f)));
-                }
-                // Reel in before the cabin door closes at 20 seconds; keep the bend on the sill.
-                float amount = Smooth((t-7f)/1.1f) * (1-Smooth((t-RopeRetractStart)/(RopeRetractEnd-RopeRetractStart)));
-                Vector3 end = Vector3.Lerp(top, bottom, amount);
-                ropes[lane].SetPositionAndRotation(top, Quaternion.FromToRotation(Vector3.down,bottom-top));
-                ropes[lane].localScale = new Vector3(1, Vector3.Distance(top, end), 1);
-            }
-            for (int i=0;i<actors.Count;i++)
-            {
-                var actor = actors[i];
-                var participant = participants[i];
-                if (!participant.connected) { actor.gameObject.SetActive(false); continue; }
-                int lane = i%2;
-                float begin = 8.2f + lane*.7f + (i/2)*4.6f;
-                float elapsed = t-begin;
-                actor.gameObject.SetActive(elapsed >= 0 && t < AuthoredDuration);
-                if (elapsed < 0) continue;
-                Vector3 top = ropeAnchors[lane].position;
-                Vector3 hang = top - Vector3.up*1.95f;
-                // Arrival transforms include the player capsule's 15 cm spawn lift.
-                // Cosmetic feet should rest on the actual courtyard surface.
-                Vector3 groundArrival = participant.arrival - Vector3.up * .15f;
-                float touchdown = .65f + duration;
-                float descend = Mathf.Clamp01((elapsed-.65f)/duration);
-                if (elapsed < .65f)
-                    actor.transform.position = Vector3.Lerp(transform.TransformPoint(cabinStarts[lane]),hang,Smooth(elapsed/.65f));
-                else if (elapsed < touchdown)
-                    actor.transform.position = Vector3.Lerp(hang,groundArrival,descend);
-                else actor.transform.position = groundArrival;
-                float landed = Smooth((elapsed-touchdown)/.45f);
-                actor.transform.rotation = Quaternion.Slerp(hover.rotation*Quaternion.Euler(0,90,0),participant.rotation,landed);
-                actor.Pose(1-landed, elapsed, touchdown);
-                if (actor.leftHand != null && actor.rightHand != null)
-                {
-                    Vector3 grip = (actor.leftHand.position+actor.rightHand.position)*.5f;
-                    Vector3 ropeGrip = Vector3.Lerp(groundArrival+Vector3.up*.04f,top,
-                        Mathf.InverseLerp(groundArrival.y+.04f,top.y,grip.y));
-                    Vector3 gripOffset = Vector3.Lerp(grip-actor.transform.position,grip-ropeGrip,Smooth(elapsed/.65f));
-                    actor.transform.position -= Vector3.ProjectOnPlane(gripOffset, Vector3.up) * (1-landed);
-                }
-            }
-            if (shotCamera != null)
-            {
-                shotCamera.enabled = t < AuthoredDuration;
-                Vector3 eye, target;
-                if (t < 5.5f) { eye=transform.position+new Vector3(8,5,-18); target=transform.position+Vector3.up*2; }
-                else if (t < 8.2f) { eye=hover.position+flightOffset+new Vector3(4,2.4f,-11); target=ropeAnchors[0].position-Vector3.up*.8f; }
-                else if (t < 21.2f) { eye=center+new Vector3(-7,4.0f,-10); target=center+Vector3.up*Mathf.Lerp(5.2f,1.2f,Smooth((t-10.4f)/6f)); }
-                else { eye=center+new Vector3(-9,3,-15); target=Vector3.Lerp(center+Vector3.up*2,transform.position+Vector3.up*2,Smooth((t-21.2f)/2)); }
-                shotCamera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye,Vector3.up));
-            }
+                SampleRope(lane, t, visible, schedule);
+            for (int slot = 0; slot < actors.Count; slot++)
+                SampleRider(slot, t, visible, schedule, flightOffset);
+            SampleCamera(t, visible, schedule, center, flightOffset);
         }
-        private void SetFlight(Transform a, Transform b, float t)
+
+        private Vector3 HoverAnchor(int lane) =>
+            hover.position + hover.rotation * Vector3.Scale(localRopeAnchors[lane], transform.lossyScale);
+
+        private void SampleFlight(float t, float departureStart, Vector3 flightOffset)
         {
-            transform.SetPositionAndRotation(Vector3.Lerp(a.position,b.position,t)+flightOffset,Quaternion.Slerp(a.rotation,b.rotation,t));
+            if (t < ApproachSeconds)
+            {
+                float progress = Smooth(t / ApproachSeconds);
+                transform.SetPositionAndRotation(Vector3.Lerp(approach.position, hover.position, progress) + flightOffset,
+                    Quaternion.Slerp(approach.rotation, hover.rotation, progress));
+                return;
+            }
+            Vector3 position = hover.position + flightOffset;
+            position += Vector3.up * (Mathf.Sin(Mathf.Min(t, departureStart) * 2.2f) * .035f);
+            if (t >= departureStart)
+                position += (departure.position - hover.position) * ((t - departureStart) / DepartureMarkerTravelSeconds);
+            transform.SetPositionAndRotation(position, hover.rotation);
         }
-        private static float Smooth(float t) => Mathf.SmoothStep(0,1,Mathf.Clamp01(t));
+
+        private void SampleRope(int lane, float t, bool visible, RappelSchedule schedule)
+        {
+            if (lane >= ropeAnchors.Length || ropes[lane] == null || ropeAnchors[lane] == null) return;
+            bool occupied = false;
+            for (int slot = lane; slot < participants.Count; slot += 2) occupied |= participants[slot].connected;
+            bool exposed = visible && occupied && t >= RopeDropStart && t < schedule.DepartureStart;
+            ropes[lane].gameObject.SetActive(exposed);
+            ropeAnchors[lane].gameObject.SetActive(exposed);
+            if (floorLeads[lane] != null) floorLeads[lane].enabled = exposed;
+            if (!exposed) return;
+
+            Vector3 top = ropeAnchors[lane].position;
+            float bottom = participants[lane].arrival.y - SpawnLift + .04f;
+            float deployed = Smooth((t - RopeDropStart) / 1.1f);
+            float remaining = 1 - Smooth((t - schedule.reelStart) / ReelSeconds);
+            ropes[lane].SetPositionAndRotation(top, Quaternion.identity);
+            ropes[lane].localScale = new Vector3(1, Mathf.Max(0f, top.y - bottom) * deployed * remaining, 1);
+        }
+
+        private void SampleRider(int slot, float t, bool visible, RappelSchedule schedule, Vector3 flightOffset)
+        {
+            var actor = actors[slot];
+            var participant = participants[slot];
+            float elapsed = t - RappelSchedule.ExitStart(slot);
+            bool shown = visible && participant.connected && elapsed >= 0f;
+            actor.gameObject.SetActive(shown);
+            if (!shown) return;
+
+            int lane = slot % 2;
+            Vector3 ropeTop = ropeAnchors[lane].position;
+            Vector3 hang = ropeTop - Vector3.up * 1.95f;
+            Vector3 groundArrival = participant.arrival - Vector3.up * SpawnLift;
+            Vector3 landing = HoverAnchor(lane) + flightOffset;
+            landing.y = groundArrival.y;
+            float groundedTime = t - (RappelSchedule.ExitStart(slot) + schedule.Touchdown);
+            float release = Smooth(groundedTime / ReleaseSeconds);
+            float dismount = Mathf.Clamp01((groundedTime - ReleaseSeconds) / DismountSeconds);
+
+            Vector3 position;
+            if (elapsed < CabinExitSeconds)
+                position = Vector3.Lerp(transform.TransformPoint(cabinStarts[lane]), hang, Smooth(elapsed / CabinExitSeconds));
+            else if (groundedTime < 0f)
+                position = Vector3.Lerp(hang, landing, Smooth((elapsed - CabinExitSeconds) / schedule.descent));
+            else
+                position = Vector3.Lerp(landing, groundArrival, Smooth(dismount));
+
+            var hangingRotation = hover.rotation * Quaternion.Euler(0f, 90f, 0f);
+            actor.transform.SetPositionAndRotation(position, Quaternion.Slerp(hangingRotation, participant.rotation, release));
+            actor.SamplePose(1 - release, groundedTime);
+            if (release < 1f && actor.leftHand != null && actor.rightHand != null)
+            {
+                Vector3 grip = (actor.leftHand.position + actor.rightHand.position) * .5f;
+                Vector3 target = Vector3.Lerp(position, landing, Smooth(elapsed / CabinExitSeconds));
+                actor.transform.position -= Vector3.ProjectOnPlane(grip - target, Vector3.up) * (1 - release);
+            }
+            if (dismount > 0f && dismount < 1f)
+                actor.StepToArrival(landing, groundArrival, dismount);
+        }
+
+        private void SampleCamera(float t, bool visible, RappelSchedule schedule, Vector3 center, Vector3 flightOffset)
+        {
+            if (shotCamera == null) return;
+            shotCamera.enabled = visible;
+            Vector3 eye, target;
+            if (t < ApproachSeconds)
+            {
+                eye = transform.position + new Vector3(8, 5, -18);
+                target = transform.position + Vector3.up * 2f;
+            }
+            else if (t < FirstExit)
+            {
+                eye = hover.position + flightOffset + new Vector3(4, 2.4f, -11);
+                target = ropeAnchors[0].position - Vector3.up * .8f;
+            }
+            else
+            {
+                float land = Smooth((t - FirstExit) / Mathf.Max(.1f, schedule.reelStart - FirstExit));
+                float follow = Smooth((t - schedule.DepartureStart) / 1.25f);
+                eye = center + Vector3.Lerp(new Vector3(-7, 4, -10), new Vector3(-9, 3, -15), follow);
+                target = Vector3.Lerp(center + Vector3.up * Mathf.Lerp(5.2f, 1.2f, land),
+                    transform.position + Vector3.up * 2f, follow);
+            }
+            shotCamera.transform.SetPositionAndRotation(eye, Quaternion.LookRotation(target - eye, Vector3.up));
+        }
+
+        private static float Smooth(float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
         public void StopPresentation()
         {
             if (visuals != null) visuals.SetActive(false);

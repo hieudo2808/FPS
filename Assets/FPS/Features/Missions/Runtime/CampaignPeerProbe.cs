@@ -28,6 +28,7 @@ namespace FPS
         {
             public int sequence;
             public bool started, connected, isServer, hasCampaign, hasPlayer, inputReady, hudPresent;
+            public bool insertionCamera, playerCamera;
             public ulong localClientId;
             public string scene, lastMessage, radioCaption, waypointQa;
             public uint revision;
@@ -71,6 +72,7 @@ namespace FPS
         private ushort port;
         private int commandsRead;
         private float nextStatus;
+        private HelicopterInsertionRappel insertionPresentation;
         private readonly Status status = new();
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
@@ -177,6 +179,12 @@ namespace FPS
             status.lastEnemyHitKind = EnemyHitReactionPresenter.LastKind.ToString();
             status.lastEnemyHitBone = EnemyHitReactionPresenter.LastBone;
             status.hasPlayer = player != null;
+            if (status.hasCampaign && insertionPresentation == null)
+                insertionPresentation = FindAnyObjectByType<HelicopterInsertionRappel>();
+            status.insertionCamera = insertionPresentation != null && insertionPresentation.shotCamera != null
+                && insertionPresentation.shotCamera.isActiveAndEnabled;
+            var bodyCamera = player != null ? player.GetComponent<MouseMovement>()?.BodyCam : null;
+            status.playerCamera = bodyCamera != null && bodyCamera.isActiveAndEnabled;
             status.prompt = InteractionPromptView.Instance != null ? InteractionPromptView.Instance.ShownText : null;
             status.readerSkin = CampaignHUD.Instance != null ? CampaignHUD.Instance.ReaderSkinName : null;
             status.tracker = CampaignHUD.Instance != null ? CampaignHUD.Instance.TrackerText : null;

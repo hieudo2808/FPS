@@ -33,6 +33,7 @@ namespace FPS
         private readonly Dictionary<ulong, double> disconnected = new();
         private readonly Dictionary<ulong, PlayerRuntimeSnapshot> rosterSnapshots = new();
         private double boardingSince = -1, closingSince = -1, countdownSince = -1, readingUntil, nextBeatAt;
+        private double insertionDurationSeconds;
         private float updateBudget;
         private bool initialized;
         private bool transferred;
@@ -354,6 +355,10 @@ namespace FPS
                 if (state.phase == CampaignPhase.Insertion)
                 {
                     if (!PrepareInsertionParty()) return;
+                    var presentation = FindAnyObjectByType<HelicopterInsertionRappel>();
+                    insertionDurationSeconds = presentation != null
+                        ? presentation.DurationForParty(InsertionPartySize, settings.insertionSeconds)
+                        : settings.insertionSeconds;
                 }
                 else if (!Players.Any(p => p.IsInputReady)) return;
                 foreach (var p in Players)
@@ -376,7 +381,7 @@ namespace FPS
             switch (state.phase)
             {
                 case CampaignPhase.Insertion:
-                    if (Now - phaseStarted.Value >= settings.insertionSeconds)
+                    if (Now - phaseStarted.Value >= insertionDurationSeconds)
                     { SetPhase(CampaignPhase.Exploring); SaveCheckpoint(0); }
                     break;
                 case CampaignPhase.Preparing: UpdatePreparation(); break;
