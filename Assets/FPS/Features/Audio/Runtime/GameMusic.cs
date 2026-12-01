@@ -24,6 +24,7 @@ namespace FPS
         private MusicCue playing = MusicCue.None;
         private MusicCue wanted = MusicCue.None;
         private float wantedSince;
+        private float elapsedSeconds;
         private float nextTankScan;
         private bool tankAlive;
         private float ambienceLevel;
@@ -58,24 +59,26 @@ namespace FPS
 
         private void Update()
         {
+            if (GameplayClock.IsPaused) return;
             var settings = GameAudioSettings.Load();
             if (settings == null) return;
+            float now = elapsedSeconds += Time.unscaledDeltaTime;
 
             music[0].outputAudioMixerGroup = music[1].outputAudioMixerGroup = GameAudio.Group(AudioBus.Music);
             bed.outputAudioMixerGroup = wind.outputAudioMixerGroup = GameAudio.Group(AudioBus.Ambience);
 
             AIDirector director = AIDirector.Instance;
             bool gameplay = director != null && !settings.IsMenuScene(SceneManager.GetActiveScene().name);
-            if (gameplay && Time.unscaledTime >= nextTankScan)
+            if (gameplay && now >= nextTankScan)
             {
-                nextTankScan = Time.unscaledTime + 0.5f;
+                nextTankScan = now + 0.5f;
                 tankAlive = AnyTankAlive();
             }
 
             MusicCue want = gameplay ? AudioRules.CueFor(director.AdaptivePhase, tankAlive) : MusicCue.None;
-            if (want != wanted) { wanted = want; wantedSince = Time.unscaledTime; }
+            if (want != wanted) { wanted = want; wantedSince = now; }
             WantedCue = wanted;
-            MusicCue next = AudioRules.Settle(playing, wanted, Time.unscaledTime - wantedSince, settings.stepDownHoldSeconds);
+            MusicCue next = AudioRules.Settle(playing, wanted, now - wantedSince, settings.stepDownHoldSeconds);
             if (next != playing) SwitchTo(next, settings);
 
             float step = Time.unscaledDeltaTime / Mathf.Max(0.1f, settings.crossfadeSeconds);

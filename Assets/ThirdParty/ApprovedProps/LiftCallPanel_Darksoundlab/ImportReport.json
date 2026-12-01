@@ -1,0 +1,240 @@
+{
+ "objects": [
+  {
+   "name": "Sketchfab_model",
+   "type": "EMPTY",
+   "dims": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "verts": 0
+  },
+  {
+   "name": "18d7a489d0e240e08cef0bdd92bda80a.fbx",
+   "type": "EMPTY",
+   "dims": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "verts": 0
+  },
+  {
+   "name": "RootNode",
+   "type": "EMPTY",
+   "dims": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "verts": 0
+  },
+  {
+   "name": "Elevaotor Buttons",
+   "type": "EMPTY",
+   "dims": [
+    0.0,
+    0.0,
+    0.0
+   ],
+   "verts": 0
+  },
+  {
+   "name": "Elevaotor Buttons_Brass_0",
+   "type": "MESH",
+   "dims": [
+    0.03337658941745758,
+    0.04577361419796944,
+    0.0028608443681150675
+   ],
+   "verts": 920
+  },
+  {
+   "name": "Elevaotor Buttons_White Plastic.002_0",
+   "type": "MESH",
+   "dims": [
+    0.013106197118759155,
+    0.0005364064709283412,
+    0.028447452932596207
+   ],
+   "verts": 825
+  },
+  {
+   "name": "Elevaotor Buttons_Metal_0",
+   "type": "MESH",
+   "dims": [
+    0.46000009775161743,
+    0.019353190436959267,
+    1.0000003576278687
+   ],
+   "verts": 2149
+  },
+  {
+   "name": "Elevaotor Buttons_Button Plastic_0",
+   "type": "MESH",
+   "dims": [
+    0.0800001248717308,
+    0.008000017143785954,
+    0.28000015020370483
+   ],
+   "verts": 2012
+  },
+  {
+   "name": "Elevaotor Buttons_Black Plastic_0",
+   "type": "MESH",
+   "dims": [
+    0.10000015795230865,
+    0.018000027164816856,
+    0.7000002264976501
+   ],
+   "verts": 1800
+  },
+  {
+   "name": "Elevaotor Buttons_White Plastic_0",
+   "type": "MESH",
+   "dims": [
+    0.07909378409385681,
+    0.005000010598450899,
+    0.6818030476570129
+   ],
+   "verts": 2386
+  },
+  {
+   "name": "Elevaotor Buttons_Metal.001_0",
+   "type": "MESH",
+   "dims": [
+    0.05149531364440918,
+    0.021198084577918053,
+    0.7710698246955872
+   ],
+   "verts": 10781
+  },
+  {
+   "name": "Elevaotor Buttons_BlackMetal_0",
+   "type": "MESH",
+   "dims": [
+    0.055269189178943634,
+    0.017952680587768555,
+    0.055309779942035675
+   ],
+   "verts": 2970
+  }
+ ],
+ "materials": [
+  {
+   "name": "Black_Plastic",
+   "baseColor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.8211145401000977,
+   "alphaBlend": "HASHED",
+   "albedo": "LiftCallPanel_Darksoundlab_Black_Plastic_Albedo.png"
+  },
+  {
+   "name": "BlackMetal",
+   "baseColor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.8211145401000977,
+   "alphaBlend": "HASHED",
+   "albedo": "LiftCallPanel_Darksoundlab_BlackMetal_Albedo.png",
+   "normal": "LiftCallPanel_Darksoundlab_BlackMetal_Normal.png"
+  },
+  {
+   "name": "Brass",
+   "baseColor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1.0
+   ],
+   "metallic": 1.0,
+   "roughness": 1.0,
+   "alphaBlend": "HASHED",
+   "albedo": "LiftCallPanel_Darksoundlab_Brass_Albedo.png",
+   "normal": "LiftCallPanel_Darksoundlab_Brass_Normal.png"
+  },
+  {
+   "name": "Button_Plastic",
+   "baseColor": [
+    1.0,
+    0.9117649793624878,
+    0.9117649793624878,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.7919285893440247,
+   "alphaBlend": "HASHED",
+   "normal": "LiftCallPanel_Darksoundlab_Button_Plastic_Normal.png"
+  },
+  {
+   "name": "Metal",
+   "baseColor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.5,
+   "alphaBlend": "HASHED",
+   "albedo": "LiftCallPanel_Darksoundlab_Metal_Albedo.png",
+   "normal": "LiftCallPanel_Darksoundlab_Metal_Normal.png",
+   "metallicSmoothness": "LiftCallPanel_Darksoundlab_Metal_MetallicSmoothness.png"
+  },
+  {
+   "name": "Metal.001",
+   "baseColor": [
+    0.257305771112442,
+    0.257305771112442,
+    0.257305771112442,
+    1.0
+   ],
+   "metallic": 1.0,
+   "roughness": 0.24598751962184906,
+   "alphaBlend": "HASHED"
+  },
+  {
+   "name": "White_Plastic",
+   "baseColor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.8211145401000977,
+   "alphaBlend": "HASHED"
+  },
+  {
+   "name": "White_Plastic.002",
+   "baseColor": [
+    0.800000011920929,
+    0.800000011920929,
+    0.800000011920929,
+    1.0
+   ],
+   "metallic": 0.0,
+   "roughness": 0.8211145401000977,
+   "alphaBlend": "HASHED",
+   "normal": "LiftCallPanel_Darksoundlab_White_Plastic_002_Normal.png"
+  }
+ ],
+ "bounds": {
+  "size_xyz_blender": [
+   0.46000009775161743,
+   1.000000238418579,
+   0.06955747306346893
+  ],
+  "tris": 10161
+ }
+}

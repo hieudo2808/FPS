@@ -267,9 +267,21 @@ namespace FPS
 
         // The one thing each chapter is for; shown on the tracker and as the Missions group title.
         public static string ChapterName(CampaignChapter chapter) => chapter switch
-        { CampaignChapter.Factory => "FACTORY", CampaignChapter.Asylum => "NORTHBRIDGE", _ => "LABORATORY B2" };
+        { CampaignChapter.Factory => "Factory", CampaignChapter.Asylum => "Northbridge", _ => "B2 laboratory" };
         public static string ChapterGoal(CampaignChapter chapter) => chapter switch
         { CampaignChapter.Factory => "Recover the T9-17 case", CampaignChapter.Asylum => "Trace P046 & reach B2", _ => "Transmit complete E-02" };
+        public static string ChapterGoal(CampaignState state)
+        {
+            if (state == null) return string.Empty;
+            return state.chapter switch
+            {
+                CampaignChapter.Asylum => state.Has(CampaignObjectiveId.AsylumPatient)
+                    ? "Trace P046's transfer to B2" : "Trace the patient transfer to B2",
+                CampaignChapter.Laboratory => state.Has(CampaignObjectiveId.LabArchive)
+                    ? "Transmit the complete E-02 archive" : "Find and transmit the original archive",
+                _ => ChapterGoal(state.chapter)
+            };
+        }
         public static bool IsEncounter(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryRoute or CampaignObjectiveId.AsylumLift or CampaignObjectiveId.LabTransmit;
         public static CampaignChapter ChapterOf(CampaignObjectiveId id) => id <= CampaignObjectiveId.FactoryRoute ? CampaignChapter.Factory
             : id <= CampaignObjectiveId.AsylumLift ? CampaignChapter.Asylum : CampaignChapter.Laboratory;
@@ -353,9 +365,9 @@ namespace FPS
             | (second != 1 ? CampaignShippingGroup.DestinationReceivingTime : 0);
         public static string ShippingGroupNames(CampaignShippingGroup groups) => groups switch
         {
-            CampaignShippingGroup.ShipmentSeal => "Shipment / Seal",
-            CampaignShippingGroup.DestinationReceivingTime => "Destination / Receiving time",
-            _ => "Shipment / Seal; Destination / Receiving time"
+            CampaignShippingGroup.ShipmentSeal => "Shipment and seal",
+            CampaignShippingGroup.DestinationReceivingTime => "Destination and receiving time",
+            _ => "Shipment, seal, destination and receiving time"
         };
         public static bool LabSecured(CampaignState s) => s.Has(CampaignObjectiveId.LabArchive) && s.Has(CampaignObjectiveId.LabCase);
 
@@ -482,9 +494,9 @@ namespace FPS
                     _ => "Original Incident Archive"
                 }), file: ComparisonSource(id));
             if (id == CampaignObjectiveId.FactoryBackup)
-                return new(result, "complete Power / Isolate", new[] { CampaignObjectiveId.FactoryIsolate });
+                return new(result, "pull the production lever first", new[] { CampaignObjectiveId.FactoryIsolate });
             if (id == CampaignObjectiveId.FactoryGenerator)
-                return new(result, "complete Power / Backup", new[] { CampaignObjectiveId.FactoryBackup });
+                return new(result, "switch cold store to backup first", new[] { CampaignObjectiveId.FactoryBackup });
             if (id == CampaignObjectiveId.FactoryCase)
             {
                 var objectives = new System.Collections.Generic.List<CampaignObjectiveId>(2);

@@ -1,0 +1,143 @@
+<!doctype html>
+<html lang="vi">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Mockup HUD ngắm lựu đạn · Outbreak Protocol</title>
+<style>
+@font-face{font-family:Liberation;src:url('../Assets/TextMesh%20Pro/Fonts/LiberationSans.ttf')}
+@font-face{font-family:Teko;src:url('../Assets/FPS/Features/UI/Content/Resources/HudSkin/Fonts/Teko-Regular.ttf')}
+:root{color-scheme:dark;--text:#f3f3f3;--muted:#aeb2b2;--accent:#e9a64c;--skin:url('../Assets/FPS/Features/UI/Content/Resources/HudSkin/Selected/Keycap.png')}
+*{box-sizing:border-box}
+body{margin:24px auto;padding-inline:16px;max-width:1600px;background:#171818;color:var(--text);font:16px/1.4 system-ui,sans-serif}
+h1{margin:0 0 10px;font-size:1.5rem}
+.controls{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:10px}
+button{padding:7px 11px;border:1px solid #858989;background:#272929;color:var(--text);font:inherit}
+button[aria-pressed=true]{border-color:var(--accent);color:var(--accent)}
+button:focus-visible{outline:2px solid var(--text);outline-offset:2px}
+.preview{max-width:1280px;margin:auto;position:relative;overflow:hidden;aspect-ratio:16/9;background-color:#222524;container-type:size;isolation:isolate}
+.preview[data-ratio='narrow']{aspect-ratio:4/3;max-width:960px}
+.world,.baseline{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.baseline,[hidden]{display:none!important}
+.preview[data-mode='baseline'] .baseline:not([hidden]){display:block!important}
+.hud{position:absolute;inset:0;pointer-events:none;font-family:Liberation,Arial,sans-serif;text-shadow:0 .12cqh .28cqh #000,0 0 .38cqh #000;font-size:2.59cqh}
+.tracker{position:absolute;left:0;top:0;padding:1.1cqh 4.2cqh 1.7cqh 5.74cqh;width:66cqh;background:linear-gradient(90deg,#161b22b8,#161b2230)}
+.tracker strong{display:block;font-size:3.89cqh;line-height:1.16;margin:.35cqh 0}
+.tracker small{font-size:2.59cqh;color:var(--muted)}
+.task{display:grid;grid-template-columns:14cqh 1fr auto}
+.vitals{position:absolute;bottom:3.7cqh;left:3.7cqh;color:var(--text)}
+.vitals b{font:7.9cqh/1 Teko,sans-serif;vertical-align:baseline}
+.vitals div{border-top:.5cqh solid var(--muted);padding-top:.7cqh;width:23cqh;color:var(--muted)}
+.combat{position:absolute;right:3.704cqh;bottom:3.704cqh;width:69.444cqh}
+.head,.gear,.prompts,.armory{display:grid;grid-template-columns:19cqh 19.5cqh 16.1cqh 1fr;align-items:center}
+.head{height:3.7cqh;display:flex;gap:1cqh;white-space:nowrap}
+.head.ready{gap:1.6cqh}
+.head .label{width:18.8cqh;color:var(--muted)}
+.hint{display:inline-flex;gap:.7cqh;align-items:center;white-space:nowrap;min-width:0}
+.key{border:3px solid transparent;border-image:var(--skin) 3 fill stretch;min-width:3.61cqh;height:3.61cqh;display:grid;place-items:center;padding:0 .45cqh;white-space:nowrap}
+.gear{margin-top:.7cqh}
+.item{min-width:0}
+.picture{display:flex;gap:.74cqh;align-items:center;height:6.48cqh}
+.picture img{width:6.48cqh;height:6.3cqh;object-fit:contain}
+.name{font-size:2.96cqh;white-space:nowrap;line-height:1.15;margin-top:.65cqh}
+.item[data-selected=true] .name{color:var(--accent)}
+.item[data-selected=true] .name::before{content:'›';margin-right:.25cqh}
+.grenade .name{padding-left:1.48cqh}
+.grenade[data-selected=true] .name{padding-left:0}
+.prompts{margin-top:.6cqh;margin-bottom:1cqh}
+.switch{grid-column:span 2;justify-content:center}
+.rail{width:100%;height:1.2cqh;object-fit:fill;display:block}
+.armory{margin-top:.6cqh;grid-template-columns:1fr auto;white-space:nowrap}
+.armory .key{display:inline-grid;vertical-align:middle;margin-right:.8cqh;color:var(--muted)}
+.armory img{width:8.05cqh;height:3cqh;object-fit:contain;vertical-align:middle;margin-right:.6cqh}
+.ammo{font:5.9cqh/1 Teko,sans-serif}
+.holstered{display:block;color:var(--muted);margin-top:.32cqh}
+.flight{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.impact{position:absolute;width:1.3cqh;height:1.3cqh;transform:translate(-50%,-50%);background:var(--accent);mask:url('../Assets/FPS/Features/UI/Content/Resources/HudSkin/FPSSample/GoalProgress.png') center/contain no-repeat}
+.impact-outline{position:absolute;width:1.65cqh;height:1.65cqh;transform:translate(-50%,-50%);background:#171818;mask:url('../Assets/FPS/Features/UI/Content/Resources/HudSkin/FPSSample/GoalProgress.png') center/contain no-repeat}
+.crosshair{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);opacity:.85;text-shadow:0 0 .35cqh #000}
+.notes{max-width:80ch;color:var(--muted)}
+a{color:var(--text)}
+</style>
+<h1>HUD ngắm lựu đạn</h1>
+<div class="controls" aria-label="Trạng thái mockup">
+  <button data-mode="idle" aria-pressed="false">Đang cầm súng</button>
+  <button data-mode="frag" aria-pressed="true">Ngắm Frag</button>
+  <button data-mode="fire" aria-pressed="false">Ngắm Fire · va tường</button>
+  <button data-mode="baseline" aria-pressed="false">Ảnh HUD hiện trạng</button>
+  <button id="ratio" aria-pressed="false">Khung 4:3</button>
+</div>
+<main class="preview" data-mode="frag" data-ratio="wide" aria-label="Mẫu bố cục trong màn chơi Factory">
+  <img class="world" src="Vegetation-2026-11-23/play_factory_center_veg.png" alt="Nhà xưởng Factory">
+  <img class="baseline" src="UIUX/HudReview-2026-11-26/explore-1920x1080.png" alt="Ảnh Game view HUD tháng 11 năm 2026" hidden>
+  <div class="hud">
+    <section class="tracker" aria-label="Mission">
+      <small>Factory</small><strong>Recover the evidence case</strong>
+      <div class="task"><b>Power</b><span>Isolate production</span><span>0/3</span></div>
+      <div class="task"><b>Logistics</b><span>Read delivery manifest</span><span>0/2</span></div>
+    </section>
+    <span aria-hidden="true" class="crosshair">+</span>
+    <canvas class="flight" aria-label="Đường cung dự kiến tới điểm va đầu tiên"></canvas>
+    <span class="impact-outline" aria-hidden="true"></span><span class="impact" aria-hidden="true"></span>
+    <section class="vitals" aria-label="Vitals"><b>100</b> HP<div>Infection 0%</div></section>
+    <section class="combat" aria-label="Trang bị và thao tác">
+      <div class="head" id="idle-head" hidden><span class="label">Grenades</span><span class="hint"><span class="key">G</span>Equip grenade</span></div>
+      <div class="head ready" id="ready-head"><span class="hint"><span class="key">M0</span>Throw</span><span class="hint"><span class="key">M1</span>Cancel</span></div>
+      <div class="gear">
+        <div class="item grenade" id="frag-item" data-selected="true"><div class="picture"><img data-asset="Frag" alt="">×3</div><div class="name">Frag</div></div>
+        <div class="item grenade" id="fire-item"><div class="picture"><img data-asset="Fire" alt="">×3</div><div class="name">Fire</div></div>
+        <div class="item"><div class="picture"><img data-asset="Medkit" alt="">×2</div><div class="name">Medkit</div></div>
+        <div class="item"><div class="picture"><img data-asset="Antidote" alt="">×2</div><div class="name">Antidote</div></div>
+      </div>
+      <div class="prompts"><span class="hint switch"><span class="key">3</span>Switch type</span><span class="hint"><span class="key">4</span>Use</span><span class="hint"><span class="key">5</span>Use</span></div>
+      <img class="rail" data-asset="CombatRail" alt="">
+      <div class="armory"><div><div><span class="key">1</span><img data-asset="Warden" alt="">Warden</div><div class="holstered"><span class="key">2</span><img data-asset="Classic" alt="">Classic</div></div><span class="ammo">15 / 45</span></div>
+    </section>
+  </div>
+</main>
+<p class="notes" id="description">Cung cam mảnh dừng ở vị trí va dự kiến. Dấu chạm giữ nguyên kích thước màn hình tham chiếu, chỉ hiện cho người đang ngắm.</p>
+<p class="notes">Ảnh xưởng dùng để xem bố cục. Tư thế cầm và hình lựu đạn trên tay dùng mẫu nhân vật trong Unity. M0/M1 minh họa binding đang thấy trên HUD. <a href="74-giao-ket-mockup-ngam-luu-dan-2026-11-28.md">Giao kết bố cục và nghiệm thu</a>.</p>
+<script>
+const assetRoot='../Assets/FPS/Features/UI/Content/Resources/HudSkin/Selected/';
+document.querySelectorAll('[data-asset]').forEach(el=>el.src=assetRoot+el.dataset.asset+'.png');
+const preview=document.querySelector('.preview'), canvas=document.querySelector('.flight'), ctx=canvas.getContext('2d');
+const descriptions={idle:'Bấm G để rút loại lựu đạn đang chọn. HUD giữ vị trí các ô hiện tại.',frag:'Cung cam mảnh dừng ở vị trí va dự kiến. Dấu chạm chỉ hiện cho người đang ngắm.',fire:'Nếu đường bay bị chặn, cung dừng ngay ở vật chắn. Dấu là điểm va đầu, vùng lửa có thể nằm dưới nền gần đó.',baseline:'Ảnh Game view tham chiếu ngày 26/11. Đây là ảnh trước thay đổi.'};
+function redraw(){
+  const {width,height}=preview.getBoundingClientRect();
+  const pixelRatio=window.devicePixelRatio||1;
+  canvas.width=Math.round(width*pixelRatio);canvas.height=Math.round(height*pixelRatio);ctx.scale(pixelRatio,pixelRatio);
+  const fire=preview.dataset.mode==='fire';
+  const [endX,endY]=fire?[.595,.479]:[.569,.661];
+  document.querySelectorAll('.impact,.impact-outline').forEach(marker=>{marker.style.left=endX*100+'%';marker.style.top=endY*100+'%';});
+  ctx.beginPath();ctx.moveTo(width*.555,height*.74);
+  if(fire)ctx.quadraticCurveTo(width*.513,height*.526,width*endX,height*endY);
+  else ctx.bezierCurveTo(width*.473,height*.38,width*.519,height*.459,width*endX,height*endY);
+  ctx.lineCap='round';ctx.strokeStyle='#171818';ctx.lineWidth=5.5*height/1080;ctx.stroke();
+  ctx.strokeStyle='#e9a64c';ctx.lineWidth=2.6*height/1080;ctx.stroke();
+}
+function show(mode){
+  preview.dataset.mode=mode;
+  const ready=mode==='frag'||mode==='fire';
+  const baseline=mode==='baseline';
+  document.querySelector('.baseline').hidden=!baseline;
+  document.querySelector('.hud').hidden=baseline;
+  document.querySelectorAll('.flight,.impact,.impact-outline').forEach(el=>el.hidden=!ready);
+  document.getElementById('idle-head').hidden=ready;
+  document.getElementById('ready-head').hidden=!ready;
+  document.getElementById('fire-item').dataset.selected=mode==='fire';
+  document.getElementById('frag-item').dataset.selected=mode!=='fire';
+  document.querySelectorAll('button[data-mode]').forEach(button=>button.setAttribute('aria-pressed',button.dataset.mode===mode));
+  const ratio=preview.dataset.ratio==='narrow'?'1024x768':'1920x1080';
+  document.querySelector('.baseline').src='UIUX/HudReview-2026-11-26/explore-'+ratio+'.png';
+  document.getElementById('description').textContent=descriptions[mode];
+  redraw();
+}
+document.querySelectorAll('button[data-mode]').forEach(button=>button.addEventListener('click',()=>show(button.dataset.mode)));
+document.getElementById('ratio').addEventListener('click',event=>{
+  const narrow=preview.dataset.ratio!=='narrow';
+  preview.dataset.ratio=narrow?'narrow':'wide';
+  event.currentTarget.setAttribute('aria-pressed',narrow);
+  show(preview.dataset.mode);
+});
+new ResizeObserver(redraw).observe(preview);show('frag');
+</script>
+</html>

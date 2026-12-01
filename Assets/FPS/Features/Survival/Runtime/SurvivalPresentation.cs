@@ -82,6 +82,16 @@ namespace FPS
         private void RestoreShake() { if (cameraTransform != null) cameraTransform.localPosition -= appliedShake; appliedShake = Vector3.zero; }
         private void RestorePose()
         { firstPersonLeft.Restore(); firstPersonRight.Restore(); thirdPersonLeft.Restore(); thirdPersonRight.Restore(); }
+        internal void PoseGrenadeForRelease(Transform hand, Vector3 gripTarget, float weight)
+        {
+            var basis = cameraTransform;
+            if (basis == null) return;
+            bool leftHand = hand == firstPersonLeft.hand;
+            float side = leftHand ? -1f : 1f;
+            var arm = leftHand ? firstPersonLeft : firstPersonRight;
+            if (arm.hand != hand) return;
+            arm.Apply(gripTarget, side * basis.right - basis.up, weight);
+        }
         private void HideWeapons(bool hidden)
         {
             if (weaponRenderers == null) return;
@@ -102,7 +112,7 @@ namespace FPS
         {
             if (!IsSpawned || inventory == null) return;
             bool usingItem = inventory.IsUsingItem;
-            HideWeapons(inventory.IsBusy || Time.time < throwUntil);
+            HideWeapons(inventory.IsBusy || inventory.ShowsHeldGrenade || Time.time < throwUntil);
             if (usingItem != wasUsing)
             {
                 if (usingItem && treatmentAudio.clip != null) treatmentAudio.Play(); else treatmentAudio.Stop();

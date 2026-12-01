@@ -548,8 +548,7 @@ namespace FPS
             Vector3 lying = transform.position + Vector3.up * animationSet.downedEyeHeight - lyingFacing * animationSet.downedHeadBack;
             // Local, so the camera still follows its parent if that moves later this frame.
             eye.transform.localPosition = parent != null ? parent.InverseTransformPoint(Vector3.Lerp(standing, lying, k)) : Vector3.Lerp(standing, lying, k);
-            Vector3 standingRest = parent != null ? parent.TransformPoint(eyeRest) : eyeRest;
-            eyeDrop = standingRest.y - eye.transform.position.y;
+            eyeDrop = standing.y - eye.transform.position.y;
 
             // Head resting on one side, chin up a little, slow laboured breathing.
             float t = Time.time;

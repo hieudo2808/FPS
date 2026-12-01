@@ -36,6 +36,7 @@ namespace FPS.Tests
 
         PlayerHealth clientPlayer, hostPlayer;
         Process player;
+        bool hostOnly;
         string exchange;
         string saveBackup;
         bool hadSave, hadPrevious;
@@ -52,8 +53,10 @@ namespace FPS.Tests
         [UnitySetUp]
         public IEnumerator StartSession()
         {
-            if (!File.Exists(PlayerPath)) Assert.Ignore("Build the peer first: Tools/FPS/Campaign/Build Peer Client");
             started = Time.realtimeSinceStartup;
+            hostOnly = TestContext.CurrentContext.Test.Name.Contains("Solo", StringComparison.OrdinalIgnoreCase)
+                || TestContext.CurrentContext.Test.Name.Contains("DirectionalCorners", StringComparison.OrdinalIgnoreCase);
+            if (!hostOnly && !File.Exists(PlayerPath)) Assert.Ignore("Build the peer first: Tools/FPS/Campaign/Build Peer Client");
             saveBackup = Path.Combine(Application.temporaryCachePath, "campaign-save-backup-" + Guid.NewGuid().ToString("N"));
             hadSave = File.Exists(CampaignCheckpoint.SavePath);
             hadPrevious = File.Exists(CampaignCheckpoint.SavePath + ".previous");
@@ -84,7 +87,7 @@ namespace FPS.Tests
             network.OnClientDisconnectCallback += id => Clock("disconnected " + id);
             Assert.That(network.StartHost(), Is.True);
 
-            player = Process.Start(new ProcessStartInfo
+            if (!hostOnly) player = Process.Start(new ProcessStartInfo
             {
                 FileName = Path.GetFullPath(PlayerPath),
                 Arguments = $"-campaignPeer {port} \"{exchange}\" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile \"{Path.Combine(exchange, "player.log")}\"",
@@ -92,8 +95,11 @@ namespace FPS.Tests
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
             });
-            yield return WaitFor(() => joined, 120, "the built client to connect");
-            ulong remote = network.ConnectedClientsIds.First(id => id != NetworkManager.ServerClientId);
+            if (!hostOnly)
+            {
+                yield return WaitFor(() => joined, 120, "the built client to connect");
+            }
+            ulong remote = hostOnly ? NetworkManager.ServerClientId : network.ConnectedClientsIds.First(id => id != NetworkManager.ServerClientId);
 
             bool loaded = false;
             void OnLoaded(string scene, LoadSceneMode mode, List<ulong> completed, List<ulong> timedOut)
@@ -123,10 +129,10 @@ namespace FPS.Tests
                 && CampaignMissionController.Instance.State.phase == CampaignPhase.Exploring, 150, "the two-operator insertion to finish");
             var campaign = CampaignMissionController.Instance;
             hostPlayer = network.LocalClient.PlayerObject.GetComponent<PlayerHealth>();
-            clientPlayer = network.ConnectedClients[remote].PlayerObject.GetComponent<PlayerHealth>();
-            foreach (var p in new[] { hostPlayer, clientPlayer })
+            clientPlayer = hostOnly ? null : network.ConnectedClients[remote].PlayerObject.GetComponent<PlayerHealth>();
+            foreach (var p in hostOnly ? new[] { hostPlayer } : new[] { hostPlayer, clientPlayer })
                 typeof(PlayerHealth).GetField("campaignProtectionUntil", Private)?.SetValue(p, campaign.Now + 1e6);
-            yield return WaitFor(() => Read()?.hasPlayer == true, 60, "the client to own its player");
+            if (!hostOnly) yield return WaitFor(() => Read()?.hasPlayer == true, 60, "the client to own its player");
         }
 
         [UnityTearDown]
@@ -389,9 +395,68 @@ namespace FPS.Tests
             Object.Destroy(rec.gameObject);
         }
 
-        static void Hit(PlayerHealth victim, float amount, HitboxZone zone) =>
+        [UnityTest, Explicit("Records the real in-game player damage feedback take."), Timeout(900000)]
+        public IEnumerator RecordPlayerDamageFeedbackVideo()
+        {
+            yield return RecordDamageFeedbackVideo("damage-feedback-multi", "Mục 7 · Multiplayer damage flash và camera kick");
+        }
+
+        [UnityTest, Explicit("Records the real in-game solo directional damage feedback take."), Timeout(900000)]
+        public IEnumerator RecordPlayerDamageFeedbackSoloVideo()
+        {
+            yield return RecordDamageFeedbackVideo("damage-feedback-solo", "Mục 7 · Solo damage edge flash, camera kick và direction");
+        }
+
+        [UnityTest, Explicit("Records left, right and rear directional damage cues at the HUD corners."), Timeout(900000)]
+        public IEnumerator RecordPlayerDamageDirectionalCornersVideo()
+        {
+            string dir = Path.Combine(Application.temporaryCachePath, "Item7DamageFeedback");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            rec = new GameObject("Item 7 Directional Corner Recorder").AddComponent<AvRecorder>();
+            rec.Init(dir);
+            Assert.That(NetworkMatchStateManager.IsSoloSession, Is.True);
+            typeof(PlayerHealth).GetField("campaignProtectionUntil", Private).SetValue(hostPlayer, 0.0);
+            rec.BeginVideo("damage-feedback-corners", "Mục 7 · Solo left, right and rear corner cues");
+            yield return Pause(0.8f);
+            float previousHealth = hostPlayer.CurrentHealth;
+            Hit(hostPlayer, 5f, HitboxZone.Chest, -hostPlayer.transform.right);
+            yield return Pause(0.85f);
+            Hit(hostPlayer, 5f, HitboxZone.Chest, hostPlayer.transform.right);
+            yield return Pause(0.85f);
+            Hit(hostPlayer, 5f, HitboxZone.Chest, -hostPlayer.transform.forward);
+            yield return Pause(1.15f);
+            yield return rec.End();
+            Assert.That(hostPlayer.CurrentHealth, Is.EqualTo(previousHealth - 15f));
+            typeof(PlayerHealth).GetField("campaignProtectionUntil", Private).SetValue(hostPlayer, CampaignMissionController.Instance.Now + 1e6);
+            Clock("directional corner video written: " + dir);
+            Object.Destroy(rec.gameObject);
+        }
+
+        IEnumerator RecordDamageFeedbackVideo(string key, string title)
+        {
+            string dir = Path.Combine(Application.temporaryCachePath, "Item7DamageFeedback");
+            if (Directory.Exists(dir)) Directory.Delete(dir, true);
+            rec = new GameObject("Item 7 Damage Feedback Recorder").AddComponent<AvRecorder>();
+            rec.Init(dir);
+
+            Assert.That(NetworkMatchStateManager.IsSoloSession, Is.EqualTo(hostOnly));
+            typeof(PlayerHealth).GetField("campaignProtectionUntil", Private).SetValue(hostPlayer, 0.0);
+            rec.BeginVideo(key, title);
+            yield return Pause(0.8f);
+            float previousHealth = hostPlayer.CurrentHealth;
+            Hit(hostPlayer, 5f, HitboxZone.Chest, hostPlayer.transform.right);
+            yield return Pause(1.4f);
+            yield return rec.End();
+            Assert.That(hostPlayer.CurrentHealth, Is.EqualTo(previousHealth - 5f));
+            typeof(PlayerHealth).GetField("campaignProtectionUntil", Private).SetValue(hostPlayer, CampaignMissionController.Instance.Now + 1e6);
+
+            Clock("damage feedback video written: " + dir);
+            Object.Destroy(rec.gameObject);
+        }
+
+        static void Hit(PlayerHealth victim, float amount, HitboxZone zone, Vector3? sourceDirection = null) =>
             victim.TakeDamage(new DamageInfo(amount, ulong.MaxValue, -1, victim.transform.position + Vector3.up,
-                damageType: DamageType.Melee, hitZone: zone, sourcePosition: victim.transform.position + victim.transform.forward * 2f));
+                damageType: DamageType.Melee, hitZone: zone, sourcePosition: victim.transform.position + (sourceDirection ?? victim.transform.forward) * 2f));
 
         CampaignPeerProbe.Status Read()
         {

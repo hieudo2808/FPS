@@ -50,7 +50,8 @@ namespace FPS
         public CampaignContentCatalog ContentCatalog => settings != null ? settings.contentCatalog : null;
         public CampaignDialogueDefinition Dialogue(CampaignDialogueId id) => ContentCatalog?.FindDialogue(id);
         public CampaignChapterRoot Current => chapters != null && chapters.Length > (int)state.chapter ? chapters[(int)state.chapter] : null;
-        public double Now => IsSpawned && NetworkManager != null ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
+        public double Now => IsSpawned && NetworkManager != null ? GameplayClock.Now(NetworkManager) : Time.timeAsDouble;
+        private double InteractionNow => IsSpawned && NetworkManager != null ? NetworkManager.ServerTime.Time : Time.unscaledTimeAsDouble;
         public double PhaseStarted => phaseStarted.Value;
         public float Remaining => Mathf.Max(0, settings.Duration(state.chapter) - (float)(Now - phaseStarted.Value));
         public int ReadyCount => readyCount.Value;
@@ -140,7 +141,7 @@ namespace FPS
             if (json.Length > 0) state = JsonUtility.FromJson<CampaignState>(json.ToString());
             if (!IsServer) initialized = true;
             if (!IsServer && hadState && state != null && (state.discoveredFiles & ~previousFiles) != 0)
-                CampaignHUD.Instance?.ShowMessage("NEW FILE ADDED");
+                CampaignHUD.Instance?.ShowMessage("New file added");
             feedbackBuffer.Apply(state, DeliverObjectiveFeedback);
             Changed?.Invoke();
             ConfigureChapterServices();
@@ -149,7 +150,7 @@ namespace FPS
         private void Publish()
         {
             DiscoverAutomaticFiles();
-            if ((state.discoveredFiles & ~publishedFiles) != 0) CampaignHUD.Instance?.ShowMessage("NEW FILE ADDED");
+            if ((state.discoveredFiles & ~publishedFiles) != 0) CampaignHUD.Instance?.ShowMessage("New file added");
             publishedFiles = state.discoveredFiles;
             state.revision++;
             replicatedState.Value = new FixedString4096Bytes(JsonUtility.ToJson(state));
@@ -341,6 +342,7 @@ namespace FPS
                 openDoorMask.Value=mask;
             }
             if (!IsServer || !NetworkMatchStateManager.IsGameplayActive) return;
+            if (GameplayClock.IsPaused) { UpdateHolds(); return; }
             UpdateSupplies();
             if (dialogueSpecialRegistry == null && SpecialInfectedRegistry.Instance != null)
             {
@@ -631,7 +633,7 @@ namespace FPS
         {
             TeamInventoryUI.Instance?.AcknowledgeFile(id, revision);
             if (id != CampaignFileId.FactoryManifest || result == CampaignResult.AlreadyDone)
-                CampaignHUD.Instance?.ShowMessage(result == CampaignResult.AlreadyDone ? "FILE ALREADY RECORDED" : "NEW FILE ADDED");
+                CampaignHUD.Instance?.ShowMessage(result == CampaignResult.AlreadyDone ? "File already recorded" : "New file added");
         }
         public void RequestPowerSelection(int mask) => PowerSelectionRpc(mask);
         [Rpc(SendTo.Server, RequireOwnership = false)]
@@ -660,14 +662,14 @@ namespace FPS
             { ObjectiveFeedback(client, id, CampaignResult.MissingSelection, first, second); return; }
             if (!item.InReach(actor, settings.interactionRange)) { Feedback(client, CampaignResult.OutOfRange); return; }
             if (holds.TryGetValue(client, out var existing) && existing.action == 0 && existing.objective == id && existing.first == first && existing.second == second)
-            { existing.lease = Now + .7; return; }
+            { existing.lease = InteractionNow + .7; return; }
             if (holds.Any(h => h.Key != client && h.Value.action == 0 && h.Value.objective == id)) { Feedback(client, CampaignResult.Busy); return; }
             holds[client] = NewHold(actor, id, first, second);
         }
         private Hold NewHold(PlayerHealth p, CampaignObjectiveId id = CampaignObjectiveId.None, int first = 0, int second = 0)
         {
             var snapshot = p.CaptureRuntimeSnapshot();
-            return new Hold { objective = id, first = first, second = second, started = Now, lease = Now + .7, damage = p.DamageRevision,
+            return new Hold { objective = id, first = first, second = second, started = InteractionNow, lease = InteractionNow + .7, damage = p.DamageRevision,
                 shot0 = snapshot.weaponSlot0.lastAcceptedFireSequence, shot1 = snapshot.weaponSlot1.lastAcceptedFireSequence };
         }
         private void UpdateHolds()
@@ -675,15 +677,16 @@ namespace FPS
             foreach (var pair in holds.ToArray())
             {
                 var h = pair.Value;
-                if (!TryPlayer(pair.Key, out var actor) || !actor.CanUseCombat || h.lease < Now || h.damage != actor.DamageRevision)
+                double holdNow = h.action == 0 ? InteractionNow : Now;
+                if (!TryPlayer(pair.Key, out var actor) || !actor.CanUseCombat || h.lease < holdNow || h.damage != actor.DamageRevision)
                 { holds.Remove(pair.Key); releaseRequired.Add(pair.Key); Feedback(pair.Key, CampaignResult.Interrupted); continue; }
                 var snapshot = actor.CaptureRuntimeSnapshot();
                 if (snapshot.weaponSlot0.lastAcceptedFireSequence != h.shot0 || snapshot.weaponSlot1.lastAcceptedFireSequence != h.shot1)
                 { holds.Remove(pair.Key); releaseRequired.Add(pair.Key); Feedback(pair.Key, CampaignResult.Interrupted); continue; }
-                if (h.action != 0) { UpdateAid(pair.Key, actor, h); continue; }
+                if (h.action != 0) { if (!GameplayClock.IsPaused) UpdateAid(pair.Key, actor, h); continue; }
                 var item = Objective(h.objective);
                 if (item == null || !item.InReach(actor, settings.interactionRange)) { holds.Remove(pair.Key); releaseRequired.Add(pair.Key); Feedback(pair.Key, CampaignResult.Interrupted); continue; }
-                if (Now - h.started < item.holdSeconds) continue;
+                if (holdNow - h.started < item.holdSeconds) continue;
                 bool preparation = CampaignRules.IsEncounter(h.objective);
                 if (preparation && !Current.Contains(Current.preparationArea, actor.transform.position)) { holds.Remove(pair.Key); continue; }
                 var result = CampaignRules.TryComplete(state, h.objective, h.first, h.second);
@@ -712,7 +715,7 @@ namespace FPS
             if (BlocksInput || !TryPlayer(client, out var actor) || !actor.CanUseCombat) return;
             const byte action = 1;
             if (holds.TryGetValue(client, out var old) && old.action == action && old.target == target) { old.lease = Now + .7; return; }
-            var h = NewHold(actor); h.action = action; h.target = target; holds[client] = h;
+            var h = NewHold(actor); h.action = action; h.target = target; h.started = Now; h.lease = Now + .7; holds[client] = h;
         }
         private bool CanReachForRevive(PlayerHealth actor, PlayerHealth target) =>
             Vector3.Distance(actor.transform.position, target.transform.position) <= settings.interactionRange
@@ -866,7 +869,7 @@ namespace FPS
         {
             feedbackBuffer.Reset(revision);
             TeamInventoryUI.Instance?.CancelPendingFile();
-            CampaignHUD.Instance?.ShowMessage("CHECKPOINT RESTORED");
+            CampaignHUD.Instance?.ShowMessage("Checkpoint restored");
         }
         private void ClearEnemies()
         {

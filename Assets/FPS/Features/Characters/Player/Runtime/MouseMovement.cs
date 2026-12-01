@@ -41,6 +41,7 @@ namespace FPS
         private bool bodyCamRestCached;
         private bool headBobTemporarilySuppressed;
         private Vector2 cosmeticRecoil;
+        private Vector2 damageKick;
         // Downed: the eyes are low, the head is propped on the ground, so turning and pitch are limited.
         private bool lookConstrained;
         private float constraintYaw, constraintHalfYaw, constraintMinPitch, constraintMaxPitch;
@@ -119,6 +120,22 @@ namespace FPS
             maxSensitivity = SettingsManager.MaxMouseSensitivity;
             mouseSensitivity = SettingsManager.NormalizeSensitivity(mouseSensitivity);
         }
+
+        private void OnEnable()
+        {
+            playerHealth ??= GetComponent<PlayerHealth>();
+            if (playerHealth != null)
+                playerHealth.CombatFeedbackReset += ResetDamageKick;
+        }
+
+        private void OnDisable()
+        {
+            if (playerHealth != null)
+                playerHealth.CombatFeedbackReset -= ResetDamageKick;
+            ResetDamageKick();
+        }
+
+        private void ResetDamageKick() => damageKick = Vector2.zero;
 
         private void OnValidate()
         {
@@ -291,6 +308,19 @@ namespace FPS
         public void SetCosmeticRecoil(float pitch) => SetCosmeticRecoil(new Vector2(pitch, 0));
         public void SetCosmeticRecoil(Vector2 offset) => cosmeticRecoil = offset;
 
+        public void ApplyDamageKick(Vector3 source, bool hasSource)
+        {
+            if (!IsOwner) return;
+
+            Vector3 planarSource = source - transform.position;
+            planarSource.y = 0f;
+            float yaw = 0f;
+            if (hasSource && planarSource.sqrMagnitude > 0.0001f)
+                yaw = Vector3.Dot(transform.right, planarSource.normalized) * 1.4f;
+
+            damageKick = Vector2.ClampMagnitude(damageKick + new Vector2(3.8f, yaw), 4.4f);
+        }
+
         private void LateUpdate()
         {
             if (!IsOwner)
@@ -298,6 +328,7 @@ namespace FPS
 
             UpdateHeadBob();
             RenderRotation();
+            damageKick = Vector2.MoveTowards(damageKick, Vector2.zero, 12f * Time.unscaledDeltaTime);
         }
 
         private void UpdateHeadBob()
@@ -366,10 +397,11 @@ namespace FPS
             if (bodyCam != null)
             {
                 Vector3 bobEuler = HeadBobCameraEulerOffset;
+                Vector2 visualKick = cosmeticRecoil + damageKick;
                 bodyCam.transform.localRotation = Quaternion.Euler(
-                    Mathf.Clamp(xRotation - cosmeticRecoil.x, minRotationX, maxRotationX) + lookOffset.x + bobEuler.x,
-                    cosmeticRecoil.y + lookOffset.y + bobEuler.y,
-                    lookOffset.z + bobEuler.z);
+                    Mathf.Clamp(xRotation - visualKick.x, minRotationX, maxRotationX) + lookOffset.x + bobEuler.x,
+                    visualKick.y + lookOffset.y + bobEuler.y,
+                    lookOffset.z + bobEuler.z + damageKick.y * .65f);
             }
             transform.localRotation = Quaternion.Euler(0f, yRotation, 0f);
         }

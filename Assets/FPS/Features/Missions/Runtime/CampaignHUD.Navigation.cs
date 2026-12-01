@@ -15,12 +15,11 @@ namespace FPS
         public event Action TrackingChanged;
         public bool HasMissionTracker => tracker != null && tracker.gameObject.activeInHierarchy;
         private Text navigation;
-        private FactoryBranchHud powerHud, logisticsHud;
-        private TMP_Text locationLabel, actionLabel, branchCounts;
-        private const float TrackerHeight = 172, TrackerReducedHeight = 88;
+        private FactoryBranchHud powerHud, logisticsHud, nextHud;
+        private TMP_Text locationLabel, routeNote;
         private const float RouteRefreshSeconds = .5f, CornerHeight = .6f, CornerMatch = .35f;
         private const float EdgePadding = 24, LocalHudMove = 60, MarkerPulseMax = 1.12f;
-        private const float MarkerWidth = 144, LabelOffset = 48, LabelHeight = 56;
+        private const float MarkerWidth = 280, LabelOffset = 64, LabelHeight = 96;
         private RectTransform tracker, marker;
         private RectTransform routeIcon;
         private NavMeshPath guidancePath;
@@ -35,8 +34,39 @@ namespace FPS
         private Vector3 routeAnchor, routeDestination;
         private Vector2 lastBearing;
         private bool markerAtEdge, routeUnavailable;
-        private readonly Rect[] markerObstacles = new Rect[5];
+        private double objectiveWaypointsUntil;
+        private (CampaignMissionController campaign, CampaignChapter chapter, CampaignPhase phase) waypointContext;
+        private readonly Rect[] markerObstacles = new Rect[10];
         private readonly Vector3[] hudCorners = new Vector3[4];
+        // A finished step stays on the tracker for a moment (tick, muted, "Done") before the next one takes its place.
+        private const float StepDoneSeconds = 2f;
+        private CampaignObjectiveId stepDone;
+        private float stepDoneUntil;
+        private Image stepDoneIcon;
+        private bool StepDoneActive => stepDone != CampaignObjectiveId.None && Time.unscaledTime < stepDoneUntil;
+        public bool ObjectiveWaypointsVisible => Time.timeAsDouble < objectiveWaypointsUntil;
+        public void ShowObjectiveWaypoints()
+        {
+            var campaign = Campaign;
+            waypointContext = (campaign, campaign != null ? campaign.State.chapter : default,
+                campaign != null ? campaign.State.phase : default);
+            objectiveWaypointsUntil = Time.timeAsDouble + 8d;
+            nextNavigationUpdate = 0;
+            ResetMarkerBearing();
+            if (tracker != null) RefreshTracker();
+        }
+
+        /// <summary>Every visible line of the mission tracker, joined with " | " (acceptance fixtures read this).</summary>
+        public string TrackerText => tracker == null || !tracker.gameObject.activeInHierarchy ? null
+            : string.Join(" | ", tracker.GetComponentsInChildren<TMP_Text>().Where(t => t.isActiveAndEnabled && !string.IsNullOrWhiteSpace(t.text)).Select(t => t.text));
+
+        public void MarkStepDone(CampaignObjectiveId id)
+        {
+            stepDone = id; stepDoneUntil = Time.unscaledTime + StepDoneSeconds;
+            CancelInvoke(nameof(EndStepDone)); Invoke(nameof(EndStepDone), StepDoneSeconds + .02f);
+            RefreshTracker();
+        }
+        private void EndStepDone() { stepDone = CampaignObjectiveId.None; RefreshTracker(); }
 
         public bool TryTrackObjective(CampaignObjectiveId id, bool allowLocked = false)
         {
@@ -90,33 +120,28 @@ namespace FPS
         private void BuildNavigation(Transform safe)
         {
             tracker = Box(safe, "MissionTracker", Vector2.zero, Vector2.one);
-            SelectedUiTheme.Surface(tracker.GetComponent<Image>(), Theme.Tracker);
-            HudLayout.Corner(tracker, new Vector2(0, 1), Vector2.zero, new Vector2(421, TrackerHeight));
+            trackerSurface = tracker.GetComponent<Image>();
+            trackerSurface.sprite = HudSkin.Get("Selected/TrackerShade");
+            trackerSurface.type = Image.Type.Simple;
+            HudLayout.Corner(tracker, new Vector2(0, 1), Vector2.zero, new Vector2(FactoryTrackerWidth, 160));
             locationLabel = DeviceText(tracker, "Location", Vector2.up, Vector2.one, 24, FontStyles.Normal);
-            locationLabel.rectTransform.offsetMin = new Vector2(24, -36);
-            locationLabel.rectTransform.offsetMax = new Vector2(-24, -12);
-            locationLabel.color = Theme.Muted; locationLabel.fontSize = Theme.Small;
+            locationLabel.rectTransform.offsetMin = new Vector2(FactoryTextLeft, -48);
+            locationLabel.rectTransform.offsetMax = new Vector2(-FactoryTextRight, -9);
+            locationLabel.color = Theme.Muted; locationLabel.fontSize = Theme.HudSmall;
             status = DeviceText(tracker, "TrackedObjective", Vector2.zero, Vector2.one, 24, FontStyles.Bold);
-            status.rectTransform.offsetMin = new Vector2(32, 84);
-            status.rectTransform.offsetMax = new Vector2(-32, -64);
-            actionLabel = DeviceText(tracker, "CurrentAction", Vector2.zero, Vector2.one, 24, FontStyles.Normal);
-            actionLabel.rectTransform.offsetMin = new Vector2(32, -172);
-            actionLabel.rectTransform.offsetMax = new Vector2(-32, -116);
-            branchCounts = DeviceText(tracker, "BranchProgress", Vector2.zero, Vector2.one, 24, FontStyles.Normal);
-            branchCounts.fontSize = Theme.Small;
-            branchCounts.alignment = TextAlignmentOptions.TopRight;
-            branchCounts.rectTransform.offsetMin = new Vector2(24, 12);
-            branchCounts.rectTransform.offsetMax = new Vector2(-68, -76);
+            status.fontSize = Theme.HudTitle;
+            status.alignment = TextAlignmentOptions.TopLeft;
+            stepDoneIcon = Box(tracker, "StepDoneIcon", Vector2.zero, Vector2.one).GetComponent<Image>();
+            HudSkin.Apply(stepDoneIcon, "Complete", Theme.Muted);
+            stepDoneIcon.preserveAspect = true;
+            stepDoneIcon.rectTransform.anchorMin = stepDoneIcon.rectTransform.anchorMax = stepDoneIcon.rectTransform.pivot = new Vector2(0, 1);
+            stepDoneIcon.rectTransform.sizeDelta = new Vector2(24, 24);
+            stepDoneIcon.gameObject.SetActive(false);
             marker = Box(safe, "NavigationMarker", Vector2.zero, Vector2.one);
             marker.GetComponent<Image>().color = Color.clear;
             HudLayout.Corner(marker, new Vector2(.5f, .5f), Vector2.zero, new Vector2(MarkerWidth, 128));
             BuildNavigationDot(marker);
-            routeIcon = Box(marker, "RouteCorner", Vector2.zero, Vector2.one);
-            routeIcon.GetComponent<Image>().color = Color.clear;
-            routeIcon.anchorMin = routeIcon.anchorMax = new Vector2(.5f, .5f); routeIcon.sizeDelta = new Vector2(34, 24);
-            var arrow = Box(routeIcon, "Arrow", Vector2.zero, Vector2.one);
-            HudLayout.Corner(arrow, new Vector2(.5f, .5f), new Vector2(0, 28), new Vector2(24, 18));
-            HudSkin.Apply(arrow.GetComponent<Image>(), "FPSSample/GoalMarker", Theme.Text);
+            routeIcon = BuildNavigationArrow(marker);
             navigation = Label(marker, "Distance", Vector2.zero, Vector2.one, 24);
             HudLayout.Corner(navigation.rectTransform, new Vector2(.5f, .5f), new Vector2(0, -LabelOffset), new Vector2(MarkerWidth, LabelHeight));
             navigation.alignment = TextAnchor.MiddleCenter;
@@ -126,13 +151,36 @@ namespace FPS
             marker.gameObject.SetActive(false);
             powerHud = BuildFactoryBranch(safe, "Power");
             logisticsHud = BuildFactoryBranch(safe, "Logistics");
+            nextHud = BuildFactoryBranch(safe, "Next", withMarker: false);
+            routeNote = CombatHudArt.Text(tracker, "RouteNote", 0, 0, 10, 10, Theme.Small, TextAlignmentOptions.TopLeft);
+            routeNote.text = "Route unavailable"; routeNote.color = Theme.Muted;
+            routeNote.gameObject.SetActive(false);
+            selectedTypography.Exclude(tracker);
+            selectedTypography.Exclude(powerHud.marker);
+            selectedTypography.Exclude(logisticsHud.marker);
+            CombatHudArt.Shadow(locationLabel);
+            CombatHudArt.Shadow(status);
+            CombatHudArt.Shadow(routeNote);
         }
 
-        private void BuildNavigationDot(RectTransform parent)
+        private void BuildNavigationDot(RectTransform parent, float size = 28)
         {
             var icon = Box(parent, "Destination", Vector2.zero, Vector2.one);
-            HudLayout.Corner(icon, new Vector2(.5f, .5f), Vector2.zero, new Vector2(28, 28));
+            HudLayout.Corner(icon, new Vector2(.5f, .5f), Vector2.zero, Vector2.one * size);
             HudSkin.Apply(icon.GetComponent<Image>(), "FPSSample/GoalMarkerCentre", Theme.Text);
+        }
+
+        private RectTransform BuildNavigationArrow(RectTransform parent)
+        {
+            var pivot = Box(parent, "EdgeArrow", Vector2.zero, Vector2.one);
+            pivot.GetComponent<Image>().color = Color.clear;
+            pivot.anchorMin = pivot.anchorMax = new Vector2(.5f, .5f);
+            pivot.sizeDelta = new Vector2(34, 24);
+            var arrow = Box(pivot, "Arrow", Vector2.zero, Vector2.one);
+            HudLayout.Corner(arrow, new Vector2(.5f, .5f), new Vector2(0, 28), new Vector2(24, 18));
+            HudSkin.Apply(arrow.GetComponent<Image>(), "FPSSample/GoalMarker", Theme.Text);
+            pivot.gameObject.SetActive(false);
+            return pivot;
         }
 
         private void UpdateTracker(PlayerHealth owner)
@@ -140,87 +188,14 @@ namespace FPS
             bool visible = HudLayout.GameplayVisible && owner != null && owner.CanUseCombat && !panel.gameObject.activeSelf;
             tracker.gameObject.SetActive(visible);
             if (!visible) return;
+            status.color = Theme.Text;
             var s = Campaign.State;
-            bool factoryDestinations = FactoryDestinationsActive(s);
-            powerHud.row.gameObject.SetActive(factoryDestinations);
-            logisticsHud.row.gameObject.SetActive(factoryDestinations);
-            float captionSize = Theme.Small * canvas.scaleFactor >= TacticalUiTheme.MinimumReadableTextPixels ? Theme.Small : Theme.Body;
-            locationLabel.fontSize = captionSize;
-            if (factoryDestinations)
-            {
-                UpdateFactoryTracker(s, captionSize);
-                return;
-            }
-            // The chapter goal stays on screen for the whole chapter; the step below it changes.
-            string goal = "<color=#" + ColorUtility.ToHtmlStringRGB(Theme.Text) + ">" + CampaignRules.ChapterGoal(s.chapter) + "</color>";
-            locationLabel.text = CampaignRules.ChapterName(s.chapter) + " — " + goal;
-            var trackedTitle = s.phase == CampaignPhase.Exploring ? ObjectiveAction(TrackedObjectiveId) : "";
-            status.text = s.phase switch
-            {
-                CampaignPhase.Exploring => trackedTitle.Length != 0 ? CampaignTextHighlight.Format(trackedTitle, Theme) : "Recover the T9-17 case",
-                CampaignPhase.Preparing => s.tankStage == CampaignTankStage.Active ? CampaignTextHighlight.Format("Evade the Tank", Theme) : "Prepare for extraction",
-                CampaignPhase.Encounter => "Hold the extraction route",
-                CampaignPhase.AwaitingParty => "Board with the squad",
-                CampaignPhase.Transitioning => "Hold formation",
-                CampaignPhase.Insertion => "Reach the facility",
-                CampaignPhase.Completed => "Campaign complete",
-                _ => "Mission failed"
-            };
-            bool factoryTank = CampaignRules.TankIsNext(s);
-            if (factoryTank) status.text = CampaignTextHighlight.Format(s.tankStage == CampaignTankStage.Active ? "Eliminate the Tank"
-                : "Tank incoming", Theme);
-            actionLabel.fontSize = branchCounts.fontSize = captionSize;
-            // Small screens use the larger caption size; the goal matters more than the place name when both cannot fit.
-            // Below the reference resolution the typography pass enlarges captions, so only the goal is sure to fit.
-            if (canvas.scaleFactor < .99f || captionSize != Theme.Small
-                || locationLabel.GetPreferredValues(locationLabel.text, 10000, 1000).x > 373) locationLabel.text = goal;
-            actionLabel.lineSpacing = branchCounts.lineSpacing = captionSize == Theme.Small ? 5 : 3;
-            actionLabel.text = s.phase switch
-            {
-                CampaignPhase.Preparing => CampaignTextHighlight.Format(CampaignRules.PartyGateText(s.partyGate, true), Theme),
-                CampaignPhase.Encounter => $"{Mathf.CeilToInt(Campaign.Remaining)}s remaining / Defend the approach",
-                CampaignPhase.AwaitingParty => CampaignTextHighlight.Format(CampaignRules.PartyGateText(s.partyGate, false), Theme),
-                CampaignPhase.Transitioning => "Wait for the receiving door",
-                _ => ""
-            };
-            if (factoryTank) actionLabel.text = CampaignTextHighlight.Format(CampaignRules.TankStatus(s), Theme);
-            bool factoryBranches = s.phase == CampaignPhase.Exploring && s.chapter == CampaignChapter.Factory;
-            if (factoryBranches)
-            {
-                if (!factoryTank) actionLabel.text = "Power\nLogistics";
-                branchCounts.text = $"{CampaignRules.FactoryProgress(s, CampaignFactoryBranch.Power)}/3\n"
-                    + $"{CampaignRules.FactoryProgress(s, CampaignFactoryBranch.Logistics)}/2";
-            }
-            bool reduced = HudLayout.SecondaryReduced;
-            if (reduced && s.phase == CampaignPhase.Encounter)
-                status.text = $"EXTRACTION / {Mathf.CeilToInt(Campaign.Remaining)}s";
-            else if (reduced && s.phase == CampaignPhase.Preparing)
-                status.text = s.tankStage == CampaignTankStage.Active ? "EVADE TANK / GATHER" : $"READY {Campaign.ReadyCount}/{Campaign.ActivePlayerCount}";
-            tracker.sizeDelta = new Vector2(421, reduced ? TrackerReducedHeight : TrackerHeight);
-            tracker.anchoredPosition = Vector2.zero;
-            locationLabel.gameObject.SetActive(!reduced); actionLabel.gameObject.SetActive(!reduced);
-            branchCounts.gameObject.SetActive(!reduced && factoryBranches);
-            status.rectTransform.offsetMin = new Vector2(24, reduced ? 24 : 100);
-            status.rectTransform.offsetMax = new Vector2(-24, reduced ? -24 : -40);
-            status.fontSize = Theme.Body;
-            bool longTitle = status.GetPreferredValues(status.text, 10000, 1000).x > 373;
-            float extra = !reduced && longTitle && captionSize == Theme.Body ? 30 : 0;
-            if (longTitle && captionSize == Theme.Small) status.fontSize = Theme.Small;
-            if (routeUnavailable)
-            {
-                status.text += $"\n<size={Mathf.CeilToInt(captionSize)}><color=#{ColorUtility.ToHtmlStringRGB(Theme.Muted)}>ROUTE UNAVAILABLE</color></size>";
-                extra += Mathf.Ceil(captionSize + 6);
-            }
-            tracker.sizeDelta = new Vector2(421, (reduced ? TrackerReducedHeight : TrackerHeight) + extra);
-            status.alignment = reduced ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.TopLeft;
-            actionLabel.rectTransform.offsetMin = new Vector2(24, 12);
-            actionLabel.rectTransform.offsetMax = new Vector2(-68, -76 - extra);
-            branchCounts.rectTransform.offsetMax = new Vector2(-68, -76 - extra);
+            UpdateTrackerPanel(s, FactoryDestinationsActive(s), HudLayout.SecondaryReduced);
         }
 
         // The catalog is the only source of objective names.
         public static string ObjectiveAction(CampaignObjectiveId id)
-            => CampaignMissionController.Instance?.ContentCatalog?.FindObjective(id)?.title ?? string.Empty;
+            => InteractionPromptView.Sentence(CampaignMissionController.Instance?.ContentCatalog?.FindObjective(id)?.title ?? string.Empty);
 
         private string NavigationAction() => CampaignRules.TankIsNext(Campaign.State) ? CampaignRules.TankStatus(Campaign.State)
             : Campaign.State.phase == CampaignPhase.Preparing ? CampaignRules.PartyGateText(Campaign.State.partyGate, true)
@@ -234,8 +209,9 @@ namespace FPS
             RefreshTracker();
         }
 
-        private void ResetNavigation()
+        private void ResetNavigation(bool clearWaypoints = true)
         {
+            if (clearWaypoints) objectiveWaypointsUntil = 0;
             navigationKey = default;
             routeCorners = Array.Empty<Vector3>();
             nextNavigationUpdate = 0;
@@ -249,15 +225,24 @@ namespace FPS
         {
             markerAtEdge = false;
             lastBearing = Vector2.zero;
+            if (powerHud != null) { powerHud.atEdge = false; powerHud.lastBearing = Vector2.zero; }
+            if (logisticsHud != null) { logisticsHud.atEdge = false; logisticsHud.lastBearing = Vector2.zero; }
         }
 
         private void UpdateNavigation(PlayerHealth owner)
         {
             var campaign = Campaign;
-            if (campaign == null || !campaign.IsSpawned || owner == null || !owner.CanUseCombat
-                || !HudLayout.GameplayVisible || panel.gameObject.activeSelf)
+            if (campaign == null || !campaign.IsSpawned || owner == null || !owner.CanUseCombat)
             { ResetNavigation(); return; }
             var state = campaign.State;
+            var context = (campaign, state.chapter, state.phase);
+            if (!waypointContext.Equals(context))
+            {
+                objectiveWaypointsUntil = 0;
+                waypointContext = context;
+            }
+            if (!HudLayout.GameplayVisible || panel.gameObject.activeSelf)
+            { ResetNavigation(false); return; }
             var phase = state.phase;
             if (phase is not (CampaignPhase.Exploring or CampaignPhase.Preparing or CampaignPhase.AwaitingParty))
             { ResetNavigation(); return; }
@@ -267,8 +252,9 @@ namespace FPS
 
             if (FactoryDestinationsActive(state))
             {
-                if (navigationKey.owner != null || routeUnavailable) ResetNavigation();
-                DrawFactoryDestinations(camera, PlayerFeet(owner));
+                if (navigationKey.owner != null || routeUnavailable) ResetNavigation(false);
+                if (ObjectiveWaypointsVisible) DrawFactoryDestinations(camera, PlayerFeet(owner));
+                else HideFactoryMarkers();
                 return;
             }
             HideFactoryMarkers();
@@ -299,11 +285,11 @@ namespace FPS
             var key = (owner, campaign, state.chapter, phase, TrackedObjectiveId, target, tankId);
             if (!navigationKey.Equals(key))
             {
-                ResetNavigation();
+                ResetNavigation(false);
                 navigationKey = key;
             }
             if (target == null)
-            { SetRouteUnavailable(true); return; }
+            { marker.gameObject.SetActive(false); SetRouteUnavailable(true); return; }
 
             // The gate's carve can outlive the door opening by a frame, even if the tracked branch changes.
             if (state.chapter == CampaignChapter.Factory && phase == CampaignPhase.Exploring && routeCorners.Length == 0)
@@ -311,16 +297,15 @@ namespace FPS
                 if (campaign.doors?.Any(door => door != null && door.isActiveAndEnabled && door.rule == CampaignDoorRule.AfterInsertion
                     && door.leaf != null && door.speed > 0 && door.navigationBlocker != null && door.navigationBlocker.isActiveAndEnabled) == true)
                     insertionRouteReadyAt = Time.unscaledTime + RouteRefreshSeconds;
-                if (Time.unscaledTime < insertionRouteReadyAt) return;
             }
 
             Vector3 feet = PlayerFeet(owner);
-            if (Time.unscaledTime >= nextNavigationUpdate)
+            if (Time.unscaledTime >= nextNavigationUpdate && Time.unscaledTime >= insertionRouteReadyAt)
             {
                 nextNavigationUpdate = Time.unscaledTime + RouteRefreshSeconds;
                 RefreshRoute(feet, destination, target);
             }
-            else if (IsRouteCorner && NearCorner(feet, routeCorners[nextRouteCorner]) && TrySampleFeet(feet, out var start))
+            else if (Time.unscaledTime >= insertionRouteReadyAt && IsRouteCorner && NearCorner(feet, routeCorners[nextRouteCorner]) && TrySampleFeet(feet, out var start))
             {
                 int next = AdvanceCorner(routeCorners, nextRouteCorner, feet, start.position);
                 if (next != nextRouteCorner)
@@ -330,7 +315,8 @@ namespace FPS
                     ResetMarkerBearing();
                 }
             }
-            if (routeCorners.Length == 0) { marker.gameObject.SetActive(false); return; }
+            if (!ObjectiveWaypointsVisible) { marker.gameObject.SetActive(false); return; }
+            routeDestination = destination;
             DrawNavigation(camera, feet);
         }
 
@@ -387,8 +373,7 @@ namespace FPS
                 Mathf.Min(safe.xMax, viewport.xMax) - xInset, Mathf.Min(safe.yMax, viewport.yMax) - topInset);
             if (bounds.width <= 0 || bounds.height <= 0) { marker.gameObject.SetActive(false); return; }
 
-            Vector3 point = IsRouteCorner ? routeAnchor + Vector3.up * .65f : routeAnchor;
-            var position = HudMarkerProjection.Project(camera, point, bounds, EdgePadding * scale,
+            var position = HudMarkerProjection.Project(camera, routeDestination, bounds, EdgePadding * scale,
                 ref markerAtEdge, ref lastBearing, out var bearing);
             FillMarkerObstacles(safe, viewport.center, scale);
 
@@ -429,25 +414,56 @@ namespace FPS
             navigation.gameObject.SetActive(showDistance);
             if (showDistance)
             {
-                float height = routeAnchor.y - feet.y;
-                navigation.text = $"{Mathf.CeilToInt(RouteLength(feet, routeCorners, nextRouteCorner))} m"
-                    + (height >= 2.5f ? "\nHIGHER" : height <= -2.5f ? "\nLOWER" : "");
+                string name = navigationKey.target is CampaignInteractable item ? item.TargetLabel : NavigationAction();
+                navigation.text = DestinationLabel(name, routeDestination, feet);
             }
+            // Aiming at the target: the prompt under the crosshair already names it, so the dot and distance step aside.
+            if (!markerAtEdge && OverlapsInteractionPrompt()) { marker.gameObject.SetActive(false); return; }
             marker.gameObject.SetActive(true);
+        }
+
+        private bool OverlapsInteractionPrompt()
+        {
+            if (InteractionPromptView.Instance == null || !InteractionPromptView.Instance.TryGetWorldBounds(out var promptRect)) return false;
+            // The visible part of the marker: the dot and the distance under it, not the whole layout box.
+            navigation.rectTransform.GetWorldCorners(hudCorners);
+            var distance = Rect.MinMaxRect(hudCorners[0].x, hudCorners[0].y, hudCorners[2].x, hudCorners[2].y);
+            marker.GetWorldCorners(hudCorners);
+            var centre = new Vector2((hudCorners[0].x + hudCorners[2].x) * .5f, (hudCorners[0].y + hudCorners[2].y) * .5f);
+            float dot = 24 * marker.lossyScale.x;
+            var dotRect = new Rect(centre - Vector2.one * dot, Vector2.one * dot * 2);
+            return promptRect.Overlaps(dotRect) || (navigation.isActiveAndEnabled && promptRect.Overlaps(distance));
         }
 
         private void FillMarkerObstacles(Rect safe, Vector2 center, float scale)
         {
-            float leftHeight = Campaign.InsertionPartySize > 1 ? 650 : 320;
-            markerObstacles[0] = new Rect(safe.xMin, safe.yMin, 400 * scale, leftHeight * scale);
-            float rightWidth = (HudLayout.CombatWidth + 50) * scale;
-            markerObstacles[1] = new Rect(safe.xMax - rightWidth, safe.yMin, rightWidth, 240 * scale);
+            float leftHeight = Campaign.InsertionPartySize > 1 ? HudLayout.SquadBottom + HudLayout.SquadHeight : HudLayout.CombatInset + HudLayout.VitalsHeight;
+            markerObstacles[0] = new Rect(safe.xMin, safe.yMin, (HudLayout.CombatInset + HudLayout.VitalsWidth) * scale, leftHeight * scale);
+            float rightWidth = (HudLayout.CombatWidth + HudLayout.CombatInset) * scale;
+            markerObstacles[1] = new Rect(safe.xMax - rightWidth, safe.yMin, rightWidth, (HudLayout.LoadoutHeight + HudLayout.CombatInset) * scale);
             tracker.GetWorldCorners(hudCorners);
             markerObstacles[2] = Rect.MinMaxRect(hudCorners[0].x, hudCorners[0].y, hudCorners[2].x, hudCorners[2].y);
             feedback.rectTransform.GetWorldCorners(hudCorners);
-            markerObstacles[3] = Rect.MinMaxRect(hudCorners[0].x, safe.yMin + HudLayout.SubtitleBottom * scale, hudCorners[2].x, hudCorners[2].y);
+            if (NarrowGameplay)
+            {
+                // Narrow views: subtitles and toast form one block under the tracker.
+                var toast = Rect.MinMaxRect(hudCorners[0].x, hudCorners[0].y, hudCorners[2].x, hudCorners[2].y);
+                subtitleBand.GetWorldCorners(hudCorners);
+                markerObstacles[3] = Rect.MinMaxRect(Mathf.Min(toast.xMin, hudCorners[0].x), Mathf.Min(toast.yMin, hudCorners[0].y),
+                    Mathf.Max(toast.xMax, hudCorners[2].x), Mathf.Max(toast.yMax, hudCorners[2].y));
+            }
+            else markerObstacles[3] = Rect.MinMaxRect(hudCorners[0].x, safe.yMin + HudLayout.SubtitleBottom * scale, hudCorners[2].x, hudCorners[2].y);
             markerObstacles[4] = new Rect(center - Vector2.one * (20 * scale), Vector2.one * (40 * scale));
+            markerObstacles[5] = ScreenBounds(PinnedClueRect);
+            markerObstacles[6] = VisibleTextBounds(progress);
+            var playerHud = HUDManager.Instance;
+            markerObstacles[7] = ScreenBounds(playerHud?.VisibleInteractionPrompt);
+            markerObstacles[8] = ScreenBounds(playerHud?.VisibleUsePrompt);
+            markerObstacles[9] = ScreenBounds(playerHud?.VisibleThreatWarning);
         }
+
+        private static string DestinationLabel(string name, Vector3 destination, Vector3 feet)
+            => name + $"\n{Mathf.CeilToInt(Vector3.Distance(feet, destination))} m" + HeightHint(destination.y - feet.y);
 
         private static Vector3 PlayerFeet(PlayerHealth owner)
         {

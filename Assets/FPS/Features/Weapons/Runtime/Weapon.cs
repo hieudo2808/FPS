@@ -32,7 +32,7 @@ namespace FPS
         private readonly WeaponStabilityPrediction stabilityPrediction = new();
         public WeaponStability PredictedStability => stabilityPrediction.State;
         public double StabilityTime => cachedFireHandler != null && cachedFireHandler.IsSpawned
-            ? cachedFireHandler.NetworkManager.ServerTime.Time : Time.timeAsDouble;
+            ? GameplayClock.Now(cachedFireHandler.NetworkManager) : Time.timeAsDouble;
 
         public void ReconcileStability(WeaponOwnerState state)
         {
@@ -1251,9 +1251,7 @@ namespace FPS
 
         private double GetPresentationTime()
         {
-            return cachedFireHandler != null && cachedFireHandler.NetworkManager != null && cachedFireHandler.NetworkManager.IsListening
-                ? cachedFireHandler.NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            return GameplayClock.Now(cachedFireHandler != null ? cachedFireHandler.NetworkManager : null);
         }
 
         private void PlayEquipAtNormalizedTime(float normalizedTime)
@@ -1325,7 +1323,7 @@ namespace FPS
             if (cachedSurvivalInventory == null)
                 cachedSurvivalInventory = GetComponentInParent<SurvivalInventory>();
             return cachedPlayerHealth != null && cachedPlayerHealth.CanUseWeapon(weaponData)
-                && (cachedSurvivalInventory == null || !cachedSurvivalInventory.IsBusy);
+                && (cachedSurvivalInventory == null || !cachedSurvivalInventory.BlocksWeapon);
         }
 
         public void SetCombatAvailability(bool canUseCombat)

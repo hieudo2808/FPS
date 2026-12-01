@@ -155,26 +155,51 @@ Items are team state derived from objective flags. They cannot be used remotely 
 
 ## Objective truth table
 
-- **1 ISOLATE PRODUCTION** — Isolate production at the isolation panel. Follow Utilities Procedure and keep the cold-store circuit connected. Hint: Read Utilities Procedure for the production isolation step. Hint2: Reopen Utilities Procedure in Files and find the production / backup sequence. Hint3: Use Utilities Procedure to identify the isolation control before engaging backup.
-- **2 BACKUP COLD STORE** — Engage the cold-store backup at the backup panel after Isolate. This enables Generator. Hint: Read the backup-feed step in Utilities Procedure. Hint2: Reopen Utilities Procedure in Files and compare the backup-feed sequence. Hint3: Use Utilities Procedure to distinguish the cold-store backup from production.
-- **3 START GENERATOR** — Start the cold-store generator after Backup. Confirm the physical control to restore power. Hint: Read the generator step in Utilities Procedure. Hint2: Reopen Utilities Procedure in Files and check the physical-control warning. Hint3: Use Utilities Procedure to check the generator control rather than relying on its lamp.
-- **4 READ DELIVERY MANIFEST** — Read the Delivery Manifest to record it in team Files and unlock Verify Shipping Release. Hint: Read the Delivery Manifest at its marked interaction body. Hint2: Open Files in team inventory to reread the Delivery Manifest once recorded. Hint3: Use the Delivery Manifest as the source for the shipping release comparison.
-- **5 VERIFY SHIPPING RELEASE** — Compare the shipping release with the recorded Delivery Manifest. Select both groups to verify Logistics. Hint: Read the recorded Delivery Manifest before comparing the two groups. Hint2: Reopen the Delivery Manifest in Files; compare shipment / seal and destination / receiving time separately. Hint3: Use the Delivery Manifest as the source for each group; no choice is selected for you. Choices: AL-03 / K9 | AL-04 / K6 | AL-07 / K2. Secondary: NORTH DEPOT / 06:10 | NORTHBRIDGE / 02:40 | NORTHBRIDGE / 04:20.
-- **6 SECURE T9-17 CASE** — Recover the sealed evidence case and its records after Power, Logistics and the Tank are confirmed. Hint: Restore Power, verify Logistics and bring down the Tank before collecting the case. Hint2: Review the recorded Delivery Manifest and Utilities Procedure for incomplete branch steps. Hint3: Read the B2 Transfer Addendum after collection to continue the evidence trail.
-- **7 OPEN SERVICE ROUTE** — Activate the service-route control cabinet after recovering the case. Prepare for the interlock cycle. Hint: Review the case record before using the service-route control cabinet. Hint2: Reopen the B2 Transfer Addendum in Files to review the recorded route. Hint3: Read the preparation and boarding status after activating the control cabinet.
-- **8 READ SECURITY DESK LOG** — Record the technical intake hidden behind the public admissions log. Hint: Read the Security Desk Log; it points to the upper records room and the service fuse.
-- **9 RECOVER SERVICE FUSE** — Recover the spare fuse from ground-floor maintenance storage. Hint: The fuse is shared by the squad and can be installed by any living operator.
-- **10 INSTALL SERVICE FUSE** — Install the recovered fuse at the lower service panel. Hint: Read the desk log and recover the fuse; neither is consumed by a wrong interaction.
-- **11 RESTORE SERVICE POWER** — Bring the lower service circuit online after fitting the replacement fuse. Hint: The upper records room needs this circuit.
-- **12 IDENTIFY PATIENT** — Select the record matching the desk log's group and receiving time. Hint: Compare the intake sheet against the group and receiving time recorded in the Security Desk Log. Choices: P041 / C08 / 01:20 | P046 / C12 / 02:40 | P064 / C12 / 04:20.
-- **13 VERIFY MORTUARY TRANSFER** — Select the discrepancy that requires independent review. Retain the B2 card with the report. Hint: Read the Mortuary Transfer Discrepancy and compare its fields with the recorded Intake Record. Choices: CONTRADICTION: DEATH 03:05 / LIVE TRANSFER 03:50 | CONSISTENT: DEATH FOLLOWED BY BODY COLLECTION | UNRELATED PATIENTS WITH SIMILAR REFERENCES.
-- **14 CALL B2 FREIGHT LIFT** — Scan the B2 card. Prepare for the lift cycle and board with the squad. Hint: The card is spent at this panel; it cannot be used remotely from Inventory.
-- **15 TRACE B2 TRANSFER** — Trace the institute transfer into the laboratory index. Hint: Follow the institute transfer record to the laboratory index and compare all recorded identifiers.
-- **16 READ ARCHIVE INDEX** — Record the original-archive directory before searching the terminal. Hint: Read the B2 Archive Index and keep the original-archive directory in the journal.
-- **17 ALLOCATE EMERGENCY POWER** — Keep SAFETY online. Disable TEST RIG before enabling DATA and FREIGHT LIFT. Capacity: six units. Hint: Read Emergency Power Allocation before changing the switches; compare its circuit requirements and capacity.
-- **18 VERIFY ORIGINAL ARCHIVE** — Select the archive matching all identifiers and preserve its identity table. Hint: Compare the original archive against the B2 Archive Index saved in the journal. Choices: E-01 / T9-03 / C08 | E-02 / T9-17 / C12 / P046 | E-03 / EQUIPMENT ONLY.
-- **19 SECURE E-02 CASE** — Secure the original archive in the laboratory evidence case. Retain the factory case as well. Hint: The original must be verified before the sealed case is released.
-- **20 TRANSMIT COMPLETE EVIDENCE** — Prepare the squad, transmit a complete copy to BRT custody and call the freight lift. Do not delete patient fields. Hint: Keep both original cases. Transmission does not require eliminating every infected.
+Tracker and interaction prompts share each objective title below. Waypoint labels use the target labels in the following table. Asylum and Laboratory chapter goals show the patient/archive identifiers only after the squad verifies the corresponding objective.
+
+| Objective | Waypoint target |
+|---|---|
+| 1 | Production lever |
+| 2 | Cold-store backup |
+| 3 | Generator |
+| 4 | Delivery manifest |
+| 5 | Shipping terminal |
+| 6 | T9-17 case |
+| 7 | Service route |
+| 8 | Security terminal |
+| 9 | Service fuse |
+| 10 | Fuse panel |
+| 11 | Service power switch |
+| 12 | Intake record |
+| 13 | Mortuary transfer form |
+| 14 | B2 freight lift |
+| 15 | Laboratory terminal |
+| 16 | Archive index |
+| 17 | Power console |
+| 18 | Archive workstation |
+| 19 | E-02 case |
+| 20 | BRT transmitter |
+
+- **1 Pull the production lever** — Isolate production at the isolation panel. Follow Utilities Procedure and keep the cold-store circuit connected. Hint: Read Utilities Procedure for the production isolation step. Hint2: Reopen Utilities Procedure in Files and find the production / backup sequence. Hint3: Use Utilities Procedure to identify the isolation control before engaging backup.
+- **2 Switch cold store to backup** — Engage the cold-store backup at the backup panel after Isolate. This enables Generator. Hint: Read the backup-feed step in Utilities Procedure. Hint2: Reopen Utilities Procedure in Files and compare the backup-feed sequence. Hint3: Use Utilities Procedure to distinguish the cold-store backup from production.
+- **3 Start the generator** — Start the cold-store generator after Backup. Confirm the physical control to restore power. Hint: Read the generator step in Utilities Procedure. Hint2: Reopen Utilities Procedure in Files and check the physical-control warning. Hint3: Use Utilities Procedure to check the generator control rather than relying on its lamp.
+- **4 Read the delivery manifest** — Read the Delivery Manifest to record it in team Files and unlock Verify Shipping Release. Hint: Read the Delivery Manifest at its marked interaction body. Hint2: Open Files in team inventory to reread the Delivery Manifest once recorded. Hint3: Use the Delivery Manifest as the source for the shipping release comparison.
+- **5 Verify the shipping release** — Compare the shipping release with the recorded Delivery Manifest. Select both groups to verify Logistics. Hint: Read the recorded Delivery Manifest before comparing the two groups. Hint2: Reopen the Delivery Manifest in Files; compare shipment / seal and destination / receiving time separately. Hint3: Use the Delivery Manifest as the source for each group; no choice is selected for you. Choices: AL-03 / K9 | AL-04 / K6 | AL-07 / K2. Secondary: NORTH DEPOT / 06:10 | NORTHBRIDGE / 02:40 | NORTHBRIDGE / 04:20.
+- **6 Secure the T9-17 case** — Recover the sealed evidence case and its records after Power, Logistics and the Tank are confirmed. Hint: Restore Power, verify Logistics and bring down the Tank before collecting the case. Hint2: Review the recorded Delivery Manifest and Utilities Procedure for incomplete branch steps. Hint3: Read the B2 Transfer Addendum after collection to continue the evidence trail.
+- **7 Open the service route** — Activate the service-route control cabinet after recovering the case. Prepare for the interlock cycle. Hint: Review the case record before using the service-route control cabinet. Hint2: Reopen the B2 Transfer Addendum in Files to review the recorded route. Hint3: Read the preparation and boarding status after activating the control cabinet.
+- **8 Read the security desk log** — Record the technical intake hidden behind the public admissions log. Hint: Read the Security Desk Log; it points to the upper records room and the service fuse.
+- **9 Recover the service fuse** — Recover the spare fuse from ground-floor maintenance storage. Hint: The fuse is shared by the squad and can be installed by any living operator.
+- **10 Install the service fuse** — Install the recovered fuse at the lower service panel. Hint: Read the desk log and recover the fuse; neither is consumed by a wrong interaction.
+- **11 Restore service power** — Bring the lower service circuit online after fitting the replacement fuse. Hint: The upper records room needs this circuit.
+- **12 Identify the patient** — Select the record matching the desk log's group and receiving time. Hint: Compare the intake sheet against the group and receiving time recorded in the Security Desk Log. Choices: P041 / C08 / 01:20 | P046 / C12 / 02:40 | P064 / C12 / 04:20.
+- **13 Verify the mortuary transfer** — Select the discrepancy that requires independent review. Retain the B2 card with the report. Hint: Read the Mortuary Transfer Discrepancy and compare its fields with the recorded Intake Record. Choices: CONTRADICTION: DEATH 03:05 / LIVE TRANSFER 03:50 | CONSISTENT: DEATH FOLLOWED BY BODY COLLECTION | UNRELATED PATIENTS WITH SIMILAR REFERENCES.
+- **14 Call the B2 freight lift** — Scan the B2 card. Prepare for the lift cycle and board with the squad. Hint: The card is spent at this panel; it cannot be used remotely from Inventory.
+- **15 Trace the B2 transfer** — Trace the institute transfer into the laboratory index. Hint: Follow the institute transfer record to the laboratory index and compare all recorded identifiers.
+- **16 Read the archive index** — Record the original-archive directory before searching the terminal. Hint: Read the B2 Archive Index and keep the original-archive directory in the journal.
+- **17 Allocate emergency power** — Keep SAFETY online. Disable TEST RIG before enabling DATA and FREIGHT LIFT. Capacity: six units. Hint: Read Emergency Power Allocation before changing the switches; compare its circuit requirements and capacity.
+- **18 Verify the original archive** — Select the archive matching all identifiers and preserve its identity table. Hint: Compare the original archive against the B2 Archive Index saved in the journal. Choices: E-01 / T9-03 / C08 | E-02 / T9-17 / C12 / P046 | E-03 / EQUIPMENT ONLY.
+- **19 Secure the E-02 case** — Secure the original archive in the laboratory evidence case. Retain the factory case as well. Hint: The original must be verified before the sealed case is released.
+- **20 Transmit the complete evidence** — Prepare the squad, transmit a complete copy to BRT custody and call the freight lift. Do not delete patient fields. Hint: Keep both original cases. Transmission does not require eliminating every infected.
 
 Utilities answer: production branch off → backup cold store on → generator. Shipping answer: AL-04/K6 and Northbridge/02:40. Patient answer: P046/C12/02:40. Mortuary answer: deceased 03:05 and live transfer 03:50 is a contradiction. Laboratory power answer: mask 13 (SAFETY + DATA + FREIGHT LIFT, load 6; TEST RIG off). Archive answer: E-02/T9-17/C12/P046. Wrong choices only return feedback; they never consume a key item.
 

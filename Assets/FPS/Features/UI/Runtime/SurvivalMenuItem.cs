@@ -5,55 +5,62 @@ using UnityEngine.UI;
 
 namespace FPS
 {
-    /// <summary>Lightweight text menu feedback shared by pointer and keyboard navigation.</summary>
+    public enum MenuTone { Normal, Primary, Danger }
+
+    /// <summary>
+    /// Focus feedback shared by pointer and keyboard/gamepad navigation. Focus brightens the label
+    /// and fades in a faint smear; plates also lift their fill. Primary and danger keep their colour.
+    /// </summary>
     [DisallowMultipleComponent, RequireComponent(typeof(Button))]
     public sealed class SurvivalMenuItem : MonoBehaviour, IPointerEnterHandler, IPointerExitHandler,
         ISelectHandler, IDeselectHandler
     {
         [SerializeField] private TMP_Text label;
-        [SerializeField] private Image marker;
+        [SerializeField] private Image marker; // Legacy side marker: always hidden.
         [SerializeField] private Image background;
-        [SerializeField] private bool primary;
-        [SerializeField] private bool quietFocus;
+        [SerializeField] private Image smear;
+        [SerializeField] private MenuTone tone;
+        [SerializeField] private bool plate;
         private Button button;
-        private bool hovered, selected;
+        private bool hovered, selected, wasInteractable = true;
         private float focus;
-        private float restingX;
 
-        private void Awake()
-        {
-            button = GetComponent<Button>();
-            if (label != null) restingX = label.rectTransform.anchoredPosition.x;
-        }
+        public MenuTone Tone { get => tone; set { tone = value; Apply(); } }
 
+        private void Awake() => button = GetComponent<Button>();
         private void OnEnable() { hovered = selected = false; focus = 0; Apply(); }
         private void OnDisable() { hovered = selected = false; focus = 0; Apply(); }
         private void Update()
         {
-            float target = (hovered || selected) && button != null && button.IsInteractable() ? 1 : 0;
+            bool interactable = Interactable;
+            float target = (hovered || selected) && interactable ? 1 : 0;
+            // Repaint when the button is enabled/disabled too (e.g. Deploy once everyone is ready).
+            if (Mathf.Approximately(focus, target) && interactable == wasInteractable) return;
+            wasInteractable = interactable;
             focus = Mathf.MoveTowards(focus, target, Time.unscaledDeltaTime / .12f);
             Apply();
         }
 
+        private bool Interactable => button == null || button.IsInteractable();
+
         private void Apply()
         {
-            if (label == null || marker == null || background == null) return;
-            bool enabled = button == null || button.IsInteractable();
-            label.color = enabled ? Color.Lerp(primary ? TacticalUiTheme.Accent : TacticalUiTheme.Text,
-                Color.white, focus) : TacticalUiTheme.Muted;
-            var position = label.rectTransform.anchoredPosition;
-            position.x = restingX + (quietFocus ? 0 : 8 * focus);
-            label.rectTransform.anchoredPosition = position;
-            var color = TacticalUiTheme.Accent;
-            color.a = enabled ? Mathf.Lerp(primary ? .65f : 0, 1, focus) : 0;
-            marker.color = color;
-            if (quietFocus)
+            bool enabled = Interactable;
+            if (label != null)
             {
-                color.a = enabled ? .12f * focus : 0;
-                background.color = color;
+                Color rest = tone == MenuTone.Primary ? MenuTheme.Accent
+                    : tone == MenuTone.Danger ? MenuTheme.Danger
+                    : plate ? MenuTheme.Muted : MenuTheme.Quiet;
+                Color focused = tone == MenuTone.Normal ? MenuTheme.Text : rest;
+                label.color = enabled ? Color.Lerp(rest, focused, focus) : MenuTheme.Disabled;
             }
-            else background.color = new Color(.55f, .32f, .28f,
-                enabled ? Mathf.Lerp(primary ? .2f : 0, .72f, focus) : 0);
+            if (marker != null) marker.enabled = false;
+            if (smear != null) smear.color = MenuTheme.WithAlpha(Color.white, (plate ? MenuTheme.SmearAlpha : MenuTheme.TextSmearAlpha) * focus);
+            if (background != null)
+            {
+                if (plate) background.color = enabled ? Color.Lerp(MenuTheme.PlateRest, MenuTheme.PlateFocus, focus) : MenuTheme.PlateDisabled;
+                else if (background != smear) background.color = MenuTheme.WithAlpha(Color.white, MenuTheme.SmearAlpha * focus);
+            }
         }
 
         public void OnPointerEnter(PointerEventData _) => hovered = true;

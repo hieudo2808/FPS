@@ -214,9 +214,7 @@ namespace FPS
             TrySetAnimatorTrigger(AnimAttack);
             PlayLocalSound(implantWindupSound, 2f, 15f, audioVolume);
 
-            double now = NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            double now = GameplayClock.Now(NetworkManager);
             SetSpecialAbilityReplicated(true, now + ImplantTiming.PresentationSeconds);
 
             yield return new WaitForSeconds(ImplantTiming.ImpactSeconds);

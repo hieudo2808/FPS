@@ -44,6 +44,9 @@ namespace FPS
         private readonly Dictionary<string, InputAction> actions = new(StringComparer.Ordinal);
         private InputActionRebindingExtensions.RebindingOperation activeRebind;
         private bool promptUsesGamepad;
+        private bool grenadeOwnsCombatInput;
+        private bool fireBlockedUntilRelease, aimBlockedUntilRelease;
+        private int grenadeInputReleasedFrame = -1;
 
         public event Action PromptBindingsChanged;
         public bool PromptUsesGamepad => promptUsesGamepad;
@@ -125,7 +128,9 @@ namespace FPS
             if (gameplayMap == null)
                 gameplayMap = actionAsset.AddActionMap("Gameplay");
 
-            if (gameplayMap.FindAction("Journal") == null) AddButton(gameplayMap, "Journal", "<Keyboard>/i");
+            if (gameplayMap.FindAction("Inventory") == null) AddButton(gameplayMap, "Inventory", "<Keyboard>/i");
+            if (gameplayMap.FindAction("Journal") == null) AddButton(gameplayMap, "Journal", "<Keyboard>/j");
+            if (gameplayMap.FindAction("ObjectiveScan") == null) AddButton(gameplayMap, "ObjectiveScan", "<Keyboard>/v");
             if (gameplayMap.FindAction("CycleGrenade") == null) AddButton(gameplayMap, "CycleGrenade", "<Keyboard>/3");
             if (gameplayMap.FindAction("Medkit") == null) AddButton(gameplayMap, "Medkit", "<Keyboard>/4");
             if (gameplayMap.FindAction("Antidote") == null) AddButton(gameplayMap, "Antidote", "<Keyboard>/5");
@@ -196,6 +201,9 @@ namespace FPS
             AddButton(map, "Medkit", "<Keyboard>/4");
             AddButton(map, "Antidote", "<Keyboard>/5");
             AddButton(map, "Track", "<Keyboard>/t");
+            AddButton(map, "Inventory", "<Keyboard>/i");
+            AddButton(map, "Journal", "<Keyboard>/j");
+            AddButton(map, "ObjectiveScan", "<Keyboard>/v");
             AddButton(map, "Sprint", "<Keyboard>/leftShift");
             AddButton(map, "Pause", "<Keyboard>/escape");
             return asset;
@@ -251,17 +259,38 @@ namespace FPS
                 : GetAction("Look")?.ReadValue<Vector2>() ?? Vector2.zero;
         }
 
-        public bool GetFireInput() => !GameplayInputBlocked && IsPressed("Fire");
-        public bool GetFireInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Fire");
-        public bool GetReloadInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Reload");
-        public bool GetReloadInput() => !GameplayInputBlocked && IsPressed("Reload");
+        internal bool GetGrenadeConfirmDown() => !GameplayInputBlocked && WasPressedThisFrame("Fire");
+        internal bool GetGrenadeCancelDown() => !GameplayInputBlocked && WasPressedThisFrame("Aim");
+
+        internal void SetGrenadeCombatInput(bool value)
+        {
+            if (grenadeOwnsCombatInput && !value)
+            {
+                grenadeInputReleasedFrame = Time.frameCount;
+                fireBlockedUntilRelease = IsPressed("Fire");
+                aimBlockedUntilRelease = IsPressed("Aim");
+            }
+            grenadeOwnsCombatInput = value;
+        }
+
+        internal void UpdateGrenadeInputRelease()
+        {
+            if (WasReleasedThisFrame("Fire") || !IsPressed("Fire")) fireBlockedUntilRelease = false;
+            if (WasReleasedThisFrame("Aim") || !IsPressed("Aim")) aimBlockedUntilRelease = false;
+        }
+
+        private bool GrenadeBlocksWeapon => grenadeOwnsCombatInput || grenadeInputReleasedFrame == Time.frameCount;
+        public bool GetFireInput() => !GameplayInputBlocked && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && IsPressed("Fire");
+        public bool GetFireInputDown() => !GameplayInputBlocked && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && WasPressedThisFrame("Fire");
+        public bool GetReloadInputDown() => !GameplayInputBlocked && !GrenadeBlocksWeapon && WasPressedThisFrame("Reload");
+        public bool GetReloadInput() => !GameplayInputBlocked && !GrenadeBlocksWeapon && IsPressed("Reload");
         public bool GetInspectInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Inspect");
         // Raw held state is intentional: Weapon owns the gameplay-block check
         // but still needs to track the physical release edge while a menu or
         // match-state block is active, otherwise holding RMB through unblock
         // would create a synthetic new toggle.
-        public bool GetAimInput() => IsPressed("Aim");
-        public bool GetAimInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Aim");
+        public bool GetAimInput() => !GrenadeBlocksWeapon && !aimBlockedUntilRelease && IsPressed("Aim");
+        public bool GetAimInputDown() => !GameplayInputBlocked && !GrenadeBlocksWeapon && !aimBlockedUntilRelease && WasPressedThisFrame("Aim");
         public bool GetWeapon1InputDown() => !GameplayInputBlocked && WasPressedThisFrame("Weapon1");
         public bool GetWeapon2InputDown() => !GameplayInputBlocked && WasPressedThisFrame("Weapon2");
         public bool GetInteractInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Interact");

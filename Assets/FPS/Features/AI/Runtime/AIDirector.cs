@@ -185,7 +185,7 @@ namespace FPS
 
         private void Update()
         {
-            if (!CanRunServerLogic()) return;
+            if (!CanRunServerLogic() || GameplayClock.IsPaused) return;
             using var profilerScope = DirectorMarker.Auto();
             UpdateOperatingContext();
             if (RunState != DirectorRunState.Active) return;
@@ -686,8 +686,7 @@ namespace FPS
         private double GetDirectorTime()
         {
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
-                return NetworkManager.Singleton.ServerTime.Time;
-
+                return GameplayClock.Now(NetworkManager.Singleton);
             return Time.timeAsDouble;
         }
 

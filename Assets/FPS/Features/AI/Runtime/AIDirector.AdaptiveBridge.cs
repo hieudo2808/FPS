@@ -36,14 +36,15 @@ namespace FPS
 
         public void RecordDirectorDamage(ulong id, double time, float damage, float maxHealth)
         {
-            pressure.RecordDamage(id, time, damage, maxHealth);
-            lastDamageTime = time;
+            double gameplayTime = GetDirectorTime();
+            pressure.RecordDamage(id, gameplayTime, damage, maxHealth);
+            lastDamageTime = gameplayTime;
             pressureDirty = true;
         }
-        public void RecordDirectorShot(ulong id, double time) => pressure.RecordShot(id, time);
+        public void RecordDirectorShot(ulong id, double time) => pressure.RecordShot(id, GetDirectorTime());
         public void RecordDirectorDown(ulong id, double time)
         {
-            pressure.RecordDown(id, time);
+            pressure.RecordDown(id, GetDirectorTime());
             pressureDirty = true;
         }
 

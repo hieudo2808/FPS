@@ -64,14 +64,10 @@ namespace FPS.UI.Editor
                     var serialized = new SerializedObject(controller);
                     var list = (Transform)serialized.FindProperty("playerListContainer").objectReferenceValue;
                     var entry = (GameObject)serialized.FindProperty("playerEntryPrefab").objectReferenceValue;
-                    for (int i = 0; i < 4; i++)
-                    {
-                        var row = Object.Instantiate(entry, list);
-                        row.GetComponent<PlayerRosterEntryView>().SetEmpty(i + 1);
-                    }
                     // Stress the longest supported player name, character and readiness independently.
-                    list.GetChild(0).GetComponent<PlayerRosterEntryView>().SetPlayer("Survivor_With_Long_Name24", true, true, PlayerCharacterId.Brimstone);
-                    Find(clone.transform, "PlayerCountText").GetComponent<TMP_Text>().text = "1/4 Players";
+                    Object.Instantiate(entry, list).GetComponent<PlayerRosterEntryView>().SetPlayer("Survivor_With_Long_Name24", true, true, PlayerCharacterId.Brimstone);
+                    Object.Instantiate(entry, list).GetComponent<PlayerRosterEntryView>().SetOpenSlots(3);
+                    Find(clone.transform, "PlayerCountText").GetComponent<TMP_Text>().text = "1 / 4";
                 }
                 if (screen == "survival")
                 {

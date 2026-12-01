@@ -1,0 +1,15 @@
+# So sánh branch head-bob và chuẩn hóa campaign tiếng Anh
+
+So sánh hai đầu nhánh trên GitHub ngày 27/11/2026. `main` ở `37f54d20`, là commit cha của `cdf24b81` trên `feat/headbob-and-en-mission-standardization`. Branch đi trước một commit, với 26 file thay đổi. [Diff trên GitHub](https://github.com/hieudo2808/FPS/compare/37f54d20...cdf24b81)
+
+## Người chơi sẽ thấy gì
+
+- **Head-bob góc nhìn thứ nhất.** Camera và mẫu súng nhún theo bước đi/chạy, nghiêng nhẹ khi di chuyển ngang và chúc xuống lúc tiếp đất. Khi ngắm ADS, biên độ mặc định còn 15% cho dịch chuyển camera, 10% cho xoay camera và 12% cho mẫu súng. Hiệu ứng giảm dần về 0 khi ống ngắm hiển thị overlay. Khi tính vị trí căn tâm ngắm, code tạm bỏ offset bob để lấy pose gốc. Head-bob bật mặc định trong `MouseMovement` và có trường cấu hình trong Inspector. [CODE FirstPersonHeadBob.cs:83] [CODE MouseMovement.cs:26] [CODE Weapon.cs:1556]
+- **Nội dung campaign viết lại bằng tiếng Anh.** Catalog ở cả hai commit có 20 objective, 21 hồ sơ, 4 vật phẩm nhiệm vụ và 28 đoạn hội thoại radio. Số cue radio giảm từ 166 xuống 132, tính cả biến thể solo. Tên và hướng dẫn nhiệm vụ, hồ sơ, radio, prompt tương tác và thông báo lỗi checkpoint được chuẩn hóa. Ví dụ, prompt lấy hồ sơ hiện tiêu đề thật thay cho `SOURCE DOCUMENT`. ID, icon và mốc tự mở hồ sơ giữ nguyên theo diff catalog. [CODE CampaignInteractable.cs:127] [CODE CampaignRadioTests.cs] [Catalog trên branch](https://github.com/hieudo2808/FPS/blob/cdf24b81a102f6b8b55592f54d1a3ab517bad2e4/Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset)
+- **Gợi ý hiện sớm hơn và dễ đọc hơn.** Ba cấp gợi ý đổi từ 45/90/135 giây sang 25/45/75 giây. HUD, phụ đề radio và hồ sơ dùng màu nhấn/cảnh báo từ theme. Hồ sơ có mục `KEY DATA` và `FULL RECORD` khi có cả tóm tắt và nội dung. Diff Git không có scene hoặc prefab. `Mission Journal [J]` riêng và ping `[V]` là đề xuất cho bước sau trong tài liệu của branch. [CODE CampaignTypes.cs:246] [CODE CampaignTextHighlight.cs:198] [Báo cáo triển khai của branch](https://github.com/hieudo2808/FPS/blob/cdf24b81a102f6b8b55592f54d1a3ab517bad2e4/Reports/59-trien-khai-buoc-2-chuan-hoa-en-2026-11-26.md)
+
+## Kiểm chứng và checkout local
+
+- Branch bổ sung test Edit Mode cho head-bob, nhịp gợi ý, formatter và catalog, đồng thời cập nhật test radio Host/Client. Báo cáo của branch ghi nhận kiểm tra biên dịch và dữ liệu tĩnh. Lần so sánh này đọc commit, diff và test source. Hành vi trong game và kết quả Host/Client vẫn cần kiểm chứng bằng Unity Test Runner và playtest. [CODE FirstPersonHeadBobTests.cs:9] [CODE CampaignStep2ContentTests.cs:13]
+- [SCENE] Unity Skills báo scene `MainMenu` có `isDirty=false` lúc kiểm tra. So sánh dùng commit GitHub. Checkout local có 8 đường dẫn thay đổi trùng diff của branch, gồm HUD, catalog và test radio. [INFERENCE] Nếu tích hợp vào phần việc đang làm, các file trùng cần được đối chiếu riêng.
+- Skill đã đọc và áp dụng. `ponytail` yêu cầu đọc đúng phần liên quan và nêu giới hạn kiểm chứng. `unity-skills` yêu cầu dùng `/health`, `/skills/meta` và schema trước khi gọi API. `unity-scene` cung cấp `scene_get_loaded` để đọc `isDirty` ở các scene đã load.

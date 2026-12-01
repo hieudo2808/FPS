@@ -136,6 +136,7 @@ namespace FPS
 
         protected override void Update()
         {
+            if (GameplayClock.IsPaused) return;
             base.Update();
             if (!CanRunServerLogic()) return;
 

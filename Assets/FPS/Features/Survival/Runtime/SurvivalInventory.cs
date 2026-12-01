@@ -13,6 +13,10 @@ namespace FPS
         [SerializeField] private SurvivalProjectile projectilePrefab;
         [SerializeField] private GrenadeThrowDefinition throwDefinition;
         private readonly NetworkVariable<GrenadeThrowState> throwState = new();
+        private readonly NetworkVariable<bool> grenadeAiming = new();
+        private bool ownerAiming, waitingForAim, waitingForThrow, waitingForSelection;
+        private uint ownerAimRequest, ownerThrowRequest, ownerSelectionRequest;
+        private readonly RaycastHit[] grenadeCastHits = new RaycastHit[16];
         private Vector3 pendingThrowDirection;
         private bool throwReleased;
         public readonly NetworkVariable<byte> FragGrenadeCount = new(3);
@@ -40,10 +44,15 @@ namespace FPS
         public GrenadeThrowState ThrowState => throwState.Value;
         public bool IsThrowing => throwState.Value.Active && ServerNow < throwState.Value.EndsAt;
         public bool IsBusy => IsUsingItem || IsThrowing;
+        public bool IsGrenadeAiming => IsOwner ? ownerAiming : grenadeAiming.Value;
+        public bool BlocksWeapon => IsBusy || (IsServer ? grenadeAiming.Value : IsGrenadeAiming) || (IsOwner && waitingForThrow);
+        internal bool OwnsGrenadeCombatInput => ownerAiming || waitingForThrow || IsThrowing;
+        internal bool ShowsHeldGrenade => IsGrenadeAiming || (IsOwner && waitingForThrow);
+        internal bool IsBeforeGrenadeRelease => IsThrowing && ServerNow < ThrowState.ReleaseAt;
         public ConsumableKind ActiveConsumable => activeUse.Value == 2 ? ConsumableKind.Antidote : ConsumableKind.Medkit;
         public bool IsSelfUse => IsSpawned && useTargetId.Value == NetworkObjectId;
         public float UseProgress => IsUsingItem ? Mathf.Clamp01((float)((ServerNow - useStarted.Value) / Math.Max(.01, useDeadline.Value - useStarted.Value))) : 0f;
-        public double ServerNow => NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
+        public double ServerNow => GameplayClock.Now(NetworkManager);
 
         private void Awake()
         {
@@ -64,6 +73,7 @@ namespace FPS
         }
         public override void OnNetworkDespawn()
         {
+            ownerAiming = waitingForAim = waitingForThrow = waitingForSelection = false;
             FragGrenadeCount.OnValueChanged -= OnCountChanged;
             IncendiaryGrenadeCount.OnValueChanged -= OnCountChanged;
             MedkitCount.OnValueChanged -= OnCountChanged;
@@ -97,11 +107,17 @@ namespace FPS
         }
         public void CycleThrowable()
         {
-            if (IsOwner && IsSpawned) SelectThrowableServerRpc(SelectedThrowable.Value == ThrowableKind.Frag ? ThrowableKind.Incendiary : ThrowableKind.Frag);
+            if (!IsOwner || !IsSpawned || OwnsGrenadeCombatInput && !ownerAiming) return;
+            waitingForSelection = true;
+            ownerSelectionRequest = NextRequest();
+            SelectNextThrowableServerRpc(ownerSelectionRequest);
         }
-        [ServerRpc] private void SelectThrowableServerRpc(ThrowableKind kind)
+        [ServerRpc] private void SelectNextThrowableServerRpc(uint sequence)
         {
-            if (kind is ThrowableKind.Frag or ThrowableKind.Incendiary) SelectedThrowable.Value = kind;
+            if (!AcceptRequest(sequence) || IsThrowing) return;
+            var next = SelectedThrowable.Value == ThrowableKind.Frag ? ThrowableKind.Incendiary : ThrowableKind.Frag;
+            if (grenadeAiming.Value && GrenadeCount(next) == 0) return;
+            SelectedThrowable.Value = next;
         }
         private uint NextRequest()
         {
@@ -115,17 +131,58 @@ namespace FPS
             lastRequest.Value = sequence;
             return true;
         }
+        private int GrenadeCount(ThrowableKind kind) => kind == ThrowableKind.Frag ? FragGrenadeCount.Value : IncendiaryGrenadeCount.Value;
+        public int ThrowableCount => GrenadeCount(SelectedThrowable.Value);
+
+        internal void SetGrenadeAim(bool active)
+        {
+            if (!IsSpawned || !IsOwner || ownerAiming == active) return;
+            if (active && (!CanAct() || IsBusy || waitingForThrow || projectilePrefab == null || ThrowableCount == 0)) return;
+            ownerAiming = active;
+            waitingForAim = true;
+            ownerAimRequest = NextRequest();
+            SetGrenadeAimServerRpc(active, ownerAimRequest);
+            InventoryChanged?.Invoke();
+        }
+
+        [ServerRpc] private void SetGrenadeAimServerRpc(bool active, uint sequence)
+        {
+            if (!AcceptRequest(sequence)) return;
+            grenadeAiming.Value = active && CanAct() && !IsBusy && projectilePrefab != null && ThrowableCount != 0;
+        }
+
+        internal void UpdateGrenadeAimOwner()
+        {
+            if (waitingForSelection && !SurvivalRules.IsNewer(ownerSelectionRequest, lastRequest.Value)) waitingForSelection = false;
+            if (waitingForThrow && !SurvivalRules.IsNewer(ownerThrowRequest, lastRequest.Value)) waitingForThrow = false;
+            if (waitingForAim && !SurvivalRules.IsNewer(ownerAimRequest, lastRequest.Value)) waitingForAim = false;
+            if (!ownerAiming) return;
+            if (InputManager.GameplayInputBlocked || !CanAct() || IsBusy) SetGrenadeAim(false);
+            else if (!waitingForAim && !grenadeAiming.Value)
+            {
+                ownerAiming = false;
+                InventoryChanged?.Invoke();
+            }
+        }
+
         public void RequestThrow(Vector3 direction)
         {
-            if (IsOwner && IsSpawned) RequestThrowServerRpc(SelectedThrowable.Value, direction, NextRequest());
+            if (!IsOwner || !IsSpawned || !ownerAiming || waitingForSelection || ThrowableCount == 0) return;
+            ownerAiming = waitingForAim = false;
+            waitingForThrow = true;
+            pendingThrowDirection = direction.normalized;
+            ownerThrowRequest = NextRequest();
+            RequestThrowServerRpc(direction, ownerThrowRequest);
+            InventoryChanged?.Invoke();
         }
-        [ServerRpc] private void RequestThrowServerRpc(ThrowableKind kind, Vector3 direction, uint sequence)
+        [ServerRpc] private void RequestThrowServerRpc(Vector3 direction, uint sequence)
         {
-            if (!AcceptRequest(sequence) || !CanAct() || IsBusy || ServerNow < nextThrowTime
+            if (!AcceptRequest(sequence) || !grenadeAiming.Value) return;
+            grenadeAiming.Value = false;
+            if (!CanAct() || IsBusy || ServerNow < nextThrowTime
                 || !SurvivalRules.ValidThrowDirection(direction, transform.forward) || projectilePrefab == null) return;
-            if (kind != ThrowableKind.Frag && kind != ThrowableKind.Incendiary) return;
-            var count = kind == ThrowableKind.Frag ? FragGrenadeCount : IncendiaryGrenadeCount;
-            if (count.Value == 0) return;
+            var kind = SelectedThrowable.Value;
+            if (ThrowableCount == 0) return;
             if (throwDefinition != null && throwDefinition.IsValid)
             {
                 double now = ServerNow;
@@ -135,24 +192,45 @@ namespace FPS
                     StartedAt = now, ReleaseAt = now + throwDefinition.releaseTime, EndsAt = now + throwDefinition.duration };
                 return;
             }
-            SpawnThrowableServer(kind, direction.normalized, false);
+            SpawnThrowableServer(kind, direction.normalized);
             nextThrowTime = ServerNow + .5;
             ThrowFeedbackClientRpc();
         }
-        private void SpawnThrowableServer(ThrowableKind kind, Vector3 direction, bool authored)
+        private void SpawnThrowableServer(ThrowableKind kind, Vector3 direction)
         {
             if (!IsServer || projectilePrefab == null) return;
             var count = kind == ThrowableKind.Frag ? FragGrenadeCount : IncendiaryGrenadeCount;
             if (count.Value == 0) return;
-            Vector3 eye = transform.position + Vector3.up * 1.45f;
-            Vector3 offset = authored ? Quaternion.LookRotation(direction) * throwDefinition.releaseOffset : direction * .45f;
-            Vector3 origin = eye + offset;
-            if (Physics.SphereCast(eye, .09f, offset.normalized, out RaycastHit hit, offset.magnitude, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                origin = hit.point + hit.normal * .11f;
+            Vector3 origin = GrenadeReleaseOrigin(direction);
             SurvivalProjectile projectile = Instantiate(projectilePrefab, origin, Quaternion.LookRotation(direction));
             projectile.InitializeServer(kind, OwnerClientId, NetworkObject, direction);
             projectile.NetworkObject.Spawn();
             count.Value--;
+        }
+
+        internal Vector3 GrenadeReleaseOrigin(Vector3 direction)
+        {
+            Vector3 eye = transform.position + Vector3.up * 1.45f;
+            Vector3 offset = throwDefinition != null && throwDefinition.IsValid
+                ? Quaternion.LookRotation(direction) * throwDefinition.releaseOffset : direction * .45f;
+            return projectilePrefab.TrySweep(eye, .09f, offset, transform, grenadeCastHits, out var hit)
+                ? hit.point + hit.normal * .11f : eye + offset;
+        }
+
+        internal bool TryGetGrenadePreviewDirection(Vector3 aim, out Vector3 direction)
+        {
+            bool committed = waitingForThrow || IsBeforeGrenadeRelease;
+            direction = committed ? pendingThrowDirection : aim;
+            return IsOwner && (IsGrenadeAiming || committed);
+        }
+
+        internal int PredictGrenadePath(Vector3 direction, Vector3[] points, out bool hit, out Vector3 impact)
+        {
+            hit = false;
+            impact = default;
+            if (projectilePrefab == null || ThrowableCount == 0) return 0;
+            return projectilePrefab.PredictPath(GrenadeReleaseOrigin(direction),
+                direction, transform, grenadeCastHits, points, out hit, out impact);
         }
         public void RequestUse(ConsumableKind kind, SurvivalInventory target = null)
         {
@@ -161,7 +239,7 @@ namespace FPS
         }
         [ServerRpc] private void RequestUseServerRpc(ConsumableKind kind, ulong targetId, uint sequence)
         {
-            if (!AcceptRequest(sequence) || !CanAct() || IsBusy || (kind != ConsumableKind.Medkit && kind != ConsumableKind.Antidote)) return;
+            if (!AcceptRequest(sequence) || !CanAct() || IsBusy || grenadeAiming.Value || (kind != ConsumableKind.Medkit && kind != ConsumableKind.Antidote)) return;
             if (!NetworkManager.SpawnManager.SpawnedObjects.TryGetValue(targetId, out NetworkObject targetObject)) return;
             var target = targetObject.GetComponent<SurvivalInventory>();
             if (!CanTreat(target, kind)) return;
@@ -198,7 +276,8 @@ namespace FPS
             && !NetworkMatchStateManager.IsGameplayBlocked && CampaignMissionController.Instance?.BlocksInput != true;
         private void Update()
         {
-            if (!IsServer || !IsSpawned) return;
+            if (!IsServer || !IsSpawned || GameplayClock.IsPaused) return;
+            if (grenadeAiming.Value && !CanAct()) grenadeAiming.Value = false;
             UpdateThrowServer();
             if (!IsUsingItem) return;
             if (!CanAct() || !CanTreat(useTarget, ActiveConsumable) || health.DamageRevision != actorDamageRevision
@@ -219,7 +298,7 @@ namespace FPS
             if (!throwReleased && ServerNow >= state.ReleaseAt)
             {
                 throwReleased = true;
-                SpawnThrowableServer(state.Kind, pendingThrowDirection, true);
+                SpawnThrowableServer(state.Kind, pendingThrowDirection);
                 nextThrowTime = ServerNow + .5;
             }
             if (ServerNow >= state.EndsAt) CancelThrowServer();
@@ -227,6 +306,7 @@ namespace FPS
         public void CancelThrowServer()
         {
             if (!IsServer) return;
+            grenadeAiming.Value = false;
             var state = throwState.Value; state.Active = false; throwState.Value = state;
             throwReleased = false;
         }

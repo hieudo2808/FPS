@@ -129,6 +129,7 @@ namespace FPS
                 bool inspectable = interactable is ILockedInteractable locked && locked.CanInspect;
                 if (interactable != null && (interactable.CanInteract || inspectable)
                     && (!(interactable is CampaignSupply supply) || supply.HasCapacity(survivalInventory))
+                    && (!(interactable is CampaignSupplyOption) || (survivalInventory != null && survivalInventory.CanAdd(PickupType.Medkit, 1)))
                     && (!(interactable is PickupItem item) || SurvivalRules.Capacity(item.Type) == 0 || (survivalInventory != null && survivalInventory.CanAdd(item.Type, item.ItemAmount))))
                 {
                     if (interactable == currentInteractable)
@@ -146,6 +147,10 @@ namespace FPS
 
             DeselectCurrent();
         }
+
+        private void OnDisable() => DeselectCurrent();
+
+        public override void OnNetworkDespawn() => DeselectCurrent();
 
         private void SelectNew(IInteractable interactable, Transform hitTransform)
         {

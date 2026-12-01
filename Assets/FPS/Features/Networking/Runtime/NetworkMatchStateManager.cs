@@ -29,6 +29,13 @@ namespace FPS
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
+        private readonly NetworkVariable<GameplayClockState> gameplayClock = new(
+            default, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
+        private GameplayClockState localGameplayClock;
+        private bool ownsLocalPause;
+        private float previousTimeScale;
+        private bool previousAudioPause;
+
         private readonly Dictionary<ulong, double> respawnDueTimes = new();
         private double localRespawnDueServerTime = -1.0;
         private bool useLocalState;
@@ -37,6 +44,11 @@ namespace FPS
 
         public event Action<NetworkMatchState, NetworkMatchState> OnStateChanged;
         public event Action RespawnDeadlineChanged;
+        public event Action GameplayPauseChanged;
+
+        public bool GameplayPaused => IsSpawned ? gameplayClock.Value.paused : localGameplayClock.paused;
+        public double GameplayNow => IsSpawned && NetworkManager != null && NetworkManager.IsListening
+            ? gameplayClock.Value.Now(NetworkManager.ServerTime.Time) : Time.timeAsDouble;
 
         public NetworkMatchState State => useLocalState ? localState : state.Value;
         public double StateStartedServerTime => useLocalState ? localStateStartedServerTime : stateStartedServerTime.Value;
@@ -68,11 +80,16 @@ namespace FPS
         private void OnEnable()
         {
             PlayerHealth.PlayerDiedServer += HandlePlayerDiedServer;
+            UiStateStack.Changed += RefreshReadingPause;
+            RefreshReadingPause();
         }
 
         private void OnDisable()
         {
             PlayerHealth.PlayerDiedServer -= HandlePlayerDiedServer;
+            UiStateStack.Changed -= RefreshReadingPause;
+            if (Instance == this && (!IsSpawned || IsServer)) SetGameplayPaused(false);
+            RestoreLocalPause();
             if (Instance == this)
                 InputManager.MatchInputBlocked = false;
         }
@@ -80,13 +97,31 @@ namespace FPS
         public override void OnNetworkSpawn()
         {
             useLocalState = false;
+            RestoreLocalPause();
+            if (IsServer) gameplayClock.Value = default;
+            localGameplayClock = default;
             state.OnValueChanged += HandleStateChanged;
+            gameplayClock.OnValueChanged += HandleGameplayClockChanged;
+            if (IsServer)
+            {
+                NetworkManager.OnClientConnectedCallback += HandleClientConnected;
+                NetworkManager.OnClientDisconnectCallback += HandleClientDisconnected;
+            }
             ApplyLocalInputBlock();
+            RefreshReadingPause();
         }
 
         public override void OnNetworkDespawn()
         {
             state.OnValueChanged -= HandleStateChanged;
+            gameplayClock.OnValueChanged -= HandleGameplayClockChanged;
+            if (NetworkManager != null)
+            {
+                NetworkManager.OnClientConnectedCallback -= HandleClientConnected;
+                NetworkManager.OnClientDisconnectCallback -= HandleClientDisconnected;
+            }
+            localGameplayClock = default;
+            RestoreLocalPause();
             if (Instance == this)
                 InputManager.MatchInputBlocked = false;
         }
@@ -100,6 +135,7 @@ namespace FPS
 
         private void Update()
         {
+            RefreshReadingPause();
             ApplyLocalInputBlock();
 
             if (!CanRunServerLogic())
@@ -111,7 +147,7 @@ namespace FPS
                 EnterPlaying();
             }
 
-            if (State == NetworkMatchState.Playing)
+            if (State == NetworkMatchState.Playing && !GameplayPaused)
                 ProcessRespawns();
         }
 
@@ -127,6 +163,8 @@ namespace FPS
 
             if (State == nextState)
                 return true;
+
+            SetGameplayPaused(false);
 
             if (!IsSpawned)
             {
@@ -152,6 +190,7 @@ namespace FPS
 
         private void HandleStateChanged(NetworkMatchState oldState, NetworkMatchState newState)
         {
+            RefreshReadingPause();
             ApplyLocalInputBlock();
             OnStateChanged?.Invoke(oldState, newState);
         }
@@ -274,10 +313,74 @@ namespace FPS
 
         private static double GetServerTime()
         {
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
-                return NetworkManager.Singleton.ServerTime.Time;
+            return GameplayClock.Now();
+        }
 
-            return Time.timeAsDouble;
+        private void RefreshReadingPause()
+        {
+            if (Instance != this || !CanRunServerLogic()) return;
+            bool reading = UiStateStack.Top != UiScreen.Gameplay && UiStateStack.Top != UiScreen.Debrief;
+            SetGameplayPaused(isActiveAndEnabled && IsSoloSessionNow() && State == NetworkMatchState.Playing && reading);
+        }
+
+        public static bool IsSoloSession => IsSoloSessionNow();
+
+        private static bool IsSoloSessionNow()
+        {
+            var manager = NetworkManager.Singleton;
+            var campaign = CampaignMissionController.Instance;
+            return (manager == null || !manager.IsListening || manager.IsHost && manager.ConnectedClients.Count <= 1)
+                && (campaign == null || campaign.InsertionPartySize == 1);
+        }
+
+        private void HandleClientConnected(ulong clientId)
+        {
+            if (clientId != Unity.Netcode.NetworkManager.ServerClientId) SetGameplayPaused(false);
+        }
+
+        private void HandleClientDisconnected(ulong clientId) => RefreshReadingPause();
+
+        private void SetGameplayPaused(bool paused)
+        {
+            var clock = IsSpawned ? gameplayClock.Value : localGameplayClock;
+            double rawTime = NetworkManager != null && NetworkManager.IsListening
+                ? NetworkManager.ServerTime.Time : Time.unscaledTimeAsDouble;
+            if (!clock.SetPaused(paused, rawTime)) return;
+            if (IsSpawned)
+            {
+                gameplayClock.Value = clock;
+            }
+            else
+            {
+                localGameplayClock = clock;
+                ApplyLocalPause(paused);
+                GameplayPauseChanged?.Invoke();
+            }
+        }
+
+        private void HandleGameplayClockChanged(GameplayClockState previous, GameplayClockState current)
+        {
+            ApplyLocalPause(current.paused);
+            GameplayPauseChanged?.Invoke();
+        }
+
+        private void ApplyLocalPause(bool paused)
+        {
+            if (!paused || !IsSoloSessionNow()) { RestoreLocalPause(); return; }
+            if (ownsLocalPause) return;
+            previousTimeScale = Time.timeScale;
+            previousAudioPause = AudioListener.pause;
+            ownsLocalPause = true;
+            Time.timeScale = 0;
+            AudioListener.pause = true;
+        }
+
+        private void RestoreLocalPause()
+        {
+            if (!ownsLocalPause) return;
+            Time.timeScale = previousTimeScale;
+            AudioListener.pause = previousAudioPause;
+            ownsLocalPause = false;
         }
     }
 }

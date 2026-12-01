@@ -11,8 +11,8 @@ namespace FPS
     {
         private const string MouseSensitivityKey = "MouseSensitivity";
         private const string GraphicsQualityKey = "GraphicsQuality";
-        private static readonly Color ActiveTabTextColor = TacticalUiTheme.Accent;
-        private static readonly Color InactiveTabTextColor = TacticalUiTheme.Muted;
+        private static Color ActiveTabTextColor => MenuTheme.Text;
+        private static Color InactiveTabTextColor => MenuTheme.Muted;
 
         [Header("Tabs")]
         [SerializeField] private Button audioTabButton;
@@ -52,6 +52,10 @@ namespace FPS
         [SerializeField] private Button cycleGrenadeKeyBtn;
         [SerializeField] private Button medkitKeyBtn;
         [SerializeField] private Button antidoteKeyBtn;
+        private readonly Button[] guidanceKeyButtons = new Button[3];
+        private static readonly string[] GuidanceActions = { "Inventory", "Journal", "ObjectiveScan" };
+        private ScrollRect bindingsScroll;
+        private GameObject lastBindingSelection;
         [SerializeField] private TextMeshProUGUI rebindStatusText;
 
         [Header("Footer")]
@@ -79,6 +83,7 @@ namespace FPS
         private void InitializeUi()
         {
             EnsureHudOpacitySlider();
+            EnsureGuidanceBindings();
             UnregisterRuntimeListeners();
             AttachButtonResetters();
             InitializeTabs();
@@ -95,7 +100,7 @@ namespace FPS
 
             if (rebindStatusText != null)
             {
-                rebindStatusText.text = "Changes apply instantly.";
+                rebindStatusText.text = IdleRebindText;
             }
         }
 
@@ -111,6 +116,10 @@ namespace FPS
             weapon2KeyBtn?.onClick.RemoveAllListeners();
             interactKeyBtn?.onClick.RemoveAllListeners();
             grenadeKeyBtn?.onClick.RemoveAllListeners();
+            cycleGrenadeKeyBtn?.onClick.RemoveAllListeners();
+            medkitKeyBtn?.onClick.RemoveAllListeners();
+            antidoteKeyBtn?.onClick.RemoveAllListeners();
+            foreach (var button in guidanceKeyButtons) button?.onClick.RemoveAllListeners();
             resetDefaultsButton?.onClick.RemoveAllListeners();
             masterVolumeSlider?.onValueChanged.RemoveAllListeners();
             musicVolumeSlider?.onValueChanged.RemoveAllListeners();
@@ -126,15 +135,66 @@ namespace FPS
             var row = Instantiate(sensitivitySlider.transform.parent.gameObject, graphicsPanel.transform, false);
             row.name = "HudOpacitySliderRow";
             var rect = (RectTransform)row.transform;
-            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -330f);
+            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -100f);
             var label = row.transform.Find("Label")?.GetComponent<TextMeshProUGUI>();
             if (label != null) label.text = "HUD panel opacity";
             hudOpacityValueText = row.transform.Find("ValueText")?.GetComponent<TextMeshProUGUI>();
             hudOpacitySlider = row.GetComponentInChildren<Slider>(true);
             hudOpacitySlider.name = "HudOpacitySlider";
+            var hint = hudOpacitySlider.GetComponent<MenuHint>();
+            if (hint != null) hint.Text = "How solid the gameplay HUD panels look.";
             hudOpacitySlider.onValueChanged = new Slider.SliderEvent();
             hudOpacitySlider.wholeNumbers = false;
             hudOpacitySlider.minValue = 0f; hudOpacitySlider.maxValue = 1f;
+        }
+
+        private void EnsureGuidanceBindings()
+        {
+            if (guidanceKeyButtons[0] != null || inputPanel == null || fireKeyBtn == null) return;
+            var template = fireKeyBtn.transform.parent as RectTransform;
+            if (template == null) return;
+            var rows = new System.Collections.Generic.List<RectTransform>();
+            foreach (Transform child in template.parent)
+                if (child.name.EndsWith("Row") && child.GetComponentInChildren<Button>(true) != null) rows.Add((RectTransform)child);
+            float column = rows.Count > 1 ? rows[1].anchoredPosition.x - template.anchoredPosition.x : template.rect.width + 22;
+            float rowStep = rows.Count > 2 ? Mathf.Abs(rows[2].anchoredPosition.y - template.anchoredPosition.y) : template.rect.height + 8;
+            string[] labels = { "Inventory", "Journal", "Mission waypoints" };
+            int existingCount = rows.Count;
+            for (int i = 0; i < GuidanceActions.Length; i++)
+            {
+                var row = Instantiate(template, template.parent, false);
+                row.name = GuidanceActions[i] + "Row";
+                int index = existingCount + i;
+                row.anchoredPosition = template.anchoredPosition + new Vector2(index % 2 * column, -(index / 2) * rowStep);
+                var label = row.Find("ActionLabel")?.GetComponent<TextMeshProUGUI>();
+                if (label != null) label.text = labels[i];
+                var button = row.GetComponentInChildren<Button>(true);
+                button.name = GuidanceActions[i] + "Btn";
+                button.onClick = new Button.ButtonClickedEvent();
+                guidanceKeyButtons[i] = button;
+                UiButtonSelectionResetter.Attach(button);
+                rows.Add(row);
+            }
+            var viewport = new GameObject("KeybindingsViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
+            viewport.transform.SetParent(template.parent, false);
+            var viewportRect = (RectTransform)viewport.transform;
+            viewportRect.anchorMin = Vector2.zero; viewportRect.anchorMax = Vector2.one;
+            viewportRect.offsetMin = Vector2.zero; viewportRect.offsetMax = new Vector2(0, template.anchoredPosition.y);
+            viewport.GetComponent<Image>().color = Color.clear;
+            var content = new GameObject("Bindings", typeof(RectTransform)).GetComponent<RectTransform>();
+            content.SetParent(viewport.transform, false);
+            content.anchorMin = new Vector2(0, 1); content.anchorMax = Vector2.one; content.pivot = new Vector2(.5f, 1);
+            content.sizeDelta = new Vector2(0, Mathf.Ceil(rows.Count / 2f) * rowStep);
+            float top = -template.anchoredPosition.y;
+            foreach (var row in rows)
+            {
+                var position = row.anchoredPosition;
+                row.SetParent(content, false); row.anchoredPosition = position + new Vector2(0, top);
+            }
+            bindingsScroll = viewport.GetComponent<ScrollRect>();
+            bindingsScroll.viewport = viewportRect; bindingsScroll.content = content;
+            bindingsScroll.horizontal = false; bindingsScroll.movementType = ScrollRect.MovementType.Clamped;
+            bindingsScroll.scrollSensitivity = rowStep;
         }
 
         private void AttachButtonResetters()
@@ -147,6 +207,39 @@ namespace FPS
             };
             foreach (Button button in buttons)
                 UiButtonSelectionResetter.Attach(button);
+        }
+
+        private const string IdleRebindText = "Select a binding, then press a new key. Esc cancels. Scroll for more.";
+
+        private void LateUpdate()
+        {
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected == lastBindingSelection) return;
+            lastBindingSelection = selected;
+            if (bindingsScroll == null || !bindingsScroll.isActiveAndEnabled || selected == null
+                || !selected.transform.IsChildOf(bindingsScroll.content)) return;
+            Canvas.ForceUpdateCanvases();
+            var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(bindingsScroll.viewport, selected.transform);
+            var viewport = bindingsScroll.viewport.rect;
+            var position = bindingsScroll.content.anchoredPosition;
+            if (bounds.min.y < viewport.yMin) position.y += viewport.yMin - bounds.min.y;
+            else if (bounds.max.y > viewport.yMax) position.y -= bounds.max.y - viewport.yMax;
+            position.y = Mathf.Clamp(position.y, 0, Mathf.Max(0, bindingsScroll.content.rect.height - viewport.height));
+            bindingsScroll.StopMovement(); bindingsScroll.content.anchoredPosition = position;
+        }
+
+        private void Update()
+        {
+            // Q / E switch tabs (shown in the hint bar). Never while rebinding or typing.
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard == null || actionToRebind != null) return;
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected != null && selected.GetComponent<TMP_InputField>() != null) return;
+            int step = keyboard.qKey.wasPressedThisFrame ? -1 : keyboard.eKey.wasPressedThisFrame ? 1 : 0;
+            if (step == 0) return;
+            var panels = new[] { audioPanel, graphicsPanel, inputPanel };
+            int current = System.Array.FindIndex(panels, p => p != null && p.activeSelf);
+            SwitchTab(panels[((current < 0 ? 0 : current) + step + panels.Length) % panels.Length]);
         }
 
         private void InitializeTabs()
@@ -164,8 +257,7 @@ namespace FPS
 
         private static void ConfigureTabButton(Button button)
         {
-            if (button != null)
-                button.transition = Selectable.Transition.ColorTint;
+            // Tabs are text with an underline; focus feedback comes from the label, not a tint.
         }
 
         private void SwitchTab(GameObject targetPanel)
@@ -184,9 +276,6 @@ namespace FPS
             if (button == null) return;
 
             Color textColor = selected ? ActiveTabTextColor : InactiveTabTextColor;
-            var colors = TacticalUiTheme.ButtonColors();
-            colors.normalColor = selected ? TacticalUiTheme.Border : TacticalUiTheme.Control;
-            button.colors = colors;
             var indicator = button.transform.Find("SelectionRule");
             if (indicator != null) indicator.gameObject.SetActive(selected);
 
@@ -345,6 +434,7 @@ namespace FPS
             SetupRebindButton(cycleGrenadeKeyBtn, "CycleGrenade");
             SetupRebindButton(medkitKeyBtn, "Medkit");
             SetupRebindButton(antidoteKeyBtn, "Antidote");
+            for (int i = 0; i < guidanceKeyButtons.Length; i++) SetupRebindButton(guidanceKeyButtons[i], GuidanceActions[i]);
         }
 
         private void SetupRebindButton(Button btn, string actionName)
@@ -425,6 +515,7 @@ namespace FPS
             RefreshKeybindingText(cycleGrenadeKeyBtn, "CycleGrenade");
             RefreshKeybindingText(medkitKeyBtn, "Medkit");
             RefreshKeybindingText(antidoteKeyBtn, "Antidote");
+            for (int i = 0; i < guidanceKeyButtons.Length; i++) RefreshKeybindingText(guidanceKeyButtons[i], GuidanceActions[i]);
 
             if (rebindStatusText != null)
             {
@@ -473,7 +564,7 @@ namespace FPS
             currentRebindText = null;
             EventSystem.current?.SetSelectedGameObject(null);
             if (rebindStatusText != null) rebindStatusText.text = accepted
-                ? "Changes apply instantly."
+                ? IdleRebindText
                 : "Rebind cancelled.";
         }
 
@@ -488,7 +579,7 @@ namespace FPS
             currentRebindBtn = null;
             currentRebindText = null;
             EventSystem.current?.SetSelectedGameObject(null);
-            if (rebindStatusText != null) rebindStatusText.text = "Changes apply instantly.";
+            if (rebindStatusText != null) rebindStatusText.text = IdleRebindText;
         }
 
         private void OnDisable()

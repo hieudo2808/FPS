@@ -522,7 +522,7 @@ namespace FPS
         {
             if (playerHealth == null)
                 playerHealth = GetComponent<PlayerHealth>();
-            return playerHealth != null && playerHealth.CanUseCombat && GetComponent<SurvivalInventory>()?.IsBusy != true;
+            return playerHealth != null && playerHealth.CanUseCombat && GetComponent<SurvivalInventory>()?.BlocksWeapon != true;
         }
 
         private void HandleCombatAvailabilityChanged(bool canUseCombat)
@@ -734,9 +734,7 @@ namespace FPS
 
         private double GetPresentationTime()
         {
-            return NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            return GameplayClock.Now(NetworkManager);
         }
 
         private static void TriggerIfPresent(Animator animator, string triggerName)

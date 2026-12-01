@@ -90,6 +90,18 @@
                     "expectedControlType": "Button"
                 },
                 {
+                    "name": "Inventory",
+                    "type": "Button",
+                    "id": "47a4fd6e-1179-4a47-b190-9e64bd5272b0",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "ObjectiveScan",
+                    "type": "Button",
+                    "id": "cdccf572-e78a-40fb-9cf5-bb603ac671f4",
+                    "expectedControlType": "Button"
+                },
+                {
                     "name": "CycleGrenade",
                     "type": "Button",
                     "id": "b8104ab4-c781-411c-9458-815648a892d6",
@@ -291,11 +303,31 @@
                 {
                     "name": "",
                     "id": "20000000-0000-0000-0000-000000000015",
-                    "path": "<Keyboard>/i",
+                    "path": "<Keyboard>/j",
                     "interactions": "",
                     "processors": "",
                     "groups": "Keyboard&Mouse",
                     "action": "Journal",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "20000000-0000-0000-0000-000000000017",
+                    "path": "<Keyboard>/i",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "Keyboard&Mouse",
+                    "action": "Inventory",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "3a16c63e-f161-4ed5-903f-3596c886c4c1",
+                    "path": "<Keyboard>/v",
+                    "groups": "Keyboard&Mouse",
+                    "action": "ObjectiveScan",
                     "isComposite": false,
                     "isPartOfComposite": false
                 },

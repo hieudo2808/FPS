@@ -138,7 +138,7 @@ namespace FPS.Tests
                         foreach (var (label, item) in new[] { ("power", isolate), ("logistics", manifest) })
                         {
                             Assert.That(hud.TryTrackObjective(item.objectiveId), Is.True);
-                            yield return Wait(() => UiText(title).Contains(ActionTitle(item.objectiveId)), 10, "baseline tracked title");
+                            yield return Wait(() => hud.TrackerText.Contains(ActionTitle(item.objectiveId)), 10, "baseline tracked step");
                             yield return Aim(Quaternion.LookRotation(item.TargetPosition - bodyCam.transform.position));
                             Capture($"{label}-{width}x{height}.png", width, height);
                         }
@@ -148,8 +148,18 @@ namespace FPS.Tests
                     var eye = bodyCam.transform.position;
                     var between = (isolate.TargetPosition - eye).normalized + (manifest.TargetPosition - eye).normalized;
                     var look = OffsetLook(between);
+                    if (width == 1920)
+                    {
+                        // Destinations stay hidden until V, then show for 8 seconds of game time.
+                        bodyCam.transform.rotation = look;
+                        yield return null;
+                        yield return new WaitForEndOfFrame();
+                        Assert.That(hud.ObjectiveWaypointsVisible || Visible(power.root) || Visible(logistics.root), Is.False,
+                            "Factory destinations stay hidden until the player presses V.");
+                    }
                     yield return Aim(look);
                     AssertSteps(isolate.objectiveId, manifest.objectiveId);
+                    AssertSingleLine(title, "Factory chapter goal at " + width + "x" + height);
                     Assert.That(tracker.GetComponentsInChildren<Graphic>().Any(g => UiText(g.transform).Contains("] SWITCH")), Is.False,
                         "The tracker must not ask players to switch branches.");
                     AssertAt(power, isolate, "POWER", centered: true);
@@ -169,8 +179,9 @@ namespace FPS.Tests
                     yield return Aim(Quaternion.AngleAxis(180f, Vector3.up) * look);
                     Assert.That(bodyCam.WorldToScreenPoint(isolate.TargetPosition).z < 0f
                         && bodyCam.WorldToScreenPoint(manifest.TargetPosition).z < 0f, Is.True, "Both real targets are behind the camera.");
-                    Assert.That(Visible(power.root) || Visible(logistics.root) || Visible(marker), Is.False,
-                        "Behind-camera destinations hide completely, with no legacy edge arrow.");
+                    AssertEdge(power, "POWER behind the camera");
+                    AssertEdge(logistics, "LOGISTICS behind the camera");
+                    Assert.That(Visible(marker), Is.False, "Behind-camera Factory destinations use their own arrows, not the legacy marker.");
                     AssertSteps(isolate.objectiveId, manifest.objectiveId);
                     yield return Aim(look);
                     AssertAt(power, isolate, "POWER");
@@ -179,6 +190,7 @@ namespace FPS.Tests
                 Assert.That(JsonUtility.ToJson(campaign.State), Is.EqualTo(serverBefore), "Tracking and camera motion are presentation only.");
                 if (after)
                 {
+                    yield return VerifyCompactLoadout();
                     yield return VerifyPlacementAndProgress(isolate, manifest);
                     VerifyUnresolvedTank();
                 }
@@ -257,7 +269,74 @@ namespace FPS.Tests
         private CampaignPeerProbe.Status PeerStatus()
         {
             try { return JsonUtility.FromJson<CampaignPeerProbe.Status>(File.ReadAllText(Path.Combine(output, "status.json"))); }
-            catch (IOException) { return null; }
+            // A peer can replace its status file between polls; retry until the fixture's deadline.
+            catch (Exception ex) when (ex is IOException or UnauthorizedAccessException) { return null; }
+        }
+
+        private IEnumerator VerifyCompactLoadout()
+        {
+            var loadout = GameObject.Find("WeaponPanel").transform;
+            var vitals = GameObject.Find("HealthPanel").transform;
+            var quick = loadout.Find("SurvivalHotbar/QuickUse");
+            var inventory = player.GetComponent<SurvivalInventory>();
+            var infection = player.GetComponent<PlayerInfectionController>();
+            var weapons = player.GetComponent<WeaponManager>();
+            var snapshot = new PlayerRuntimeSnapshot();
+            inventory.Capture(ref snapshot);
+            var initialWeapon = weapons.CurrentWeaponIndex;
+            float initialInfection = infection.CurrentInfection;
+            Assert.That(Visible(quick), Is.True, "Quick-use view is bound after the insertion hides and then restores the HUD.");
+            foreach (var (slot, pickup, bind, action) in new[]
+                {
+                    ("FRAG", PickupType.FragGrenade, "ThrowHint", "Grenade"),
+                    ("FIRE", PickupType.IncendiaryGrenade, "SwitchHint", "CycleGrenade"),
+                    ("MEDKIT", PickupType.Medkit, "MedkitHint", "Medkit"),
+                    ("ANTIDOTE", PickupType.Antidote, "AntidoteHint", "Antidote")
+                })
+            {
+                Assert.That(UiText(quick.Find(slot + "/Count")), Is.EqualTo($"×{inventory.Count(pickup)}"));
+                Assert.That(UiText(quick.Find(bind + "/Key")), Is.EqualTo(InputManager.Instance.GetPromptDisplayName(action)));
+            }
+            Assert.That(UiText(vitals.Find("InfectionStageText")), Is.EqualTo($"Infection {Mathf.CeilToInt(initialInfection)}%"));
+            string healthBefore = UiText(vitals.Find("HealthText"));
+            try
+            {
+                var depleted = snapshot;
+                depleted.fragCount = 0;
+                depleted.selectedThrowable = ThrowableKind.Frag;
+                inventory.RestoreServer(depleted);
+                yield return new WaitForEndOfFrame();
+                Assert.That(UiText(quick.Find("FRAG/Count")), Is.EqualTo("×0"));
+                Assert.That(Visible(quick.Find("FRAG/Selected")), Is.True);
+                inventory.CycleThrowable();
+                yield return Wait(() => Visible(quick.Find("FIRE/Selected")), 5, "grenade selection follows server");
+                Assert.That(Visible(quick.Find("FRAG/Selected")), Is.False);
+
+                weapons.RequestEquipWeaponServerRpc(1 - initialWeapon);
+                yield return Wait(() => weapons.CurrentWeaponIndex != initialWeapon, 5, "switch to the other weapon");
+                var equipped = weapons.GetWeapon(weapons.CurrentWeaponIndex);
+                Assert.That(UiText(loadout.Find("WeaponNameText")), Is.EqualTo(InteractionPromptView.Sentence(equipped.Data.weaponName)));
+                Assert.That(UiText(loadout.Find("CurrentAmmoText")), Is.EqualTo(equipped.CurrentAmmo.ToString()));
+                Assert.That(UiText(loadout.Find("ReserveAmmoText")), Is.EqualTo(equipped.ReservedAmmo.ToString()));
+                Assert.That(UiText(loadout.Find("AmmoSlash")), Is.EqualTo("/"));
+                Assert.That(UiText(loadout.Find("UnusedWeaponNameText")), Is.Not.EqualTo(UiText(loadout.Find("WeaponNameText"))));
+
+                infection.SetInfectionServer(PlayerInfectionController.SepsisThreshold);
+                yield return Wait(() => Visible(vitals.Find("SepsisWarning")), 5, "sepsis HUD warning");
+                Assert.That(UiText(vitals.Find("InfectionStageText")), Is.EqualTo("Infection 100%"));
+                Assert.That(UiText(vitals.Find("HealthText")), Is.EqualTo(healthBefore), "Infection is separate from the HP number.");
+                inventory.RequestUse(ConsumableKind.Antidote);
+                var ring = quick.Find("ANTIDOTE/Progress").GetComponent<Image>();
+                yield return Wait(() => inventory.IsUsingItem && ring.fillAmount > 0, 5, "medical hold shows its radial progress");
+                Assert.That(UiText(quick.Find("MedicalAction")), Is.EqualTo("Self: Antidote"));
+                Note("Combat HUD: counts and live key labels; frag depleted; fire selected; weapon swap updates both rows and ammo; infection/sepsis and medical progress display independently.");
+            }
+            finally
+            {
+                inventory.RestoreServer(snapshot);
+                weapons.RestoreEquippedWeaponServer(initialWeapon);
+                infection.SetInfectionServer(initialInfection);
+            }
         }
 
         private IEnumerator VerifyPlacementAndProgress(CampaignInteractable isolate, CampaignInteractable manifest)
@@ -282,7 +361,8 @@ namespace FPS.Tests
 
                 Vector3 At(float x, float y, float depth) => bodyCam.ViewportToWorldPoint(new Vector3(x, y, depth));
                 Vector3 high = At(.62f, .68f, 45f);
-                Vector3 low = At(.78f, .33f, 65f);
+                // Keep this lower destination above the current loadout footprint.
+                Vector3 low = At(.78f, .44f, 65f);
                 void Place(int index, Vector3 point)
                 {
                     bodies[index].transform.position = point;
@@ -294,14 +374,28 @@ namespace FPS.Tests
                 Place(3, At(.52f, .44f, 35f));
                 yield return Aim(bodyCam.transform.rotation);
                 AssertAt(power, isolate, "POWER", suffix: "HIGHER");
-                AssertAt(logistics, manifest, "LOGISTICS", suffix: "HIGHER");
-                Assert.That(ScreenPoint(power.label).x, Is.LessThan(ScreenPoint(power.dot).x), "Power label goes left on equal projections.");
-                Assert.That(ScreenPoint(logistics.label).x, Is.GreaterThan(ScreenPoint(logistics.dot).x), "Logistics label goes right on equal projections.");
+                // The second of two coincident dots steps aside just far enough not to cover the first.
+                var logisticsImage = logistics.dot.GetComponent<Image>();
+                Assert.That(Visible(logistics.root) && logisticsImage.isActiveAndEnabled && Visible(logistics.label), Is.True,
+                    "Coincident Logistics destination stays visible.");
+                float canvasScale = power.dot.GetComponentInParent<Canvas>().scaleFactor;
+                float shift = Vector2.Distance(ScreenPoint(logistics.dot), (Vector2)bodyCam.WorldToScreenPoint(manifest.TargetPosition));
+                Assert.That(shift, Is.InRange(power.dot.rect.width * canvasScale, 60f * canvasScale),
+                    "Logistics moves off the Power dot by at most the local HUD step.");
+                Assert.That(ScreenRect(logistics.dot).Overlaps(ScreenRect(power.dot)), Is.False, "Coincident dots do not overlap.");
+                Assert.That(ScreenRect(logistics.label).Overlaps(ScreenRect(power.label)), Is.False, "Coincident labels do not overlap.");
                 Capture("cluster-1920x1080.png", 1920, 1080);
-                Note("Coincident destinations: both dots retain the same projection, with labels on opposite sides.");
+                Note($"Coincident destinations: Power keeps its projection; Logistics steps aside {shift:F1} px; dots and labels do not overlap.");
 
-                Place(0, At(.79f, .236f, 45f));
-                Place(1, At(.79f, .31f, 65f));
+                var loadout = GameObject.Find("WeaponPanel").GetComponent<RectTransform>();
+                var loadoutCorners = new Vector3[4];
+                loadout.GetWorldCorners(loadoutCorners);
+                float loadoutTop = loadoutCorners[2].y;
+                Place(0, At(.79f, (loadoutTop - 15f) / Screen.height, 45f));
+                yield return Aim(bodyCam.transform.rotation);
+                AssertSlidClear(power, isolate, ScreenRect(loadout), "A dot inside the loadout");
+                Place(0, At(.79f, (loadoutTop + 13f) / Screen.height, 45f));
+                Place(1, At(.79f, (loadoutTop + 85f) / Screen.height, 65f));
                 yield return Aim(bodyCam.transform.rotation);
                 AssertAt(power, isolate, "POWER", suffix: "LOWER");
                 AssertAt(logistics, manifest, "LOGISTICS", suffix: "LOWER");
@@ -321,10 +415,11 @@ namespace FPS.Tests
                     Vector2 centre = ScreenPoint(prompt);
                     Place(0, bodyCam.ScreenToWorldPoint(new Vector3(centre.x, centre.y, 45f)));
                     typeof(CampaignHUD).GetMethod("UpdateNavigation", AnyMember).Invoke(hud, new object[] { player });
-                    Assert.That(Visible(power.root), Is.False, "An occupied gameplay prompt hides the overlapped dot.");
+                    Assert.That(!Visible(power.root) || !ScreenRect(power.dot).Overlaps(ScreenRect(prompt)), Is.True,
+                        "An occupied gameplay prompt never covers the dot: it slides clear or hides.");
                 }
                 finally { gameplayHud.SetInteractionPrompt("", false); }
-                Note("Lower screen: labels split after HUD avoidance; empty prompt band leaves the dot visible, active prompt hides it.");
+                Note("Lower screen: labels split after HUD avoidance; empty prompt band leaves the dot visible; an active prompt never covers it.");
 
                 Place(0, bodyCam.ScreenToWorldPoint(new Vector3(1170, 460, 85f)));
                 Place(1, bodyCam.ScreenToWorldPoint(new Vector3(1100, 420, 65f)));
@@ -349,13 +444,14 @@ namespace FPS.Tests
                 Vector3 JustRightOfTracker(float distance) => bodyCam.ScreenToWorldPoint(new Vector3(panelRight + distance, panelMiddle, 35f));
                 Place(0, JustRightOfTracker(dotHalf * .5f));
                 yield return Aim(bodyCam.transform.rotation);
-                Assert.That(Visible(power.root), Is.False, "The dot footprint under the tracker hides Power, even when its centre is outside.");
+                AssertSlidClear(power, isolate, ScreenRect(tracker), "A dot whose footprint touches the tracker");
                 AssertAt(logistics, manifest, "LOGISTICS", suffix: "LOWER");
 
                 Place(0, JustRightOfTracker(dotHalf + 4f));
                 yield return Aim(bodyCam.transform.rotation);
                 AssertProjected(power, isolate);
-                Assert.That(Visible(power.label), Is.False, "The tracker masks the label without dropping its unobstructed dot.");
+                Assert.That(!Visible(power.label) || !ScreenRect(power.label).Overlaps(ScreenRect(tracker)), Is.True,
+                    "The label never covers the tracker, and the unobstructed dot stays.");
 
                 Place(0, At(.5f, .5f, 30f));
                 yield return Aim(bodyCam.transform.rotation);
@@ -364,7 +460,8 @@ namespace FPS.Tests
                 float insideEdge = (bodyCam.pixelRect.xMax - dotHalf * .5f) / Screen.width;
                 Place(0, At(insideEdge, .68f, 45f));
                 yield return Aim(bodyCam.transform.rotation);
-                Assert.That(Visible(power.root) || Visible(marker), Is.False, "A dot straddling the viewport edge hides instead of clamping or clipping.");
+                AssertEdge(power, "A dot straddling the viewport edge");
+                Assert.That(Visible(marker), Is.False, "Factory destinations never fall back to the legacy marker.");
                 AssertAt(logistics, manifest, "LOGISTICS", suffix: "LOWER");
                 Place(0, high);
                 yield return Aim(bodyCam.transform.rotation);
@@ -448,13 +545,40 @@ namespace FPS.Tests
             var image = branch.dot.GetComponent<Image>();
             Assert.That(Visible(branch.root) && image != null && image.isActiveAndEnabled && image.color.a > 0f, Is.True,
                 $"{item.objectiveId} needs a visible destination dot.");
-            Assert.That(branch.dot.rect.size, Is.EqualTo(new Vector2(28, 28)), "Destination size is in canvas units.");
+            Assert.That(branch.dot.rect.size, Is.EqualTo(new Vector2(20, 20)), "Compact Factory destinations use a 20-unit footprint.");
             Vector3 expected = bodyCam.WorldToScreenPoint(item.TargetPosition);
             Assert.That(expected.z, Is.GreaterThan(0f), $"Fixture aim must put {item.objectiveId} in front of the camera.");
             Vector2 actual = ScreenPoint(branch.dot);
             Assert.That(Vector2.Distance(actual, expected), Is.LessThanOrEqualTo(1.5f),
                 $"{item.objectiveId} projects to {(Vector2)expected:F2}, Destination is at {actual:F2}.");
             Assert.That(Visible(marker), Is.False, "Early Factory must not also show legacy navigation.");
+            Assert.That(Visible(branch.root.Find("EdgeArrow")), Is.False, $"{item.objectiveId} is on screen, so it shows a dot without an edge arrow.");
+        }
+
+        // A dot that would sit under HUD slides out by at most the local HUD step instead of hiding.
+        private void AssertSlidClear((RectTransform root, RectTransform dot, RectTransform label) branch, CampaignInteractable item,
+            Rect obstacle, string context)
+        {
+            Assert.That(Visible(branch.root) && !Visible(branch.root.Find("EdgeArrow")), Is.True, context + " stays a visible dot.");
+            Assert.That(ScreenRect(branch.dot).Overlaps(obstacle), Is.False, context + " slides clear of the HUD it would cover.");
+            float scale = branch.dot.GetComponentInParent<Canvas>().scaleFactor;
+            float shift = Vector2.Distance(ScreenPoint(branch.dot), (Vector2)bodyCam.WorldToScreenPoint(item.TargetPosition));
+            Assert.That(shift, Is.GreaterThan(0f).And.LessThanOrEqualTo(60f * scale + 1.5f), context + " moves at most the local HUD step.");
+            Assert.That(Visible(marker), Is.False, "Factory destinations never fall back to the legacy marker.");
+        }
+
+        // Off-screen or behind: the destination turns into an edge arrow that stays wholly inside the camera view.
+        private void AssertEdge((RectTransform root, RectTransform dot, RectTransform label) branch, string context)
+        {
+            Assert.That(Visible(branch.root) && Visible(branch.root.Find("EdgeArrow")), Is.True, context + " shows an edge arrow.");
+            var corners = new Vector3[4];
+            var view = bodyCam.pixelRect;
+            foreach (var part in new[] { branch.dot, (RectTransform)branch.root.Find("EdgeArrow/Arrow") })
+            {
+                part.GetWorldCorners(corners);
+                Assert.That(corners.All(c => view.Contains(c)), Is.True,
+                    $"{context}: {part.name} at {ScreenPoint(part):F1} must stay inside the view {view}.");
+            }
         }
 
         private void AssertAt((RectTransform root, RectTransform dot, RectTransform label) branch,
@@ -462,15 +586,17 @@ namespace FPS.Tests
         {
             AssertProjected(branch, item);
             Assert.That(Visible(branch.label), Is.True, $"{name} label in free screen space.");
+            // The label names the real destination, its straight-line distance, then Higher/Lower for a height difference.
             string label = UiText(branch.label).Replace("\r", "");
-            if (suffix != null) Assert.That(label, Is.EqualTo(name + "\n" + suffix));
-            else Assert.That(label == name || label == name + "\nHIGHER" || label == name + "\nLOWER", Is.True,
-                $"Unexpected {name} label: '{label}'.");
+            string height = suffix == null ? "(\nHigher|\nLower)?" : "\n" + char.ToUpperInvariant(suffix[0]) + suffix.Substring(1).ToLowerInvariant();
+            Assert.That(label, Does.Match("^" + System.Text.RegularExpressions.Regex.Escape(item.TargetLabel) + "\n[0-9]+ m" + height + "$"),
+                $"Unexpected {name} label.");
             if (centered)
             {
                 Vector2 text = ScreenPoint(branch.label), dot = ScreenPoint(branch.dot);
-                Assert.That(text.x, Is.EqualTo(dot.x).Within(1.5f), $"{name} label centres under an isolated dot.");
-                Assert.That(text.y, Is.LessThan(dot.y));
+                Assert.That(text.x, Is.EqualTo(dot.x).Within(1.5f), $"{name} label centres on an isolated dot.");
+                // Below the dot when it fits, otherwise above; never across it.
+                Assert.That(ScreenRect(branch.label).Overlaps(ScreenRect(branch.dot)), Is.False, $"{name} label clears its dot.");
             }
         }
 
@@ -486,7 +612,18 @@ namespace FPS.Tests
         {
             var label = tracker.Find(name);
             Assert.That(Visible(label) && Tmp(label) != null, Is.True, $"{name} should be a visible TMP label.");
-            Assert.That(UiText(label), Does.Contain(id == CampaignObjectiveId.None ? "COMPLETE" : ActionTitle(id)), name);
+            Assert.That(UiText(label), Does.Contain(id == CampaignObjectiveId.None ? "Complete" : ActionTitle(id)), name);
+        }
+
+        private static void AssertSingleLine(Transform node, string context)
+        {
+            var tmp = Tmp(node);
+            Assert.That(tmp, Is.Not.Null, context);
+            var type = tmp.GetType();
+            type.GetMethod("ForceMeshUpdate", new[] { typeof(bool), typeof(bool) }).Invoke(tmp, new object[] { false, false });
+            var textInfo = type.GetProperty("textInfo").GetValue(tmp);
+            int lines = (int)textInfo.GetType().GetField("lineCount").GetValue(textInfo);
+            Assert.That(lines, Is.EqualTo(1), context + " must fit as in the approved screenshot.");
         }
 
         private static string ActionTitle(CampaignObjectiveId id)
@@ -506,6 +643,7 @@ namespace FPS.Tests
         private IEnumerator Aim(Quaternion look)
         {
             bodyCam.transform.rotation = look;
+            hud.ShowObjectiveWaypoints(); // Same as pressing V; each view gets a fresh 8-second reveal.
             yield return null;
             yield return new WaitForEndOfFrame();
         }
@@ -524,7 +662,9 @@ namespace FPS.Tests
                 typeof(CampaignHUD).GetMethod("UpdateNavigation", AnyMember).Invoke(hud, new object[] { player });
                 Assert.That(Visible(marker), Is.False, "An unresolved Tank must not point toward boarding.");
                 Assert.That(Visible(power.root) || Visible(logistics.root), Is.False, "Factory branch markers must clear when Tank is next.");
-                Assert.That(UiText(title), Does.Contain("Eliminate the Tank").And.Contain("ROUTE UNAVAILABLE"));
+                // The Tank keeps its danger highlight; compare the visible words.
+                Assert.That(System.Text.RegularExpressions.Regex.Replace(UiText(title), "<[^>]+>", ""), Does.Contain("Eliminate the Tank"));
+                Assert.That(hud.TrackerText, Does.Contain("Route unavailable"));
                 Note("Unresolved Tank reference: action preserved, no boarding waypoint or distance.");
             }
             finally { stateField.SetValue(campaign, current); }
@@ -532,7 +672,13 @@ namespace FPS.Tests
 
         private RectTransform HudChild(string name) => hud.GetComponentsInChildren<RectTransform>(true).Single(rect => rect.name == name);
         private static bool Visible(Transform node) => node != null && node.gameObject.activeInHierarchy;
-        private static Vector2 ScreenPoint(RectTransform rect) => RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
+        private static Rect ScreenRect(RectTransform rect)
+        {
+            var corners = new Vector3[4];
+            rect.GetWorldCorners(corners);
+            return Rect.MinMaxRect(corners[0].x, corners[0].y, corners[2].x, corners[2].y);
+        }
+        private static Vector2 ScreenPoint(RectTransform rect) =>RectTransformUtility.WorldToScreenPoint(null, rect.TransformPoint(rect.rect.center));
         // Keep the existing test assembly independent of TMP.
         private static Graphic Tmp(Transform node) => node.GetComponents<Graphic>().FirstOrDefault(g => g.GetType().Name == "TextMeshProUGUI");
         private static string UiText(Transform node)

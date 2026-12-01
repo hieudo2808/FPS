@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>Outbreak Protocol · Match loading mockup</title>
+  <style>
+    :root { color-scheme: dark; font-family: 'Liberation Sans', Arial, sans-serif; }
+    * { box-sizing: border-box; }
+    body { margin: 0; background: #16181a; }
+    main { position: fixed; inset: 0; background: linear-gradient(#16181a50, #16181aa0), url('../Assets/FPS/Features/UI/Content/Sprites/Background/ExperimentFacilityMenu.png') center / cover no-repeat; }
+    p { position: absolute; left: max(5%, env(safe-area-inset-left)); bottom: max(6%, env(safe-area-inset-bottom)); margin: 0; color: #f3f3f3; font-size: clamp(18px, 1.5625vw, 80px); font-weight: 400; text-shadow: 0 2px 8px #16181a; }
+    span { color: #aeb2b2; animation: breathe 1.2s ease-in-out infinite alternate; }
+    @keyframes breathe { from { opacity: .45; } to { opacity: 1; } }
+    @media (prefers-reduced-motion: reduce) { span { animation: none; } }
+  </style>
+</head>
+<body>
+  <main><p role="status">Loading<span>…</span></p></main>
+  <script>
+    if (new URLSearchParams(location.search).get('state') === 'waiting') {
+      document.querySelector('[role=status]').firstChild.textContent = 'Waiting for squad';
+    }
+  </script>
+</body>
+</html>

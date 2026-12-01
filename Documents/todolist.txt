@@ -1,0 +1,24 @@
+**Danh sách cần làm**
+
+| Mục | Việc cần làm |
+|---|---|
+| **2 · Loading** | Thêm màn hình loading khi bắt đầu vào trận để người chơi biết game đang tải. |
+| **3 · Cảm giác di chuyển** | Thêm head bob nhẹ cho camera hoặc tay súng, có nhịp riêng khi đi bộ và chạy. |
+| **4 · Lựu đạn** | Kiểm tra trường hợp ném hụt zombie. Làm cú nổ **Frag** dễ nhận biết. Với **Fire**, làm cú bùng lúc chạm đất rõ hơn, ngọn lửa lớn hơn và vùng cháy rộng hơn. **Ngắm trước quỹ đạo** vẫn đang cân nhắc. |
+| **7 · Phản hồi trúng đòn** | **Singleplayer:** làm cú trúng đòn dễ cảm nhận hơn qua hình ảnh, animation hoặc rung camera. **Cả singleplayer và multiplayer:** kiểm tra và làm rõ dấu HUD chỉ hướng bị đánh. |
+| **9 · Điểm nhặt trang bị** | Thêm icon trên HUD/map để người chơi biết đi đâu tìm món đồ còn nhặt được. |
+| **A · Ngôn ngữ và danh xưng** | Dùng **tiếng Anh** xuyên suốt. Thống nhất tên thiết bị, vật phẩm và hồ sơ giữa tracker, waypoint, prompt `[F]`, panel giải đố, Journal và Radio. |
+| **B · HUD nhiệm vụ** | Chỉnh HUD theo ba tầng: **mục tiêu chương → bước cần làm → vị trí đích**. Giữ hai nhánh Power/Logistics ở Factory, để tracker và prompt gọi cùng tên vật, waypoint hiện tên cụ thể kèm khoảng cách. Còn một điểm cần chốt trên mẫu: đích ngoài khung hình có hiện mũi tên ở mép màn hay không. |
+
+**Hai mục cần điều tra trước khi sửa**
+
+- **5 · Zombie kẹt hoặc chạy né.** Tái hiện đúng tình huống *người chơi tiến tới thì zombie chạy ra xa*. Kiểm tra AttackSlot, mục tiêu zombie đang giữ và đường NavMesh. AttackSlot là giả thuyết có căn cứ, chưa phải nguyên nhân đã xác nhận.
+- **10 · Zombie phát hiện quá xa đầu trận.** Game hiện khởi đầu ở **Calm/BUILD**. Cần thử khả năng phát hiện qua tường hoặc sau lưng trong bán kính 20 m, rồi xác định nhóm địch đầu trận nào cần điều kiện tầm nhìn.
+
+**Các mục còn lại**
+
+- **1 và 6:** bạn đang sửa UI, font, nút bấm và giao diện trang bị.
+- **8:** tạm gác spawn sau lưng, cảnh báo trước đòn và radar.
+- **C:** chưa chốt phạm vi Journal. Các lựa chọn gồm tách khỏi túi đồ, rút gọn và làm nổi mã, cho đọc an toàn, hoặc ghim manh mối lên HUD. Có một lỗi cụ thể đã xác định: `I · Open files` hiện đóng tờ giấy ở lần bấm đầu.
+- **D:** chưa chốt đổi mốc gợi ý chữ sang **25/45/75 giây**, màu của gợi ý và phím **V** để hiện lại chấm đồ/mục tiêu. Ba mốc là thời gian chờ **gợi ý chữ**.
+- **Particle hồi HP:** tùy chọn. Medkit đã có hiệu ứng; cần quyết định có bổ sung cho vật phẩm hồi máu trực tiếp hay không.

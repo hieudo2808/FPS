@@ -1,5 +1,6 @@
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace FPS
 {
@@ -11,20 +12,25 @@ namespace FPS
 
         public void SetPlayer(string name, bool host, bool ready, PlayerCharacterId character)
         {
+            playerName.gameObject.SetActive(true);
             playerName.text = name;
-            playerName.color = TacticalUiTheme.Text;
-            detail.text = CampaignCodename.For(character) + (host ? "  /  SQUAD LEADER" : "  /  OPERATOR");
-            readiness.text = ready ? "READY" : "NOT READY";
-            readiness.color = ready ? TacticalUiTheme.Success : TacticalUiTheme.Muted;
+            playerName.color = MenuTheme.Text;
+            detail.text = CampaignCodename.For(character) + (host ? "  \u00b7  Leader" : "");
+            detail.color = MenuTheme.Muted;
+            readiness.text = ready ? "Ready" : "Not ready";
+            readiness.color = ready ? MenuTheme.Text : MenuTheme.Muted;
         }
 
-        public void SetEmpty(int slot)
+        /// <summary>One quiet line standing in for every free seat.</summary>
+        public void SetOpenSlots(int open)
         {
-            playerName.text = "Open slot " + slot.ToString("00");
-            playerName.color = TacticalUiTheme.Muted;
-            detail.text = "Share the room code to invite a teammate.";
-            readiness.text = "AWAITING PLAYER";
-            readiness.color = TacticalUiTheme.Muted;
+            playerName.gameObject.SetActive(false);
+            detail.text = open == 1 ? "1 open slot" : open + " open slots";
+            detail.color = MenuTheme.Muted;
+            readiness.text = "";
+            if (TryGetComponent<LayoutElement>(out var element)) element.preferredHeight = element.minHeight = 52;
+            var rect = detail.rectTransform;
+            rect.offsetMin = new Vector2(rect.offsetMin.x, -44); rect.offsetMax = new Vector2(rect.offsetMax.x, -12);
         }
     }
 }

@@ -20,6 +20,8 @@ namespace FPS.Tests
                 Is.EquivalentTo(new[] { 5, 8, 12, 15, 19, 24, 25, 26, 27, 28 }));
             Assert.That(catalog.dialogue.Sum(scene => scene.cues.Length + scene.soloCues.Length), Is.EqualTo(132));
             var operators = new[] { Mason, Doc, Vega, Raven };
+            Assert.That(SubtitleLines(string.Join(" ", Enumerable.Repeat("Command, this is Vanguard.", 8))), Is.GreaterThan(2),
+                "The subtitle measurement must wrap long text.");
             foreach (var scene in catalog.dialogue)
             foreach (var first in operators)
             foreach (var second in operators.Where(v => v != first).Prepend(None))
@@ -30,10 +32,35 @@ namespace FPS.Tests
                 Assert.That(body, Is.Not.Null.And.Not.Empty);
                 string caption = cue.Format(first, second, vietnamese);
                 Assert.That(caption, Does.Not.Contain("{").And.Not.Contain(";"));
-                string[] rows = caption.Split('\n');
-                Assert.That(rows.Length, Is.InRange(1, 2), caption);
-                Assert.That(rows.Max(row => row.Length), Is.LessThanOrEqualTo(40), caption);
+                Assert.That(SubtitleLines(caption), Is.InRange(1, 2), caption);
             }
+        }
+
+        // Lines the caption takes in the gameplay subtitle band at the 1920x1080 reference canvas:
+        // the band sits between the squad and combat corners and the text spans 2%..98% of it,
+        // in bold LegacyBody at Theme.Size(26) [CampaignHUD.cs subtitle Label].
+        private static int SubtitleLines(string caption)
+        {
+            var theme = SelectedUiTheme.Current;
+            float width = HudLayout.CentralBandWidth(TacticalUiTheme.ReferenceResolution.x) * .96f;
+            var settings = new UnityEngine.TextGenerationSettings
+            {
+                font = theme.LegacyBody,
+                fontSize = (int)theme.Size(26),
+                fontStyle = UnityEngine.FontStyle.Bold,
+                lineSpacing = 1,
+                richText = true,
+                scaleFactor = 1,
+                textAnchor = UnityEngine.TextAnchor.MiddleCenter,
+                horizontalOverflow = UnityEngine.HorizontalWrapMode.Wrap,
+                verticalOverflow = UnityEngine.VerticalWrapMode.Overflow,
+                generationExtents = new UnityEngine.Vector2(width, 1000),
+                pivot = new UnityEngine.Vector2(.5f, .5f),
+                updateBounds = false,
+            };
+            var generator = new UnityEngine.TextGenerator();
+            generator.Populate(caption, settings);
+            return generator.lineCount;
         }
 
         [Test]

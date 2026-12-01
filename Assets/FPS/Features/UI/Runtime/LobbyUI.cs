@@ -11,6 +11,8 @@ namespace FPS
         [SerializeField] private GameObject mainPanel;
         [SerializeField] private GameObject playPopup;
         [SerializeField] private GameObject settingsPopup;
+        [Tooltip("Title, menu entries and hint line. Hidden while a popup takes their place.")]
+        [SerializeField] private GameObject mainContent;
 
         [Header("Main Menu Buttons")]
         [SerializeField] private Button openPlayBtn;
@@ -43,6 +45,9 @@ namespace FPS
         private void Start()
         {
             AttachButtonResetters();
+            var canvas = GetComponentInParent<Canvas>();
+            var menuBackdrop = canvas != null ? canvas.rootCanvas.transform.Find("Background")?.GetComponent<Image>() : null;
+            MatchLoadingScreen.Attach(NetworkGameManager.Instance, menuBackdrop != null ? menuBackdrop.sprite : null);
             // Initial Window State
             OpenMainMenu();
 
@@ -62,7 +67,12 @@ namespace FPS
             // Đăng ký callback MỘT LẦN DUY NHẤT
             SubscribeNetworkCallbacks();
 
-            UpdateStatus("MAIN MENU READY");
+            string matchError = NetworkGameManager.Instance?.ConsumeMatchLoadError();
+            if (!string.IsNullOrEmpty(matchError))
+            {
+                OpenPlayPopup();
+                UpdateStatus(matchError, true);
+            }
             initialized = true;
         }
 
@@ -150,23 +160,23 @@ namespace FPS
 
         private void HandleHostStarted()
         {
-            UpdateStatus($"SERVER ESTABLISHED. JOIN CODE: {NetworkGameManager.Instance.CurrentJoinCode}");
+            UpdateStatus($"Room created. Code {NetworkGameManager.Instance.CurrentJoinCode}.");
         }
 
         private void HandleClientConnected()
         {
-            UpdateStatus("CONNECTED. ENTERING MATCH...");
+            UpdateStatus("Connected. Entering the lobby...");
         }
 
         private void HandleClientDisconnected()
         {
-            UpdateStatus("CONNECTION LOST");
+            UpdateStatus("Connection lost.", true);
             SetButtonsInteractable(true);
         }
 
         private void HandleConnectionFailed(string msg)
         {
-            UpdateStatus($"FAILED: {msg}");
+            UpdateStatus($"Could not connect: {msg}", true);
             SetButtonsInteractable(true);
         }
 
@@ -176,7 +186,8 @@ namespace FPS
             if (playPopup) playPopup.SetActive(false);
             if (settingsPopup) settingsPopup.SetActive(false);
             SetMainInteraction(true);
-            UpdateStatus("MAIN MENU READY");
+            UpdateStatus("");
+            Select(openPlayBtn);
         }
 
         private void OpenPlayPopup()
@@ -186,7 +197,8 @@ namespace FPS
             if (settingsPopup) settingsPopup.SetActive(false);
             SetMainInteraction(false);
             if (playPopup) playPopup.transform.SetAsLastSibling();
-            UpdateStatus("WAITING FOR ACTION");
+            UpdateStatus("");
+            Select(hostButton);
         }
 
         private void OpenSettingsPopup()
@@ -196,6 +208,14 @@ namespace FPS
             if (settingsPopup) settingsPopup.SetActive(true);
             SetMainInteraction(false);
             if (settingsPopup) settingsPopup.transform.SetAsLastSibling();
+            Select(settingsPopup != null ? settingsPopup.GetComponentInChildren<Selectable>() : null);
+        }
+
+        // Keyboard and gamepad always land on a control when a screen opens.
+        private static void Select(Selectable control)
+        {
+            if (control != null && control.isActiveAndEnabled && EventSystem.current != null)
+                EventSystem.current.SetSelectedGameObject(control.gameObject);
         }
 
         private void SetMainInteraction(bool enabled)
@@ -205,6 +225,7 @@ namespace FPS
             if (group == null) group = mainPanel.AddComponent<CanvasGroup>();
             group.interactable = enabled;
             group.blocksRaycasts = enabled;
+            if (mainContent != null) mainContent.SetActive(enabled);
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
@@ -238,7 +259,7 @@ namespace FPS
                 PlayerPrefs.Save();
                 if (showStatus)
                 {
-                    UpdateStatus($"Name saved as {newName}");
+                    UpdateStatus($"Callsign saved as {newName}.");
                 }
 
                 return newName;
@@ -260,11 +281,11 @@ namespace FPS
 
             if (NetworkGameManager.Instance == null)
             {
-                UpdateStatus("Error: NetworkGameManager not found!");
+                UpdateStatus("Online services are unavailable.", true);
                 return;
             }
 
-            UpdateStatus("CREATING SERVER THROUGH RELAY...");
+            UpdateStatus("Creating a room...");
             SetButtonsInteractable(false);
             NetworkGameManager.Instance.StartHostGame();
         }
@@ -276,18 +297,18 @@ namespace FPS
 
             if (NetworkGameManager.Instance == null)
             {
-                UpdateStatus("Error: NetworkGameManager not found!");
+                UpdateStatus("Online services are unavailable.", true);
                 return;
             }
 
             string code = joinCodeInput != null ? joinCodeInput.text.Trim().ToUpperInvariant() : "";
             if (string.IsNullOrEmpty(code))
             {
-                UpdateStatus("ERROR: ENTER A JOIN CODE");
+                UpdateStatus("Enter a room code.", true);
                 return;
             }
 
-            UpdateStatus($"CONNECTING TO ROOM {code}...");
+            UpdateStatus($"Joining room {code}...");
             SetButtonsInteractable(false);
             NetworkGameManager.Instance.JoinGame(code);
         }
@@ -303,10 +324,11 @@ namespace FPS
             if (saveNameBtn != null) saveNameBtn.interactable = interactable;
         }
 
-        private void UpdateStatus(string message)
+        private void UpdateStatus(string message, bool problem = false)
         {
-            if (statusText != null)
-                statusText.text = message;
+            if (statusText == null) return;
+            statusText.text = message;
+            statusText.color = problem ? MenuTheme.Danger : MenuTheme.Muted;
         }
     }
 }

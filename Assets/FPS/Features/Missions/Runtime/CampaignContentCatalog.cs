@@ -117,6 +117,7 @@ namespace FPS
     {
         public CampaignObjectiveId id;
         public string title;
+        public string targetLabel;
         [TextArea(3, 20)] public string instructions;
         public string result;
         public string hint;

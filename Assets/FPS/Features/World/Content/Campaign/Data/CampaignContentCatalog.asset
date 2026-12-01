@@ -39,7 +39,7 @@ MonoBehaviour:
       Giữ kín kiện T9-17 cho tới khi hoàn tất cả hai bước kiểm tra. Ghi vào sổ ca
       mọi chỉ thị bỏ qua quy trình.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 3
     order: 1
@@ -47,9 +47,9 @@ MonoBehaviour:
     chapter: 0
     required: 1
     title: Delivery Manifest (AL-04)
-    summary: '• Shipment / Seal: **AL-04 / K6** (Lot **T9-17**)
+    summary: '• Shipment: **AL-04**, sealed with **K6** (lot **T9-17**)
 
-      • Destination / Time: **NORTHBRIDGE / 02:40** (Service Entrance, **Group C12**)
+      • Destination: **Northbridge**, due at **02:40** (Service Entrance, **Group C12**)
 
       • Note: Returned unopened to Factory cold storage after quarantine shutters
       closed'
@@ -69,7 +69,7 @@ MonoBehaviour:
       từ chối kiện niêm phong, giữ nó trong kho lạnh nhà máy cùng hồ sơ giao hàng.
       Không được đổi số niêm phong hay địa chỉ qua điện thoại.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 0d58bdec2258a564facd2e9f32be26ed, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 4
     order: 2
@@ -99,7 +99,7 @@ MonoBehaviour:
       khách. Đội thu hồi phải giữ phụ lục cùng biên nhận gốc. Nhà thầu yêu cầu chỉ
       trả mẫu. An ninh chưa cho phép tách hồ sơ chứng minh.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 0d58bdec2258a564facd2e9f32be26ed, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 6
     order: 3
@@ -107,7 +107,7 @@ MonoBehaviour:
     chapter: 1
     required: 1
     title: Northbridge Security Desk Log
-    summary: '• Intake: **AL-04 / K6** received at **02:40** for **Group C12** (Service
+    summary: '• Intake: shipment **AL-04** with seal **K6**, received at **02:40** for **Group C12** (Service
       Entrance)
 
       • Next Target: Upper Records Room — requires lower service power
@@ -129,7 +129,7 @@ MonoBehaviour:
       hỏi thang công cộng phải tới an ninh. Marcus Hale yêu cầu giữ cả sổ công khai
       và phụ lục kỹ thuật. Nhà thầu chỉ yêu cầu sổ công khai.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 8
     order: 4
@@ -137,12 +137,12 @@ MonoBehaviour:
     chapter: 1
     required: 1
     title: P046 Intake Record
-    summary: '• Match Target: **P046 / C12 / 02:40** (Lot **T9-17**, Shipment **AL-04**)
+    summary: '• Match target: patient **P046** in **Group C12**, admitted at **02:40** (Lot **T9-17**, Shipment **AL-04**)
 
       • Public vs Internal: Public says *Recovery Transfer*; Internal says **B2 Technical
       Observation**
 
-      • Ignore: P041 / C08 / 01:20'
+      • Ignore: patient P041 in group C08, admitted at 01:20'
     body: 'Patient reference **P046**. Intake group **C12**. Receiving time **02:40**.
       Linked consignment **AL-04**, lot **T9-17**. Observation status: fever and disorientation
       following the T-9 exposure protocol. **Dr. Adrian Cole** has requested immediate
@@ -160,7 +160,7 @@ MonoBehaviour:
       gia đình do hành chính giữ. Phiếu này phải đi cùng lệnh chuyển để nơi nhận đối
       chiếu mã bệnh nhân với danh tính gốc.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 12
     order: 5
@@ -168,13 +168,13 @@ MonoBehaviour:
     chapter: 1
     required: 1
     title: Mortuary Transfer Discrepancy
-    summary: '• Mortuary Entry: **P046 / C12** logged **DECEASED at 03:05** (drawer
+    summary: '• Mortuary entry: patient **P046** of **Group C12** logged **DECEASED at 03:05** (drawer
       empty)
 
       • Freight Entry: Same wristband logged **ALIVE TRANSFER to B2 at 03:50**
 
       • Attachment: **B2 Lift Access Card** retained with this report'
-    body: '**P046 / C12**. Mortuary entry: **deceased, 03:05**. Freight movement entry:
+    body: 'Patient **P046**, **Group C12**. Mortuary entry: **deceased, 03:05**. Freight movement entry:
       **living subject for B2 observation, 03:50**. Both entries use the same patient
       reference and receiving wristband; this is not a second patient. The assigned
       mortuary drawer is empty. Maya Reed''s lift note confirms the later trip carried
@@ -182,7 +182,7 @@ MonoBehaviour:
       discrepancy report for an independent check. Do not resolve the conflict by
       deleting either entry. Whoever examines the records must see that a live transfer
       was logged after the reported death. — Security review copy.'
-    bodyVietnamese: 'P046 / C12. Sổ nhà xác: tử vong, 03:05. Sổ vận chuyển: đối tượng
+    bodyVietnamese: 'Bệnh nhân P046, nhóm C12. Sổ nhà xác: tử vong, 03:05. Sổ vận chuyển: đối tượng
       còn sống đi theo dõi tại B2, 03:50. Hai mục dùng cùng mã bệnh nhân và vòng nhận
       dạng, không phải hai người. Ngăn nhà xác được chỉ định đang trống. Ghi chú thang
       của Maya Reed xác nhận chuyến sau chở xe theo dõi có người. Thẻ B2 được giữ
@@ -190,7 +190,7 @@ MonoBehaviour:
       mục. Người xem phải biết lần chuyển còn sống được ghi sau giờ tử vong. — Bản
       thẩm tra an ninh.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 0d58bdec2258a564facd2e9f32be26ed, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 13
     order: 6
@@ -198,7 +198,7 @@ MonoBehaviour:
     chapter: 2
     required: 1
     title: B2 Archive Index
-    summary: '• Target Archive: **E-02** (links **T9-17 / C12 / P046**)
+    summary: '• Target Archive: **E-02** (linked to lot **T9-17**, **Group C12** and patient **P046**)
 
       • Ignore: **E-01** (earlier lot) & **E-03** (equipment only)
 
@@ -220,7 +220,7 @@ MonoBehaviour:
       khi mở máy lưu trữ. An ninh giữ bản gốc để điều tra viên bên ngoài so sánh dữ
       liệu thực tế với thứ khách hàng định nhận.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 0d58bdec2258a564facd2e9f32be26ed, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 16
     order: 7
@@ -250,7 +250,7 @@ MonoBehaviour:
       đoạn, quay lại bảng và kiểm tra công tắc thực tế. Giữ nguồn thang thoát cho
       tới khi chuyến có người cuối cùng ra ngoài.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 0d58bdec2258a564facd2e9f32be26ed, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 17
     order: 8
@@ -258,7 +258,7 @@ MonoBehaviour:
     chapter: 2
     required: 1
     title: E-02 Original Incident Archive
-    summary: '• Verified Chain: **E-02 / T9-17 / C12 / P046** (unredacted names +
+    summary: '• Verified chain: archive **E-02**, lot **T9-17**, **Group C12**, patient **P046** (unredacted names +
       Cole''s halt order)
 
       • Confirmed Dead: **Dr. Adrian Cole**, **Marcus Hale**, **Maya Reed**
@@ -283,7 +283,7 @@ MonoBehaviour:
       chưa được xác định. Sao chép đầy đủ cho bên độc lập. Xóa danh tính sẽ xóa liên
       hệ giữa vật liệu và người phơi nhiễm.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 20477921fd0efc146aa9752d76a2acc7, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 18
     order: 9
@@ -309,7 +309,7 @@ MonoBehaviour:
       hộp nứt nắp. Nói với Ben anh chưa quên trận thứ bảy. Anh sẽ về khi họ cho chiếc
       xe cuối qua.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 10
@@ -335,7 +335,7 @@ MonoBehaviour:
       phòng ở an ninh. Nếu không có người thay, ghi đúng giờ rời ca. Chúng ta không
       ký thêm một ca đủ giờ mà chẳng ai thực sự làm.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 11
@@ -362,7 +362,7 @@ MonoBehaviour:
       minh nội dung an toàn. Nhân viên nhà máy không được kiểm tra mẫu. Nếu khách
       gửi vận đơn thay thế, giữ cả hai. Hồ sơ sạch hơn chưa chắc thật hơn.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 12
@@ -389,7 +389,7 @@ MonoBehaviour:
       giữ yêu cầu để kiểm tra. Gia đình không nên phải đọc lại cùng một cái tên mỗi
       lần ai đó chuyển một tập hồ sơ.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 13
@@ -413,7 +413,7 @@ MonoBehaviour:
       cấp. Mẹ ghi lại số nhà phía sau. Con không cần giải thích vì sao lỡ cuộc gọi.
       Chỉ cần nhờ ai nói cho nhà mình biết giờ con ở phòng nào. Yêu con, Anna.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 14
@@ -438,7 +438,7 @@ MonoBehaviour:
       xe qua ngưỡng cửa mở nửa chừng. Để phiếu tại bảng để ca sau biết thứ gì thực
       sự được sửa.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 15
@@ -465,7 +465,7 @@ MonoBehaviour:
       nhận sửa từ khoa nữa. Nếu ca sau nghe được, giữ cả hai mốc giờ. Xin đừng ký
       tên tôi dưới báo cáo tôi không viết.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 16
@@ -491,7 +491,7 @@ MonoBehaviour:
       tạo bản tóm tắt sạch. Bản đó chỉ tiện giao nhận, không được thay dữ liệu gốc
       hoặc trở thành bản duy nhất cho người vận hành tiếp theo.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 17
@@ -523,7 +523,7 @@ MonoBehaviour:
       hồi chuyển tiếp: có thể xử lý chứng nhận sau thu hồi. Đừng đưa thảo luận lên
       kênh sự cố công khai trước khi khách xem gói.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 18
@@ -549,7 +549,7 @@ MonoBehaviour:
       sau này cho chuỗi hoàn hảo không gián đoạn, so với giấy. Thiết bị không đáng
       tin hơn chỉ vì mẫu báo cáo đổi.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 19
@@ -576,7 +576,7 @@ MonoBehaviour:
       lập và danh sách lên thang bản in. Khách từ chối vì cho là chậm trễ không cần
       thiết. Đánh giá vẫn mở. Không đóng chỉ vì buổi diễn tập sau bị xóa khỏi lịch.'
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 20
@@ -603,7 +603,7 @@ MonoBehaviour:
       đầy đủ vẫn ở đây. Mang theo tên cùng các con số. Chúng tôi làm việc bên họ;
       họ chưa bao giờ chỉ là một chuyến hàng. Hết đoạn khôi phục.
     audio: {fileID: 0}
-    icon: {fileID: 21300000, guid: 6dda5a7e72c37ac4c92f1e6cc411bec0, type: 3}
+    icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 21
@@ -613,7 +613,7 @@ MonoBehaviour:
     title: T9-17 Factory Evidence Case
     description: Tamper-sealed cold-storage sample case from Factory shipment AL-04
       (Seal K6). Retained through extraction.
-    icon: {fileID: 21300000, guid: 20477921fd0efc146aa9752d76a2acc7, type: 3}
+    icon: {fileID: 21300000, guid: 7865cfe6842e9b54a8a5734b095a5cfb, type: 3}
     acquiredAfter: 6
     consumedAfter: 0
     persistAfterUse: 1
@@ -623,7 +623,7 @@ MonoBehaviour:
     title: Replacement Service Fuse
     description: Heavy-duty fuse recovered from Northbridge maintenance storage to
       restore lower service power.
-    icon: {fileID: 21300000, guid: afb7d6c1e0ece31498ae94abe1ad230d, type: 3}
+    icon: {fileID: 21300000, guid: 3b6b074a5a305304db30764aef9d67d6, type: 3}
     acquiredAfter: 9
     consumedAfter: 10
     persistAfterUse: 0
@@ -633,7 +633,7 @@ MonoBehaviour:
     title: B2 Freight Lift Keycard
     description: Restricted security keycard retained with the P046 discrepancy file
       to summon the underground B2 lift.
-    icon: {fileID: 21300000, guid: 63641263d1b2ca64eaf1c0865d0cfcff, type: 3}
+    icon: {fileID: 21300000, guid: 04ba68e4220088e4487f0c59496e7cc1, type: 3}
     acquiredAfter: 13
     consumedAfter: 14
     persistAfterUse: 0
@@ -643,7 +643,7 @@ MonoBehaviour:
     title: E-02 Laboratory Evidence Case
     description: Physical backup drive and signed ledger from Laboratory B2 containing
       the unredacted E-02 archive.
-    icon: {fileID: 21300000, guid: 20477921fd0efc146aa9752d76a2acc7, type: 3}
+    icon: {fileID: 21300000, guid: 7865cfe6842e9b54a8a5734b095a5cfb, type: 3}
     acquiredAfter: 19
     consumedAfter: 0
     persistAfterUse: 1
@@ -1863,7 +1863,8 @@ MonoBehaviour:
       vietnamese: Yeah. Pushing forward now.
   objectives:
   - id: 1
-    title: Isolate production power
+    title: Pull the production lever
+    targetLabel: Production lever
     instructions: Shut off the PRODUCTION branch at the west breaker. Leave the cold-store
       circuit connected so the T9-17 case stays refrigerated.
     result: Production power isolated.
@@ -1874,7 +1875,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 1
   - id: 2
-    title: Engage cold-store backup
+    title: Switch cold store to backup
+    targetLabel: Cold-store backup
     instructions: Switch the east panel to BACKUP COLD STORE feed so the refrigeration
       generator can start.
     result: Cold-store backup engaged.
@@ -1886,7 +1888,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 1
   - id: 3
-    title: Start cold-store generator
+    title: Start the generator
+    targetLabel: Generator
     instructions: Pull the physical generator control lever to restore cold-store
       power. Ignore the green alarm lamp—it lights before the contactor closes.
     result: Cold-store power restored.
@@ -1897,35 +1900,38 @@ MonoBehaviour:
     secondaryChoices: []
     file: 1
   - id: 4
-    title: Read delivery manifest
+    title: Read the delivery manifest
+    targetLabel: Delivery manifest
     instructions: Collect the original Delivery Manifest to log the shipment number,
       security seal, destination, and intake time.
     result: Delivery manifest recorded in Journal.
     hint: Follow the LOGISTICS waypoint to find the Delivery Manifest.
     hint2: Look for the paper manifest near the dispatch desk in the factory.
-    hint3: Press [F] on the Delivery Manifest sheet to save AL-04 / K6 details.
+    hint3: Press [F] on the Delivery Manifest sheet to save the details of shipment AL-04.
     choices: []
     secondaryChoices: []
     file: 2
   - id: 5
-    title: Verify shipping release
+    title: Verify the shipping release
+    targetLabel: Shipping terminal
     instructions: Match both shipment fields against your recorded Delivery Manifest
       (FILE_02). Wrong selections do not lock the terminal.
-    result: 'Shipping release verified: AL-04 / K6 to Northbridge at 02:40.'
+    result: 'Shipping release verified: shipment AL-04, seal K6, bound for Northbridge at 02:40.'
     hint: Compare the terminal fields with the Delivery Manifest saved in your Journal.
     hint2: 'Check both groups separately: Shipment/Seal and Destination/Time.'
-    hint3: Match Shipment AL-04 / Seal K6 and Destination Northbridge / 02:40.
+    hint3: Match shipment AL-04 with seal K6, bound for Northbridge at 02:40.
     choices:
-    - AL-03 / K9
-    - AL-04 / K6
-    - AL-07 / K2
+    - Shipment AL-03, seal K9
+    - Shipment AL-04, seal K6
+    - Shipment AL-07, seal K2
     secondaryChoices:
-    - NORTH DEPOT / 06:10
-    - NORTHBRIDGE / 02:40
-    - NORTHBRIDGE / 04:20
+    - North Depot at 06:10
+    - Northbridge at 02:40
+    - Northbridge at 04:20
     file: 2
   - id: 6
-    title: Secure T9-17 case
+    title: Secure the T9-17 case
+    targetLabel: T9-17 case
     instructions: With cold-store power active, logistics verified, and the Tank eliminated,
       retrieve the sealed T9-17 Evidence Case and its transfer addendum.
     result: T9-17 Evidence Case secured. Seal intact.
@@ -1938,7 +1944,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 3
   - id: 7
-    title: Open service route
+    title: Open the service route
+    targetLabel: Service route
     instructions: Activate the service-route interlock cabinet. Once unlocked, gather
       the squad in the preparation zone and hold until the gate opens.
     result: Service interlock cycling. Hold the control room.
@@ -1951,7 +1958,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 0
   - id: 8
-    title: Read security desk log
+    title: Read the security desk log
+    targetLabel: Security terminal
     instructions: Inspect the security desk log to uncover how shipment AL-04 entered
       the institute after public admissions closed.
     result: Security desk log recorded.
@@ -1963,7 +1971,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 4
   - id: 9
-    title: Recover service fuse
+    title: Recover the service fuse
+    targetLabel: Service fuse
     instructions: Collect the replacement fuse from ground-floor maintenance storage.
       The fuse is shared across the squad.
     result: Service fuse acquired.
@@ -1974,7 +1983,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 0
   - id: 10
-    title: Install service fuse
+    title: Install the service fuse
+    targetLabel: Fuse panel
     instructions: Fit the replacement fuse into the lower service breaker box so power
       can be restored to the upper records room.
     result: Service fuse installed.
@@ -1985,7 +1995,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 0
   - id: 11
-    title: Restore lower power
+    title: Restore service power
+    targetLabel: Service power switch
     instructions: Throw the lower service breaker to bring the upper records room
       terminal online.
     result: Upper records room powered.
@@ -1996,7 +2007,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 0
   - id: 12
-    title: Verify P046 intake
+    title: Identify the patient
+    targetLabel: Intake record
     instructions: Read the Intake Record (FILE_05) and select the patient entry that
       matches Group C12 and receiving time 02:40 from the desk log.
     result: Patient P046 confirmed under Group C12 (02:40).
@@ -2004,13 +2016,14 @@ MonoBehaviour:
     hint2: Cross-check the Intake Record against Group C12 and time 02:40 in FILE_04.
     hint3: Select the entry matching Patient P046, Group C12, receiving time 02:40.
     choices:
-    - P041 / C08 / 01:20
-    - P046 / C12 / 02:40
-    - P064 / C12 / 04:20
+    - Patient P041, group C08, admitted 01:20
+    - Patient P046, group C12, admitted 02:40
+    - Patient P064, group C12, admitted 04:20
     secondaryChoices: []
     file: 5
   - id: 13
-    title: Flag mortuary contradiction
+    title: Verify the mortuary transfer
+    targetLabel: Mortuary transfer form
     instructions: Inspect the Mortuary Transfer Discrepancy (FILE_06) and log the
       contradiction between the death entry and the B2 freight transfer.
     result: Contradiction logged. B2 Access Card acquired.
@@ -2020,13 +2033,14 @@ MonoBehaviour:
     hint3: Confirm the contradiction (Death 03:05 vs Live Transfer 03:50) to claim
       the B2 Access Card.
     choices:
-    - 'CONTRADICTION: DEATH 03:05 / LIVE TRANSFER 03:50'
+    - 'Contradiction: dead at 03:05, moved alive at 03:50'
     - 'CONSISTENT: DEATH FOLLOWED BY BODY COLLECTION'
     - UNRELATED PATIENTS WITH SIMILAR REFERENCES
     secondaryChoices: []
     file: 6
   - id: 14
-    title: Call B2 freight lift
+    title: Call the B2 freight lift
+    targetLabel: B2 freight lift
     instructions: Scan the B2 Access Card at the freight lift console. Stay in the
       lift landing zone until the cabin arrives—you do not need to kill the Tank.
     result: B2 freight lift inbound. Evade the Tank and prepare to board.
@@ -2037,7 +2051,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 0
   - id: 15
-    title: Trace B2 transfer
+    title: Trace the B2 transfer
+    targetLabel: Laboratory terminal
     instructions: Check the B2 receiving terminal to link Northbridge shipment AL-04
       and patient P046 to the underground lab directory.
     result: B2 transfer traced to archive directory.
@@ -2048,7 +2063,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 7
   - id: 16
-    title: Read B2 archive index
+    title: Read the archive index
+    targetLabel: Archive index
     instructions: Inspect the restricted B2 Archive Index to identify which original
       archive connects T9-17, Group C12, and Patient P046.
     result: B2 Archive Index recorded.
@@ -2060,6 +2076,7 @@ MonoBehaviour:
     file: 7
   - id: 17
     title: Allocate emergency power
+    targetLabel: Power console
     instructions: 'Read Maya''s Emergency Power note (FILE_08). Total capacity is
       6 units: keep SAFETY (2) online, turn TEST RIG (4) OFF, and enable DATA (2)
       + FREIGHT LIFT (2).'
@@ -2073,22 +2090,24 @@ MonoBehaviour:
     secondaryChoices: []
     file: 8
   - id: 18
-    title: Verify original E-02 archive
+    title: Verify the original archive
+    targetLabel: Archive workstation
     instructions: Search the powered archive terminal and select the unredacted original
       archive matching T9-17, Group C12, and Patient P046 (FILE_07).
     result: Original E-02 archive verified with full patient table and Cole's halt
       order.
     hint: With DATA powered, open the Archive Terminal and check FILE_07 in your Journal.
     hint2: Reject sample-only or earlier logs. Match T9-17, Group C12, and P046.
-    hint3: Select E-02 / T9-17 / C12 / P046 to recover the unredacted archive.
+    hint3: Select archive E-02 (lot T9-17, group C12, patient P046) to recover the unredacted archive.
     choices:
-    - E-01 / T9-03 / C08
-    - E-02 / T9-17 / C12 / P046
-    - E-03 / EQUIPMENT ONLY
+    - Archive E-01, lot T9-03, group C08
+    - Archive E-02, lot T9-17, group C12, patient P046
+    - Archive E-03, equipment only
     secondaryChoices: []
     file: 9
   - id: 19
-    title: Secure E-02 case
+    title: Secure the E-02 case
+    targetLabel: E-02 case
     instructions: Collect the physical E-02 Laboratory Evidence Case while keeping
       the T9-17 Factory Case secured.
     result: E-02 Evidence Case secured. Both cases accounted for.
@@ -2099,7 +2118,8 @@ MonoBehaviour:
     secondaryChoices: []
     file: 9
   - id: 20
-    title: Transmit full E-02 archive
+    title: Transmit the complete evidence
+    targetLabel: BRT transmitter
     instructions: Start the off-site transmission to BRT and ready the squad in the
       preparation zone. Keep moving once the upload starts—you do not need to kill
       the Tank.

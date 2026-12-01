@@ -420,9 +420,7 @@ namespace FPS
             isPerformingAbility = true;
             lastAbilityTime = Time.time;
             abilityMotionLock = AcquireMotionLock(timing);
-            double now = NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            double now = GameplayClock.Now(NetworkManager);
             SetSpecialActionReplicated(actionKind, now + timing.PresentationSeconds);
             TrySetAnimatorTrigger(animationTrigger);
             PlayLocalSound(sound, 3f, 30f, audioVolume);
@@ -523,9 +521,7 @@ namespace FPS
                 FullStaggerDuration,
                 FullStaggerDuration);
             staggerMotionLock = AcquireMotionLock(timing);
-            double now = NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            double now = GameplayClock.Now(NetworkManager);
             SetSpecialActionReplicated(EnemySpecialActionKind.Stagger, now + FullStaggerDuration);
             TrySetAnimatorTrigger(AnimStagger);
             PlayLocalSound(roarSound, 5f, 50f, audioVolume);

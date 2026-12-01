@@ -234,9 +234,7 @@ namespace FPS
             lastAbilityTime = Time.time;
             screamMotionLock = AcquireMotionLock(ScreamTiming);
 
-            double now = NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            double now = GameplayClock.Now(NetworkManager);
             SetSpecialAbilityReplicated(true, now + ScreamTiming.PresentationSeconds);
             TrySetAnimatorTrigger(ScreamTrigger);
             PlayLocalSound(screamSound, 4f, 60f, screamVolume);

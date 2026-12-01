@@ -113,6 +113,8 @@ namespace FPS
             foreach (var camera in hiddenPlayerCameras.Keys) if (camera != null) camera.enabled = false;
             float seconds = (float)(campaign.Now - campaign.PhaseStarted);
             Evaluate(seconds * AuthoredDuration / Mathf.Max(.01f, campaign.settings.insertionSeconds));
+            if (shotCamera != null && shotCamera.isActiveAndEnabled)
+                NetworkGameManager.Instance?.NotifyInsertionPresented();
         }
 
         /// <summary>Consumes the replicated roster; editor preview uses the same path with explicit sample participants.</summary>

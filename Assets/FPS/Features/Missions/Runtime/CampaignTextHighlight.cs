@@ -37,7 +37,7 @@ namespace FPS
         private static readonly Regex ExistingColorSpanRegex = new Regex(@"<color=#[0-9A-Fa-f]{6,8}>.*?</color>", RegexOptions.Compiled | RegexOptions.Singleline);
         private static readonly Regex MarkdownBoldRegex = new Regex(@"\*\*(.+?)\*\*", RegexOptions.Compiled | RegexOptions.Singleline);
 
-        // Ordered longest-first so compound clues (e.g., "AL-04 / K6") match before individual tokens.
+        // Ordered longest-first so longer clues match before the individual tokens inside them.
         private static readonly KeywordRule[] KeywordRules = BuildRules();
 
         private static KeywordRule[] BuildRules()
@@ -69,12 +69,9 @@ namespace FPS
                 ("T-9", true),
 
                 // Accent / clues / directives / targets (Theme.Accent)
-                ("E-02 / T9-17 / C12 / P046", false),
                 ("SAFETY (2) + DATA (2) + FREIGHT LIFT (2) = 6", false),
                 ("Factory Utilities Procedure", false),
                 ("Emergency Power Allocation", false),
-                ("NORTHBRIDGE / 02:40", false),
-                ("P046 / C12 / 02:40", false),
                 ("BACKUP COLD STORE", false),
                 ("maintenance storage", false),
                 ("upper records room", false),
@@ -97,7 +94,6 @@ namespace FPS
                 ("Northbridge", false),
                 ("NORTHBRIDGE", false),
                 ("Marcus Hale", false),
-                ("AL-04 / K6", false),
                 ("service exit", false),
                 ("refrigerated", false),
                 ("PRODUCTION", false),

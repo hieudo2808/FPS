@@ -8,7 +8,7 @@ namespace FPS
 {
     public static class NetworkProtocol
     {
-        public const ushort Version = 15;
+        public const ushort Version = 16;
         public const ushort SnapshotSchemaVersion = 12;
     }
 
@@ -23,6 +23,13 @@ namespace FPS
         Reconnecting,
         ShuttingDown,
         Failed
+    }
+
+    public enum MatchLoadingStage : byte
+    {
+        Hidden,
+        LoadingScene,
+        WaitingForSquad
     }
 
     public enum SessionFailureReason : byte

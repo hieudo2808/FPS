@@ -1,0 +1,17 @@
+{
+    "name": "FPS.HudReview.Tests.PlayMode",
+    "rootNamespace": "FPS.Tests",
+    "references": [
+        "FPS",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.TextMeshPro",
+        "UnityEngine.UI",
+        "Unity.Collections",
+        "Unity.InputSystem"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false
+}

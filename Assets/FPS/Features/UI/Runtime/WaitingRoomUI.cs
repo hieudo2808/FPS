@@ -30,8 +30,13 @@ namespace FPS
         [Header("Info")]
         [SerializeField] private TextMeshProUGUI playerCountText;
         [SerializeField] private TextMeshProUGUI statusText;
+        [SerializeField] private MenuHintBar hintBar;
+        [SerializeField] private TMP_Text difficultyLabel;
 
         private bool isReady;
+        private bool allReady;
+        private bool starting;
+        private float noticeUntil;
         private bool initialized;
 
         private static readonly PlayerCharacterId[] CharacterOptions =
@@ -53,6 +58,10 @@ namespace FPS
 
             if (startGameButton != null)
                 startGameButton.gameObject.SetActive(isHost);
+            // Clients have no Deploy button; close the gap so Leave sits next to Ready.
+            if (!isHost && startGameButton != null && leaveButton != null
+                && startGameButton.transform.parent == leaveButton.transform.parent)
+                ((RectTransform)leaveButton.transform).anchoredPosition = ((RectTransform)startGameButton.transform).anchoredPosition;
 
             if (difficultyDropdown != null)
             {
@@ -73,11 +82,15 @@ namespace FPS
 
             RegisterUiListeners();
 
+            if (difficultyLabel != null)
+                difficultyLabel.text = isHost ? "Difficulty" : "Difficulty  \u00b7  set by leader";
+
             UpdateReadyButtonText();
             UpdateStartButton(false);
-            UpdateStatus("Waiting for players...");
             if (playerListContainer != null && playerListContainer.childCount == 0)
-                for (int i = 1; i <= 4; i++) CreateEmptyEntry(i);
+                CreateOpenSlots(4);
+            // Keyboard and gamepad land on the next action.
+            if (readyButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(readyButton.gameObject);
             initialized = true;
         }
 
@@ -225,13 +238,10 @@ namespace FPS
                 CreatePlayerEntry(data.playerName.ToString(), i == 0, data.isReady, character);
             }
 
-            for (int i = count; i < 4; i++)
-            {
-                CreateEmptyEntry(i + 1);
-            }
+            CreateOpenSlots(4 - count);
 
             if (playerCountText != null)
-                playerCountText.text = $"{count}/4 Players";
+                playerCountText.text = $"{count} / 4";
 
             UpdateReadyButtonText();
 
@@ -258,21 +268,14 @@ namespace FPS
             nameText.color = ready ? new Color(0.54f, 1.0f, 0.72f, 1.0f) : Color.white;
         }
 
-        private void CreateEmptyEntry(int slotNumber)
+        // One quiet line for every free seat instead of a card per seat.
+        private void CreateOpenSlots(int open)
         {
-            if (playerEntryPrefab == null || playerListContainer == null) return;
-
+            if (open <= 0 || playerEntryPrefab == null || playerListContainer == null) return;
             GameObject entry = Instantiate(playerEntryPrefab, playerListContainer);
-            if (entry.TryGetComponent<PlayerRosterEntryView>(out var view))
-            {
-                view.SetEmpty(slotNumber);
-                return;
-            }
+            if (entry.TryGetComponent<PlayerRosterEntryView>(out var view)) { view.SetOpenSlots(open); return; }
             TextMeshProUGUI nameText = entry.GetComponentInChildren<TextMeshProUGUI>();
-            if (nameText == null) return;
-
-            nameText.text = $"EMPTY SLOT {slotNumber}";
-            nameText.color = new Color(0.48f, 0.56f, 0.62f, 1.0f);
+            if (nameText != null) nameText.text = open == 1 ? "1 open slot" : $"{open} open slots";
         }
 
         private void HandleDifficultyChanged(DifficultyLevel previousValue, DifficultyLevel newValue)
@@ -292,15 +295,26 @@ namespace FPS
             // ready state locally, otherwise a rejected RPC leaves the UI stale.
         }
 
-        private void OnStartGameClicked()
+        private async void OnStartGameClicked()
         {
-            if (WaitingRoomManager.Instance == null) return;
+            var room = WaitingRoomManager.Instance;
+            if (starting || room == null) return;
 
-            WaitingRoomManager.Instance.StartMatch();
-            UpdateStatus("Starting match...");
+            starting = true;
+            noticeUntil = 0f;
+            RefreshStatus();
 
             if (startGameButton != null)
                 startGameButton.interactable = false;
+
+            SessionOperationResult result = await room.StartMatchAsync();
+            if (this == null || result.Succeeded) return;
+
+            starting = false;
+            UpdateStartButton(room != null && room.AreAllPlayersReady());
+            noticeUntil = Time.unscaledTime + 4f;
+            UpdateStatus(result.Message, true);
+            Invoke(nameof(RefreshStatus), 4.05f);
         }
 
         private void OnLeaveClicked()
@@ -313,26 +327,70 @@ namespace FPS
             if (NetworkGameManager.HasInstance && !string.IsNullOrEmpty(NetworkGameManager.Instance.CurrentJoinCode))
             {
                 GUIUtility.systemCopyBuffer = NetworkGameManager.Instance.CurrentJoinCode;
-                UpdateStatus("Join code copied!");
+                noticeUntil = Time.unscaledTime + 2f;
+                UpdateStatus("Room code copied.");
+                Invoke(nameof(RefreshStatus), 2.05f);
             }
         }
 
         private void UpdateReadyButtonText()
         {
             if (readyButtonText != null)
-                readyButtonText.text = isReady ? "CANCEL READY" : "READY";
+                readyButtonText.text = isReady ? "Cancel ready" : "Ready";
+            RefreshEmphasis();
+            RefreshStatus();
         }
 
-        private void UpdateStartButton(bool allReady)
+        private void UpdateStartButton(bool everyoneReady)
         {
-            if (startGameButton != null && NetworkGameManager.Instance != null && NetworkGameManager.Instance.IsHosting)
-                startGameButton.interactable = allReady;
+            allReady = everyoneReady;
+            if (startGameButton != null && IsHost)
+                startGameButton.interactable = everyoneReady && !starting;
+            RefreshEmphasis();
+            RefreshStatus();
         }
 
-        private void UpdateStatus(string message)
+        private static bool IsHost => NetworkGameManager.Instance != null && NetworkGameManager.Instance.IsHosting;
+
+        // Exactly one primary action: Ready until the squad is ready, then Deploy for the leader.
+        private void RefreshEmphasis()
         {
-            if (statusText != null)
+            bool deployNext = IsHost && allReady && !starting;
+            if (readyButton != null && readyButton.TryGetComponent<SurvivalMenuItem>(out var ready))
+                ready.Tone = deployNext || isReady ? MenuTone.Normal : MenuTone.Primary;
+            if (startGameButton != null && startGameButton.TryGetComponent<SurvivalMenuItem>(out var deploy))
+                deploy.Tone = deployNext ? MenuTone.Primary : MenuTone.Normal;
+        }
+
+        // The status line says what happens next for this player, not a generic wait message.
+        private void RefreshStatus()
+        {
+            if (Time.unscaledTime < noticeUntil) return;
+            string text = starting ? "Starting the match..."
+                : IsHost && allReady ? "Everyone is ready. Deploy the squad when you are set."
+                : !isReady ? (IsHost ? "Mark yourself ready. You deploy once everyone is ready." : "Mark yourself ready. The leader deploys when everyone is ready.")
+                : IsHost ? "Waiting for the rest of the squad to be ready."
+                : "Ready. Waiting for the leader to deploy.";
+            UpdateStatus(text);
+        }
+
+        private void Update()
+        {
+            var keyboard = UnityEngine.InputSystem.Keyboard.current;
+            if (keyboard == null || !keyboard.cKey.wasPressedThisFrame) return;
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected != null && selected.GetComponent<TMP_InputField>() != null) return;
+            CopyJoinCode();
+        }
+
+        private void UpdateStatus(string message, bool danger = false)
+        {
+            if (hintBar != null) hintBar.SetStatus(message, danger);
+            else if (statusText != null)
+            {
                 statusText.text = message;
+                statusText.color = danger ? MenuTheme.Danger : MenuTheme.Muted;
+            }
         }
     }
 }

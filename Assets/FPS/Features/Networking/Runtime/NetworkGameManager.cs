@@ -58,9 +58,11 @@ namespace FPS
         public event Action<ulong> OnPlayerJoinedLobby;
         public event Action<ulong> OnPlayerLeftLobby;
         public event Action<SessionState, SessionState> OnSessionStateChanged;
+        public event Action<MatchLoadingStage> OnMatchLoadingChanged;
 
         public DifficultyLevel SelectedDifficulty { get; set; } = DifficultyLevel.Medium;
         public SessionState State => sessionCoordinator?.State ?? SessionState.Offline;
+        public MatchLoadingStage MatchLoading { get; private set; }
         public string LastDisconnectMessage { get; private set; } = string.Empty;
         public bool IsConnected => NetworkManager.Singleton != null && NetworkManager.Singleton.IsConnectedClient;
         public bool IsHosting => NetworkManager.Singleton != null && NetworkManager.Singleton.IsHost;
@@ -87,16 +89,19 @@ namespace FPS
         private SessionPlayerId localStablePlayerId;
         private string localReconnectToken = string.Empty;
         private bool callbacksRegistered;
+        private NetworkSceneManager observedSceneManager;
         private bool customMessageRegistered;
         private bool matchStarted;
         private bool intentionalShutdown;
         private bool suppressDisconnectHandling;
         private Coroutine sceneLoadTimeoutRoutine;
         private SessionOperation matchLoadOperation;
+        private double matchPresentationDeadline;
         private CancellationTokenSource lifetimeCancellation;
         private Task cleanupTask;
         private Task leaveSessionTask;
         private bool applicationQuitting;
+        private string pendingMatchLoadError;
 
         private async void Awake()
         {
@@ -128,7 +133,7 @@ namespace FPS
             // local spawned player on clients so a normal lobby join also reaches the
             // reconnect-capable state after NGO synchronizes GameScene.
             if (manager != null && manager.IsListening && manager.IsClient && !manager.IsServer
-                && State == SessionState.Lobby && manager.LocalClient?.PlayerObject != null
+                && State is (SessionState.Lobby or SessionState.LoadingMatch) && manager.LocalClient?.PlayerObject != null
                 && manager.LocalClient.PlayerObject.IsSpawned
                 && string.Equals(SceneManager.GetActiveScene().name, gameScene, StringComparison.Ordinal))
             {
@@ -136,6 +141,18 @@ namespace FPS
                 IsInLobby = false;
                 sessionCoordinator.Transition(SessionState.InMatch);
             }
+            if (MatchLoading != MatchLoadingStage.Hidden && State == SessionState.InMatch
+                && manager?.LocalClient?.PlayerObject is NetworkObject localPlayer && localPlayer.IsSpawned
+                && string.Equals(SceneManager.GetActiveScene().name, gameScene, StringComparison.Ordinal)
+                && CampaignMissionController.Instance is { IsSpawned: true } campaign
+                && campaign.State.phase != CampaignPhase.Insertion && NetworkMatchStateManager.IsGameplayActive
+                && localPlayer.GetComponent<MouseMovement>()?.BodyCam is { isActiveAndEnabled: true })
+            {
+                SetMatchLoading(MatchLoadingStage.Hidden);
+            }
+            if (MatchLoading != MatchLoadingStage.Hidden && matchPresentationDeadline > 0
+                && Time.realtimeSinceStartupAsDouble >= matchPresentationDeadline)
+                FailMatchPresentation();
             if (manager == null || !manager.IsListening || !manager.IsServer || Telemetry == null)
                 return;
 
@@ -479,10 +496,19 @@ namespace FPS
 
         public void StartMatch() => _ = StartMatchAsync();
 
-        public async Task<SessionOperationResult> StartMatchAsync(CancellationToken cancellationToken = default)
+        public Task<SessionOperationResult> StartMatchAsync(CancellationToken cancellationToken = default)
+            => StartMatchAsync(null, cancellationToken);
+
+        internal async Task<SessionOperationResult> StartMatchAsync(
+            Func<SessionOperationResult> validateDeploy, CancellationToken cancellationToken = default)
         {
             if (!IsHosting || !IsInLobby)
                 return SessionOperationResult.Failure(SessionFailureReason.Unknown, "Only the lobby host can start the match.");
+            if (cancellationToken.IsCancellationRequested)
+                return SessionOperationResult.Failure(SessionFailureReason.Cancelled, "Match loading was cancelled.");
+
+            var validation = validateDeploy?.Invoke() ?? SessionOperationResult.Success();
+            if (!validation.Succeeded) return validation;
 
             if (!sessionCoordinator.TryBegin(
                     SessionState.LoadingMatch,
@@ -492,11 +518,34 @@ namespace FPS
                 return SessionOperationResult.Failure(SessionFailureReason.Busy, "Another session operation is already running.");
             }
 
-            if (cancellationToken.IsCancellationRequested)
-                return await FailOperationAsync(matchLoadOperation, SessionFailureReason.Cancelled, "Match loading was cancelled.");
             NetworkManager manager = NetworkManager.Singleton;
-            if (manager == null || manager.SceneManager == null)
-                return await FailOperationAsync(matchLoadOperation, SessionFailureReason.SceneLoadFailed, "Network scene manager is unavailable.");
+            if (manager?.SceneManager == null)
+            {
+                sessionCoordinator.Complete(matchLoadOperation, SessionState.Lobby);
+                return SessionOperationResult.Failure(SessionFailureReason.SceneLoadFailed, "The lobby could not start loading the match.");
+            }
+
+            pendingMatchLoadError = null;
+            SetMatchLoading(MatchLoadingStage.LoadingScene);
+            // Deploy runs from the input event. Give its overlay a frame to render
+            // before starting the scene load. This also works in an unfocused player.
+            var operation = matchLoadOperation;
+            await Awaitable.NextFrameAsync();
+            if (State != SessionState.LoadingMatch || cancellationToken.IsCancellationRequested
+                || operation.Token.IsCancellationRequested || manager == null || !manager.IsHost || manager.SceneManager == null)
+            {
+                if (State == SessionState.LoadingMatch)
+                    sessionCoordinator.Complete(operation, SessionState.Lobby);
+                return SessionOperationResult.Failure(SessionFailureReason.Cancelled, "Match loading was cancelled.");
+            }
+
+            // A ready-state update can arrive during the frame we left for rendering.
+            validation = validateDeploy?.Invoke() ?? SessionOperationResult.Success();
+            if (!validation.Succeeded)
+            {
+                sessionCoordinator.Complete(operation, SessionState.Lobby);
+                return validation;
+            }
 
             // Keep the MPS session unlocked for reserved reconnects and campaign spectators.
             // NGO approval still enforces identity, capacity and the active campaign phase.
@@ -510,7 +559,9 @@ namespace FPS
             {
                 manager.SceneManager.OnLoadEventCompleted -= HandleGameSceneLoaded;
                 matchStarted = false;
-                return await FailOperationAsync(matchLoadOperation, SessionFailureReason.SceneLoadFailed, $"Game scene load was rejected: {status}.");
+                IsInLobby = true;
+                sessionCoordinator.Complete(operation, SessionState.Lobby);
+                return SessionOperationResult.Failure(SessionFailureReason.SceneLoadFailed, $"Game scene load was rejected: {status}.");
             }
 
             NetworkMatchStateManager.Instance?.EnterLoading();
@@ -664,18 +715,86 @@ namespace FPS
 
             manager.OnClientConnectedCallback += HandleClientConnected;
             manager.OnClientDisconnectCallback += HandleClientDisconnected;
+            manager.OnClientStarted += ObserveMatchSceneEvents;
             callbacksRegistered = true;
         }
 
         private void UnregisterNetworkCallbacks()
         {
             NetworkManager manager = NetworkManager.Singleton;
-            if (manager == null || !callbacksRegistered)
-                return;
-
-            manager.OnClientConnectedCallback -= HandleClientConnected;
-            manager.OnClientDisconnectCallback -= HandleClientDisconnected;
+            if (manager != null && callbacksRegistered)
+            {
+                manager.OnClientConnectedCallback -= HandleClientConnected;
+                manager.OnClientDisconnectCallback -= HandleClientDisconnected;
+                manager.OnClientStarted -= ObserveMatchSceneEvents;
+            }
+            if (observedSceneManager != null) observedSceneManager.OnSceneEvent -= HandleMatchSceneEvent;
+            observedSceneManager = null;
             callbacksRegistered = false;
+        }
+
+        private void ObserveMatchSceneEvents()
+        {
+            if (observedSceneManager != null) observedSceneManager.OnSceneEvent -= HandleMatchSceneEvent;
+            observedSceneManager = NetworkManager.Singleton?.SceneManager;
+            if (observedSceneManager != null) observedSceneManager.OnSceneEvent += HandleMatchSceneEvent;
+        }
+
+        private void HandleMatchSceneEvent(SceneEvent sceneEvent)
+        {
+            var manager = NetworkManager.Singleton;
+            if (manager == null || sceneEvent.ClientId != manager.LocalClientId || sceneEvent.LoadSceneMode != LoadSceneMode.Single
+                || !string.Equals(sceneEvent.SceneName, gameScene, StringComparison.Ordinal)) return;
+
+            if (sceneEvent.SceneEventType == SceneEventType.Load && !manager.IsServer && State == SessionState.Lobby)
+            {
+                pendingMatchLoadError = null;
+                sessionCoordinator.Transition(SessionState.LoadingMatch);
+                SetMatchLoading(MatchLoadingStage.LoadingScene);
+                // The host owns the transport load timeout. Also bound the client's
+                // presentation wait if it finishes loading but never receives readiness.
+                matchPresentationDeadline = Time.realtimeSinceStartupAsDouble + settings.SceneLoadTimeoutSeconds * 2;
+            }
+            else if (sceneEvent.SceneEventType == SceneEventType.LoadComplete && MatchLoading == MatchLoadingStage.LoadingScene
+                && (!manager.IsServer || manager.ConnectedClientsIds.Count > 1))
+            {
+                SetMatchLoading(MatchLoadingStage.WaitingForSquad);
+            }
+        }
+
+        internal void NotifyInsertionPresented()
+        {
+            if (MatchLoading != MatchLoadingStage.Hidden)
+                SetMatchLoading(MatchLoadingStage.Hidden);
+        }
+
+        private void SetMatchLoading(MatchLoadingStage stage)
+        {
+            if (MatchLoading == stage) return;
+            MatchLoading = stage;
+            if (stage == MatchLoadingStage.Hidden) matchPresentationDeadline = 0;
+            GameLog.Info(() => $"[Match loading] {stage}, frame {Time.frameCount}");
+            OnMatchLoadingChanged?.Invoke(stage);
+        }
+
+        public string ConsumeMatchLoadError()
+        {
+            string message = pendingMatchLoadError;
+            pendingMatchLoadError = null;
+            return message;
+        }
+
+        private void FailMatchPresentation()
+        {
+            if (IsHosting)
+                _ = HandleSceneLoadFailureAsync(SessionFailureReason.SceneLoadTimedOut, null);
+            else
+            {
+                pendingMatchLoadError = "The match did not become ready in time.";
+                sessionCoordinator.CancelActive(SessionState.Failed);
+                OnConnectionFailed?.Invoke(pendingMatchLoadError);
+                _ = CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
+            }
         }
 
         private void RegisterCustomMessageHandler()
@@ -760,6 +879,8 @@ namespace FPS
             LastDisconnectMessage = string.IsNullOrEmpty(transportReason)
                 ? SessionDisconnectReason.HostUnavailable.ToString()
                 : transportReason;
+            if (MatchLoading != MatchLoadingStage.Hidden)
+                pendingMatchLoadError = $"Could not enter the match: {LastDisconnectMessage}";
 
             bool hostExplicitlyEnded = string.Equals(
                     transportReason,
@@ -778,7 +899,7 @@ namespace FPS
                 return;
             }
 
-            if ((State == SessionState.InMatch || State == SessionState.Reconnecting)
+            if (MatchLoading == MatchLoadingStage.Hidden && (State == SessionState.InMatch || State == SessionState.Reconnecting)
                 && localStablePlayerId.IsValid
                 && !string.IsNullOrEmpty(localReconnectToken))
             {
@@ -930,6 +1051,8 @@ namespace FPS
             }
 
             sessionCoordinator.Complete(matchLoadOperation, SessionState.InMatch);
+            if (MatchLoading != MatchLoadingStage.Hidden)
+                matchPresentationDeadline = Time.realtimeSinceStartupAsDouble + settings.SceneLoadTimeoutSeconds;
             NetworkMatchStateManager.Instance?.EnterPlaying();
         }
 
@@ -951,7 +1074,8 @@ namespace FPS
 
             sessionCoordinator.CancelActive(SessionState.Failed);
             LastDisconnectMessage = reason.ToString();
-            OnConnectionFailed?.Invoke("The match scene could not be synchronized for every player.");
+            pendingMatchLoadError = "The match scene could not be synchronized for every player.";
+            OnConnectionFailed?.Invoke(pendingMatchLoadError);
             await CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
         }
 
@@ -1308,6 +1432,8 @@ namespace FPS
 
         private void HandleSessionStateChanged(SessionState previous, SessionState current)
         {
+            if (current is SessionState.Lobby or SessionState.ShuttingDown or SessionState.Failed or SessionState.Offline)
+                SetMatchLoading(MatchLoadingStage.Hidden);
             OnSessionStateChanged?.Invoke(previous, current);
         }
 

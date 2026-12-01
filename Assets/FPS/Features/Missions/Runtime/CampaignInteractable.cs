@@ -18,6 +18,8 @@ namespace FPS
         [Min(0)] public float holdSeconds = 2;
         public Transform interactionPoint;
         public Collider interactionBody;
+        [Tooltip("Computers only: a transform on the monitor glass, scaled to the screen size in metres, +Z out of the screen.")]
+        public Transform screenSurface;
         public bool showPanel;
         [TextArea] public string hint;
         public CampaignObjectiveId ObjectiveId => objectiveId;
@@ -41,6 +43,8 @@ namespace FPS
         }
         public string Title => documentOnly ? CampaignMissionController.Instance?.ContentCatalog?.FindFile(fileId)?.title ?? displayName
             : Definition?.title ?? displayName;
+        public string TargetLabel => documentOnly || string.IsNullOrWhiteSpace(Definition?.targetLabel)
+            ? Title : Definition.targetLabel;
         public string Instructions => Definition?.instructions ?? document;
         public string Hint => Definition?.hint ?? hint;
         public string[] Choices => Definition?.choices ?? choices;
@@ -60,22 +64,71 @@ namespace FPS
         public Vector3 TargetPosition => interactionBody != null ? interactionBody.bounds.center
             : interactionPoint != null ? interactionPoint.position : transform.position;
         public Vector3 Point => TargetPosition;
+        private static string Key => SurvivalHotbar.Key("Interact", "F");
         public string GetInteractText() => documentOnly
-            ? $"[{SurvivalHotbar.Key("Interact", "F")}] READ {PromptTitle()}"
-            : CampaignRules.CanReadComparisonSource(CampaignMissionController.Instance?.State, objectiveId)
-                ? $"[{SurvivalHotbar.Key("Interact", "F")}] READ {LinkedFile?.title ?? "SOURCE DOCUMENT"}"
-            : $"[{SurvivalHotbar.Key("Interact", "F")}] {Title}";
-        public string GetLockedText() => $"LOCKED: Requires {CampaignRules.LockReason(CampaignMissionController.Instance?.State, objectiveId)}"
+            ? $"[{Key}] Read {InteractionPromptView.Sentence(Title ?? "document")}"
+            : HandAction ? HandActionPrompt()
+            : $"[{Key}] {ActionPrompt(objectiveId)}";
+        /// <summary>Physical steps (levers, breakers, cases, fuses, the lift button, the radio) are held in the world with the crosshair ring; no screen.</summary>
+        public static bool IsHandAction(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryIsolate or CampaignObjectiveId.FactoryBackup
+            or CampaignObjectiveId.FactoryGenerator or CampaignObjectiveId.FactoryCase or CampaignObjectiveId.FactoryRoute
+            or CampaignObjectiveId.AsylumFuse or CampaignObjectiveId.AsylumInstall or CampaignObjectiveId.AsylumPower
+            or CampaignObjectiveId.AsylumLift or CampaignObjectiveId.LabCase or CampaignObjectiveId.LabTransmit;
+        /// <summary>Read on a sheet of paper held up to the camera.</summary>
+        public static bool IsPaper(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryManifest or CampaignObjectiveId.LabIndex
+            or CampaignObjectiveId.AsylumPatient or CampaignObjectiveId.AsylumTransfer;
+        public bool HandAction => !documentOnly && IsHandAction(objectiveId);
+        /// <summary>What the player does to the object, in sentence case, as shown under the crosshair.</summary>
+        public static string ActionPrompt(CampaignObjectiveId id)
+            => ActionPrompt(id, CampaignMissionController.Instance?.ContentCatalog);
+        public static string ActionPrompt(CampaignObjectiveId id, CampaignContentCatalog catalog)
+        {
+            string title = catalog?.FindObjective(id)?.title;
+            return string.IsNullOrWhiteSpace(title) ? FallbackActionPrompt(id) : InteractionPromptView.Sentence(title);
+        }
+        private static string FallbackActionPrompt(CampaignObjectiveId id) => id switch
+        {
+            CampaignObjectiveId.FactoryIsolate => "Pull isolation lever",
+            CampaignObjectiveId.FactoryBackup => "Switch cold store to backup",
+            CampaignObjectiveId.FactoryGenerator => "Start generator",
+            CampaignObjectiveId.FactoryManifest => "Read delivery manifest",
+            CampaignObjectiveId.FactoryShipping => "Use shipping terminal",
+            CampaignObjectiveId.FactoryCase => "Secure T9-17 case",
+            CampaignObjectiveId.FactoryRoute => "Open service route",
+            CampaignObjectiveId.AsylumAccess => "Use security PC",
+            CampaignObjectiveId.AsylumFuse => "Take service fuse",
+            CampaignObjectiveId.AsylumInstall => "Install service fuse",
+            CampaignObjectiveId.AsylumPower => "Restore service power",
+            CampaignObjectiveId.AsylumPatient => "Read intake record",
+            CampaignObjectiveId.AsylumTransfer => "Read transfer form",
+            CampaignObjectiveId.AsylumLift => "Call B2 freight lift",
+            CampaignObjectiveId.LabTrace => "Use lab terminal",
+            CampaignObjectiveId.LabIndex => "Read archive index",
+            CampaignObjectiveId.LabPower => "Use power console",
+            CampaignObjectiveId.LabArchive => "Use archive workstation",
+            CampaignObjectiveId.LabCase => "Secure E-02 case",
+            CampaignObjectiveId.LabTransmit => "Transmit to BRT",
+            _ => "Use"
+        };
+        private string HandActionPrompt()
+        {
+            bool holding = CampaignHUD.Instance != null && CampaignHUD.Instance.HandHoldProgress(this) >= 0;
+            string action = ActionPrompt(objectiveId);
+            return holding ? $"[{Key}] Hold to {char.ToLowerInvariant(action[0])}{action.Substring(1)}" : $"[{Key}] {action}";
+        }
+        public string GetLockedText() => $"\U0001F512[{Key}] {(documentOnly ? Title : ActionPrompt(objectiveId))}"
+            + $"\nRequires: {CampaignRules.LockReason(CampaignMissionController.Instance?.State, objectiveId)}"
             + (CampaignMissionController.Instance?.State.chapter == CampaignChapter.Factory
                 ? ""
-                : $"\n[{SurvivalHotbar.Key("Track", "T")}] Track objective");
+                : $"\n[{SurvivalHotbar.Key("Track", "T")}] Track");
         public void TrackLockedObjective() => CampaignHUD.Instance?.TryTrackObjective(objectiveId, true);
         public void Interact(NetworkObject interactorObject) => RequestNetworkInteraction(interactorObject);
         public void RequestNetworkInteraction(NetworkObject interactorObject)
         {
             if (documentOnly)
             {
-                CampaignMissionController.Instance?.RequestDiscoverFile(fileId);
+                if (CampaignHUD.Instance != null) CampaignHUD.Instance.OpenPaperFile(this);
+                else CampaignMissionController.Instance?.RequestDiscoverFile(fileId);
                 return;
             }
             CampaignHUD.Instance?.Open(this);
@@ -124,12 +177,6 @@ namespace FPS
             if (presentationLight != null) { presentationLight.transform.position = TargetPosition + Vector3.up * .35f; presentationLight.enabled = active; }
         }
 
-        private string PromptTitle()
-        {
-            if (CampaignMissionController.Instance?.State.HasFile(fileId) == true) return Title;
-            string resolved = Title;
-            return !string.IsNullOrWhiteSpace(resolved) ? resolved : "Field Document";
-        }
         public void SetRecorded(bool recorded)
         {
             if (!documentOnly) return;

@@ -99,24 +99,155 @@ namespace FPS.UI.Editor
             Text(t.rectTransform, label ?? t.text, fontSize, false, TacticalUiTheme.Text);
             Fill(t.rectTransform, 20, 6, 20, 6); t.alignment = TextAlignmentOptions.Center;
         }
-        static void MenuButton(RectTransform r, string value, bool primary = false, bool quietFocus = false)
+        // ---- Menu design (approved 2026-11-26, variant B): one palette, text focus + faint smear, hint line at the bottom. ----
+        static Sprite Keycap => AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Resources/HudSkin/Selected/Keycap.png");
+        static Sprite PaperStrip => AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Resources/HudSkin/Selected/Paper.png");
+        static void Hide(Transform root, string name) { var r = Find(root, name); if (r != null) r.gameObject.SetActive(false); }
+        static void NoPlate(RectTransform r) { if (r == null) return; var i = r.GetComponent<Image>(); if (i != null) i.enabled = false; }
+        static Image Surface(RectTransform r)
         {
-            Button(r, value, false, 28);
-            var button = r.GetComponent<Button>(); button.transition = Selectable.Transition.None;
-            var background = r.GetComponent<Image>(); background.color = Color.clear;
-            SurvivalUiArt.Assign(background, "Controls/MenuFocus", quietFocus ? Color.clear : new Color(.6f,.5f,.45f, primary ? .2f : 0), true);
-            var label = r.GetComponentInChildren<TMP_Text>(true);
-            Fill(label.rectTransform, 28, 6, 28, 6); label.alignment = TextAlignmentOptions.MidlineLeft;
-            label.characterSpacing = 2; label.color = primary ? TacticalUiTheme.Accent : TacticalUiTheme.Text;
-            var marker = Node(r, "FocusMarker"); At(marker, new Vector2(0,.5f), 0, 0, 3, 24);
-            var markerImage = Plate(marker, primary ? TacticalUiTheme.Accent : Color.clear);
-            markerImage.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Sprites/Survival/WornRule.png");
-            var view = Ensure<SurvivalMenuItem>(r.gameObject);
-            Bind(view, "label", label); Bind(view, "marker", markerImage); Bind(view, "background", background);
-            var so = new SerializedObject(view); so.FindProperty("primary").boolValue = primary;
-            so.FindProperty("quietFocus").boolValue = quietFocus; so.ApplyModifiedPropertiesWithoutUndo();
+            var image = Ensure<Image>(r.gameObject); image.enabled = true; image.raycastTarget = true;
+            SurvivalUiArt.Assign(image, "Surfaces/Panel", Color.white, true);
+            return image;
         }
-
+        static TMP_Text Title(RectTransform r, string value, Color? color = null)
+        {
+            var t = Text(r, value, MenuTheme.Title, true, color ?? MenuTheme.Text);
+            t.font = Narrow; t.fontSharedMaterial = Narrow.material; t.fontSize = MenuTheme.Title;
+            t.characterSpacing = 6; t.fontStyle = FontStyles.UpperCase; t.textWrappingMode = TextWrappingModes.NoWrap;
+            // Teko's line height exceeds its point size; Ellipsis would drop the whole line in a tight rect.
+            t.overflowMode = TextOverflowModes.Overflow;
+            return t;
+        }
+        static void DividerRule(Transform parent, string name, float x, float y, float w)
+        {
+            var r = Node(parent, name); At(r, TL, x, -y, w, 3);
+            var image = Ensure<Image>(r.gameObject); image.enabled = true; image.raycastTarget = false; image.type = Image.Type.Simple;
+            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Sprites/Survival/WornRule.png");
+            image.color = MenuTheme.WithAlpha(MenuTheme.Muted, .35f);
+        }
+        static Image Smear(RectTransform r)
+        {
+            var s = Node(r, "FocusSmear"); Fill(s); s.SetAsFirstSibling();
+            var image = Ensure<Image>(s.gameObject); image.enabled = true; image.raycastTarget = false;
+            SurvivalUiArt.Assign(image, "Controls/MenuFocus", Color.clear, true);
+            return image;
+        }
+        static void Hint(Component target, string text)
+        {
+            if (target == null) return;
+            var hint = Ensure<MenuHint>(target.gameObject);
+            var so = new SerializedObject(hint); so.FindProperty("text").stringValue = text ?? ""; so.ApplyModifiedPropertiesWithoutUndo();
+        }
+        static void BindItem(RectTransform r, TMP_Text label, Image background, Image smear, MenuTone tone, bool plate)
+        {
+            var view = Ensure<SurvivalMenuItem>(r.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("label").objectReferenceValue = label;
+            so.FindProperty("marker").objectReferenceValue = null;
+            so.FindProperty("background").objectReferenceValue = background;
+            so.FindProperty("smear").objectReferenceValue = smear;
+            so.FindProperty("tone").enumValueIndex = (int)tone;
+            so.FindProperty("plate").boolValue = plate;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+        static TMP_Text PrepareButton(RectTransform r, out Button button, out Image image)
+        {
+            button = r.GetComponent<Button>(); image = Ensure<Image>(r.gameObject);
+            image.enabled = true; image.raycastTarget = true;
+            if (button != null) { button.targetGraphic = image; button.transition = Selectable.Transition.None; button.navigation = new Navigation { mode = Navigation.Mode.Automatic }; }
+            foreach (var effect in r.GetComponents<BaseMeshEffect>()) effect.enabled = false;
+            foreach (var old in new[] { "ActionIcon", "FocusMarker", "SelectionRule" }) { var o = r.Find(old); if (o != null) o.gameObject.SetActive(false); }
+            var label = r.Cast<Transform>().Select(t => t.GetComponent<TMP_Text>()).FirstOrDefault(t => t != null);
+            if (label == null) label = Ensure<TextMeshProUGUI>(Node(r, "Text").gameObject);
+            label.gameObject.SetActive(true);
+            return label;
+        }
+        /// <summary>Text-only menu entry (main menu): no plate, focus brightens the label over a faint smear.</summary>
+        static void MenuButton(RectTransform r, string value, string hint)
+        {
+            if (r == null) return;
+            var label = PrepareButton(r, out _, out var image);
+            image.sprite = null; image.color = Color.clear;
+            Text(label.rectTransform, value, MenuTheme.Body, false, MenuTheme.Quiet);
+            Fill(label.rectTransform, 22, 4, 22, 4); label.characterSpacing = 1; label.textWrappingMode = TextWrappingModes.NoWrap;
+            var smear = Smear(r);
+            float width = Mathf.Ceil(label.GetPreferredValues(value).x) + 64;
+            At(smear.rectTransform, new Vector2(0, .5f), 0, 0, width, r.sizeDelta.y);
+            BindItem(r, label, null, smear, MenuTone.Normal, false);
+            Hint(r, hint);
+        }
+        /// <summary>Plate button for popups. One primary (orange) per screen, destructive actions in red.</summary>
+        static TMP_Text PlateButton(RectTransform r, string value, MenuTone tone = MenuTone.Normal, float size = MenuTheme.Body, bool left = false, string hint = null)
+        {
+            if (r == null) return null;
+            var label = PrepareButton(r, out _, out var image);
+            SurvivalUiArt.Assign(image, "Controls/Control", MenuTheme.PlateRest, true);
+            Text(label.rectTransform, value ?? label.text, size, false, MenuTheme.Muted);
+            Fill(label.rectTransform, left ? 28 : 14, 4, 14, 4);
+            label.alignment = left ? TextAlignmentOptions.MidlineLeft : TextAlignmentOptions.Center;
+            label.textWrappingMode = TextWrappingModes.NoWrap;
+            var smear = Smear(r);
+            BindItem(r, label, image, smear, tone, true);
+            if (hint != null) Hint(r, hint);
+            return label;
+        }
+        static RectTransform NewButton(Transform parent, string name)
+        {
+            var r = Node(parent, name); Ensure<Image>(r.gameObject); Ensure<Button>(r.gameObject);
+            Ensure<TextMeshProUGUI>(Node(r, "Text").gameObject); return r;
+        }
+        /// <summary>Key prompt "[Esc] Back". When a button is given it becomes the prompt, so the prompt is clickable.</summary>
+        static void KeyItem(RectTransform row, string key, string label, RectTransform button)
+        {
+            string id = "Key_" + new string(label.Where(char.IsLetterOrDigit).ToArray());
+            var item = button != null ? button : Node(row, id);
+            item.SetParent(row, false); item.gameObject.SetActive(true); item.localRotation = Quaternion.identity; item.localScale = Vector3.one;
+            var h = Ensure<HorizontalLayoutGroup>(item.gameObject); h.spacing = 10; h.padding = new RectOffset(); h.childAlignment = TextAnchor.MiddleLeft;
+            h.childControlWidth = h.childControlHeight = true; h.childForceExpandWidth = h.childForceExpandHeight = false;
+            var cap = Node(item, "Cap"); cap.SetAsFirstSibling();
+            var capImage = Ensure<Image>(cap.gameObject); capImage.sprite = Keycap; capImage.type = Image.Type.Sliced;
+            capImage.color = MenuTheme.WithAlpha(MenuTheme.Muted, .8f); capImage.raycastTarget = false;
+            var ch = Ensure<HorizontalLayoutGroup>(cap.gameObject); ch.padding = new RectOffset(10, 10, 5, 5); ch.childAlignment = TextAnchor.MiddleCenter;
+            ch.childControlWidth = ch.childControlHeight = true; ch.childForceExpandWidth = ch.childForceExpandHeight = false;
+            var ce = Ensure<LayoutElement>(cap.gameObject); ce.minWidth = 40; ce.minHeight = 36;
+            var capText = Text(Node(cap, "Key"), key, 18, false, MenuTheme.Text);
+            capText.alignment = TextAlignmentOptions.Center; capText.textWrappingMode = TextWrappingModes.NoWrap;
+            TMP_Text text;
+            if (button != null)
+            {
+                text = PrepareButton(button, out var b, out var image);
+                image.sprite = null; image.color = new Color(0, 0, 0, 0);
+                var smear = button.Find("FocusSmear"); if (smear != null) smear.gameObject.SetActive(false);
+                var view = button.GetComponent<SurvivalMenuItem>(); if (view != null) Object.DestroyImmediate(view, true);
+            }
+            else text = Ensure<TextMeshProUGUI>(Node(item, "Label").gameObject);
+            Text(text.rectTransform, label, MenuTheme.Small, false, MenuTheme.Muted).textWrappingMode = TextWrappingModes.NoWrap;
+            text.transform.SetAsLastSibling();
+        }
+        /// <summary>The screen's single guidance line: focused-control description above, key prompts below.</summary>
+        static MenuHintBar HintBar(RectTransform screen, string fallback, params (string key, string label, RectTransform button)[] keys)
+        {
+            var bar = Node(screen, "HintBar"); At(bar, BL, 123, 52, 1400, 96); bar.SetAsLastSibling();
+            var d = Node(bar, "Description"); At(d, TL, 0, 0, 1400, 34);
+            var description = Text(d, fallback ?? "", MenuTheme.Small, false, MenuTheme.Muted);
+            description.textWrappingMode = TextWrappingModes.NoWrap;
+            var row = Node(bar, "Keys"); At(row, BL, 0, 0, 1400, 44);
+            var layout = Ensure<HorizontalLayoutGroup>(row.gameObject); layout.spacing = 36; layout.childAlignment = TextAnchor.MiddleLeft;
+            layout.childControlWidth = layout.childControlHeight = true; layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            foreach (Transform child in row) if (child.name.StartsWith("Key_")) child.gameObject.SetActive(false);
+            foreach (var (key, label, button) in keys) KeyItem(row, key, label, button);
+            var view = Ensure<MenuHintBar>(bar.gameObject);
+            var so = new SerializedObject(view);
+            so.FindProperty("description").objectReferenceValue = description;
+            so.FindProperty("fallback").stringValue = fallback ?? "";
+            so.ApplyModifiedPropertiesWithoutUndo();
+            return view;
+        }
+        static RectTransform Pos(Transform parent, string name, float x, float y, float w, float h)
+        {
+            var r = Find(parent, name); if (r != null) At(r, TL, x, -y, w, h); return r;
+        }
         static void ButtonIcon(RectTransform button, string key)
         {
             var icon = Node(button, "ActionIcon"); At(icon, new Vector2(0, .5f), 16, 0, 22, 22);
@@ -201,61 +332,75 @@ namespace FPS.UI.Editor
         }
         static void Backdrop(Canvas canvas)
         {
+            // The 3D menu set (MenuBackdrop prefab) is the background now; the UI only darkens the text side.
             var image = Find(canvas.transform, "Background")?.GetComponent<Image>();
-            if (image != null) { image.color = new Color(.66f, .67f, .65f, 1); image.raycastTarget = false; }
+            if (image != null) { image.enabled = false; image.raycastTarget = false; }
             var dim = Find(canvas.transform, "SceneDimming");
-            if (dim != null) Plate(dim, new Color(.02f, .025f, .025f, .32f));
+            if (dim != null) Plate(dim, new Color(0, 0, 0, .12f));
             var lines = Find(canvas.transform, "TacticalLines"); if (lines != null) lines.gameObject.SetActive(false);
+            // The old flat mist sprite floats over the 3D set as a white cloud; the set's own fog replaces it.
+            var mist = Find(canvas.transform, "Atmosphere"); if (mist != null) mist.gameObject.SetActive(false);
+        }
+        static void LeftShade(RectTransform parent, float width)
+        {
+            var shade = Node(parent, "NavigationShade"); shade.SetAsFirstSibling();
+            shade.anchorMin = Vector2.zero; shade.anchorMax = new Vector2(width, 1); shade.offsetMin = shade.offsetMax = Vector2.zero; shade.pivot = Center;
+            var image = Plate(shade, Color.white); image.enabled = true;
+            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Sprites/Survival/NavigationShade.png");
         }
 
         public static void MainMenu(Canvas c)
         {
             ConfigureCanvas(c); StyleCommon(c.transform); Backdrop(c);
-            foreach (var ruleImage in c.GetComponentsInChildren<Image>(true))
-                if (ruleImage.name.Contains("Rule")) ruleImage.color = TacticalUiTheme.Accent;
             var main = Find(c.transform, "MainPanel"); Fill(main);
             Plate(main, Color.clear); Ensure<CanvasGroup>(main.gameObject); Ensure<UiSafeArea>(main.gameObject);
-            var shade = Node(main, "NavigationShade"); shade.SetAsFirstSibling();
-            shade.anchorMin = Vector2.zero; shade.anchorMax = new Vector2(.64f, 1); shade.offsetMin = shade.offsetMax = Vector2.zero;
-            var shadeImage = Plate(shade, Color.white); shadeImage.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Sprites/Survival/NavigationShade.png");
+            LeftShade(main, .62f);
             var grain = Node(main, "MenuDistress"); Fill(grain); grain.SetSiblingIndex(1);
-            SurvivalUiArt.Assign(Plate(grain, Color.white), "Surfaces/Distress", new Color(.35f,.32f,.29f,.055f));
-            var oldRule = Find(main, "TopRule"); if (oldRule != null) oldRule.gameObject.SetActive(false);
-            // The in-game menu is intentionally quiet: identity comes from the title alone.
-            var eyebrow = Find(main, "BrandEyebrow"); if (eyebrow != null) eyebrow.gameObject.SetActive(false);
-            var title = Find(main, "GameTitle"); At(title, TL, 116, -226, 720, 168);
-            Text(title, "OUTBREAK", 112, true).characterSpacing = 3;
-            var secondLine = Label(main, "GameTitleSecondLine", "PROTOCOL", 120, 361, 720, 98, 66, true);
-            secondLine.font = Narrow; secondLine.fontSharedMaterial = Narrow.material; secondLine.characterSpacing = 13;
-            var tagline = Find(main, "Tagline"); if (tagline != null) tagline.gameObject.SetActive(false);
-            var play = Find(main, "PlayBtn"); At(play, TL, 120, -546, 430, 64); MenuButton(play, "PLAY ONLINE", true, true);
-            var settings = Find(main, "SettingsBtn"); At(settings, TL, 120, -622, 430, 64); MenuButton(settings, "SETTINGS", quietFocus: true);
-            var quit = Find(main, "QuitBtn"); At(quit, TL, 120, -698, 430, 64); MenuButton(quit, "QUIT TO DESKTOP", quietFocus: true);
-            var footer = Find(main, "MenuFooter"); if (footer != null) footer.gameObject.SetActive(false);
-            var card = Find(main, "OperationCard"); if (card != null) card.gameObject.SetActive(false);
+            SurvivalUiArt.Assign(Plate(grain, Color.white), "Surfaces/Distress", new Color(.35f, .32f, .29f, .055f));
+            foreach (var old in new[] { "TopRule", "BrandEyebrow", "Tagline", "MenuFooter", "OperationCard", "GameTitleSecondLine" }) Hide(main, old);
 
-            var popup = Find(c.transform, "PlayPopup"); Modal(popup);
-            var shell = Find(popup, "PlayOnlineModal"); At(shell, Center, 0, 0, 1100, 700); Plate(shell, TacticalUiTheme.Surface, true);
-            StyleCommon(shell);
-            At(Find(shell, "TopRule"), TL, 0, 0, 1100, 4); Plate(Find(shell, "TopRule"), TacticalUiTheme.Accent);
-            At(Find(shell, "Title"), TL, 48, -42, 760, 62); Text(Find(shell, "Title"), "ASSEMBLE YOUR SQUAD", 54, true);
-            At(Find(shell, "Subtitle"), TL, 48, -110, 830, 32); Text(Find(shell, "Subtitle"), "Create a room or join your teammates with a room code.", 22, false, TacticalUiTheme.Muted);
-            At(Find(shell, "ClosePlayBtn"), TR, -32, -36, 140, 48); Button(Find(shell, "ClosePlayBtn"), "BACK", false, 20);
-            ButtonIcon(Find(shell, "ClosePlayBtn"), "ArrowBack");
-            At(Find(shell, "CreateTitle"), TL, 48, -176, 800, 28); Text(Find(shell, "CreateTitle"), "YOUR CALLSIGN", 18, false, TacticalUiTheme.Muted);
-            var callsign = Find(shell, "CallsignInput"); At(callsign, TL, 48, -220, 850, 60); callsign.GetComponent<TMP_InputField>().characterLimit = 24;
+            // Everything a popup replaces lives under MenuContent, so LobbyUI can hide it as one group.
+            var content = Node(main, "MenuContent"); Fill(content); content.SetAsLastSibling();
+            var title = Find(main, "GameTitle"); title.SetParent(content, false); At(title, TL, 118, -226, 760, 112);
+            var wordmark = Text(title, "OUTBREAK", 112, true, new Color32(233, 233, 228, 255));
+            wordmark.font = Narrow; wordmark.fontSharedMaterial = Narrow.material; wordmark.fontSize = 112; wordmark.characterSpacing = 7;
+            wordmark.textWrappingMode = TextWrappingModes.NoWrap; wordmark.overflowMode = TextOverflowModes.Overflow;
+            // Variant B: PROTOCOL sits on a small paper label, the only pale block on the screen.
+            var tag = Node(content, "TitleLabel"); At(tag, TL, 123, -352, 330, 54); tag.localRotation = Quaternion.Euler(0, 0, -.6f);
+            var paper = Ensure<Image>(tag.gameObject); paper.enabled = true; paper.sprite = PaperStrip; paper.type = Image.Type.Simple; paper.color = Color.white; paper.raycastTarget = false;
+            var tagText = Text(Node(tag, "Text"), "PROTOCOL", 40, true, MenuTheme.Ink); Fill(tagText.rectTransform, 12, 0, 4, 0);
+            tagText.font = Narrow; tagText.fontSharedMaterial = Narrow.material; tagText.fontSize = 40; tagText.characterSpacing = 42;
+            tagText.alignment = TextAlignmentOptions.Center; tagText.textWrappingMode = TextWrappingModes.NoWrap; tagText.overflowMode = TextOverflowModes.Overflow;
+
+            var play = Find(main, "PlayBtn"); play.SetParent(content, false); At(play, TL, 101, -470, 460, 60);
+            MenuButton(play, "Play online", "Host a room or join your squad with a code.");
+            var settings = Find(main, "SettingsBtn"); settings.SetParent(content, false); At(settings, TL, 101, -536, 460, 60);
+            MenuButton(settings, "Settings", "Audio, graphics and controls.");
+            var quit = Find(main, "QuitBtn"); quit.SetParent(content, false); At(quit, TL, 101, -602, 460, 60);
+            MenuButton(quit, "Quit to desktop", "Close the game.");
+            // Credit required by the SunGraphica licence; moved here from Settings.
+            var credit = Node(content, "ArtCredits"); At(credit, BR, -64, 58, 600, 32);
+            var creditText = Text(credit, "UI art: SunGraphica / lotus_garden", MenuTheme.Small, false, MenuTheme.WithAlpha(MenuTheme.Muted, .55f));
+            creditText.alignment = TextAlignmentOptions.MidlineRight;
+            HintBar(content, "", ("Enter", "Confirm", null));
+
+            var popup = Find(c.transform, "PlayPopup"); Modal(popup); Plate(popup, new Color(0, 0, 0, .2f), true);
+            var shell = Find(popup, "PlayOnlineModal"); At(shell, TL, 110, -170, 760, 640); StyleCommon(shell); Surface(shell);
+            foreach (var old in new[] { "Subtitle", "SaveNameBtn", "SectionRule", "HostHeading", "HostDescription", "JoinTitle", "JoinDescription", "TopRule" }) Hide(shell, old);
+            Title(Pos(shell, "Title", 52, 40, 656, 72), "PLAY ONLINE");
+            DividerRule(shell, "TitleRule", 52, 128, 656);
+            Text(Pos(shell, "CreateTitle", 52, 156, 656, 30), "Callsign", MenuTheme.Small, false, MenuTheme.Muted);
+            var callsign = Pos(shell, "CallsignInput", 52, 192, 656, 72); callsign.GetComponent<TMP_InputField>().characterLimit = 24;
             if (callsign.GetComponent<TMP_InputField>().placeholder is TMP_Text callsignHint) callsignHint.text = "Your callsign";
-            At(Find(shell, "SaveNameBtn"), TL, 914, -220, 138, 60); Button(Find(shell, "SaveNameBtn"), "SAVE", false, 22);
-            Rule(shell, "SectionRule", 48, 316, 1004);
-            Label(shell, "HostHeading", "LEAD A NEW SQUAD", 48, 344, 450, 44, 34, true);
-            Label(shell, "HostDescription", "Create a room, then share the code.", 48, 404, 456, 56, 21, false, TacticalUiTheme.Muted);
-            At(Find(shell, "HostRoomBtn"), TL, 48, -500, 460, 64); Button(Find(shell, "HostRoomBtn"), "CREATE ROOM", true, 24);
-            At(Find(shell, "JoinTitle"), TL, 566, -344, 450, 44); Text(Find(shell, "JoinTitle"), "JOIN YOUR TEAM", 34, true);
-            Label(shell, "JoinDescription", "Enter the code shared by your squad leader.", 566, 404, 468, 56, 21, false, TacticalUiTheme.Muted);
-            At(Find(shell, "JoinCodeInput"), TL, 566, -500, 268, 64);
-            At(Find(shell, "JoinRoomBtn"), TL, 850, -500, 202, 64); Button(Find(shell, "JoinRoomBtn"), "JOIN ROOM", false, 22);
-            var status = Label(shell, "ConnectionStatus", "Ready to connect.", 48, 610, 1004, 58, 21, false, TacticalUiTheme.Accent);
-            var lobby = c.GetComponentInChildren<LobbyUI>(true); Bind(lobby, "statusText", status);
+            Hint(callsign, "Your name in the squad.");
+            PlateButton(Pos(shell, "HostRoomBtn", 52, 300, 656, 72), "Create room", MenuTone.Primary, hint: "Start a new room. Share its code with your squad.");
+            var code = Pos(shell, "JoinCodeInput", 52, 390, 440, 72);
+            if (code.GetComponent<TMP_InputField>().placeholder is TMP_Text codeHint) codeHint.text = "Room code";
+            Hint(code, "Enter the code from your squad leader.");
+            PlateButton(Pos(shell, "JoinRoomBtn", 508, 390, 200, 72), "Join", hint: "Join your squad's room.");
+            var status = Label(shell, "ConnectionStatus", "", 52, 496, 656, 64, MenuTheme.Small, false, MenuTheme.Muted);
+            var lobby = c.GetComponentInChildren<LobbyUI>(true); Bind(lobby, "statusText", status); Bind(lobby, "mainContent", content.gameObject);
+            HintBar(popup, "", ("Enter", "Confirm", null), ("Esc", "Back", Find(c.transform, "ClosePlayBtn")));
             main.gameObject.SetActive(true); popup.gameObject.SetActive(false);
             Settings(Find(c.transform, "SettingsPanel"));
         }
@@ -263,6 +408,15 @@ namespace FPS.UI.Editor
         public static void Settings(RectTransform root)
         {
             if (root == null) return;
+            // Scene copies are instances of SettingsPanel.prefab, which is authored directly. Old per-scene
+            // overrides (e.g. Xolonium fonts in GameScene) would otherwise win over the shared design.
+            if (PrefabUtility.GetOutermostPrefabInstanceRoot(root.gameObject) == root.gameObject
+                && AssetDatabase.GetAssetPath(PrefabUtility.GetCorrespondingObjectFromSource(root.gameObject)).EndsWith("/SettingsPanel.prefab"))
+            {
+                PrefabUtility.RevertPrefabInstance(root.gameObject, InteractionMode.AutomatedAction);
+                root.gameObject.SetActive(false);
+                return;
+            }
             var shell = root.Find("SettingsShell") as RectTransform;
             if (shell == null)
             {
@@ -270,104 +424,179 @@ namespace FPS.UI.Editor
                 shell = Node(root, "SettingsShell");
                 foreach (var child in children) child.SetParent(shell, false);
             }
-            Modal(root); At(shell, Center, 0, 0, 1280, 900); Plate(shell, TacticalUiTheme.Surface, true); StyleCommon(shell);
-            At(Find(shell, "TopRule"), TL, 0, 0, 1280, 4); Plate(Find(shell, "TopRule"), TacticalUiTheme.Accent);
-            At(Find(shell, "Title"), TL, 44, -32, 960, 64); Text(Find(shell, "Title"), "SETTINGS", 58, true);
-            At(Find(shell, "Subtitle"), TL, 46, -102, 1010, 32); Text(Find(shell, "Subtitle"), "Changes apply instantly.", 21, false, TacticalUiTheme.Muted);
-            At(Find(shell, "CloseBtn"), TR, -36, -36, 140, 48); Button(Find(shell, "CloseBtn"), "BACK", false, 20);
-            ButtonIcon(Find(shell, "CloseBtn"), "ArrowBack");
-            var tabs = Find(shell, "Tabs"); At(tabs, TL, 44, -164, 1192, 60);
+            Modal(root); Plate(root, new Color(.01f, .012f, .014f, .55f), true);
+            // In game the backdrop can be bright ground; the shade keeps the hint line readable.
+            LeftShade(root, .62f);
+            At(shell, TL, 110, -80, 1100, 800); StyleCommon(shell); Surface(shell);
+            foreach (var old in new[] { "TopRule", "FooterHint", "ArtCredits" }) Hide(shell, old);
+            Title(Pos(shell, "Title", 52, 40, 700, 72), "SETTINGS");
+            Text(Pos(shell, "Subtitle", 52, 114, 900, 32), "Changes apply instantly.", MenuTheme.Small, false, MenuTheme.Muted);
+            var tabs = Pos(shell, "Tabs", 52, 168, 900, 50); NoPlate(tabs);
             string[] names = { "AudioTabBtn", "GraphicsTabBtn", "InputTabBtn" };
-            string[] labels = { "AUDIO", "GRAPHICS", "CONTROLS" };
+            string[] labels = { "Audio", "Graphics", "Controls" };
+            string[] hints = { "Volume of the game, music and effects.", "Display quality and HUD.", "Mouse sensitivity and key bindings." };
+            float x = 0;
             for (int i = 0; i < 3; i++)
             {
-                var tab = Find(tabs, names[i]); At(tab, TL, i * 244, 0, 228, 56); Button(tab, labels[i], false, 21);
-                ButtonIcon(tab, i == 0 ? "Audio" : i == 1 ? "Settings" : "Controls");
-                var rule = Node(tab, "SelectionRule"); At(rule, BL, 16, 0, 196, 3); Plate(rule, TacticalUiTheme.Accent); rule.gameObject.SetActive(i == 0);
+                var tab = Find(tabs, names[i]);
+                var label = PrepareButton(tab, out _, out var image);
+                image.sprite = null; image.color = new Color(0, 0, 0, 0);
+                Text(label.rectTransform, labels[i].ToUpperInvariant(), MenuTheme.Small, false, MenuTheme.Muted);
+                Fill(label.rectTransform, 0, 8, 0, 0); label.characterSpacing = 4; label.textWrappingMode = TextWrappingModes.NoWrap;
+                float width = Mathf.Ceil(label.GetPreferredValues(label.text).x) + 2;
+                At(tab, TL, x, 0, width, 48); x += width + 44;
+                // SettingsUI owns the tab label colour (selected tab); focus only adds the smear.
+                BindItem(tab, null, null, Smear(tab), MenuTone.Normal, false);
+                var rule = Node(tab, "SelectionRule"); At(rule, BL, 0, 0, width, 2);
+                var ruleImage = Plate(rule, MenuTheme.Text); ruleImage.sprite = null; rule.gameObject.SetActive(i == 0);
+                Hint(tab, hints[i]);
             }
-            var content = Find(shell, "Content"); Fill(content, 44, 104, 44, 252); Plate(content, Color.clear);
+            var content = Find(shell, "Content"); Fill(content, 52, 104, 52, 236); Plate(content, Color.clear);
             foreach (var name in new[] { "AudioPanel", "GraphicsPanel", "InputPanel" }) Fill(Find(content, name));
             var audio = Find(content, "AudioPanel"); var graphics = Find(content, "GraphicsPanel"); var input = Find(content, "InputPanel");
-            foreach (var page in new[] { audio, graphics, input })
-            {
-                var title = Find(page, "PageTitle"); At(title, TL, 28, -20, 1100, 44); Text(title, page == input ? "MOUSE & KEYBOARD" : page == audio ? "AUDIO MIX" : "DISPLAY QUALITY", 36, true);
-            }
-            SliderRow(Find(audio, "MasterSliderRow"), 94); SliderRow(Find(audio, "MusicSliderRow"), 182); SliderRow(Find(audio, "SFXSliderRow"), 270);
-            At(Find(audio, "InstantStatus"), TL, 28, -382, 1050, 40); Text(Find(audio, "InstantStatus"), "Balance game audio to hear threats and your surroundings clearly.", 21, false, TacticalUiTheme.Muted);
-            At(Find(graphics, "QualityLabel"), TL, 28, -110, 400, 48); Text(Find(graphics, "QualityLabel"), "Quality preset", 23);
-            At(Find(graphics, "QualityDropdown"), TL, 500, -110, 580, 56);
-            Label(graphics, "QualityHelp", "Choose a lower preset for a steadier frame rate.\nThe change takes effect immediately.", 28, 212, 1040, 84, 22, false, TacticalUiTheme.Muted);
-            SliderRow(Find(input, "SensitivitySliderRow"), 80);
-            At(Find(input, "KeybindTitle"), TL, 28, -176, 700, 38); Text(Find(input, "KeybindTitle"), "KEY BINDINGS", 30, true);
-            At(Find(input, "RebindStatusText"), TL, 28, -220, 1100, 34); Text(Find(input, "RebindStatusText"), "Select a binding to change it. Esc cancels.", 19, false, TacticalUiTheme.Muted);
-            string[] rows = { "FireRow", "AimRow", "ReloadRow", "Weapon1Row", "Weapon2Row", "InteractRow", "GrenadeRow" };
+            foreach (var page in new[] { audio, graphics, input }) Hide(page, "PageTitle");
+            SliderRow(Find(audio, "MasterSliderRow"), 0, "Overall game volume.");
+            SliderRow(Find(audio, "MusicSliderRow"), 92, "Background music volume.");
+            SliderRow(Find(audio, "SFXSliderRow"), 184, "Weapons, footsteps and the world around you.");
+            Hide(audio, "InstantStatus");
+            Text(Pos(graphics, "QualityLabel", 24, 12, 420, 72), "Quality preset", MenuTheme.Body, false, MenuTheme.Muted);
+            var quality = Pos(graphics, "QualityDropdown", 470, 12, 502, 72); Hint(quality, "Lower presets give a steadier frame rate.");
+            Hide(graphics, "QualityHelp");
+            SliderRow(Find(input, "SensitivitySliderRow"), 0, "How fast the camera turns with the mouse.");
+            Text(Pos(input, "KeybindTitle", 24, 108, 700, 30), "KEY BINDINGS", MenuTheme.Small, false, MenuTheme.Muted).characterSpacing = 4;
+            Text(Pos(input, "RebindStatusText", 24, 140, 948, 30), "Select a binding, then press a new key. Esc cancels.", MenuTheme.Small, false, MenuTheme.Muted);
+            var rows = input.Cast<Transform>().OfType<RectTransform>()
+                .Where(r => r.name.EndsWith("Row") && r.name != "SensitivitySliderRow" && r.GetComponentInChildren<Button>(true) != null).ToArray();
             for (int i = 0; i < rows.Length; i++)
             {
-                var row = Find(input, rows[i]); At(row, TL, 28 + (i % 2) * 578, -(274 + (i / 2) * 62), 554, 52);
-                Plate(row, Color.clear);
-                Rule(row, "RowDivider", 0, 51, 554, new Color(.44f,.42f,.38f,.25f));
-                var label = Find(row, "ActionLabel"); At(label, TL, 16, -4, 234, 44); Text(label, label.GetComponent<TMP_Text>().text, 21);
-                var button = row.GetComponentInChildren<Button>(true); At((RectTransform)button.transform, TL, 262, -2, 276, 48); Button((RectTransform)button.transform, null, false, 21);
+                var row = rows[i]; At(row, TL, 24 + (i % 2) * 498, -(184 + (i / 2) * 60), 476, 52);
+                var smear = Plate(row, Color.clear); SurvivalUiArt.Assign(smear, "Controls/MenuFocus", Color.clear, true); smear.raycastTarget = true;
+                Hide(row, "RowDivider");
+                var label = Find(row, "ActionLabel"); At(label, TL, 16, -4, 220, 44);
+                var labelText = Text(label, label.GetComponent<TMP_Text>().text, MenuTheme.Small, false, MenuTheme.Muted);
+                var button = (RectTransform)row.GetComponentInChildren<Button>(true).transform; At(button, TL, 248, -4, 212, 44);
+                PlateButton(button, null, MenuTone.Normal, MenuTheme.Small, hint: "Select, then press a new key.");
+                BindRow(row, button.GetComponent<Selectable>(), labelText, smear);
             }
-            var reset = Find(shell, "ResetDefaultsBtn"); At(reset, BR, -44, 28, 248, 52); Button(reset, "RESET DEFAULTS", false, 19);
-            var footer = Label(shell, "FooterHint", "ESC  /  BACK", 44, 822, 600, 48, 18, false, TacticalUiTheme.Muted);
-            Label(shell, "ArtCredits", "UI art: SunGraphica / lotus_garden", 260, 828, 590, 36, 16, false, TacticalUiTheme.Muted);
+            PlateButton((RectTransform)Pos(shell, "ResetDefaultsBtn", 0, 0, 0, 0), "Reset defaults", MenuTone.Normal, MenuTheme.Small, hint: "Restore every setting to its default.");
+            At(Find(shell, "ResetDefaultsBtn"), BR, -52, 32, 260, 56);
+            HintBar(root, "", ("← →", "Adjust", null), ("Q / E", "Switch tab", null), ("Esc", "Back", Find(root, "CloseBtn")));
             audio.gameObject.SetActive(true); graphics.gameObject.SetActive(false); input.gameObject.SetActive(false);
             root.gameObject.SetActive(false);
         }
-        static void SliderRow(RectTransform row, float y)
+        static void BindRow(RectTransform row, Selectable control, TMP_Text label, Image smear)
+        {
+            var focus = Ensure<MenuRowFocus>(row.gameObject);
+            var so = new SerializedObject(focus);
+            so.FindProperty("control").objectReferenceValue = control;
+            so.FindProperty("label").objectReferenceValue = label;
+            so.FindProperty("smear").objectReferenceValue = smear;
+            so.ApplyModifiedPropertiesWithoutUndo();
+        }
+        static void SliderRow(RectTransform row, float y, string hint)
         {
             if (row == null) return;
-            At(row, TL, 28, -y, 1136, 68); Plate(row, Color.clear);
-            Rule(row, "RowDivider", 0, 67, 1136, new Color(.44f,.42f,.38f,.25f));
-            var label = Find(row, "Label"); At(label, TL, 18, -10, 332, 48); Text(label, label.GetComponent<TMP_Text>().text, 23);
-            var value = Find(row, "ValueText"); At(value, TR, -18, -10, 108, 48); Text(value, value.GetComponent<TMP_Text>().text, 23, false, TacticalUiTheme.Accent).alignment = TextAlignmentOptions.MidlineRight;
+            At(row, TL, 0, -y, 996, 84);
+            var smear = Plate(row, Color.clear); SurvivalUiArt.Assign(smear, "Controls/MenuFocus", Color.clear, true); smear.raycastTarget = true;
+            Hide(row, "RowDivider");
+            var label = Find(row, "Label"); At(label, TL, 24, -18, 330, 48);
+            var labelText = Text(label, label.GetComponent<TMP_Text>().text, MenuTheme.Body, false, MenuTheme.Muted);
+            var value = Find(row, "ValueText"); At(value, TR, -24, -18, 110, 48);
+            Text(value, value.GetComponent<TMP_Text>().text, MenuTheme.Body, false, MenuTheme.Text).alignment = TextAlignmentOptions.MidlineRight;
             var slider = row.GetComponentInChildren<Slider>(true); var r = (RectTransform)slider.transform;
-            At(r, TL, 400, -12, 590, 44);
-            var bg = Find(r, "Background"); Fill(bg, 0, 17, 0, 17); SurvivalUiArt.Assign(Plate(bg, TacticalUiTheme.Border), "Bars/HealthTrack", TacticalUiTheme.Border, true);
-            var fillArea = Find(r, "Fill Area"); Fill(fillArea, 8, 18, 8, 18);
-            if (slider.fillRect != null) { slider.fillRect.offsetMin = slider.fillRect.offsetMax = Vector2.zero; SurvivalUiArt.Assign(Plate(slider.fillRect, TacticalUiTheme.Accent), "Bars/HealthFill", TacticalUiTheme.Accent); }
+            At(r, TL, 380, -20, 470, 44);
+            var bg = Find(r, "Background"); Fill(bg, 0, 19, 0, 19); SurvivalUiArt.Assign(Plate(bg, Color.white), "Bars/HealthTrack", MenuTheme.WithAlpha(MenuTheme.Muted, .35f), true);
+            var fillArea = Find(r, "Fill Area"); Fill(fillArea, 8, 19, 8, 19);
+            if (slider.fillRect != null) { slider.fillRect.offsetMin = slider.fillRect.offsetMax = Vector2.zero; SurvivalUiArt.Assign(Plate(slider.fillRect, Color.white), "Bars/HealthFill", MenuTheme.Text); }
             var handleArea = Find(r, "Handle Slide Area"); Fill(handleArea, 8, 0, 8, 0);
-            if (slider.handleRect != null) { slider.handleRect.sizeDelta = new Vector2(16, 0); slider.handleRect.offsetMin = new Vector2(-8, 8); slider.handleRect.offsetMax = new Vector2(8, -8); Plate(slider.handleRect, TacticalUiTheme.Text, true); }
+            if (slider.handleRect != null) { slider.handleRect.sizeDelta = new Vector2(12, 0); slider.handleRect.offsetMin = new Vector2(-6, 6); slider.handleRect.offsetMax = new Vector2(6, -6); var handle = Plate(slider.handleRect, MenuTheme.Text, true); handle.sprite = null; }
+            slider.transition = Selectable.Transition.None;
+            BindRow(row, slider, labelText, smear);
+            Hint(slider, hint);
         }
 
         public static void Lobby(Canvas c)
         {
             ConfigureCanvas(c); StyleCommon(c.transform); Backdrop(c);
-            foreach (var ruleImage in c.GetComponentsInChildren<Image>(true))
-                if (ruleImage.name.Contains("Rule")) ruleImage.color = TacticalUiTheme.Accent;
-            var header = Find(c.transform, "LobbyHeader"); header.anchorMin = new Vector2(0, 1); header.anchorMax = Vector2.one; header.pivot = TL;
-            header.offsetMin = new Vector2(64, -148); header.offsetMax = new Vector2(-64, -48); Plate(header, TacticalUiTheme.Surface);
-            At(Find(header, "Title"), TL, 28, -20, 820, 62); Text(Find(header, "Title"), "SAFEHOUSE / SQUAD", 52, true);
-            At(Find(header, "RoomCodeText"), TR, -180, -26, 380, 48); Text(Find(header, "RoomCodeText"), "ROOM CODE: --", 28, true, TacticalUiTheme.Accent).alignment = TextAlignmentOptions.MidlineRight;
-            At(Find(header, "CopyCodeBtn"), TR, -24, -26, 130, 48); Button(Find(header, "CopyCodeBtn"), "COPY", false, 21);
-            var roster = Find(c.transform, "RosterPanel"); roster.anchorMin = new Vector2(0, 0); roster.anchorMax = new Vector2(.65f, 1); roster.offsetMin = new Vector2(64, 64); roster.offsetMax = new Vector2(-20, -180); Plate(roster, TacticalUiTheme.Surface);
-            At(Find(roster, "RosterTitle"), TL, 32, -28, 650, 52); Text(Find(roster, "RosterTitle"), "YOUR OPERATORS", 40, true);
-            At(Find(roster, "PlayerCountText"), TR, -32, -36, 250, 38); Text(Find(roster, "PlayerCountText"), "0/4 Players", 22, false, TacticalUiTheme.Muted).alignment = TextAlignmentOptions.MidlineRight;
+            LeftShade((RectTransform)c.transform, .78f);
+            var shell = Node(c.transform, "LobbyShell"); At(shell, TL, 110, -60, 1100, 860); Surface(shell);
+            var header = Find(c.transform, "LobbyHeader"); header.SetParent(shell, false); At(header, TL, 0, 0, 1100, 130); NoPlate(header);
+            var roster = Find(c.transform, "RosterPanel"); roster.SetParent(shell, false); At(roster, TL, 0, -150, 1100, 400); NoPlate(roster);
+            var mission = Find(c.transform, "MissionPanel"); mission.SetParent(shell, false); At(mission, TL, 0, -566, 1100, 294); NoPlate(mission);
+            shell.SetAsLastSibling();
+            foreach (var rule in shell.GetComponentsInChildren<RectTransform>(true).Where(t => t.name == "TopRule" || t.name == "AccentRule").ToArray())
+                rule.gameObject.SetActive(false);
+
+            Title(Pos(header, "Title", 52, 34, 400, 72), "LOBBY");
+            var codeLabel = Label(header, "RoomCodeLabel", "Room code", 380, 52, 200, 30, MenuTheme.Small, false, MenuTheme.Muted);
+            codeLabel.alignment = TextAlignmentOptions.MidlineRight;
+            var code = Text(Pos(header, "RoomCodeText", 596, 30, 300, 76), "------", MenuTheme.Title, true, MenuTheme.Text);
+            code.fontSize = MenuTheme.Title; code.characterSpacing = 8; code.alignment = TextAlignmentOptions.MidlineRight; code.textWrappingMode = TextWrappingModes.NoWrap;
+            code.overflowMode = TextOverflowModes.Overflow;
+            PlateButton(Pos(header, "CopyCodeBtn", 918, 40, 130, 56), "Copy", MenuTone.Normal, MenuTheme.Small, hint: "Copy the room code to share it.");
+            DividerRule(shell, "HeaderRule", 52, 136, 996);
+
+            Text(Pos(roster, "RosterTitle", 52, 8, 300, 30), "SQUAD", MenuTheme.Small, false, MenuTheme.Muted).characterSpacing = 4;
+            var count = Text(Pos(roster, "PlayerCountText", 748, 8, 300, 30), "0 / 4", MenuTheme.Small, false, MenuTheme.Muted);
+            count.alignment = TextAlignmentOptions.MidlineRight;
+            Hide(roster, "RosterHint");
             var room = c.GetComponentInChildren<WaitingRoomUI>(true); var so = new SerializedObject(room);
-            var list = (Transform)so.FindProperty("playerListContainer").objectReferenceValue;
-            var listRect = (RectTransform)list; Fill(listRect, 28, 142, 28, 114);
-            var layout = Ensure<VerticalLayoutGroup>(list.gameObject); layout.padding = new RectOffset(); layout.spacing = 16; layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
+            var list = (RectTransform)(Transform)so.FindProperty("playerListContainer").objectReferenceValue;
+            Fill(list, 52, 0, 52, 46);
+            var layout = Ensure<VerticalLayoutGroup>(list.gameObject); layout.padding = new RectOffset(); layout.spacing = 0;
+            layout.childControlWidth = true; layout.childControlHeight = true; layout.childForceExpandWidth = true; layout.childForceExpandHeight = false;
             var fitter = list.GetComponent<ContentSizeFitter>(); if (fitter != null) fitter.enabled = false;
-            var tip = Node(roster, "RosterHint"); At(tip, BL, 32, 32, 900, 68); Text(tip, "Share your code. Choose an operator. Mark yourself ready.\nThe squad leader launches when everyone is ready.", 22, false, TacticalUiTheme.Muted);
-            var mission = Find(c.transform, "MissionPanel"); mission.anchorMin = new Vector2(.65f, 0); mission.anchorMax = Vector2.one; mission.offsetMin = new Vector2(12, 64); mission.offsetMax = new Vector2(-64, -180); Plate(mission, TacticalUiTheme.Surface);
-            At(Find(mission, "MissionTitle"), TL, 28, -28, 470, 52); Text(Find(mission, "MissionTitle"), "DEPLOYMENT", 40, true);
-            At(Find(mission, "DifficultyLabel"), TL, 28, -110, 460, 32); Text(Find(mission, "DifficultyLabel"), "DIFFICULTY  /  LEADER ONLY", 18, false, TacticalUiTheme.Muted);
-            var leaderLock = Node(mission, "LeaderLock"); At(leaderLock, TL, 28, -116, 18, 18);
-            SurvivalUiArt.Assign(Plate(leaderLock, TacticalUiTheme.Muted), "Icons/Lock", TacticalUiTheme.Muted);
-            At(Find(mission, "DifficultyLabel"), TL, 58, -110, 430, 32);
-            At(Find(mission, "DifficultyDropdown"), TL, 28, -158, 510, 56);
-            Label(mission, "CharacterLabel", "YOUR OPERATOR", 28, 242, 480, 32, 18, false, TacticalUiTheme.Muted);
-            At(Find(mission, "CharacterDropdown"), TL, 28, -286, 510, 56);
-            var characters = Find(mission, "CharacterDropdown").GetComponent<TMP_Dropdown>();
-            characters.ClearOptions(); characters.AddOptions(new System.Collections.Generic.List<string> { "Clove", "Brimstone", "Sage", "Gekko" }); characters.SetValueWithoutNotify(0);
-            At(Find(mission, "StatusText"), TL, 28, -382, 510, 100); Text(Find(mission, "StatusText"), "Waiting for your squad...", 23, false, TacticalUiTheme.Muted);
-            At(Find(mission, "ReadyBtn"), BL, 28, 218, 510, 64); Button(Find(mission, "ReadyBtn"), "READY", true, 24);
-            At(Find(mission, "StartGameBtn"), BL, 28, 138, 510, 64); Button(Find(mission, "StartGameBtn"), "DEPLOY SQUAD", false, 24);
-            At(Find(mission, "LeaveBtn"), BL, 28, 40, 510, 56); Button(Find(mission, "LeaveBtn"), "LEAVE ROOM", false, 21);
+            DividerRule(shell, "SectionRule", 52, 556, 996);
+
+            foreach (var old in new[] { "MissionTitle", "LeaderLock", "StatusText" }) Hide(mission, old);
+            Text(Pos(mission, "CharacterLabel", 52, 8, 480, 30), "Operator", MenuTheme.Small, false, MenuTheme.Muted);
+            Hint(Pos(mission, "CharacterDropdown", 52, 44, 480, 72), "The operator you play as.");
+            var difficultyLabel = Text(Pos(mission, "DifficultyLabel", 568, 8, 480, 30), "Difficulty", MenuTheme.Small, false, MenuTheme.Muted);
+            Hint(Pos(mission, "DifficultyDropdown", 568, 44, 480, 72), "Set by the squad leader for everyone.");
+            PlateButton(Pos(mission, "ReadyBtn", 52, 168, 320, 72), "Ready", MenuTone.Primary);
+            PlateButton(Pos(mission, "StartGameBtn", 390, 168, 320, 72), "Deploy squad");
+            PlateButton(Pos(mission, "LeaveBtn", 728, 168, 320, 72), "Leave room", MenuTone.Danger);
+            var bar = HintBar((RectTransform)c.transform, "", ("Enter", "Confirm", null), ("C", "Copy code", null));
+            Bind(room, "hintBar", bar); Bind(room, "difficultyLabel", difficultyLabel);
+            Bind(room, "readyButtonText", Find(mission, "ReadyBtn").GetComponentInChildren<TextMeshProUGUI>(true));
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(UiPath + "Prefabs/PlayerEntry_Tactical.prefab"); Bind(room, "playerEntryPrefab", prefab);
         }
 
+        public static void PauseMenu(Canvas c)
+        {
+            var pause = Find(c.transform, "PausePanel"); Modal(pause); Plate(pause, new Color(.01f, .012f, .014f, .5f), true);
+            LeftShade(pause, .6f);
+            var shell = Find(pause, "PauseShell"); At(shell, TL, 110, -290, 600, 540); StyleCommon(shell); Surface(shell);
+            Hide(shell, "TopRule");
+            Title(Pos(shell, "Title", 52, 40, 496, 72), "PAUSED");
+            Label(shell, "OnlineNotice", "Online play continues while this menu is open.", 52, 116, 496, 60, MenuTheme.Small, false, MenuTheme.Muted);
+            PlateButton(Pos(shell, "ResumeButton", 52, 196, 496, 72), "Resume", MenuTone.Normal, left: true, hint: "Return to the match.");
+            PlateButton(Pos(shell, "SettingsButton", 52, 284, 496, 72), "Settings", MenuTone.Normal, left: true, hint: "Audio, graphics and controls.");
+            DividerRule(shell, "LeaveRule", 52, 378, 496);
+            var leave = Pos(shell, "LeaveMatchButton", 52, 400, 496, 72);
+            PlateButton(leave, "Leave match", MenuTone.Danger, left: true, hint: "Leave the match.");
+            HintBar(pause, "", ("Enter", "Confirm", null), ("Esc", "Resume", null));
+            pause.gameObject.SetActive(false);
+
+            // F1 (approved 2026-11-26): ask before leaving; Cancel is first so it receives default focus.
+            var confirm = Node(c.transform, "LeaveConfirmPanel"); Modal(confirm); Plate(confirm, new Color(.01f, .012f, .014f, .62f), true);
+            confirm.GetComponent<Canvas>().sortingOrder = TacticalUiTheme.MenuOrder + 1; confirm.SetAsLastSibling();
+            LeftShade(confirm, .6f);
+            var box = Node(confirm, "ConfirmShell"); At(box, TL, 110, -330, 760, 420); Surface(box);
+            var title = Title(Node(box, "Title"), "End session?", MenuTheme.Danger); At(title.rectTransform, TL, 52, -40, 656, 72);
+            var body = Label(box, "Body", "You are the host. Leaving ends the match for your squad.", 52, 128, 656, 120, MenuTheme.Body, false, MenuTheme.Text);
+            var cancel = NewButton(box, "CancelBtn"); At(cancel, TL, 52, -310, 320, 72);
+            PlateButton(cancel, "Cancel", hint: "Stay in the match.");
+            var ok = NewButton(box, "ConfirmBtn"); At(ok, TL, 388, -310, 320, 72);
+            var okLabel = PlateButton(ok, "End session", MenuTone.Danger);
+            HintBar(confirm, "", ("Enter", "Confirm", null), ("Esc", "Cancel", null));
+            confirm.gameObject.SetActive(false);
+
+            var menu = c.gameObject.scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<InGameMenuUI>(true)).First();
+            Bind(menu, "confirmPanel", confirm.gameObject); Bind(menu, "confirmTitle", title); Bind(menu, "confirmBody", body);
+            Bind(menu, "confirmLeaveButton", ok.GetComponent<Button>()); Bind(menu, "confirmLeaveLabel", okLabel);
+            Bind(menu, "cancelLeaveButton", cancel.GetComponent<Button>()); Bind(menu, "leaveMatchHint", leave.GetComponent<MenuHint>());
+        }
         public static void Gameplay(Canvas c, bool includeMenus = true)
         {
             ConfigureCanvas(c);
@@ -432,14 +661,7 @@ namespace FPS.UI.Editor
             foreach (var graphic in hud.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             foreach (var graphic in HudLayout.PeripheralRoot(c).GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
             if (!includeMenus) return;
-            var pause = Find(c.transform, "PausePanel"); Modal(pause);
-            var shell = Find(pause, "PauseShell"); At(shell, Center, 0, 0, 600, 590); Plate(shell, TacticalUiTheme.Surface, true);
-            StyleCommon(shell); At(Find(shell, "Title"), TL, 48, -44, 504, 70); Text(Find(shell, "Title"), "MENU", 62, true);
-            Label(shell, "OnlineNotice", "Online play continues while this menu is open.", 48, 124, 504, 66, 22, false, TacticalUiTheme.Muted);
-            At(Find(shell, "ResumeButton"), TL, 48, -226, 504, 68); MenuButton(Find(shell, "ResumeButton"), "RESUME", true);
-            At(Find(shell, "SettingsButton"), TL, 48, -314, 504, 64); MenuButton(Find(shell, "SettingsButton"), "SETTINGS");
-            At(Find(shell, "LeaveMatchButton"), TL, 48, -408, 504, 64); MenuButton(Find(shell, "LeaveMatchButton"), "LEAVE MATCH");
-            pause.gameObject.SetActive(false); Settings(Find(c.transform, "SettingsPanel"));
+            PauseMenu(c); Settings(Find(c.transform, "SettingsPanel"));
         }
 
         static void ConfigureFill(Image image)
@@ -718,17 +940,19 @@ namespace FPS.UI.Editor
             var root = PrefabUtility.LoadPrefabContents(path);
             try
             {
-                var r = (RectTransform)root.transform; r.sizeDelta = new Vector2(1000, 112);
-                SurvivalUiArt.Assign(Plate(r, TacticalUiTheme.Control), "Controls/Control", TacticalUiTheme.Control, true);
-                var element = Ensure<LayoutElement>(root); element.preferredHeight = 112; element.minHeight = 112; element.flexibleHeight = 0;
+                var r = (RectTransform)root.transform; r.sizeDelta = new Vector2(996, 84);
+                // A quiet row, not a card: the lobby shell is already the panel.
+                var background = Ensure<Image>(root); background.enabled = false;
+                var element = Ensure<LayoutElement>(root); element.preferredHeight = 84; element.minHeight = 84; element.flexibleHeight = 0;
                 foreach (var old in root.GetComponentsInChildren<TMP_Text>(true)) old.gameObject.SetActive(false);
-                var name = Label(r, "OperatorName", "Operator", 28, 14, 670, 40, 29);
-                name.richText = false;
-                var detail = Label(r, "OperatorDetail", "CHOOSE YOUR OPERATOR", 28, 62, 650, 30, 18, false, TacticalUiTheme.Muted);
-                var readiness = Node(r, "Readiness"); At(readiness, TR, -24, -34, 252, 44); var status = Text(readiness, "NOT READY", 19, false, TacticalUiTheme.Muted); status.alignment = TextAlignmentOptions.MidlineRight;
+                var name = Label(r, "OperatorName", "Operator", 0, 8, 670, 40, MenuTheme.Body);
+                name.richText = false; name.textWrappingMode = TextWrappingModes.NoWrap;
+                var detail = Label(r, "OperatorDetail", "Raven", 0, 48, 650, 30, MenuTheme.Small, false, MenuTheme.Muted);
+                var readiness = Node(r, "Readiness"); At(readiness, TR, 0, -24, 252, 36);
+                var status = Text(readiness, "Not ready", MenuTheme.Small, false, MenuTheme.Muted); status.alignment = TextAlignmentOptions.MidlineRight;
                 // Leave room for long names at every roster width.
-                name.rectTransform.anchorMax = new Vector2(1, 1); name.rectTransform.offsetMin = new Vector2(28, -54); name.rectTransform.offsetMax = new Vector2(-300, -14);
-                detail.rectTransform.anchorMax = new Vector2(1, 1); detail.rectTransform.offsetMin = new Vector2(28, -94); detail.rectTransform.offsetMax = new Vector2(-300, -62);
+                name.rectTransform.anchorMax = new Vector2(1, 1); name.rectTransform.offsetMin = new Vector2(0, -48); name.rectTransform.offsetMax = new Vector2(-280, -8);
+                detail.rectTransform.anchorMax = new Vector2(1, 1); detail.rectTransform.offsetMin = new Vector2(0, -78); detail.rectTransform.offsetMax = new Vector2(-280, -48);
                 name.gameObject.SetActive(true); detail.gameObject.SetActive(true); status.gameObject.SetActive(true);
                 var view = Ensure<PlayerRosterEntryView>(root); Bind(view, "playerName", name); Bind(view, "detail", detail); Bind(view, "readiness", status);
                 PrefabUtility.SaveAsPrefabAsset(root, path);
@@ -736,6 +960,46 @@ namespace FPS.UI.Editor
             finally { PrefabUtility.UnloadPrefabContents(root); }
         }
 
+        /// <summary>
+        /// Re-authors only the front-end menus: MainMenu, LobbyScene, the shared Settings prefab and the pause
+        /// screens in GameScene. The gameplay HUD is deliberately untouched (use Apply Gameplay HUD Only for it).
+        /// </summary>
+        [MenuItem("Tools/FPS/UI/Apply Menu Design")]
+        public static void ApplyMenuDesign()
+        {
+            if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play mode before authoring UI.");
+            SaveAuthoredScenes();
+            var active = SceneManager.GetActiveScene();
+            try
+            {
+                RosterPrefab();
+                var prefab = PrefabUtility.LoadPrefabContents(UiPath + "Prefabs/SettingsPanel.prefab");
+                try { Settings((RectTransform)prefab.transform); PrefabUtility.SaveAsPrefabAsset(prefab, UiPath + "Prefabs/SettingsPanel.prefab"); }
+                finally { PrefabUtility.UnloadPrefabContents(prefab); }
+                foreach (var name in new[] { "MainMenu", "LobbyScene", "GameScene" })
+                {
+                    string path = "Assets/FPS/Scenes/" + name + ".unity";
+                    var scene = SceneManager.GetSceneByPath(path); bool opened = !scene.isLoaded;
+                    if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
+                    try
+                    {
+                        var canvas = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Canvas>(true)).First(c => c.isRootCanvas && Find(c.transform, name == "MainMenu" ? "MainPanel" : name == "LobbyScene" ? "LobbyHeader" : "PausePanel") != null);
+                        Undo.RegisterFullObjectHierarchyUndo(canvas.gameObject, "Apply menu design");
+                        if (name == "MainMenu") MainMenu(canvas);
+                        else if (name == "LobbyScene") Lobby(canvas);
+                        else { PauseMenu(canvas); Settings(Find(canvas.transform, "SettingsPanel")); }
+                        EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
+                    }
+                    finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
+                }
+            }
+            finally
+            {
+                if (active.IsValid() && active.isLoaded) SceneManager.SetActiveScene(active);
+                SaveAuthoredScenes();
+            }
+            Debug.Log("Menu design applied to MainMenu, LobbyScene, Settings prefab and GameScene pause screens.");
+        }
         [MenuItem("Tools/FPS/UI/Apply Survival Horror Design")]
         public static void ApplyAll()
         {

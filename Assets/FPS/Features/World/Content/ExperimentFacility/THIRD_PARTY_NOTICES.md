@@ -13,8 +13,8 @@
 
 Keep this attribution with the asset/project and include it in the game's third-party credits when distributing a build that uses it.
 
-## Map-owned equipment
+## Removed self-made equipment
 
-The other models in `Models/LabEquipment` were authored for this project. Their Blender generation script is `Documents/ExperimentFacility/Review-02/build_lab_equipment.py`. Roche's public interior-design guide was used as an architectural reference; no photographs, branding, drawings or proprietary meshes from Roche were imported into the game.
+The 13 script-generated equipment models that used to live in `Models/LabEquipment` (and their prefabs) were deleted on 2026-11-22: the project no longer uses self-made assets. Only the Omax microscope above remains in that folder.
 
 Existing ExperimentRoom and industrial source assets retain their original project licenses.

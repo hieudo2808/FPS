@@ -69,13 +69,15 @@ namespace FPS
         private Quaternion campaignTransferRotation;
         private double nextCampaignTransferRetry;
         public bool CampaignTransferPending => campaignTransferPending;
-        private double CampaignNow => NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
+        private double CampaignNow => GameplayClock.Now(NetworkManager);
+        private double TransferNow => NetworkManager != null && NetworkManager.IsListening
+            ? NetworkManager.ServerTime.Time : Time.unscaledTimeAsDouble;
 
         private void Update()
         {
-            if (IsServer && CampaignMissionController.Instance != null && LifeState == PlayerLifeState.Downed && CampaignNow >= LifeStateDeadline)
+            if (!GameplayClock.IsPaused && IsServer && CampaignMissionController.Instance != null && LifeState == PlayerLifeState.Downed && CampaignNow >= LifeStateDeadline)
                 Die();
-            if (IsServer && campaignTransferPending && CampaignNow >= nextCampaignTransferRetry)
+            if (IsServer && campaignTransferPending && TransferNow >= nextCampaignTransferRetry)
                 SendCampaignTransfer();
         }
 
@@ -92,7 +94,7 @@ namespace FPS
         }
         private void SendCampaignTransfer()
         {
-            nextCampaignTransferRetry = CampaignNow + 1;
+            nextCampaignTransferRetry = TransferNow + 1;
             CampaignTransferClientRpc(campaignTransferPosition, campaignTransferRotation, campaignTransferSerial);
         }
         [ClientRpc]
@@ -157,6 +159,7 @@ namespace FPS
         public event System.Action<bool> CombatAvailabilityChanged;
         public event System.Action<PlayerLifeState, PlayerLifeState> LifeStateChanged;
         public event System.Action<Vector3> DirectionalDamageReceived;
+        public event System.Action<float, Vector3, bool, DamageType> DamageFeedbackReceived;
         public event System.Action CombatFeedbackReset;
 
         public override void OnNetworkSpawn()
@@ -274,14 +277,12 @@ namespace FPS
         private void ApplyDamage(float damage, bool interruptTreatment, Vector3? sourcePosition = null,
             HitboxZone zone = HitboxZone.Body, DamageType damageType = DamageType.Unspecified)
         {
-            if (!IsServer) return;
+            if (!IsServer || GameplayClock.IsPaused) return;
             if (networkIsDead.Value) return;
             var campaign = CampaignMissionController.Instance;
             if (campaign != null && (campaign.BlocksInput || CampaignNow < campaignProtectionUntil)) return;
             if (!float.IsFinite(damage) || damage <= 0) return;
             if (interruptTreatment) damageRevision.Value++;
-            if (sourcePosition is Vector3 source && float.IsFinite(source.x) && float.IsFinite(source.y) && float.IsFinite(source.z))
-                DirectionalDamageClientRpc(source, CreateOwnerRpcParams());
             if (campaign != null && LifeState == PlayerLifeState.Downed)
             {
                 networkLifeStateDeadline.Value -= damage * campaign.settings.bleedoutDamageSeconds;
@@ -292,6 +293,12 @@ namespace FPS
             float previousHealth = networkHealth.Value;
             networkHealth.Value = Mathf.Max(0, previousHealth - damage);
             float actualDamage = previousHealth - networkHealth.Value;
+            if (actualDamage <= 0f) return;
+
+            Vector3 source = sourcePosition ?? Vector3.zero;
+            bool hasSource = sourcePosition.HasValue
+                && float.IsFinite(source.x) && float.IsFinite(source.y) && float.IsFinite(source.z);
+            DamageFeedbackClientRpc(actualDamage, hasSource ? source : Vector3.zero, hasSource, damageType, CreateOwnerRpcParams());
             NetworkGameManager.Instance?.NotifyDirectorDamage(this, actualDamage);
 
             NetworkGameManager.Instance?.Telemetry?.RecordHealth(
@@ -317,9 +324,12 @@ namespace FPS
         }
 
         [ClientRpc]
-        private void DirectionalDamageClientRpc(Vector3 source, ClientRpcParams rpcParams = default)
+        private void DamageFeedbackClientRpc(float amount, Vector3 source, bool hasSource, DamageType damageType,
+            ClientRpcParams rpcParams = default)
         {
-            if (IsOwner) DirectionalDamageReceived?.Invoke(source);
+            if (!IsOwner) return;
+            DamageFeedbackReceived?.Invoke(amount, source, hasSource, damageType);
+            if (hasSource) DirectionalDamageReceived?.Invoke(source);
         }
 
         private void Die()
@@ -470,9 +480,7 @@ namespace FPS
             if (state != PlayerLifeState.Downed || deadline <= 0.0)
                 return state;
 
-            double now = NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            double now = GameplayClock.Now(NetworkManager);
             return now >= deadline ? PlayerLifeState.Dead : state;
         }
 
@@ -485,9 +493,7 @@ namespace FPS
             WeaponRuntimeSnapshot weaponSnapshot = snapshot.equippedWeaponSlot == 1
                 ? snapshot.weaponSlot1
                 : snapshot.weaponSlot0;
-            double now = NetworkManager != null && NetworkManager.IsListening
-                ? NetworkManager.ServerTime.Time
-                : Time.timeAsDouble;
+            double now = GameplayClock.Now(NetworkManager);
             GetComponent<WeaponManager>()?.ApplyAuthoritativeWeaponState(new WeaponOwnerState
             {
                 slotIndex = snapshot.equippedWeaponSlot,

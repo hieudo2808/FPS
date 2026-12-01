@@ -19,6 +19,7 @@ namespace FPS
         public PickupType survivalReward = PickupType.Ammo;
         private Renderer[] visuals;
         private Collider[] colliders;
+        private SurvivalPickupPresentation presentation;
         private bool hidden;
         /// <summary>The second set of consumables at a station. The Director opens it when the squad is struggling.</summary>
         public bool IsDirectorReserve => !medicineOnly && !chooseReward && minimumPartySize >= 3 && SurvivalRules.Capacity(survivalReward) > 0;
@@ -39,23 +40,36 @@ namespace FPS
                 PickupType.Antidote => "ANTIDOTE +1",
                 _ => AmmoLabel
             };
-            return $"[{SurvivalHotbar.Key("Interact", "F")}] {item}";
+            return chooseReward ? $"[{SurvivalHotbar.Key("Interact", "F")}] Take held weapon ammo{ChoiceNote}"
+                : $"[{SurvivalHotbar.Key("Interact", "F")}] {item}";
         }
+        /// <summary>Second prompt line shared by both objects of a pick-one cache.</summary>
+        public const string ChoiceNote = "\nSquad supply: ammo or medkit, one pick for the team";
         public void Interact(NetworkObject actor) => RequestNetworkInteraction(actor);
         public void RequestNetworkInteraction(NetworkObject actor)
         {
-            if (chooseReward) CampaignHUD.Instance?.OpenSupply(this);
-            else CampaignMissionController.Instance?.RequestSupply(supplyId, medicineOnly);
+            // A pick-one cache is two real objects: this crate gives ammo, its CampaignSupplyOption medkit gives medicine.
+            CampaignMissionController.Instance?.RequestSupply(supplyId, medicineOnly);
         }
         public bool InReach(PlayerHealth p, float range)
         {
             if (p == null || !p.CanUseCombat) return false;
             Vector3 eye = p.transform.position + Vector3.up * 1.55f;
-            if (Vector3.Distance(eye, transform.position) > range) return false;
-            return !Physics.Linecast(eye, transform.position, out var hit, ~0, QueryTriggerInteraction.Ignore)
-                || hit.transform == transform || hit.transform.IsChildOf(transform);
+            // Any object of the cache counts (the crate or, for a pick-one cache, its medkit), not only the pivot.
+            if (colliders != null)
+                foreach (var c in colliders)
+                    if (c != null && c.enabled && Reachable(eye, c.bounds.center, range)) return true;
+            return Reachable(eye, transform.position, range);
         }
-        private void Awake() { visuals = GetComponentsInChildren<Renderer>(); colliders = GetComponentsInChildren<Collider>(); }
+        private bool Reachable(Vector3 eye, Vector3 point, float range) => Vector3.Distance(eye, point) <= range
+            && (!Physics.Linecast(eye, point, out var hit, ~0, QueryTriggerInteraction.Ignore)
+                || hit.transform == transform || hit.transform.IsChildOf(transform));
+        private void Awake()
+        {
+            visuals = GetComponentsInChildren<Renderer>();
+            colliders = GetComponentsInChildren<Collider>();
+            presentation = SurvivalPickupPresentation.EnsureFor(this);
+        }
         private void Update()
         {
             bool value = !IsAvailable || CampaignMissionController.Instance.IsSupplyClaimed(supplyId);
@@ -63,8 +77,21 @@ namespace FPS
             hidden = value;
             foreach (var r in visuals) r.enabled = !hidden;
             foreach (var c in colliders) c.enabled = !hidden;
-            // Reapply outline state after revealing renderers, independent of Awake order.
-            GetComponent<SurvivalPickupPresentation>()?.SetAvailable(!hidden);
+            presentation?.SetAvailable(!hidden);
+        }
+    }
+
+    /// <summary>The medkit half of a pick-one cache. Taking either object claims the cache for the squad.</summary>
+    public sealed class CampaignSupplyOption : MonoBehaviour, INetworkInteractable
+    {
+        public CampaignSupply owner;
+        private void Awake() => SurvivalPickupPresentation.EnsureFor(this);
+        public bool CanInteract => owner != null && owner.chooseReward && owner.CanInteract;
+        public string GetInteractText() => $"[{SurvivalHotbar.Key("Interact", "F")}] Take medkit{CampaignSupply.ChoiceNote}";
+        public void Interact(NetworkObject actor) => RequestNetworkInteraction(actor);
+        public void RequestNetworkInteraction(NetworkObject actor)
+        {
+            if (CanInteract) CampaignMissionController.Instance?.RequestSupply(owner.supplyId, true);
         }
     }
 }

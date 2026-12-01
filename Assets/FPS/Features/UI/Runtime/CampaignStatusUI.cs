@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using System.Linq;
 using TMPro;
 using UnityEngine;
@@ -45,6 +46,26 @@ namespace FPS
             UiStateStack.Changed -= Render;
             UnbindSources(); CancelInvoke(nameof(Render)); UiStateStack.Remove(UiScreen.Debrief);
             if (canvas != null) canvas.enabled = false;
+            HideFirstPersonRig(false);
+        }
+
+        // The summary is read over a dimmed world; the first-person weapon would sit across it.
+        private readonly List<Renderer> hiddenRig = new();
+        private bool rigHidden;
+        private void HideFirstPersonRig(bool hide)
+        {
+            if (hide == rigHidden) return;
+            rigHidden = hide;
+            if (!hide)
+            {
+                foreach (var renderer in hiddenRig) if (renderer != null) renderer.enabled = true;
+                hiddenRig.Clear();
+                return;
+            }
+            var view = owner != null ? owner.GetComponentInChildren<Camera>() : null;
+            if (view == null) return;
+            foreach (var renderer in view.GetComponentsInChildren<Renderer>())
+                if (renderer.enabled) { renderer.enabled = false; hiddenRig.Add(renderer); }
         }
         private void OnDestroy() { if (Instance == this) Instance = null; }
         private void LateUpdate()
@@ -98,7 +119,7 @@ namespace FPS
             phaseText.text = campaign.State.phase switch
             {
                 CampaignPhase.Preparing => CampaignRules.PartyGateText(campaign.State.partyGate, true),
-                CampaignPhase.Encounter => $"EXTRACTION  ·  {Mathf.CeilToInt(remaining)}s",
+                CampaignPhase.Encounter => $"Extraction  ·  {Mathf.CeilToInt(remaining)}s",
                 CampaignPhase.AwaitingParty => CampaignRules.PartyGateText(campaign.State.partyGate, false),
                 _ => ""
             };
@@ -107,9 +128,9 @@ namespace FPS
             bool dead = owner.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating;
             lifeText.gameObject.SetActive(downed || dead);
             if (downed)
-                lifeText.text = $"DOWNED\nBLEED OUT IN {Mathf.Max(0, Mathf.CeilToInt((float)(owner.LifeStateDeadline - campaign.Now)))}\nWAIT FOR REVIVE";
+                lifeText.text = $"Downed\nBleed out in {Mathf.Max(0, Mathf.CeilToInt((float)(owner.LifeStateDeadline - campaign.Now)))}\nWait for revive";
             else if (dead)
-                lifeText.text = campaign.State.phase == CampaignPhase.Failed ? "MISSION FAILED" : "SPECTATING\nFIRE / AIM  ·  CHANGE OPERATOR";
+                lifeText.text = campaign.State.phase == CampaignPhase.Failed ? "Mission failed" : "Spectating\nFire / Aim  ·  change operator";
 
             bool finished = campaign.State.phase is CampaignPhase.Completed or CampaignPhase.Failed;
             finished &= campaign.State.phase != CampaignPhase.Completed || (CampaignHUD.Instance?.HasEndingDialogue != true
@@ -117,6 +138,7 @@ namespace FPS
             finished &= campaign.RunSummary != null;
             if (finished) UiStateStack.Push(UiScreen.Debrief, debriefPanel, () => {});
             else UiStateStack.Remove(UiScreen.Debrief);
+            HideFirstPersonRig(finished);
             retryButton.gameObject.SetActive(finished);
             if (finished) UiStateStack.RefreshFocus(UiScreen.Debrief);
             if (finished)
@@ -136,7 +158,7 @@ namespace FPS
         private void RenderSummary(CampaignRunSummary summary, int optionalTotal)
         {
             bool failed = summary.result == CampaignPhase.Failed;
-            debriefText.text = failed ? "MISSION FAILED" : "MISSION COMPLETE";
+            debriefText.text = failed ? "Mission failed" : "Mission complete";
             debriefText.color = failed ? Theme.Danger : Theme.Text;
             debriefDescription.text = failed ? "The squad did not complete the mission." : "Mission summary";
             debriefStats[0].text = FormatTime(summary.durationSeconds);
@@ -150,7 +172,7 @@ namespace FPS
             // Only the host can retry; a client may wait for that or leave on its own.
             bool host = campaign != null && campaign.IsServer;
             debriefFooter.text = !failed ? "Return to menu." : host ? "Return to the last checkpoint." : "Wait for the host to retry, or return to menu.";
-            retryLabel.text = !host ? "RETURN TO MENU" : failed ? "RETRY CHECKPOINT" : "END SESSION";
+            retryLabel.text = !host ? "Return to menu" : failed ? "Retry checkpoint" : "End session";
             // The key icon sits against the label, whose width changes with the text.
             retryKey.anchoredPosition = new Vector2(-retryLabel.GetPreferredValues(retryLabel.text).x - 12, 0);
             debriefEnd.gameObject.SetActive(false);
@@ -190,7 +212,7 @@ namespace FPS
             debriefPanel = new GameObject("Debrief", typeof(RectTransform), typeof(Image));
             debriefPanel.transform.SetParent(safe, false);
             RectTransform backdrop = debriefPanel.GetComponent<RectTransform>(); backdrop.anchorMin = Vector2.zero; backdrop.anchorMax = Vector2.one; backdrop.offsetMin = backdrop.offsetMax = Vector2.zero;
-            backdrop.GetComponent<Image>().color = Theme.CampaignBackdrop;
+            backdrop.GetComponent<Image>().color = Theme.DeviceBackdrop;
             var panelObject = new GameObject("DebriefContent", typeof(RectTransform), typeof(Image)); panelObject.transform.SetParent(backdrop, false);
             RectTransform panel = panelObject.GetComponent<RectTransform>(); panel.anchorMin = new Vector2(.276f, .21f); panel.anchorMax = new Vector2(.724f, .843f); panel.offsetMin = panel.offsetMax = Vector2.zero;
             debriefContent = panel;
@@ -198,12 +220,10 @@ namespace FPS
             panelImage.sprite = Theme.Panel;
             panelImage.type = panelImage.sprite.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
             panelImage.color = SelectedUiTheme.SurfaceTint(Theme.PanelAlpha);
-            var eyebrow = Text(panel, "Eyebrow", new Vector2(.06f, .89f), new Vector2(.94f, .95f), 18, FontStyles.Normal);
-            eyebrow.text = "CAMPAIGN / DEBRIEF"; eyebrow.color = Theme.Muted;
-            debriefText = Text(panel, "Summary", new Vector2(.06f, .80f), new Vector2(.94f, .89f), 36, FontStyles.Bold);
+            debriefText = Text(panel, "Summary", new Vector2(.06f, .82f), new Vector2(.94f, .93f), 36, FontStyles.Bold);
             debriefDescription = Text(panel, "Description", new Vector2(.06f, .75f), new Vector2(.94f, .80f), 18, FontStyles.Normal); debriefDescription.color = Theme.Muted;
             debriefStats = new TMP_Text[4];
-            string[] statNames = { "TIME", "SURVIVORS", "TEAM DOWNS", "ELIMINATED" };
+            string[] statNames = { "Time", "Survivors", "Team downs", "Eliminated" };
             for (int index = 0; index < debriefStats.Length; index++)
             {
                 float left = .06f + index * .225f;
@@ -212,13 +232,13 @@ namespace FPS
                 debriefStats[index] = Text(panel, "Statistic" + index, new Vector2(left, .54f), new Vector2(left + .22f, .64f), 36, FontStyles.Bold);
                 debriefStats[index].font = HudSkin.FontAsset(true);
             }
-            var discoveryLabel = Text(panel, "DiscoveryLabel", new Vector2(.06f, .42f), new Vector2(.94f, .47f), 18, FontStyles.Normal); discoveryLabel.text = "DISCOVERY"; discoveryLabel.color = Theme.Muted;
+            var discoveryLabel = Text(panel, "DiscoveryLabel", new Vector2(.06f, .42f), new Vector2(.94f, .47f), 18, FontStyles.Normal); discoveryLabel.text = "Discovery"; discoveryLabel.color = Theme.Muted;
             debriefDiscovery = Text(panel, "Discovery", new Vector2(.06f, .20f), new Vector2(.58f, .40f), 23, FontStyles.Normal);
             debriefDiscoveryValues = Text(panel, "DiscoveryValues", new Vector2(.58f, .20f), new Vector2(.94f, .40f), 23, FontStyles.Normal);
             debriefDiscovery.lineSpacing = debriefDiscoveryValues.lineSpacing = 16;
             debriefDiscoveryValues.alignment = TextAlignmentOptions.TopRight; debriefDiscoveryValues.color = Theme.Muted;
             debriefFooter = Text(panel, "Footer", new Vector2(.06f, .06f), new Vector2(.53f, .11f), 18, FontStyles.Normal); debriefFooter.color = Theme.Muted;
-            debriefEnd = Text(panel, "EndOfSummary", new Vector2(.57f, .06f), new Vector2(.94f, .11f), 18, FontStyles.Normal); debriefEnd.text = "END OF SUMMARY"; debriefEnd.color = Theme.Muted; debriefEnd.alignment = TextAlignmentOptions.TopRight;
+            debriefEnd = Text(panel, "EndOfSummary", new Vector2(.57f, .06f), new Vector2(.94f, .11f), 18, FontStyles.Normal); debriefEnd.text = "End of summary"; debriefEnd.color = Theme.Muted; debriefEnd.alignment = TextAlignmentOptions.TopRight;
             Divider(panel, "HeaderDivider", .73f); Divider(panel, "StatisticsDivider", .53f); Divider(panel, "FooterDivider", .17f);
             var retry = new GameObject("RetryCheckpoint", typeof(RectTransform), typeof(Image), typeof(Button));
             retry.transform.SetParent(panel, false);
@@ -226,7 +246,7 @@ namespace FPS
             var retryImage = retry.GetComponent<Image>(); retryImage.color = Color.clear;
             retryButton = retry.GetComponent<Button>();
             retryButton.onClick.AddListener(OnDebriefAction);
-            retryLabel = Text(retry.transform, "Label", Vector2.zero, Vector2.one, 18, FontStyles.Normal); retryLabel.text = "RETRY CHECKPOINT"; retryLabel.alignment = TextAlignmentOptions.MidlineRight; retryLabel.enableWordWrapping = false;
+            retryLabel = Text(retry.transform, "Label", Vector2.zero, Vector2.one, 18, FontStyles.Normal); retryLabel.text = "Retry checkpoint"; retryLabel.alignment = TextAlignmentOptions.MidlineRight; retryLabel.enableWordWrapping = false;
             var key = new GameObject("ReturnKey", typeof(RectTransform), typeof(Image)); key.transform.SetParent(retry.transform, false);
             retryKey = key.GetComponent<RectTransform>(); retryKey.anchorMin = retryKey.anchorMax = new Vector2(1, .5f); retryKey.pivot = new Vector2(1, .5f); retryKey.sizeDelta = new Vector2(34, 31);
             var keyImage = key.GetComponent<Image>(); keyImage.sprite = Theme.ReturnKey; keyImage.preserveAspect = true; keyImage.raycastTarget = false;

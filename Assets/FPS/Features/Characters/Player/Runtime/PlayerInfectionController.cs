@@ -199,6 +199,7 @@ namespace FPS
 
         private void Update()
         {
+            if (GameplayClock.IsPaused) return;
             bool canRunServer = (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
                 ? IsServer
                 : true; // Offline / TestMode support

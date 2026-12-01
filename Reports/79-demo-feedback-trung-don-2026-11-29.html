@@ -1,0 +1,101 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Demo trực quan · Mục 7</title>
+  <style>
+    :root { --bg:#0c1012; --panel:#171d20; --line:#39464d; --text:#f4f4ef; --muted:#aab4b5; --orange:#f29b38; --red:#ed5d5d; --green:#74d39b; }
+    * { box-sizing:border-box; }
+    body { margin:0; color:var(--text); background:radial-gradient(circle at 50% 20%,#29343a 0,#0c1012 58%); font-family:Inter,Segoe UI,Arial,sans-serif; min-height:100vh; }
+    .wrap { max-width:1180px; margin:auto; padding:28px; }
+    h1 { margin:0 0 7px; font-size:34px; letter-spacing:-.03em; }
+    .intro { color:var(--muted); margin:0 0 22px; }
+    .layout { display:grid; grid-template-columns:280px 1fr; gap:20px; align-items:start; }
+    .panel { background:rgba(23,29,32,.94); border:1px solid var(--line); border-radius:14px; padding:16px; }
+    .panel h2 { font-size:16px; margin:0 0 12px; text-transform:uppercase; letter-spacing:.08em; color:#dbe4e2; }
+    button { width:100%; border:1px solid #54636b; background:#263137; color:var(--text); border-radius:8px; padding:10px 11px; margin:4px 0; text-align:left; cursor:pointer; font-weight:650; }
+    button:hover,button.active { background:#4a3522; border-color:var(--orange); }
+    .mode button { text-align:center; }
+    .mode button.active { color:#ffd39a; }
+    .mode { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+    .hint { color:var(--muted); font-size:13px; line-height:1.45; margin-top:14px; }
+    .stage { position:relative; min-height:650px; background:#273338; border:1px solid #516169; border-radius:16px; overflow:hidden; box-shadow:0 18px 60px #0008; }
+    .scene { position:absolute; inset:0; background:linear-gradient(110deg,#1c292c 0 28%,#3a4746 28% 31%,#1a2529 31% 68%,#3b4744 68% 71%,#172124 71%); }
+    .scene:after { content:""; position:absolute; inset:0; background:linear-gradient(transparent 65%,#070a0caa), repeating-linear-gradient(90deg,transparent 0 90px,#ffffff08 91px 92px); }
+    .camera-frame { position:absolute; inset:0; z-index:2; transition:transform .09s ease-out; }
+    .topbar { position:absolute; top:18px; left:24px; right:24px; display:flex; justify-content:space-between; color:#dfe8e5; font-size:13px; letter-spacing:.07em; text-transform:uppercase; }
+    .crosshair { position:absolute; left:50%; top:50%; width:28px; height:28px; transform:translate(-50%,-50%); z-index:5; opacity:.95; }
+    .crosshair:before,.crosshair:after { content:""; position:absolute; background:#e9eee8; box-shadow:0 0 4px #000; }
+    .crosshair:before { width:2px; height:28px; left:13px; top:0; } .crosshair:after { height:2px; width:28px; left:0; top:13px; }
+    .damage-arrow { position:absolute; z-index:6; width:210px; height:58px; left:50%; top:50%; transform:translate(-50%,-50%); opacity:0; transition:opacity .12s; filter:drop-shadow(0 3px 5px #000); }
+    .damage-arrow img { width:100%; height:100%; object-fit:fill; }
+    .damage-arrow.visible { opacity:.95; }
+    .damage-arrow.front { transform:translate(-50%,-50%) translateY(-178px) rotate(0deg); }
+    .damage-arrow.right { transform:translate(-50%,-50%) translateX(178px) rotate(90deg); }
+    .damage-arrow.back { transform:translate(-50%,-50%) translateY(178px) rotate(180deg); }
+    .damage-arrow.left { transform:translate(-50%,-50%) translateX(-178px) rotate(-90deg); }
+    .damage-flash { position:absolute; inset:0; z-index:4; pointer-events:none; opacity:0; background:radial-gradient(ellipse at center,transparent 35%,#ed343442 73%,#e85050b0 100%); mix-blend-mode:screen; }
+    .damage-flash.play { animation:flash .42s ease-out; }
+    @keyframes flash { 0%{opacity:0} 12%{opacity:1} 100%{opacity:0} }
+    .vitals { position:absolute; left:24px; bottom:22px; z-index:6; width:260px; }
+    .vitals .label { font-size:12px; color:#d6dfdc; letter-spacing:.08em; text-transform:uppercase; }
+    .bar { height:12px; margin-top:6px; background:#101618; border:1px solid #738087; border-radius:6px; overflow:hidden; }
+    .fill { height:100%; width:100%; background:#f0f1e9; transition:width .25s,background .25s; }
+    .hp { margin-top:5px; color:#fff; font-size:18px; font-weight:800; }
+    .status { position:absolute; right:24px; bottom:24px; z-index:6; background:#101618c9; border:1px solid #607077; padding:9px 12px; border-radius:8px; font-size:13px; color:#dbe4e2; max-width:290px; }
+    .legend { display:flex; gap:14px; margin-top:12px; color:var(--muted); font-size:13px; flex-wrap:wrap; }
+    .dot { width:9px; height:9px; border-radius:50%; display:inline-block; margin-right:5px; background:var(--red); } .dot.green{background:var(--green)} .dot.orange{background:var(--orange)}
+    .timeline { margin-top:17px; padding:13px 15px; background:#13191c; border:1px solid var(--line); border-radius:10px; color:#cfd9d7; font-size:13px; }
+    @media(max-width:820px){ .layout{grid-template-columns:1fr;} .stage{min-height:540px;} }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <h1>Demo trực quan mục 7</h1>
+    <p class="intro">Bấm các hướng để mô phỏng người chơi bị đánh. So sánh Solo và Multiplayer để thấy directional HUD chỉ còn ở Solo, còn flash và camera kick luôn giữ.</p>
+    <div class="layout">
+      <aside class="panel">
+        <h2>Chế độ</h2>
+        <div class="mode"><button id="solo" class="active" onclick="setMode('solo')">Solo</button><button id="multi" onclick="setMode('multi')">Multi</button></div>
+        <h2 style="margin-top:22px">Mô phỏng damage</h2>
+        <button onclick="hit('front',5)">Đánh từ trước · 5 HP</button>
+        <button onclick="hit('right',5)">Đánh từ phải · 5 HP</button>
+        <button onclick="hit('back',5)">Đánh từ sau · 5 HP</button>
+        <button onclick="hit('left',5)">Đánh từ trái · 5 HP</button>
+        <button onclick="hit(null,2)">Infection · 2 HP · không có hướng</button>
+        <button onclick="resetDemo()">Reset HP / feedback</button>
+        <div class="hint">Trong game thật, vị trí nguồn được server gửi chỉ tới owner của player bị đánh. Demo này mô phỏng đúng lớp presentation.</div>
+        <div class="legend"><span><i class="dot"></i>damage flash</span><span><i class="dot orange"></i>camera kick</span><span><i class="dot green"></i>direction cue</span></div>
+      </aside>
+      <section>
+        <div class="stage" id="stage">
+          <div class="scene"></div>
+          <div class="damage-flash" id="flash"></div>
+          <div class="camera-frame" id="camera">
+            <div class="topbar"><span>Factory · Gameplay</span><span id="modeLabel">SOLO · DIRECTIONAL HUD ON</span></div>
+            <div class="crosshair"></div>
+            <div class="damage-arrow" id="arrow"><img src="../Assets/FPS/Features/UI/Content/Resources/HudSkin/FPSSample/DamageIndicator.png" alt="Directional damage indicator"></div>
+            <div class="vitals"><div class="label">HP</div><div class="bar"><div class="fill" id="fill"></div></div><div class="hp" id="hp">100 / 100</div></div>
+            <div class="status" id="status">Sẵn sàng. Chọn hướng bị đánh ở bảng bên trái.</div>
+          </div>
+        </div>
+        <div class="timeline" id="timeline">Timeline: chưa có damage event.</div>
+      </section>
+    </div>
+  </div>
+  <script>
+    let mode='solo', hp=100, timer=null, kickTimer=null;
+    const $=id=>document.getElementById(id);
+    function setMode(next){ mode=next; $('solo').classList.toggle('active',mode==='solo'); $('multi').classList.toggle('active',mode==='multi'); $('modeLabel').textContent=mode==='solo'?'SOLO · DIRECTIONAL HUD ON':'MULTI · DIRECTIONAL HUD OFF'; $('status').textContent=mode==='solo'?'Solo: mũi tên hướng sẽ hiện trong 1 giây.':'Multi: flash và camera kick vẫn có, mũi tên hướng bị ẩn.'; $('arrow').className='damage-arrow'; }
+    function hit(direction, amount){
+      hp=Math.max(0,hp-amount); $('fill').style.width=hp+'%'; $('fill').style.background=hp<=45?'#ed5d5d':'#f0f1e9'; $('hp').textContent=hp+' / 100';
+      const flash=$('flash'); flash.classList.remove('play'); void flash.offsetWidth; flash.classList.add('play');
+      const camera=$('camera'); camera.style.transform='translate('+(direction==='left'?'5px':direction==='right'?'-5px':'0')+','+(direction==='front'?'4px':direction==='back'?'-4px':'0')+') rotate('+(direction==='left'?'-0.3':direction==='right'?'0.3':'0')+'deg)'; clearTimeout(kickTimer); kickTimer=setTimeout(()=>camera.style.transform='',90);
+      const arrow=$('arrow'); arrow.className='damage-arrow'; if(direction && mode==='solo'){ arrow.className='damage-arrow '+direction+' visible'; clearTimeout(timer); timer=setTimeout(()=>arrow.className='damage-arrow',1000); }
+      const now=new Date().toLocaleTimeString(); $('status').textContent=direction?(mode==='solo'?'Bị đánh từ '+direction+'. Flash + kick + cue hướng.':'Bị đánh từ '+direction+'. Flash + kick, không có cue hướng.'):'Damage không có source. Flash + kick, không có cue hướng.'; $('timeline').textContent='Timeline: '+now+' · -'+amount+' HP · '+(direction?direction:'infection')+' · '+mode;
+    }
+    function resetDemo(){ hp=100; $('fill').style.width='100%'; $('fill').style.background='#f0f1e9'; $('hp').textContent='100 / 100'; $('arrow').className='damage-arrow'; $('flash').classList.remove('play'); $('camera').style.transform=''; $('status').textContent='Sẵn sàng. Chọn hướng bị đánh ở bảng bên trái.'; $('timeline').textContent='Timeline: chưa có damage event.'; }
+  </script>
+</body>
+</html>

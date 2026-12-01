@@ -113,6 +113,7 @@ namespace FPS
             source.volume = Mathf.Clamp01(volume);
             source.pitch = pitch;
             source.loop = loop;
+            source.ignoreListenerPause = bus == AudioBus.UI;
             source.priority = priority;
             source.spatialBlend = local ? 0f : (sound != null ? sound.spatialBlend : 1f);
             source.minDistance = Mathf.Max(0.01f, minDistance);
@@ -198,6 +199,7 @@ namespace FPS
             {
                 if (slot.id == 0) continue;
                 AudioSource source = slot.source;
+                if (AudioListener.pause && !source.ignoreListenerPause) continue;
                 if (slot.following)
                 {
                     if (slot.follow != null) source.transform.position = slot.follow.position;

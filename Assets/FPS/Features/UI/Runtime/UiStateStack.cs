@@ -7,7 +7,7 @@ using UnityEngine.UI;
 
 namespace FPS
 {
-    public enum UiScreen { Gameplay, Inventory, Document, Pause, Settings, Debrief }
+    public enum UiScreen { Gameplay, Inventory, Journal, Document, Pause, Settings, Debrief, ConfirmLeave }
 
     public static class UiStateStack
     {
@@ -47,13 +47,13 @@ namespace FPS
         {
             if (root == null || screen == UiScreen.Gameplay || changing || clearing) return;
             if (Contains(screen)) return;
-            if ((screen is UiScreen.Inventory or UiScreen.Document) && (Top is UiScreen.Pause or UiScreen.Settings or UiScreen.Debrief)) return;
+            if ((screen is UiScreen.Inventory or UiScreen.Journal or UiScreen.Document) && (Top is UiScreen.Pause or UiScreen.Settings or UiScreen.Debrief or UiScreen.ConfirmLeave)) return;
             bool wasOpen = entries.Count > 0;
             changing = true;
             if (screen == UiScreen.Debrief) Clear();
-            if (screen is UiScreen.Inventory or UiScreen.Document)
+            if (screen is UiScreen.Inventory or UiScreen.Journal or UiScreen.Document)
             {
-                if (Top is UiScreen.Inventory or UiScreen.Document) Pop();
+                if (Top is UiScreen.Inventory or UiScreen.Journal or UiScreen.Document) Pop();
             }
             if (entries.Count == 0 && !wasOpen)
             {
@@ -117,6 +117,9 @@ namespace FPS
                 var group = root.GetComponent<CanvasGroup>();
                 if (group == null) group = root.AddComponent<CanvasGroup>();
                 group.interactable = group.blocksRaycasts = i == entries.Count - 1;
+                // Only the top screen is shown, so stacked menus (Pause > Settings, Pause > confirm)
+                // never draw two panels or two hint lines on top of each other.
+                group.alpha = i == entries.Count - 1 ? 1 : 0;
             }
             bool open = entries.Count > 0;
             InputManager.GameplayInputBlocked = open;

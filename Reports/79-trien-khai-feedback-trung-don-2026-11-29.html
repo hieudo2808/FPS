@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="vi">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Mục 7 · Phản hồi khi người chơi bị đánh</title>
+  <style>
+    :root { --bg:#101417; --panel:#171d21; --panel2:#20282d; --text:#f4f5f2; --muted:#aab4b5; --orange:#f29b38; --red:#ed5d5d; --green:#76d49b; --line:#334149; }
+    * { box-sizing:border-box; } body { margin:0; background:var(--bg); color:var(--text); font:16px/1.55 Inter,Segoe UI,Arial,sans-serif; }
+    main { max-width:1180px; margin:0 auto; padding:42px 28px 72px; }
+    h1 { font-size:42px; line-height:1.08; margin:0 0 10px; letter-spacing:-.03em; }
+    h2 { margin:38px 0 14px; font-size:25px; } h3 { margin:24px 0 8px; font-size:18px; }
+    p { color:#d8dfdd; } .lead { color:var(--muted); font-size:19px; max-width:850px; }
+    .meta { color:var(--muted); font-size:14px; margin-top:18px; }
+    .grid { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; }
+    .card { background:var(--panel); border:1px solid var(--line); border-radius:14px; padding:18px; }
+    .card strong { display:block; font-size:19px; margin-bottom:5px; }
+    .ok { color:var(--green); } .warn { color:var(--orange); } .danger { color:var(--red); }
+    table { width:100%; border-collapse:collapse; background:var(--panel); border:1px solid var(--line); border-radius:12px; overflow:hidden; }
+    th,td { padding:13px 15px; border-bottom:1px solid var(--line); text-align:left; vertical-align:top; } th { background:var(--panel2); color:#fff; } tr:last-child td { border-bottom:0; }
+    code { color:#ffd39a; background:#252d31; padding:2px 5px; border-radius:4px; font-size:.9em; }
+    a { color:#ffc176; } ul { padding-left:22px; color:#d8dfdd; }
+    .flow { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; align-items:stretch; margin:18px 0; }
+    .step { position:relative; background:var(--panel); border:1px solid var(--line); border-radius:12px; padding:15px 13px; min-height:145px; }
+    .step:not(:last-child)::after { content:'→'; position:absolute; right:-17px; top:48px; color:var(--orange); font-size:28px; z-index:2; }
+    .num { color:var(--orange); font-weight:700; font-family:monospace; }
+    .split { display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+    .badge { display:inline-block; padding:3px 8px; border-radius:999px; font-size:12px; font-weight:700; background:#26352d; color:var(--green); }
+    .badge.warn { background:#423221; color:#ffd08a; }
+    .note { border-left:4px solid var(--orange); padding:10px 15px; background:#211e19; color:#e9dfd1; }
+    @media(max-width:800px){ .grid,.split,.flow { grid-template-columns:1fr; } .step:not(:last-child)::after { content:'↓'; right:50%; top:auto; bottom:-25px; } h1{font-size:33px;} }
+  </style>
+</head>
+<body>
+<main>
+  <div class="badge">IMPLEMENTED · MỤC 7</div>
+  <h1>Phản hồi khi người chơi bị đánh</h1>
+  <p class="lead">Bản implement hiện tại cho người chơi nhận ra damage bằng flash, camera kick và hurt voice ở cả Solo lẫn Multiplayer. Dấu HUD chỉ hướng được giữ riêng cho Solo.</p>
+  <p class="meta">Working tree hiện tại · commit nền <code>b867e5b4</code> · 29/11/2026</p>
+
+  <section class="grid">
+    <div class="card"><strong class="ok">Solo</strong>Flash + camera kick + hurt voice + directional HUD.</div>
+    <div class="card"><strong class="ok">Multiplayer</strong>Flash + camera kick + hurt voice. Directional HUD bị ẩn.</div>
+    <div class="card"><strong class="warn">Chưa có</strong>Hurt animation Alive. Project chưa có clip phù hợp trong PlayerLifeAnimationSet.</div>
+  </section>
+
+  <h2>Luồng xử lý thực tế</h2>
+  <div class="flow">
+    <div class="step"><div class="num">01 · SERVER</div><h3>Damage hợp lệ</h3><p><code>PlayerHealth.ApplyDamage</code> tính HP giảm thực tế.</p></div>
+    <div class="step"><div class="num">02 · OWNER RPC</div><h3>Chỉ gửi đúng người</h3><p><code>DamageFeedbackClientRpc</code> gửi tới owner của player bị đánh.</p></div>
+    <div class="step"><div class="num">03 · LOCAL EVENT</div><h3>DamageFeedbackReceived</h3><p>Payload gồm amount, source position, có source và DamageType.</p></div>
+    <div class="step"><div class="num">04 · PRESENTATION</div><h3>Flash + kick + voice</h3><p>HUD bật flash. MouseMovement tạo kick cosmetic. PlayerAudio phát hurt voice.</p></div>
+    <div class="step"><div class="num">05 · SOLO POLICY</div><h3>Directional cue</h3><p>Chỉ khi <code>NetworkMatchStateManager.IsSoloSession</code> là true.</p></div>
+  </div>
+
+  <h2>So sánh theo chế độ</h2>
+  <table><thead><tr><th>Kênh</th><th>Solo</th><th>Multiplayer</th><th>Nguồn code</th></tr></thead><tbody>
+    <tr><td>Damage event</td><td class="ok">Có</td><td class="ok">Có</td><td><code>PlayerHealth.DamageFeedbackReceived</code></td></tr>
+    <tr><td>Flash đỏ ngắn</td><td class="ok">Có</td><td class="ok">Có</td><td><code>HUDManager.damageFlashAlpha</code> dùng DamageVignette</td></tr>
+    <tr><td>Camera kick</td><td class="ok">Có</td><td class="ok">Có</td><td><code>MouseMovement.ApplyDamageKick</code></td></tr>
+    <tr><td>Hurt voice</td><td class="ok">Có</td><td class="ok">Có</td><td><code>PlayerAudio.OnHealthChanged</code></td></tr>
+    <tr><td>HUD chỉ hướng</td><td class="ok">Có</td><td class="warn">Ẩn</td><td><code>HUDManager.OnDirectionalDamageReceived</code> + Solo policy</td></tr>
+    <tr><td>Hurt animation Alive</td><td class="warn">Chưa có</td><td class="warn">Chưa có</td><td>Chưa có clip phù hợp trong PlayerLifeAnimationSet</td></tr>
+  </tbody></table>
+
+  <h2>Camera kick hoạt động thế nào</h2>
+  <div class="split">
+    <div class="card"><strong>Không phá aim</strong><p>Kick được lưu riêng trong <code>damageKick</code> và cộng ở bước render camera. Nó không sửa <code>xRotation</code>, <code>yRotation</code>, vị trí player hoặc NetworkTransform.</p></div>
+    <div class="card"><strong>Tuning hiện tại</strong><p>Pitch 0,9°, yaw tối đa 0,3° theo hướng nguồn, tổng kick tối đa 1,8°, decay bằng <code>Time.unscaledDeltaTime</code>.</p></div>
+  </div>
+
+  <h2>Directional HUD hoạt động thế nào</h2>
+  <div class="card"><p>Server gửi source position chỉ cho owner. HUD lưu tối đa 4 cue, gộp hướng cách nhau không quá 30° và giữ mỗi cue 1 giây. Góc được tính lại theo camera hiện tại, nên người chơi quay camera thì mũi tên đổi vị trí. Khi Multiplayer, cue được xóa và không hiển thị.</p></div>
+
+  <h2>Trạng thái kiểm chứng</h2>
+  <table><thead><tr><th>Kiểm tra</th><th>Trạng thái</th><th>Ghi chú</th></tr></thead><tbody>
+    <tr><td>Runtime compile</td><td class="ok">Đạt</td><td>Unity Roslyn smoke check trả <code>ROSLYN_OK</code>.</td></tr>
+    <tr><td>Editor test assembly compile</td><td class="ok">Đạt</td><td>Test assembly trả <code>TEST_ROSLYN_OK</code>.</td></tr>
+    <tr><td>Unity EditMode / PlayMode</td><td class="warn">Chưa chạy lượt này</td><td>Unity Editor đóng trong lúc AssetDatabase refresh, UnitySkills không còn kết nối.</td></tr>
+    <tr><td>Host/client runtime</td><td class="warn">Chưa xác minh lượt này</td><td>Logic owner-only đã nối, nhưng cần chạy fixture thật sau khi Editor khởi động lại.</td></tr>
+  </tbody></table>
+
+  <div class="note"><strong>Điểm cần review:</strong> bản này đã implement flash + camera kick + voice cho cả hai chế độ. Mũi tên chỉ hướng chỉ còn ở Solo. Hurt animation Alive chưa được thêm vì chưa có clip asset phù hợp.</div>
+
+  <h2>File liên quan</h2>
+  <ul>
+    <li><a href="../Assets/FPS/Features/Characters/Player/Runtime/PlayerHealth.cs">PlayerHealth.cs</a> — damage owner-local event và RPC.</li>
+    <li><a href="../Assets/FPS/Features/Characters/Player/Runtime/MouseMovement.cs">MouseMovement.cs</a> — camera kick cosmetic.</li>
+    <li><a href="../Assets/FPS/Features/Networking/Runtime/NetworkMatchStateManager.cs">NetworkMatchStateManager.cs</a> — Solo policy.</li>
+    <li><a href="../Assets/FPS/Features/UI/Runtime/HUDManager.cs">HUDManager.cs</a> — flash và directional cue.</li>
+    <li><a href="79-trien-khai-feedback-trung-don-2026-11-29.md">Báo cáo Markdown</a> — trạng thái kỹ thuật.</li>
+  </ul>
+</main>
+</body>
+</html>

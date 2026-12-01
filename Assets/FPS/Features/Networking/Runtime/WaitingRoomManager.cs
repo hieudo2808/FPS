@@ -1,4 +1,5 @@
 using System;
+using System.Threading.Tasks;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
@@ -290,24 +291,33 @@ namespace FPS
         // START MATCH — Host only
         // ==========================================
 
-        public void StartMatch()
+        public void StartMatch() => _ = StartMatchAsync();
+
+        public Task<SessionOperationResult> StartMatchAsync()
         {
-            if (!IsServer) return;
-            if (!AreAllPlayersReady()) return;
+            var sessions = NetworkGameManager.Instance;
+            if (sessions == null)
+                return Task.FromResult(SessionOperationResult.Failure(SessionFailureReason.Unknown, "The lobby is unavailable."));
+            return sessions.StartMatchAsync(ValidateDeploy);
+        }
+
+        private SessionOperationResult ValidateDeploy()
+        {
+            if (this == null || !IsSpawned || !IsServer)
+                return SessionOperationResult.Failure(SessionFailureReason.Unknown, "Only the lobby host can deploy the squad.");
+            if (!AreAllPlayersReady())
+                return SessionOperationResult.Failure(SessionFailureReason.Busy, "Everyone must be ready before deploying.");
 
             PlayerPrefabCatalog catalog = GetCatalog();
             string catalogError = catalog == null ? "Catalog asset is missing." : string.Empty;
             if (catalog == null || !catalog.IsComplete(out catalogError))
             {
                 GameLog.Warning(() => $"Cannot start match: character catalog is invalid. {catalogError}");
-                return;
+                return SessionOperationResult.Failure(SessionFailureReason.Unknown, "The squad's character selection could not be loaded.");
             }
 
-            if (NetworkGameManager.Instance != null)
-            {
-                NetworkGameManager.Instance.SelectedDifficulty = LobbyDifficulty.Value;
-                NetworkGameManager.Instance.StartMatch();
-            }
+            NetworkGameManager.Instance.SelectedDifficulty = LobbyDifficulty.Value;
+            return SessionOperationResult.Success();
         }
 
         // ==========================================

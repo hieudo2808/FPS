@@ -1,0 +1,64 @@
+schema_version: "mockup-layout-plan/v2"
+layout_contract:
+  ui_stack: UGUI
+  mode: repair
+  mockup_source: "Reports/70-journal-manh-moi-waypoint.html"
+  mockup_resolution: "1920x1080"
+  target_resolution: "1920x1080"
+  root_owner: Root
+  structure_rule: "parent ownership before leaf sizing"
+  candidate_policy:
+    accepted: "must have item_rect_plan and referenced asset_plan entries"
+    held: "remain review notes and must not create runtime nodes or assets"
+    rejected: "must not create runtime nodes or assets"
+stack_realization:
+  target_surface: runtime
+  reusable_asset_type: prefab
+  ugui:
+    canvas_root: "TeamInventoryCanvas and CampaignCanvas"
+    reference_resolution: "1920x1080"
+layout_tree:
+  - node_path: Root
+    role: shell
+    parent_owner: "Canvas safe area"
+    node_kind: container
+    layout_owner: "Existing HudLayout reference canvas"
+    placement_intent: "fill safe area"
+    geometry_ratios: {x: 0, y: 0, width: 1, height: 1}
+    split_keep_reason: "reuse existing screen shell"
+  - node_path: Root/Journal
+    role: "mission and evidence window"
+    parent_owner: Root
+    node_kind: container
+    layout_owner: "Existing TeamInventory list and sheet scroll owners"
+    placement_intent: "reuse present paper and two-column layout"
+    geometry_ratios: {x: 0.0833, y: 0.0685, width: 0.8334, height: 0.8648}
+    split_keep_reason: "Journal is a distinct logical screen with existing visual shell"
+  - node_path: Root/PinnedClue
+    role: "selected evidence summary"
+    parent_owner: Root
+    node_kind: container
+    layout_owner: "Campaign tracker height and narrow band placement"
+    placement_intent: "below tracker before subtitles and toast"
+    geometry_ratios: {x: 0.0323, y: 0.20, width: 0.34, height: 0.15}
+    split_keep_reason: "local pinned file summary needs separate runtime visibility"
+candidate_item_ledger: []
+item_rect_plan: []
+asset_plan: []
+behavior_plan:
+  - behavior_id: behavior/Journal
+    owner: Root/Journal
+    intent: "J missions/evidence, I inventory; open the active file in one press"
+  - behavior_id: behavior/Pin
+    owner: Root/PinnedClue
+    intent: "one discovered file pinned locally; replace/unpin in journal"
+verification_targets:
+  - target: main
+    resolution: "1920x1080"
+    checks: ["text fits", "paper and current layout reused", "pin and objective controls work"]
+  - target: high-resolution
+    resolution: "3840x2160"
+    checks: ["scaled text and keycaps fit", "screenshots before and after"]
+  - target: narrow
+    resolution: "1024x768"
+    checks: ["pin tracker subtitles prompt do not overlap", "all controls reachable"]

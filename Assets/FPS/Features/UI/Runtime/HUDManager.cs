@@ -9,7 +9,7 @@ namespace FPS
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         private TMP_Text selectedHealthCaption;
-        private float selectedCanvasScale;
+        private bool compactLoadout;
         [Header("Legacy Disconnect")]
         [SerializeField] private Button disconnectButton;
 
@@ -74,10 +74,11 @@ namespace FPS
         [Header("Prompts")]
         [SerializeField] private TextMeshProUGUI interactionPromptText;
         private bool interactionPromptRequested;
-        private Image interactionLock;
         public bool HasInteractionPrompt => interactionPromptRequested && interactionPromptText != null;
-        internal RectTransform VisibleInteractionPrompt => interactionPromptText != null && interactionPromptText.isActiveAndEnabled
-            && !string.IsNullOrWhiteSpace(interactionPromptText.text) ? interactionPromptText.rectTransform : null;
+        internal RectTransform VisibleInteractionPrompt => promptView != null ? promptView.VisibleRect : null;
+        internal RectTransform VisibleUsePrompt => survivalHotbar != null ? survivalHotbar.VisibleUsePrompt : null;
+        internal RectTransform VisibleThreatWarning => specialThreatWarningText != null && specialThreatWarningText.isActiveAndEnabled
+            ? specialThreatWarningText.rectTransform : null;
         [SerializeField] private GameObject waveAnnouncementPanel;
         [SerializeField] private TextMeshProUGUI waveAnnouncementText;
 
@@ -98,8 +99,10 @@ namespace FPS
         private SurvivalInventory survivalInventory;
         private float hitMarkerUntil;
         private float vignetteTargetAlpha, vignetteAlpha, vignetteVelocity;
+        private float damageFlashAlpha;
         private struct DamageCue { public Vector3 source; public float until; }
         private readonly DamageCue[] damageCues = new DamageCue[4];
+        private readonly float[] damageCornerRemaining = new float[4];
         private float specialThreatWarningUntil;
         private Vector3 specialThreatWorldPosition;
         private int validatedCrosshairScreenWidth = -1;
@@ -114,8 +117,7 @@ namespace FPS
         private GameObject centerHudRoot;
         private InputManager promptInput;
         private TMP_Text primaryKeyLabel, secondaryKeyLabel;
-        private Image[] opacityPanels;
-        private float[] opacityPanelAlphas;
+        private TMP_Text ammoSlash;
 
         private AIDirector boundDirector;
         private DifficultyManager boundDifficulty;
@@ -124,8 +126,6 @@ namespace FPS
 
         private void OnEnable()
         {
-            HudSkin.PanelOpacityChanged += ApplyPanelOpacity;
-            ApplyPanelOpacity(HudSkin.PanelOpacity);
             HudSignals.SourcesChanged += BindSources;
             InputManager.InputStateChanged += UpdateHudVisibility;
             UiStateStack.Changed += UpdateHudVisibility;
@@ -136,7 +136,6 @@ namespace FPS
 
         private void OnDisable()
         {
-            HudSkin.PanelOpacityChanged -= ApplyPanelOpacity;
             HudSignals.SourcesChanged -= BindSources;
             InputManager.InputStateChanged -= UpdateHudVisibility;
             UiStateStack.Changed -= UpdateHudVisibility;
@@ -229,9 +228,7 @@ namespace FPS
         private void Start()
         {
             ConfigureVitalsPresentation();
-            ConfigureSelectedPresentation();
-            HudLayout.PeripheralRoot(healthText.canvas.rootCanvas).gameObject.AddComponent<SelectedUiTypography>();
-            CacheOpacityPanels();
+            ConfigureLoadoutPresentation();
             if (firePromptText != null) firePromptText.transform.parent.gameObject.SetActive(false);
             if (aimPromptText != null) aimPromptText.transform.parent.gameObject.SetActive(false);
             // Director phases are internal pacing state, not player-facing HUD information.
@@ -265,7 +262,7 @@ namespace FPS
 
             if (waveAnnouncementText != null && string.IsNullOrEmpty(waveAnnouncementText.text))
             {
-                waveAnnouncementText.text = "INCOMING HORDE";
+                waveAnnouncementText.text = "Incoming horde";
             }
 
             ClearCombatFeedback();
@@ -282,107 +279,165 @@ namespace FPS
             BindSources();
         }
 
-        private void CacheOpacityPanels()
-        {
-            if (healthText == null || healthText.canvas == null) return;
-            var images = healthText.canvas.rootCanvas.GetComponentsInChildren<Image>(true);
-            opacityPanels = System.Array.FindAll(images, image => image.name is "HealthReadabilityPlate" or "WeaponFrame");
-            opacityPanelAlphas = System.Array.ConvertAll(opacityPanels, image => image.color.a);
-            ApplyPanelOpacity(HudSkin.PanelOpacity);
-        }
-
-        private void ApplyPanelOpacity(float opacity)
-        {
-            if (opacityPanels == null) return;
-            for (int index = 0; index < opacityPanels.Length; index++)
-                HudSkin.SetPanelAlpha(opacityPanels[index], opacityPanelAlphas[index], opacity);
-        }
-
         private void ConfigureVitalsPresentation()
         {
-            if (healthFill == null || infectionFill == null || infectionStageText == null) return;
-            var healthPanel = healthFill.rectTransform.parent as RectTransform;
-            var infectionPanel = infectionFill.rectTransform.parent;
-            if (healthPanel == null || infectionPanel == healthPanel) return;
-            healthPanel.sizeDelta = new Vector2(healthPanel.sizeDelta.x, 150);
-            var infectionRect = infectionFill.rectTransform;
-            infectionRect.SetParent(healthPanel, false);
-            var healthRect = healthFill.rectTransform;
-            infectionRect.anchorMin = healthRect.anchorMin;
-            infectionRect.anchorMax = healthRect.anchorMax;
-            infectionRect.pivot = healthRect.pivot;
-            infectionRect.anchoredPosition = healthRect.anchoredPosition;
-            infectionRect.sizeDelta = healthRect.sizeDelta;
-            infectionFill.fillOrigin = 1;
-            infectionRect.SetSiblingIndex(healthRect.GetSiblingIndex() + 1);
-            var label = infectionStageText.rectTransform;
-            label.SetParent(healthPanel, false);
-            label.anchorMin = label.anchorMax = label.pivot = new Vector2(0, 1);
-            label.anchoredPosition = new Vector2(64, -75);
-            label.sizeDelta = new Vector2(262, 30);
-            if (sepsisWarning != null) sepsisWarning.transform.SetParent(healthPanel, false);
-            infectionPanel.gameObject.SetActive(false);
-        }
+            if (healthFill == null || healthText == null) return;
+            var panel = (RectTransform)healthFill.transform.parent;
+            HudLayout.Corner(panel, Vector2.zero, Vector2.one * HudLayout.CombatInset,
+                new Vector2(HudLayout.VitalsWidth, HudLayout.VitalsHeight));
+            foreach (string name in new[] { "HealthReadabilityPlate", "HealthFrame" })
+                panel.Find(name)?.gameObject.SetActive(false);
 
-        private void ConfigureSelectedPresentation()
-        {
-            if (healthFill == null || weaponIcon == null) return;
-            var health = (RectTransform)healthFill.transform.parent;
-            var weapon = (RectTransform)weaponIcon.transform.parent;
-            HudLayout.Corner(health, Vector2.zero, Vector2.zero, new Vector2(340, 138));
-            HudLayout.Corner(weapon, new Vector2(1, 0), Vector2.zero, new Vector2(526, 218));
-            foreach (var text in health.GetComponentsInChildren<TMP_Text>(true))
-            { text.font = Theme.BodyFont; text.fontSharedMaterial = text.font.material; text.fontSize = Theme.Body; text.color = Theme.Text; }
-            foreach (var text in weapon.GetComponentsInChildren<TMP_Text>(true))
-            { text.font = Theme.BodyFont; text.fontSharedMaterial = text.font.material; text.fontSize = Theme.Body; text.color = Theme.Text; }
-            void Put(Transform parent, string name, float x, float y, float w, float h, float pw, float ph)
+            PlaceChild(panel, "HealthIcon", 0, 23, 56, 56);
+            if (panel.Find("HealthIcon") is Transform icon)
             {
-                var rect = parent.Find(name) as RectTransform;
-                if (rect != null) SelectedUiTheme.Place(rect, x, y, w, h, pw, ph);
+                icon.gameObject.SetActive(true);
+                icon.GetComponent<Image>().enabled = true;
             }
-            SelectedUiTheme.Surface(health.Find("HealthReadabilityPlate").GetComponent<Image>(), Theme.Vitals);
-            SelectedUiTheme.Surface(weapon.Find("WeaponFrame").GetComponent<Image>(), Theme.Loadout);
-            foreach (string name in new[] { "HealthIcon", "HealthFrame" }) health.Find(name)?.gameObject.SetActive(false);
-            Put(health, "HealthText", 108, 26, 200, 56, 340, 138);
-            healthText.font = Theme.NumericFont; healthText.fontSharedMaterial = healthText.font.material; healthText.fontSize = Theme.Title; healthText.overflowMode = TextOverflowModes.Overflow;
-            var healthCaption = new GameObject("HealthCaption", typeof(RectTransform), typeof(TextMeshProUGUI));
-            healthCaption.transform.SetParent(health, false);
-            SelectedUiTheme.Place(healthCaption.GetComponent<RectTransform>(), 24, 40, 84, 32, 340, 138);
-            var caption = healthCaption.GetComponent<TMP_Text>(); caption.font = Theme.BodyFont;
-            selectedHealthCaption = caption;
-            caption.text = "HEALTH"; caption.fontSize = Theme.Small; caption.color = Theme.Text; caption.raycastTarget = false;
-            Put(health, "InfectionStageText", 24, 70, 284, 30, 340, 138);
-            infectionStageText.fontSize = Theme.Small;
-            // The vitals panel has one status line: at sepsis the warning takes it over from the stage readout.
+            CombatHudArt.Style(healthText, CombatHudArt.NumericTitle, TextAlignmentOptions.MidlineLeft, numeric: true);
+            healthText.overflowMode = TextOverflowModes.Overflow;
+            CombatHudArt.Place(healthText.rectTransform, 64, -12, 190, 104);
+            selectedHealthCaption = CombatHudArt.Text(panel, "HealthCaption", 170, 44, 50, 40, Theme.HudSmall);
+            selectedHealthCaption.text = "HP";
+            PlaceChild(panel, "HealthTrack", 0, 106, 308, 13);
+            CombatHudArt.Place(healthFill.rectTransform, 0, 106, 308, 13);
+
+            var oldInfectionPanel = infectionFill != null ? infectionFill.transform.parent : null;
+            if (infectionIcon != null)
+            {
+                infectionIcon.transform.SetParent(panel, false);
+                CombatHudArt.Place(infectionIcon.rectTransform, 0, 133, 40, 40);
+            }
+            if (infectionStageText != null)
+            {
+                infectionStageText.transform.SetParent(panel, false);
+                CombatHudArt.Place(infectionStageText.rectTransform, 48, 131, 235, 40);
+                CombatHudArt.Style(infectionStageText, Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
+            }
             if (sepsisWarning != null && sepsisWarning.TryGetComponent<TMP_Text>(out var sepsisText))
             {
-                sepsisText.transform.SetParent(health, false);
-                SelectedUiTheme.Place(sepsisText.rectTransform, 24, 70, 284, 30, 340, 138);
-                sepsisText.font = Theme.BodyFont; sepsisText.fontSharedMaterial = sepsisText.font.material;
-                sepsisText.fontSize = Theme.Small; sepsisText.color = Theme.Danger;
-                sepsisText.alignment = infectionStageText.alignment;
+                sepsisText.transform.SetParent(panel, false);
+                CombatHudArt.Place(sepsisText.rectTransform, 295, 131, 135, 40);
+                CombatHudArt.Style(sepsisText, Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
+                sepsisText.text = "Sepsis";
+                sepsisText.color = Theme.Danger;
             }
-            Put(health, "HealthTrack", 24, 100, 260, 6, 340, 138);
-            Put(health, "HealthBar", 24, 100, 260, 6, 340, 138);
-            SelectedUiTheme.Place(infectionFill.rectTransform, 24, 100, 260, 6, 340, 138);
-            healthFill.color = Theme.Text; infectionFill.color = Theme.Muted;
-            Put(weapon, "PrimaryWeaponKeyText", 60, 136, 28, 32, 526, 218);
-            Put(weapon, "WeaponNameText", 88, 136, 136, 32, 526, 218);
-            Put(weapon, "WeaponIcon", 214, 132, 120, 38, 526, 218);
-            Put(weapon, "CurrentAmmoText", 398, 132, 52, 40, 526, 218);
-            Put(weapon, "ReserveAmmoText", 448, 132, 56, 40, 526, 218);
-            currentAmmo.font = Theme.NumericFont; currentAmmo.fontSharedMaterial = currentAmmo.font.material; currentAmmo.fontSize = Theme.Body; currentAmmo.overflowMode = TextOverflowModes.Overflow;
-            reservedAmmo.font = Theme.NumericFont; reservedAmmo.fontSharedMaterial = reservedAmmo.font.material; reservedAmmo.fontSize = Theme.Body; reservedAmmo.overflowMode = TextOverflowModes.Overflow;
-            reservedAmmo.textWrappingMode = currentAmmo.textWrappingMode = TextWrappingModes.NoWrap;
-            var secondary = weapon.Find("SecondaryWeaponSlot");
-            Put(weapon, "SecondaryWeaponSlot", 60, 174, 444, 32, 526, 218);
-            if (secondary != null)
+            if (oldInfectionPanel != null && oldInfectionPanel != panel)
+                oldInfectionPanel.gameObject.SetActive(false);
+            if (healthStateText != null)
             {
-                Put(secondary, "SlotKey", 0, 0, 28, 32, 444, 32);
-                Put(secondary, "UnusedWeaponNameText", 28, 0, 136, 32, 444, 32);
-                Put(secondary, "UnusedWeaponIcon", 164, 0, 64, 28, 444, 32);
+                CombatHudArt.Place(healthStateText.rectTransform, 0, -54, 340, 40);
+                CombatHudArt.Style(healthStateText, Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
             }
+
+            // Vitals sit over open ground: a solid dark rim keeps them readable on bright paint without a plate.
+            CombatHudArt.Outline(healthText);
+            CombatHudArt.Outline(selectedHealthCaption);
+            CombatHudArt.Outline(infectionStageText);
+            CombatHudArt.Outline(sepsisWarning != null ? sepsisWarning.GetComponent<TMP_Text>() : null);
+            CombatHudArt.Outline(healthStateText);
+            CombatHudArt.Outline(panel.Find("HealthIcon")?.GetComponent<Image>());
+            CombatHudArt.Outline(infectionIcon, 1f); // thin line art: a wider rim smears it
+        }
+
+        private void ConfigureLoadoutPresentation()
+        {
+            if (weaponIcon == null || weaponNameText == null) return;
+            var panel = (RectTransform)weaponIcon.transform.parent;
+            HudLayout.Corner(panel, Vector2.right, new Vector2(-HudLayout.CombatInset, HudLayout.CombatInset),
+                new Vector2(HudLayout.CombatWidth, HudLayout.LoadoutHeight));
+            panel.Find("WeaponFrame")?.gameObject.SetActive(false);
+            panel.Find("AmmoSeparator")?.gameObject.SetActive(false);
             if (ammoTypeUI != null) ammoTypeUI.gameObject.SetActive(false);
+            var rail = CombatHudArt.Picture(panel, "CombatRail", HudSkin.Get("Selected/CombatRail"),
+                0, 216, HudLayout.CombatWidth, 13);
+            rail.color = SelectedUiTheme.SurfaceTint(Theme.HudRailOpacity);
+
+            UpdateWeaponPromptBindings();
+            StyleWeaponRow(primaryKeyLabel, weaponNameText, weaponIcon, 250, true);
+            StyleWeaponRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, 304, false);
+            if (currentAmmo != null)
+            {
+                CombatHudArt.Style(currentAmmo, CombatHudArt.NumericTitle, TextAlignmentOptions.MidlineRight, numeric: true);
+                currentAmmo.overflowMode = TextOverflowModes.Overflow;
+            }
+            if (reservedAmmo != null)
+            {
+                CombatHudArt.Style(reservedAmmo, Theme.HudReserve, TextAlignmentOptions.MidlineRight, numeric: true);
+                reservedAmmo.overflowMode = TextOverflowModes.Overflow;
+            }
+            ammoSlash = CombatHudArt.Text(panel, "AmmoSlash", 0, 267, 28, 48, Theme.HudSmall, TextAlignmentOptions.Center);
+            ammoSlash.text = "/";
+            ammoSlash.color = Theme.HudMuted;
+            if (ammoStatusText != null)
+            {
+                CombatHudArt.Place(ammoStatusText.rectTransform, 454, 304, 296, 40);
+                CombatHudArt.Style(ammoStatusText, Theme.HudSmall, TextAlignmentOptions.MidlineRight);
+            }
+            compactLoadout = true;
+        }
+
+        private static void PlaceChild(Transform parent, string name, float x, float y, float width, float height)
+        {
+            if (parent.Find(name) is RectTransform rect) CombatHudArt.Place(rect, x, y, width, height);
+        }
+
+        private void StyleWeaponRow(TMP_Text key, TMP_Text name, Image icon, float y, bool equipped)
+        {
+            var parent = weaponIcon.transform.parent;
+            if (key != null)
+            {
+                key.transform.SetParent(parent, false);
+                var cap = CombatHudArt.Picture(parent, equipped ? "EquippedKeycap" : "HolsteredKeycap",
+                    equipped ? HudSkin.Get("Selected/ActiveKeycap") : Theme.Keycap, 0, y + 1, 39, 39);
+                cap.color = equipped ? Theme.Text : SelectedUiTheme.WithAlpha(Theme.HudMuted, .86f);
+                key.transform.SetAsLastSibling();
+                CombatHudArt.Place(key.rectTransform, 2, y, 35, 41);
+                CombatHudArt.Style(key, Theme.HudSmall, TextAlignmentOptions.Center);
+                CombatHudArt.FitBinding(key);
+                key.color = equipped ? Theme.Background : Theme.HudMuted;
+            }
+            if (icon != null)
+            {
+                icon.transform.SetParent(parent, false);
+                CombatHudArt.Place(icon.rectTransform, 58, y - 1, equipped ? 120 : 96, equipped ? 49 : 40);
+                icon.preserveAspect = true;
+            }
+            if (name != null)
+            {
+                name.transform.SetParent(parent, false);
+                CombatHudArt.Place(name.rectTransform, 178, y, 290, 42);
+                CombatHudArt.Style(name, equipped ? Theme.HudBody : Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
+            }
+        }
+
+        private void PlaceAmmoNumbers()
+        {
+            if (!compactLoadout || currentAmmo == null || reservedAmmo == null) return;
+            float reserveWidth = Mathf.Ceil(reservedAmmo.GetPreferredValues().x) + 2;
+            float slashLeft = HudLayout.CombatWidth - reserveWidth - 38;
+            CombatHudArt.Place(reservedAmmo.rectTransform, HudLayout.CombatWidth - reserveWidth, 263, reserveWidth, 70);
+            CombatHudArt.Place(ammoSlash.rectTransform, slashLeft, 267, 28, 48);
+            CombatHudArt.Place(currentAmmo.rectTransform, slashLeft - 152, 223, 142, 104);
+        }
+
+        private void FitWeaponBindings()
+        {
+            if (!compactLoadout || primaryKeyLabel == null || secondaryKeyLabel == null) return;
+            float keyWidth = Mathf.Clamp(Mathf.Max(primaryKeyLabel.GetPreferredValues().x,
+                secondaryKeyLabel.GetPreferredValues().x) + 10, 39, 128);
+            var panel = weaponIcon.transform.parent;
+            void PlaceRow(TMP_Text key, TMP_Text label, Image icon, bool equipped, float y)
+            {
+                PlaceChild(panel, equipped ? "EquippedKeycap" : "HolsteredKeycap", 0, y + 1, keyWidth, 39);
+                CombatHudArt.Place(key.rectTransform, 2, y, keyWidth - 4, 41);
+                if (icon != null) CombatHudArt.Place(icon.rectTransform, keyWidth + 19, y - 1,
+                    equipped ? 120 : 96, equipped ? 49 : 40);
+                if (label != null) CombatHudArt.Place(label.rectTransform, keyWidth + 139, y,
+                    468 - keyWidth - 139, 42);
+            }
+            PlaceRow(primaryKeyLabel, weaponNameText, weaponIcon, true, 250);
+            PlaceRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, false, 304);
         }
 
         private void Update()
@@ -392,24 +447,10 @@ namespace FPS
             UpdateSpecialThreatWarning();
         }
 
-        private void LateUpdate()
-        {
-            if (selectedHealthCaption == null || healthText == null || healthText.canvas == null) return;
-            float scale = healthText.canvas.scaleFactor;
-            if (Mathf.Approximately(scale, selectedCanvasScale)) return;
-            selectedCanvasScale = scale;
-            selectedHealthCaption.fontSize = Theme.Small * scale >= TacticalUiTheme.MinimumReadableTextPixels ? Theme.Small : Theme.Body;
-            float captionWidth = Mathf.Max(84, selectedHealthCaption.GetPreferredValues(selectedHealthCaption.text, float.PositiveInfinity, float.PositiveInfinity).x + 2);
-            SelectedUiTheme.Place(selectedHealthCaption.rectTransform, 24, 40, captionWidth, 32, 340, 138);
-            float numberLeft = Mathf.Max(108, 24 + captionWidth + (captionWidth > 84 ? 8 : 0));
-            SelectedUiTheme.Place(healthText.rectTransform, numberLeft, 26, 316 - numberLeft, 56, 340, 138);
-        }
-
         private void UpdateInteractionPromptVisibility()
         {
             if (interactionPromptText != null)
-                interactionPromptText.gameObject.SetActive(interactionPromptRequested && HudLayout.GameplayVisible
-                    && CampaignHUD.Instance?.HasInteractionMessage != true);
+                interactionPromptText.gameObject.SetActive(false);
         }
 
         protected override void OnDestroy()
@@ -457,15 +498,13 @@ namespace FPS
                 typeof(TextMeshProUGUI));
             RectTransform rect = warning.GetComponent<RectTransform>();
             rect.SetParent(healthText != null && healthText.canvas != null ? HudLayout.PeripheralRoot(healthText.canvas) : transform, false);
-            HudLayout.Corner(rect, Vector2.zero, new Vector2(28, 272), new Vector2(HudLayout.VitalsWidth, 48));
+            HudLayout.Corner(rect, Vector2.zero, new Vector2(HudLayout.CombatInset, HudLayout.SquadBottom + HudLayout.SquadHeight + 12), new Vector2(HudLayout.VitalsWidth, 48));
 
             specialThreatWarningText = warning.GetComponent<TextMeshProUGUI>();
-            specialThreatWarningText.alignment = TextAlignmentOptions.Center;
-            specialThreatWarningText.fontSize = 28f;
+            CombatHudArt.Style(specialThreatWarningText, Theme.Body, TextAlignmentOptions.MidlineLeft);
             specialThreatWarningText.fontStyle = FontStyles.Bold;
             specialThreatWarningText.raycastTarget = false;
             specialThreatWarningText.color = WarningColor;
-            var outline = warning.AddComponent<Outline>(); outline.effectColor = Color.black; outline.effectDistance = new Vector2(1, -1);
             warning.SetActive(false);
         }
 
@@ -482,7 +521,7 @@ namespace FPS
             Transform view = Camera.main != null ? Camera.main.transform : playerHealth?.transform;
             if (view == null)
             {
-                specialThreatWarningText.text = "SCREAMER";
+                specialThreatWarningText.text = "Screamer";
                 return;
             }
 
@@ -523,6 +562,7 @@ namespace FPS
 
             playerHealth.HealthChangedEvent += UpdateHealthUI;
             playerHealth.DirectionalDamageReceived += OnDirectionalDamageReceived;
+            playerHealth.DamageFeedbackReceived += OnDamageFeedbackReceived;
             playerHealth.LifeStateChanged += OnLocalLifeStateChanged;
             playerHealth.PlayerDeathEvent += ClearCombatFeedback;
             playerHealth.CombatFeedbackReset += ClearCombatFeedback;
@@ -583,6 +623,7 @@ namespace FPS
             {
                 playerHealth.HealthChangedEvent -= UpdateHealthUI;
                 playerHealth.DirectionalDamageReceived -= OnDirectionalDamageReceived;
+            playerHealth.DamageFeedbackReceived -= OnDamageFeedbackReceived;
                 playerHealth.LifeStateChanged -= OnLocalLifeStateChanged;
                 playerHealth.PlayerDeathEvent -= ClearCombatFeedback;
                 playerHealth.CombatFeedbackReset -= ClearCombatFeedback;
@@ -631,16 +672,13 @@ namespace FPS
 
             if (reservedAmmo != null)
             {
-                reservedAmmo.text = $"/ {currentWeapon.ReservedAmmo}";
+                reservedAmmo.text = currentWeapon.ReservedAmmo.ToString();
                 reservedAmmo.color = currentWeapon.ReservedAmmo <= 0 ? WarningColor : MutedColor;
-                float reserveWidth = Mathf.Max(56, reservedAmmo.GetPreferredValues(reservedAmmo.text, float.PositiveInfinity, float.PositiveInfinity).x + 4);
-                SelectedUiTheme.Place(reservedAmmo.rectTransform, 504 - reserveWidth, 132, reserveWidth, 40, 526, 218);
-                if (currentAmmo != null) SelectedUiTheme.Place(currentAmmo.rectTransform, 452 - reserveWidth, 132, 52, 40, 526, 218);
             }
 
             if (ammoStatusText != null)
             {
-                if (currentWeapon.IsReloading) { ammoStatusText.text = "RELOADING"; ammoStatusText.color = WarningColor; }
+                if (currentWeapon.IsReloading) { ammoStatusText.text = "Reloading"; ammoStatusText.color = WarningColor; }
                 else if (currentWeapon.CurrentAmmo <= 0 && currentWeapon.ReservedAmmo <= 0)
                 {
                     ammoStatusText.text = "DRY";
@@ -648,16 +686,17 @@ namespace FPS
                 }
                 else if (ammoPercent <= 0.25f)
                 {
-                    ammoStatusText.text = "LOW AMMO";
+                    ammoStatusText.text = "Low ammo";
                     ammoStatusText.color = WarningColor;
                 }
                 else
                 {
-                    ammoStatusText.text = "READY";
+                    ammoStatusText.text = "";
                     ammoStatusText.color = AccentColor;
                 }
             }
 
+            PlaceAmmoNumbers();
             UpdateWeaponVisuals();
         }
 
@@ -672,19 +711,20 @@ namespace FPS
 
             if (reservedAmmo != null)
             {
-                reservedAmmo.text = "/ --";
+                reservedAmmo.text = "--";
                 reservedAmmo.color = MutedColor;
             }
 
+            PlaceAmmoNumbers();
             if (ammoStatusText != null)
             {
-                ammoStatusText.text = "NO WEAPON";
+                ammoStatusText.text = "";
                 ammoStatusText.color = MutedColor;
             }
 
             if (weaponNameText != null)
             {
-                weaponNameText.text = "UNARMED";
+                weaponNameText.text = "Unarmed";
                 weaponNameText.color = MutedColor;
             }
 
@@ -702,14 +742,14 @@ namespace FPS
 
             if (weaponNameText != null)
             {
-                weaponNameText.text = GetWeaponName(currentWeapon, "WEAPON");
+                weaponNameText.text = GetWeaponName(currentWeapon, "Weapon");
                 weaponNameText.color = currentWeapon != null ? TextColor : MutedColor;
             }
 
             if (unusedWeaponNameText != null)
             {
-                unusedWeaponNameText.text = GetWeaponName(unusedWeapon, "EMPTY");
-                unusedWeaponNameText.color = MutedColor;
+                unusedWeaponNameText.text = GetWeaponName(unusedWeapon, "Empty");
+                unusedWeaponNameText.color = Theme.HudMuted;
             }
         }
 
@@ -725,7 +765,8 @@ namespace FPS
             bool second = weaponManager != null && weaponManager.CurrentWeaponIndex == 1;
             if (primaryKeyLabel != null) primaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon2" : "Weapon1", second ? "2" : "1");
             if (secondaryKeyLabel != null) secondaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon1" : "Weapon2", second ? "1" : "2");
-            UpdateActionPrompt("Fire", "FIRE", firePromptIcon, firePromptText);
+            FitWeaponBindings();
+            UpdateActionPrompt("Fire", "Fire", firePromptIcon, firePromptText);
             UpdateActionPrompt("Aim", "AIM", aimPromptIcon, aimPromptText);
         }
 
@@ -758,7 +799,7 @@ namespace FPS
             if (weapon != null && weapon.Data != null && weapon.Data.weaponName == "Classic") icon = HudSkin.Get("Selected/Classic");
             target.sprite = icon;
             target.enabled = icon != null;
-            target.color = Theme.Muted;
+            target.color = target == weaponIcon ? Theme.Text : SelectedUiTheme.WithAlpha(Theme.Text, .72f);
         }
 
         private string GetWeaponName(Weapon weapon, string fallback)
@@ -768,38 +809,27 @@ namespace FPS
                 return fallback;
             }
 
-            return weapon.Data.weaponName.ToUpperInvariant();
+            return InteractionPromptView.Sentence(weapon.Data.weaponName);
         }
 
         public void SetInteractionPrompt(string text, bool visible)
         {
             if (interactionPromptText == null)
                 return;
-
-            if (!string.IsNullOrEmpty(text))
-            {
-                bool locked = text.StartsWith("\U0001F512 ", System.StringComparison.Ordinal);
-                interactionPromptText.text = locked ? text.Substring(3) : text;
-                interactionPromptText.textWrappingMode = TextWrappingModes.Normal;
-                interactionPromptText.overflowMode = TextOverflowModes.Overflow;
-                if (locked && interactionLock == null)
-                {
-                    interactionLock = new GameObject("InteractionLock", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-                    interactionLock.transform.SetParent(interactionPromptText.transform, false);
-                    HudSkin.Apply(interactionLock, "Locked", Theme.Text);
-                    interactionLock.raycastTarget = false;
-                    interactionLock.rectTransform.anchorMin = interactionLock.rectTransform.anchorMax = new Vector2(.5f, .5f);
-                    interactionLock.rectTransform.sizeDelta = new Vector2(24, 24);
-                }
-                if (interactionLock != null)
-                {
-                    interactionLock.gameObject.SetActive(locked);
-                    interactionLock.rectTransform.anchoredPosition = new Vector2(-Mathf.Min(interactionPromptText.rectTransform.rect.width,
-                        interactionPromptText.preferredWidth) * .5f - 20, 0);
-                }
-            }
+            // The legacy band text stays hidden; the prompt is drawn under the crosshair.
+            interactionPromptText.gameObject.SetActive(false);
+            EnsurePromptView()?.SetWorld(text, visible);
             interactionPromptRequested = visible;
-            UpdateInteractionPromptVisibility();
+        }
+
+        private InteractionPromptView promptView;
+        private InteractionPromptView EnsurePromptView()
+        {
+            if (promptView != null) return promptView;
+            var canvas = interactionPromptText != null ? interactionPromptText.canvas : null;
+            if (canvas == null) return null;
+            promptView = InteractionPromptView.Create((RectTransform)canvas.rootCanvas.transform);
+            return promptView;
         }
 
         private void UpdateHealthUI(float current, float max)
@@ -811,9 +841,13 @@ namespace FPS
 
             if (healthText != null)
             {
-                int maxRounded = Mathf.CeilToInt(max);
-                healthText.text = $"{currentRounded} / {maxRounded}";
+                healthText.SetText("{0}", currentRounded);
                 healthText.color = healthColor;
+                if (selectedHealthCaption != null)
+                {
+                    float captionLeft = 64 + Mathf.Ceil(healthText.GetPreferredValues().x) + 10;
+                    CombatHudArt.Place(selectedHealthCaption.rectTransform, captionLeft, 44, 50, 40);
+                }
             }
 
             if (healthStateText != null)
@@ -833,22 +867,21 @@ namespace FPS
 
         private void UpdateInfectionUI(float previous, float current, InfectionStage stage)
         {
-            float normalized = Mathf.Clamp01(current / PlayerInfectionController.MaxInfection);
-            if (infectionFill != null)
-                infectionFill.fillAmount = normalized;
+            Color color = stage == InfectionStage.Sepsis ? Theme.Danger : current > 0 ? Theme.Accent : Theme.Text;
             if (infectionIcon != null)
-                infectionIcon.enabled = current > 0.01f;
+            {
+                infectionIcon.enabled = true;
+                infectionIcon.color = current > 0 ? color : Theme.Muted;
+            }
             if (infectionStageText != null)
             {
-                infectionStageText.text = stage == InfectionStage.None
-                    ? "INFECTION 0%"
-                    : $"{stage.ToString().ToUpperInvariant()} {Mathf.CeilToInt(current)}%";
+                int percent = Mathf.CeilToInt(100f * Mathf.Clamp01(current / PlayerInfectionController.MaxInfection));
+                infectionStageText.text = $"Infection {percent}%";
+                infectionStageText.color = color;
+                infectionStageText.enabled = true;
             }
             if (sepsisWarning != null)
-            {
                 sepsisWarning.SetActive(stage == InfectionStage.Sepsis);
-                if (infectionStageText != null) infectionStageText.enabled = stage != InfectionStage.Sepsis;
-            }
         }
 
         private void UpdateCombatInfo()
@@ -901,15 +934,15 @@ namespace FPS
             {
                 // Never leave an authored warmup/loading label visible while the manager is absent.
                 bool showState = matchManager != null && matchManager.State == NetworkMatchState.GameOver;
-                matchStateText.text = showState ? "GAME OVER" : string.Empty;
+                matchStateText.text = showState ? "Game over" : string.Empty;
                 matchStateText.gameObject.SetActive(showState);
             }
 
             bool showRespawn = playerHealth != null && playerHealth.IsDead;
             float remaining = matchManager != null ? matchManager.LocalRespawnRemainingSeconds : 0f;
             string respawnText = remaining > 0f
-                ? $"RESPAWN IN {Mathf.CeilToInt(remaining)}"
-                : "DOWN";
+                ? $"Respawn in {Mathf.CeilToInt(remaining)}"
+                : "Down";
 
             if (respawnCountdownText != null)
             {
@@ -1097,10 +1130,9 @@ namespace FPS
         public float RefreshInteractionLayout(float bottom)
         {
             if (interactionPromptText == null) return HudLayout.InteractionHeight;
+            // The prompt lives under the crosshair now; the band below keeps its base height for campaign hints.
             HudLayout.CentralBand(interactionPromptText.rectTransform, interactionPromptText.canvas, bottom, HudLayout.InteractionHeight);
-            float height = Mathf.Max(HudLayout.InteractionHeight, interactionPromptText.preferredHeight);
-            interactionPromptText.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, height);
-            return height;
+            return HudLayout.InteractionHeight;
         }
 
         private void EnsureScopeOverlay()
@@ -1176,8 +1208,14 @@ namespace FPS
         {
             hitMarkerUntil = 0;
             vignetteAlpha = vignetteVelocity = 0;
+            damageFlashAlpha = 0f;
             if (hitMarker != null) hitMarker.enabled = false;
             if (healthDangerBackground != null) healthDangerBackground.enabled = false;
+            ClearDirectionalCues();
+        }
+
+        private void ClearDirectionalCues()
+        {
             for (int i = 0; i < damageCues.Length; i++)
             {
                 damageCues[i] = default;
@@ -1203,18 +1241,54 @@ namespace FPS
 
         private void OnDirectionalDamageReceived(Vector3 source)
         {
+            if (!NetworkMatchStateManager.IsSoloSession) return;
             if (!LocalPlayerAlive || !TryDamageBearing(source, out float bearing)) return;
             float now = Time.unscaledTime;
-            int slot = -1, oldest = 0;
+            int slot = 0;
             for (int i = 0; i < damageCues.Length; i++)
             {
                 if (damageCues[i].until > now && TryDamageBearing(damageCues[i].source, out float existing)
-                    && Mathf.Abs(Mathf.DeltaAngle(existing, bearing)) <= 30f)
-                { slot = i; break; }
-                if (slot < 0 && damageCues[i].until <= now) slot = i;
-                if (damageCues[i].until < damageCues[oldest].until) oldest = i;
+                    && DamageCornerForBearing(existing) == DamageCornerForBearing(bearing))
+                {
+                    slot = i;
+                    break;
+                }
+                if (damageCues[i].until < damageCues[slot].until) slot = i;
             }
-            damageCues[slot < 0 ? oldest : slot] = new DamageCue { source = source, until = now + 1f };
+            damageCues[slot] = new DamageCue { source = source, until = now + 1f };
+        }
+
+        private static int DamageCornerForBearing(float angle)
+        {
+            float absolute = Mathf.Abs(angle);
+            if (absolute >= 157.5f) return 2;
+            int side = angle < 0f ? 0 : 1;
+            return absolute <= 112.5f ? side : side + 2;
+        }
+
+        private static void PlaceDamageIndicatorAtCorner(RectTransform rect, int corner, float angle)
+        {
+            bool right = (corner & 1) != 0;
+            bool top = corner < 2;
+            rect.anchorMin = rect.anchorMax = new Vector2(right ? 1f : 0f, top ? 1f : 0f);
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.localScale = Vector3.one;
+            rect.localRotation = Quaternion.Euler(0f, 0f, -angle);
+            float radians = angle * Mathf.Deg2Rad;
+            float sin = Mathf.Abs(Mathf.Sin(radians)), cos = Mathf.Abs(Mathf.Cos(radians));
+            Vector2 half = rect.rect.size * .5f;
+            float x = half.x * cos + half.y * sin + 28f;
+            float y = half.x * sin + half.y * cos + (top ? 146f : 12f);
+            rect.anchoredPosition = new Vector2(right ? -x : x, top ? -y : y);
+        }
+
+        private void OnDamageFeedbackReceived(float amount, Vector3 source, bool hasSource, DamageType damageType)
+        {
+            if (!LocalPlayerAlive || amount <= 0f) return;
+            // Keep the hit readable across several captured/rendered frames while still returning quickly.
+            damageFlashAlpha = Mathf.Max(damageFlashAlpha,
+                NetworkMatchStateManager.IsSoloSession && hasSource && TryDamageBearing(source, out _) ? 0.08f : 0.22f);
+            MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource);
         }
 
         private void UpdateCombatFeedback()
@@ -1223,27 +1297,36 @@ namespace FPS
             if (!alive) ClearCombatFeedback();
             bool visible = alive && HudLayout.GameplayVisible;
             float now = Time.unscaledTime;
+            damageFlashAlpha = Mathf.MoveTowards(damageFlashAlpha, 0f, 1.8f * Time.unscaledDeltaTime);
             if (hitMarker != null) hitMarker.enabled = visible && now < hitMarkerUntil;
             vignetteAlpha = Mathf.SmoothDamp(vignetteAlpha, alive ? vignetteTargetAlpha : 0,
                 ref vignetteVelocity, .15f, Mathf.Infinity, Time.unscaledDeltaTime);
             if (healthDangerBackground != null)
             {
-                healthDangerBackground.color = SelectedUiTheme.WithAlpha(Theme.Danger, vignetteAlpha);
-                healthDangerBackground.enabled = visible && vignetteAlpha > .001f;
+                float dangerAlpha = Mathf.Max(vignetteAlpha, damageFlashAlpha);
+                healthDangerBackground.color = SelectedUiTheme.WithAlpha(Theme.Danger, dangerAlpha);
+                healthDangerBackground.enabled = visible && dangerAlpha > .001f;
             }
-            for (int i = 0; i < damageCues.Length; i++)
+            bool showDirection = NetworkMatchStateManager.IsSoloSession;
+            if (!showDirection) ClearDirectionalCues();
+            for (int i = 0; i < directionalDamageIndicators.Length; i++)
             {
-                if (i >= directionalDamageIndicators.Length || directionalDamageIndicators[i] == null) continue;
-                Image image = directionalDamageIndicators[i];
-                float remaining = damageCues[i].until - now;
-                bool valid = remaining > 0 && TryDamageBearing(damageCues[i].source, out _);
-                image.enabled = visible && valid;
-                if (!valid) continue;
-                TryDamageBearing(damageCues[i].source, out float angle);
-                float radians = angle * Mathf.Deg2Rad;
-                image.rectTransform.anchoredPosition = new Vector2(Mathf.Sin(radians), Mathf.Cos(radians)) * 128;
-                image.rectTransform.localRotation = Quaternion.Euler(0, 0, -angle);
-                Color tint = CriticalColor; tint.a = Mathf.Clamp01(remaining / .3f); image.color = tint;
+                if (directionalDamageIndicators[i] != null) directionalDamageIndicators[i].enabled = false;
+            }
+            if (!visible || !showDirection) return;
+            System.Array.Clear(damageCornerRemaining, 0, damageCornerRemaining.Length);
+            foreach (DamageCue cue in damageCues)
+            {
+                float remaining = cue.until - now;
+                if (remaining <= 0 || !TryDamageBearing(cue.source, out float angle)) continue;
+                int corner = DamageCornerForBearing(angle);
+                if (remaining <= damageCornerRemaining[corner] || corner >= directionalDamageIndicators.Length) continue;
+                Image image = directionalDamageIndicators[corner];
+                if (image == null) continue;
+                damageCornerRemaining[corner] = remaining;
+                image.enabled = true;
+                PlaceDamageIndicatorAtCorner(image.rectTransform, corner, angle);
+                image.color = SelectedUiTheme.WithAlpha(CriticalColor, Mathf.Clamp01(remaining / .3f));
             }
         }
 

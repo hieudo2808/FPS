@@ -4,57 +4,69 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace FPS
 {
-    /// <summary>Shared campaign key items and files. Runtime-built to match the existing CampaignHUD composition.</summary>
+    /// <summary>
+    /// Shared campaign key items, files and missions (key I). Full-screen over a dimmed world, same keycaps and
+    /// theme tokens as the mission prompts; files are shown on the same paper sheet used when reading them in the world.
+    /// </summary>
     public sealed class TeamInventoryUI : MonoBehaviour
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         private enum Tab : byte { KeyItems, Files, Missions }
+        private const float W = 1920, H = 1080;
 
         [SerializeField] private Sprite campaignPanel;
         public Sprite CampaignPanel => campaignPanel;
 
         public static TeamInventoryUI Instance { get; private set; }
-        public static bool IsOpen => UiStateStack.Contains(UiScreen.Inventory);
+        public static bool IsOpen => UiStateStack.Contains(UiScreen.Inventory) || UiStateStack.Contains(UiScreen.Journal);
+        public static bool IsJournalOpen => UiStateStack.Contains(UiScreen.Journal);
 
         private GameObject root;
-        private RectTransform listContent;
-        private TMP_Text title;
-        private TMP_Text detailTitle;
-        private TMP_Text detailStatus;
-        private TMP_Text detailCategory;
-        private TMP_Text detailBody;
-        private Image detailIcon;
-        private Image detailSlot;
+        private RectTransform listContent, detail, sheet, hints;
+        private TMP_Text title, closeLabel, closeKey;
+        private TMP_Text detailTitle, detailStatus, detailBody;
+        private TMP_Text sheetKicker, sheetTitle, sheetBody;
+        private Image detailIcon, detailFrame;
         private Button selectedRow;
-        private Button keyItemsTab;
-        private Button filesTab;
+        private Button keyItemsTab, filesTab, missionsTab;
         private SelectedUiTypography typography;
-        private Button missionsTab;
-        private Button closeButton, resumeButton;
-        private GameObject footerDivider;
-        private TMP_Text closeKey;
-        private ScrollRect listScroll, bodyScroll;
+        private Button closeButton, resumeButton, pinButton;
+        private TMP_Text pinLabel, pauseStatus;
+        private GameObject previousTabKey, nextTabKey;
+        private ScrollRect listScroll, bodyScroll, sheetScroll;
         private TMP_Text listScrollHint, bodyScrollHint;
+        private GameObject trackHint, chooseHint;
         private CampaignHUD trackingHud;
         private InputManager input;
         private CampaignMissionController campaign;
+        private NetworkMatchStateManager match;
         private Tab tab;
         private ulong viewedFiles;
         private CampaignFileId selectedFile;
         private CampaignState displayedState;
         private bool displayedResume;
         private bool readingRecord;
+        private bool journalMode;
+        private CampaignFileId pinnedFile;
+        private Tab journalTab = Tab.Missions;
+        public CampaignFileId PinnedFileId => pinnedFile;
+        public event Action PinnedFileChanged;
         private CampaignObjectiveId selectedObjective;
         private CampaignKeyItemId selectedItem;
         private bool focusOnRefresh;
         private bool forceRefresh;
         private CampaignFileId pendingFile;
+        private CampaignFileId pendingJournalFile;
         private uint pendingRevision;
         private readonly List<GameObject> rows = new();
+        // What a row shows when keyboard focus lands on it (mouse clicks also run it).
+        private readonly Dictionary<GameObject, Action> previews = new();
+        private GameObject previewed;
 
         private void Awake()
         {
@@ -72,44 +84,75 @@ namespace FPS
         private void OnDisable()
         {
             HudSignals.SourcesChanged -= BindSources;
-            UnbindSources(); Close(); CancelPendingFile();
+            UnbindSources(); Close(); CancelPendingFile(); CancelPendingJournalFile();
         }
         private void OnDestroy() { if (Instance == this) Instance = null; }
+
+        private void Update()
+        {
+            if (root == null || !root.activeInHierarchy) return;
+            var keyboard = Keyboard.current;
+            if (keyboard != null)
+            {
+                if (keyboard.qKey.wasPressedThisFrame) SwitchTab(-1);
+                else if (keyboard.eKey.wasPressedThisFrame) SwitchTab(1);
+                else if (keyboard.tKey.wasPressedThisFrame && tab == Tab.Missions) TrackSelected();
+            }
+            // Keyboard focus moving down the list previews that row, like a click without side effects.
+            var focused = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (focused != previewed && focused != null && previews.TryGetValue(focused, out var preview))
+            {
+                previewed = focused;
+                if (selectedRow != null) StyleRow(selectedRow, false);
+                selectedRow = focused.GetComponent<Button>(); StyleRow(selectedRow, true);
+                preview();
+            }
+        }
+
         private void LateUpdate()
         {
             if (root == null || !root.activeInHierarchy) return;
             UpdateScrollHint(listScroll, listScrollHint);
-            UpdateScrollHint(bodyScroll, bodyScrollHint);
+            UpdateScrollHint(tab == Tab.Files ? sheetScroll : bodyScroll, bodyScrollHint);
         }
         private static void UpdateScrollHint(ScrollRect scroll, TMP_Text hint)
         {
-            bool overflow = scroll.content.rect.height > scroll.viewport.rect.height + 1;
+            bool overflow = scroll.isActiveAndEnabled && scroll.content.rect.height > scroll.viewport.rect.height + 1;
             hint.gameObject.SetActive(overflow);
-            if (overflow) hint.text = scroll.verticalNormalizedPosition <= .001f ? "END · SCROLL UP" : "SCROLL FOR MORE";
+            if (overflow) hint.text = scroll.verticalNormalizedPosition <= .001f ? "End of list" : "Scroll for more";
         }
         private void UnbindSources()
         {
             if (campaign != null) campaign.Changed -= OnCampaignChanged;
             if (trackingHud != null) trackingHud.TrackingChanged -= ForceRefresh;
             if (input != null) input.PromptBindingsChanged -= UpdateClosePrompt;
+            if (match != null) match.GameplayPauseChanged -= UpdatePauseStatus;
         }
         private void BindSources()
         {
             UnbindSources();
             campaign = CampaignMissionController.Instance;
             trackingHud = CampaignHUD.Instance; input = InputManager.Instance;
+            match = NetworkMatchStateManager.Instance;
+            if (match != null) match.GameplayPauseChanged += UpdatePauseStatus;
             if (campaign != null) campaign.Changed += OnCampaignChanged;
             if (trackingHud != null) trackingHud.TrackingChanged += ForceRefresh;
             if (input != null) input.PromptBindingsChanged += UpdateClosePrompt;
             UpdateClosePrompt(); forceRefresh = true; OnCampaignChanged();
         }
+        private void UpdatePauseStatus()
+        {
+            if (pauseStatus != null) pauseStatus.text = match?.GameplayPaused == true ? "GAME PAUSED" : "CO-OP · GAME CONTINUES";
+        }
         private void OnCampaignChanged()
         {
+            if (pinnedFile != CampaignFileId.None && (campaign == null || !campaign.State.HasFile(pinnedFile))) UnpinFile();
             if (IsOpen && (campaign == null || campaign.BlocksInput)) Close();
             Refresh();
-            if (pendingFile == CampaignFileId.None || campaign == null || campaign.State.revision < pendingRevision) return;
-            CampaignFileId id = pendingFile; CancelPendingFile();
-            if (campaign.State.HasFile(id) && CampaignHUD.Instance != null && CampaignHUD.Instance.CanAutoOpenFile()) OpenFile(id);
+            if (pendingJournalFile != CampaignFileId.None && campaign != null && campaign.State.HasFile(pendingJournalFile))
+            { var id = pendingJournalFile; pendingJournalFile = CampaignFileId.None; OpenFile(id); }
+            // A picked-up file is read on paper in the world; the squad inventory never opens by itself.
+            if (pendingFile != CampaignFileId.None && campaign != null && campaign.State.revision >= pendingRevision) CancelPendingFile();
         }
 
         public void AcknowledgeFile(CampaignFileId id, uint revision)
@@ -125,47 +168,109 @@ namespace FPS
         private void ForceRefresh() { forceRefresh = true; Refresh(); }
         private void UpdateClosePrompt()
         {
-            string journal = SurvivalHotbar.Key("Journal", "I");
-            closeButton.GetComponentInChildren<TMP_Text>().text = "CLOSE";
-            closeKey.text = journal;
+            if (closeKey == null) return;
+            closeKey.text = SurvivalHotbar.Key(journalMode ? "Journal" : "Inventory", journalMode ? "J" : "I");
+            FitKeycap(closeKey);
         }
 
         public void Toggle()
         {
-            if (root == null) return;
-            if (root.activeSelf) Close(); else Open(tab);
+            if (UiStateStack.Contains(UiScreen.Inventory)) Close(); else OpenInventory();
+        }
+
+        public void OpenInventory()
+        {
+            pendingJournalFile = CampaignFileId.None;
+            Open(Tab.KeyItems, UiScreen.Inventory);
+        }
+
+        public void OpenJournal()
+        {
+            Open(journalTab, UiScreen.Journal);
         }
 
         public void OpenFile(CampaignFileId id)
         {
             if (root == null || campaign == null || !campaign.State.HasFile(id)) return;
+            pendingJournalFile = CampaignFileId.None;
             selectedFile = id;
             readingRecord = false;
-            Open(Tab.Files);
+            Open(Tab.Files, UiScreen.Journal);
             CampaignFileDefinition file = campaign?.ContentCatalog?.FindFile(id);
             if (file != null) SelectFile(file);
         }
+
+        public void OpenFileWhenDiscovered(CampaignFileId id)
+        {
+            if (campaign == null || id == CampaignFileId.None) { OpenJournal(); return; }
+            if (campaign.State.HasFile(id)) OpenFile(id);
+            else { pendingJournalFile = id; trackingHud?.ShowMessage("Recording file for the journal…"); }
+        }
+        public void CancelPendingJournalFile() => pendingJournalFile = CampaignFileId.None;
 
         public void OpenCampaignRecord()
         {
             if (campaign == null || root == null) return;
             readingRecord = true;
-            Open(Tab.Files);
+            Open(Tab.Files, UiScreen.Journal);
+        }
+
+        public bool PinFile(CampaignFileId id)
+        {
+            var file = campaign?.ContentCatalog?.FindFile(id);
+            if (id == CampaignFileId.None || campaign == null || !campaign.State.HasFile(id) || string.IsNullOrWhiteSpace(file?.summary)) return false;
+            pinnedFile = id; PinnedFileChanged?.Invoke(); UpdatePinButton(); return true;
+        }
+
+        public void UnpinFile()
+        {
+            pinnedFile = CampaignFileId.None; PinnedFileChanged?.Invoke(); UpdatePinButton();
+        }
+
+        private void UpdatePinButton()
+        {
+            if (pinButton == null) return;
+            bool available = journalMode && tab == Tab.Files && !readingRecord && campaign != null
+                && campaign.State.HasFile(selectedFile) && !string.IsNullOrWhiteSpace(campaign.ContentCatalog?.FindFile(selectedFile)?.summary);
+            pinButton.gameObject.SetActive(available);
+            pinLabel.text = pinnedFile == selectedFile ? "Unpin KEY DATA" : "Pin KEY DATA to HUD";
         }
 
         public void Close()
         {
+            pendingJournalFile = CampaignFileId.None;
             if (root == null || !root.activeSelf) return;
             root.SetActive(false);
             UiStateStack.Remove(UiScreen.Inventory);
+            UiStateStack.Remove(UiScreen.Journal);
         }
 
-        private void Open(Tab nextTab)
+        private void Open(Tab nextTab, UiScreen screen = UiScreen.Inventory)
         {
             if (campaign == null || campaign.BlocksInput || InGameMenuUI.IsMenuOpen || CampaignStatusUI.IsDebriefOpen) return;
-            tab = nextTab; forceRefresh = focusOnRefresh = true;
-            UiStateStack.Push(UiScreen.Inventory, root, Close);
+            UiStateStack.Push(screen, root, Close);
+            journalMode = screen == UiScreen.Journal;
+            tab = nextTab; if (journalMode) journalTab = tab;
+            title.text = journalMode ? "Journal" : "Squad inventory";
+            keyItemsTab.gameObject.SetActive(!journalMode);
+            filesTab.gameObject.SetActive(journalMode); missionsTab.gameObject.SetActive(journalMode);
+            previousTabKey.SetActive(journalMode); nextTabKey.SetActive(journalMode);
+            UpdatePauseStatus();
+            UpdateClosePrompt(); forceRefresh = focusOnRefresh = true;
             Refresh();
+        }
+
+        private void SwitchTab(int step)
+        {
+            if (!journalMode) return;
+            tab = tab == Tab.Files ? Tab.Missions : Tab.Files; journalTab = tab;
+            focusOnRefresh = true; ForceRefresh();
+        }
+
+        private void TrackSelected()
+        {
+            if (selectedObjective == CampaignObjectiveId.None || trackingHud == null || campaign == null) return;
+            if (CampaignObjectiveSelection.CanTrack(campaign.State, selectedObjective)) trackingHud.TryTrackObjective(selectedObjective);
         }
 
         private void Refresh()
@@ -180,8 +285,7 @@ namespace FPS
                 && displayedState.evidenceTransmitted == state.evidenceTransmitted && displayedResume == canResume) return;
             var focused = EventSystem.current?.currentSelectedGameObject;
             string focusName = !focusOnRefresh && focused != null && focused.transform.IsChildOf(root.transform) ? focused.name : null;
-            float listPosition = listContent.parent.GetComponent<ScrollRect>().verticalNormalizedPosition;
-            float bodyPosition = detailBody.rectTransform.parent.GetComponent<ScrollRect>().verticalNormalizedPosition;
+            float listPosition = listScroll.verticalNormalizedPosition;
             forceRefresh = false;
             displayedState = state.Copy(); displayedResume = canResume;
             ClearRows();
@@ -190,28 +294,29 @@ namespace FPS
             SetTabState(filesTab, tab == Tab.Files);
             SetTabState(missionsTab, tab == Tab.Missions);
             typography.Refresh();
-            title.text = "Squad Inventory";
             resumeButton.gameObject.SetActive(canResume);
-            footerDivider.SetActive(canResume);
 
             if (keyTab) PopulateKeyItems(); else if (tab == Tab.Files) PopulateFiles(); else PopulateMissions();
+            // Only offer keys that do something: W/S needs two rows to move between, T needs a mission row.
+            int choices = rows.Count(row => row != null && row.TryGetComponent(out Button button) && button.interactable);
+            chooseHint.SetActive(choices > 1);
+            trackHint.SetActive(tab == Tab.Missions && choices > 0);
+            hints.gameObject.SetActive(chooseHint.activeSelf || trackHint.activeSelf);
             if (rows.Count == 0)
             {
                 // Files always lists the campaign record, so only the other two tabs can be empty.
-                AddEmptyRow(keyTab ? "NO KEY ITEMS ACQUIRED" : "NO MISSIONS AVAILABLE");
+                AddEmptyRow(keyTab ? "No key items yet" : "No missions available");
                 ShowDetail(null, "", "", keyTab ? "Mission items acquired by the squad appear here." : "Mission objectives appear when the squad enters a chapter.");
             }
             Canvas.ForceUpdateCanvases();
-            if (!focusOnRefresh)
-            {
-                listContent.parent.GetComponent<ScrollRect>().verticalNormalizedPosition = listPosition;
-                detailBody.rectTransform.parent.GetComponent<ScrollRect>().verticalNormalizedPosition = bodyPosition;
-            }
+            if (!focusOnRefresh) listScroll.verticalNormalizedPosition = listPosition;
             var restoredFocus = focusName == null ? null : root.GetComponentsInChildren<Button>()
                 .FirstOrDefault(button => button.interactable && button.name == focusName);
-            EventSystem.current?.SetSelectedGameObject(restoredFocus != null ? restoredFocus.gameObject
+            var target = restoredFocus != null ? restoredFocus.gameObject
                 : selectedRow != null ? selectedRow.gameObject
-                : rows.FirstOrDefault(row => row.TryGetComponent<Button>(out var button) && button.interactable) ?? closeButton.gameObject);
+                : rows.FirstOrDefault(row => row.TryGetComponent<Button>(out var button) && button.interactable) ?? closeButton.gameObject;
+            previewed = target; // already shown by the populate pass
+            EventSystem.current?.SetSelectedGameObject(target);
             focusOnRefresh = false;
         }
 
@@ -223,15 +328,16 @@ namespace FPS
             {
                 bool consumed = item.consumedAfter != CampaignObjectiveId.None && campaign.State.Has(item.consumedAfter);
                 if (!item.IsOwned(campaign.State)) continue;
-                string status = consumed ? "USED" : item.persistAfterUse ? "SECURED" : "OWNED";
+                string status = consumed ? "Used" : item.persistAfterUse ? "Secured" : "Carried by the squad";
                 Sprite icon = item.icon != null ? item.icon : HudSkin.Get("KeyItem");
-                Button row = AddRow(item.title, status, icon, () =>
-                { selectedItem = item.id; ShowDetail(icon, item.title, status, item.description); });
+                string name = InteractionPromptView.Sentence(item.title);
+                Action show = () => { selectedItem = item.id; ShowDetail(icon, name, status, item.description); };
+                Button row = AddRow(name, status, icon, show);
                 if (selectedRow == null || item.id == selectedItem)
                 {
                     if (selectedRow != null) StyleRow(selectedRow, false);
                     selectedRow = row; StyleRow(row, true);
-                    ShowDetail(icon, item.title, status, item.description);
+                    show();
                 }
             }
         }
@@ -241,15 +347,17 @@ namespace FPS
             CampaignFileDefinition[] definitions = campaign.ContentCatalog?.files;
             CampaignFileDefinition selection = null;
             Button selectionRow = null;
+            CampaignChapter? group = null;
             foreach (CampaignFileDefinition file in (definitions ?? Array.Empty<CampaignFileDefinition>()).Where(x => x != null)
                          .Where(x => campaign.State.HasFile(x.id)).OrderBy(x => x.chapter).ThenBy(x => x.order))
             {
+                if (group != file.chapter) { group = file.chapter; AddGroup(CampaignRules.ChapterName(file.chapter).ToUpperInvariant(), null); }
                 bool unread = (viewedFiles & CampaignState.FileBit(file.id)) == 0;
-                string status = unread ? "NEW" : file.required ? "EVIDENCE" : "OPTIONAL";
-                Button row = AddRow(file.title, status, HudSkin.Get("File"), () => SelectFile(file));
+                Button row = AddRow(file.title, file.required ? "Evidence" : "Optional", null, () => SelectFile(file), unread);
                 if (selection == null || file.id == selectedFile) { selection = file; selectionRow = row; }
             }
-            var recordRow = AddRow("Campaign Record", "RECORDED", HudSkin.Get("File"), SelectCampaignRecord);
+            AddGroup("RECORD", null);
+            var recordRow = AddRow("Campaign record", "Radio log", null, SelectCampaignRecord);
             if (readingRecord || selection == null)
             { selectedRow = recordRow; StyleRow(recordRow, true); SelectCampaignRecord(); }
             else { selectedRow = selectionRow; StyleRow(selectedRow, true); SelectFile(selection); }
@@ -258,8 +366,8 @@ namespace FPS
         private void SelectCampaignRecord()
         {
             readingRecord = true;
-            ShowDetail(HudSkin.Get("File"), "Campaign Record", "RECORDED",
-                CampaignTextHighlight.Format(trackingHud != null ? trackingHud.JournalRecordText() : CampaignDialogue.Journal(campaign.State), Theme));
+            ShowSheet("CAMPAIGN · RADIO LOG", "Campaign record",
+                CampaignTextHighlight.Format(trackingHud != null ? trackingHud.JournalRecordText() : CampaignDialogue.Journal(campaign.State), Theme, onPaper: true));
         }
 
         private void SelectFile(CampaignFileDefinition file)
@@ -267,8 +375,8 @@ namespace FPS
             viewedFiles |= CampaignState.FileBit(file.id);
             selectedFile = file.id;
             readingRecord = false;
-            ShowDetail(file.preview != null ? file.preview : file.icon != null ? file.icon : HudSkin.Get("File"), file.title,
-                file.required ? "EVIDENCE" : "OPTIONAL FILE", CampaignTextHighlight.FormatFileRecord(file, Theme));
+            ShowSheet((CampaignRules.ChapterName(file.chapter) + " · FILE").ToUpperInvariant(), file.title,
+                CampaignTextHighlight.FormatFileRecord(file, Theme, onPaper: true));
         }
 
         private void PopulateMissions()
@@ -286,47 +394,49 @@ namespace FPS
                     ("EXTRACTION", CampaignFactoryBranch.None),
                     ("POWER", CampaignFactoryBranch.Power), ("LOGISTICS", CampaignFactoryBranch.Logistics)
                 }
-                : new[] { (CampaignRules.ChapterGoal(chapter).ToUpperInvariant(), CampaignFactoryBranch.None) };
+                : new[] { (CampaignRules.ChapterGoal(campaign.State).ToUpperInvariant(), CampaignFactoryBranch.None) };
             foreach (var (label, branch) in groups)
             {
                 var members = steps.Where(step => CampaignRules.FactoryBranchOf(step.id) == branch).ToArray();
                 if (members.Length == 0) continue;
-                AddGroup(label, members.Count(step => CampaignRules.IsObjectiveComplete(campaign.State, step.id)) + "/" + members.Length);
+                AddGroup(label, members.Count(step => CampaignRules.IsObjectiveComplete(campaign.State, step.id)) + " / " + members.Length);
                 foreach (var objective in members)
                 {
                     bool done = CampaignRules.IsObjectiveComplete(campaign.State, objective.id);
                     bool available = CampaignObjectiveSelection.CanTrack(campaign.State, objective.id)
                         && campaign.Objective(objective.id) != null;
                     bool tracked = trackingHud != null && trackingHud.TrackedObjectiveId == objective.id;
-                    string state = done ? "COMPLETE" : tracked ? "TRACKING" : available ? "AVAILABLE" : "LOCKED";
-                    var row = AddRow(System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(objective.title.ToLowerInvariant()), state, MissionIcon(done, available), () =>
-                    {
-                        selectedObjective = objective.id;
-                        if (available) trackingHud?.TryTrackObjective(objective.id);
-                        ShowMission(objective);
-                    });
+                    string state = done ? "Complete" : tracked ? "Tracking" : available ? "Available" : "Locked";
+                    Action show = () => { selectedObjective = objective.id; ShowMission(objective); };
+                    var row = AddRow(InteractionPromptView.Sentence(objective.title), state, MissionIcon(done, available), show);
+                    // A mouse click also tracks, as before; the keyboard previews and tracks with T.
+                    row.onClick.AddListener(() => { if (available) trackingHud?.TryTrackObjective(objective.id); });
                     StyleRow(row, false);
-                    if (tracked) row.transform.Find("Content/Status").GetComponent<TMP_Text>().color = Theme.Text;
+                    var content = row.transform.Find("Content");
+                    if (tracked) content.Find("Status").GetComponent<TMP_Text>().color = Theme.Text;
+                    if (!available && !done) { content.Find("Name").GetComponent<TMP_Text>().color = Theme.Muted; row.transform.Find("Icon").GetComponent<Image>().color = SelectedUiTheme.SurfaceTint(.55f); }
                     if (selection == null || objective.id == selectedObjective
                         || selectedObjective == CampaignObjectiveId.None && tracked) { selection = objective; selectedRow = row; }
                 }
             }
-            if (selection != null) { StyleRow(selectedRow, true); ShowMission(selection); }
+            if (selection != null) { StyleRow(selectedRow, true); selectedObjective = selection.id; ShowMission(selection); }
         }
 
-        // A non-interactive list row: group title on the left, completed/total on the right.
+        // A non-interactive list row: group title on the left, completed / total on the right in the numeric font.
         private void AddGroup(string label, string count)
         {
-            RectTransform row = Panel(listContent, "Group " + label, Vector2.zero, Vector2.one, Color.clear);
-            row.gameObject.AddComponent<LayoutElement>().minHeight = 46;
-            TMP_Text name = Text(row, "GroupName", Vector2.zero, new Vector2(.84f, 1), 16); name.text = label; name.color = Theme.Muted;
-            // Group titles are single short words; they must fit the column at the theme's small size.
-            name.alignment = TextAlignmentOptions.BottomLeft; name.textWrappingMode = TextWrappingModes.NoWrap;
-            name.rectTransform.offsetMin = new Vector2(16, 8); name.rectTransform.offsetMax = new Vector2(0, 0);
-            TMP_Text value = Text(row, "GroupCount", new Vector2(.84f, 0), Vector2.one, 16); value.text = count;
-            value.alignment = TextAlignmentOptions.BottomRight;
-            value.rectTransform.offsetMin = new Vector2(0, 8); value.rectTransform.offsetMax = new Vector2(-16, 0);
-            Divider(row, "Separator", new Vector2(0, 0), new Vector2(1, .03f));
+            RectTransform row = Rect(listContent, "Group " + label);
+            row.gameObject.AddComponent<LayoutElement>().minHeight = rows.Count == 0 ? 34 : 52;
+            TMP_Text name = Text(row, "GroupName", Theme.Small); name.text = label; name.color = Theme.Muted;
+            name.characterSpacing = 8; name.alignment = TextAlignmentOptions.BottomLeft;
+            Stretch(name.rectTransform, new Vector2(16, 6), new Vector2(-120, 0));
+            if (count != null)
+            {
+                TMP_Text value = Text(row, "GroupCount", Theme.Title);
+                value.font = Theme.HudNumericFont; value.fontSharedMaterial = value.font.material;
+                value.text = count; value.alignment = TextAlignmentOptions.BottomRight;
+                Stretch(value.rectTransform, new Vector2(0, 0), new Vector2(-16, 0));
+            }
             rows.Add(row.gameObject);
         }
 
@@ -335,17 +445,14 @@ namespace FPS
             bool done = CampaignRules.IsObjectiveComplete(campaign.State, objective.id);
             bool available = CampaignObjectiveSelection.CanTrack(campaign.State, objective.id);
             bool tracked = trackingHud != null && trackingHud.TrackedObjectiveId == objective.id;
-            // Progress counts live on the group rows; the detail says what the step is and what it still needs.
             string body = objective.instructions + (done ? "\n\nRecorded for the squad."
                 : available ? "" : "\n\nRequires: " + CampaignRules.Availability(campaign.State, objective.id).Reason.Replace(" / ", " — "));
-            var branch = CampaignRules.FactoryBranchOf(objective.id);
-            ShowDetail(MissionIcon(done, available), System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(objective.title.ToLowerInvariant()), done ? "COMPLETE" : tracked ? "TRACKING" : available ? "AVAILABLE" : "LOCKED",
-                CampaignTextHighlight.Format(body, Theme));
-            detailCategory.text = CampaignRules.ChapterName(campaign.State.chapter)
-                + (branch == CampaignFactoryBranch.None ? "" : " — " + branch.ToString().ToUpperInvariant());
+            ShowDetail(null, InteractionPromptView.Sentence(objective.title), done ? "COMPLETE" : tracked ? "TRACKING" : available ? "AVAILABLE" : "LOCKED", CampaignTextHighlight.Format(body, Theme));
         }
 
         private static Sprite MissionIcon(bool done, bool available) => HudSkin.Get(done ? "Complete" : available ? "Mission" : "Locked");
+
+        // ---------- layout ----------
 
         private void Build()
         {
@@ -357,151 +464,233 @@ namespace FPS
             HudLayout.ConfigureCanvas(canvas);
             typography = canvasObject.AddComponent<SelectedUiTypography>();
 
-            root = Panel(HudLayout.PeripheralRoot(canvas), "TeamInventory", Vector2.zero, Vector2.one, Theme.CampaignBackdrop).gameObject;
-            RectTransform shell = Panel(root.transform, "Shell", new Vector2(.11f, .16f), new Vector2(.89f, .91f), Theme.Text);
-            ApplyCampaignPanel(shell.GetComponent<Image>());
-            var eyebrow = Text(shell, "Eyebrow", new Vector2(.035f, .91f), new Vector2(.50f, .96f), 18);
-            eyebrow.text = "CAMPAIGN"; eyebrow.color = Theme.Muted;
-            title = Text(shell, "Title", new Vector2(.035f, .84f), new Vector2(.60f, .91f), 36, FontStyles.Bold);
+            // No panel: the whole view dims, like reading a sheet of paper in the world.
+            var backdrop = Image(HudLayout.PeripheralRoot(canvas), "TeamInventory", null);
+            Stretch(backdrop.rectTransform, Vector2.zero, Vector2.zero);
+            backdrop.color = Theme.DeviceBackdrop; backdrop.raycastTarget = true;
+            root = backdrop.gameObject;
+            var view = root.transform;
 
-            keyItemsTab = TextButton(shell, "KeyItemsTab", "KEY ITEMS", new Vector2(.035f, .75f), new Vector2(.13f, .82f), () => { tab = Tab.KeyItems; focusOnRefresh = true; ForceRefresh(); });
-            filesTab = TextButton(shell, "FilesTab", "FILES", new Vector2(.14f, .75f), new Vector2(.20f, .82f), () => { tab = Tab.Files; focusOnRefresh = true; ForceRefresh(); });
-            missionsTab = TextButton(shell, "MissionsTab", "MISSIONS", new Vector2(.21f, .75f), new Vector2(.30f, .82f), () => { tab = Tab.Missions; focusOnRefresh = true; ForceRefresh(); });
-            closeButton = TextButton(shell, "Close", "CLOSE", new Vector2(.78f, .90f), new Vector2(.965f, .96f), Close);
-            closeButton.GetComponentInChildren<TMP_Text>().alignment = TextAlignmentOptions.MidlineRight;
-            SelectedUiTheme.Place(closeButton.GetComponentInChildren<TMP_Text>().rectTransform, 0, 0, 196, 32, 248, 32);
-            var closeKeycap = Image(closeButton.transform, "CloseKeycap", Vector2.zero, Vector2.one);
-            SelectedUiTheme.Surface(closeKeycap, Theme.Keycap);
-            SelectedUiTheme.Place(closeKeycap.rectTransform, 221, 1, 27, 30, 248, 32);
-            closeKey = Text(closeKeycap.transform, "CloseKey", Vector2.zero, Vector2.one, 18);
-            closeKey.alignment = TextAlignmentOptions.Center;
+            title = Text(view, "Title", Theme.Title); title.text = "Squad inventory";
+            Place(title.rectTransform, 160, 74, 900, 48);
 
-            RectTransform listViewport = Panel(shell, "ListViewport", new Vector2(.035f, .15f), new Vector2(.32f, .72f), Color.clear);
+            closeButton = Rect(view, "Close").gameObject.AddComponent<Button>();
+            Place((RectTransform)closeButton.transform, 1460, 74, 300, 48);
+            AddImage(closeButton.gameObject, Color.clear).raycastTarget = true;
+            closeButton.onClick.AddListener(Close);
+            var closeLayout = closeButton.gameObject.AddComponent<HorizontalLayoutGroup>();
+            closeLayout.childAlignment = TextAnchor.MiddleRight; closeLayout.spacing = 12;
+            closeLayout.childControlWidth = closeLayout.childControlHeight = true; closeLayout.childForceExpandWidth = closeLayout.childForceExpandHeight = false;
+            closeKey = Keycap(closeButton.transform, SurvivalHotbar.Key("Inventory", "I"));
+            closeLabel = Text(closeButton.transform, "Label", Theme.Body); closeLabel.text = "Close";
+
+            var tabStrip = Rect(view, "Tabs");
+            Place(tabStrip, 160, 168, 1200, 52);
+            var tabLayout = tabStrip.gameObject.AddComponent<HorizontalLayoutGroup>();
+            tabLayout.spacing = 36; tabLayout.childAlignment = TextAnchor.MiddleLeft;
+            tabLayout.childControlWidth = tabLayout.childControlHeight = true; tabLayout.childForceExpandWidth = tabLayout.childForceExpandHeight = false;
+            previousTabKey = Keycap(tabStrip, "Q").transform.parent.gameObject;
+            keyItemsTab = TabButton(tabStrip, "KeyItemsTab", "Key items", Tab.KeyItems);
+            missionsTab = TabButton(tabStrip, "MissionsTab", "Missions", Tab.Missions);
+            filesTab = TabButton(tabStrip, "FilesTab", "Evidence", Tab.Files);
+            nextTabKey = Keycap(tabStrip, "E").transform.parent.gameObject;
+
+            pauseStatus = Text(view, "PauseStatus", Theme.Small); pauseStatus.color = Theme.Muted;
+            Place(pauseStatus.rectTransform, 160, 126, 1200, 28);
+            pinButton = Rect(view, "PinKeyData").gameObject.AddComponent<Button>();
+            Place((RectTransform)pinButton.transform, 1036, 824, 508, 44);
+            var pinSurface = AddImage(pinButton.gameObject, Theme.Text); HudSkin.Apply(pinSurface, "Panel", HudLayout.Plate);
+            pinSurface.raycastTarget = true;
+            pinButton.targetGraphic = pinSurface;
+            pinLabel = Text(pinButton.transform, "Label", Theme.Body); pinLabel.alignment = TextAlignmentOptions.Center;
+            Stretch(pinLabel.rectTransform, Vector2.zero, Vector2.zero);
+            pinButton.onClick.AddListener(() => { if (pinnedFile == selectedFile) UnpinFile(); else PinFile(selectedFile); });
+            pinButton.gameObject.SetActive(false);
+
+            var rule = Image(view, "HeaderRule", HudSkin.Get("Fill"));
+            rule.color = SelectedUiTheme.WithAlpha(Theme.Muted, .25f);
+            Place(rule.rectTransform, 160, 236, 1600, 2);
+
+            // List
+            var listViewport = Rect(view, "ListViewport");
+            Place(listViewport, 160, 262, 620, 620);
+            AddImage(listViewport.gameObject, Color.clear).raycastTarget = true;
             listViewport.gameObject.AddComponent<RectMask2D>();
-            listContent = new GameObject("List", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(ContentSizeFitter)).GetComponent<RectTransform>();
-            listContent.SetParent(listViewport, false);
-            listContent.anchorMin = new Vector2(0, 1); listContent.anchorMax = new Vector2(1, 1); listContent.pivot = new Vector2(.5f, 1);
-            listContent.offsetMin = Vector2.zero; listContent.offsetMax = Vector2.zero;
-            VerticalLayoutGroup layout = listContent.GetComponent<VerticalLayoutGroup>();
-            layout.padding = new RectOffset(0, 0, 0, 0);
-            layout.spacing = 0; layout.childControlWidth = true; layout.childForceExpandWidth = true;
+            listContent = Rect(listViewport, "List");
+            listContent.anchorMin = new Vector2(0, 1); listContent.anchorMax = Vector2.one; listContent.pivot = new Vector2(.5f, 1);
+            listContent.offsetMin = Vector2.zero; listContent.offsetMax = new Vector2(-20, 0);
+            var layout = listContent.gameObject.AddComponent<VerticalLayoutGroup>();
+            layout.spacing = 2; layout.childControlWidth = true; layout.childForceExpandWidth = true; // 2: seven Factory steps fit the 620 viewport down to 1024x768
             layout.childControlHeight = true; layout.childForceExpandHeight = false;
-            listContent.GetComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            listScroll = listViewport.gameObject.AddComponent<ScrollRect>();
-            listScroll.content = listContent; listScroll.viewport = listViewport; listScroll.horizontal = false;
-            ConfigureScrolling(listScroll);
-            listScrollHint = Text(shell, "ListScrollHint", new Vector2(.035f, .12f), new Vector2(.32f, .15f), Theme.Small);
-            listScrollHint.color = Theme.Muted;
+            listContent.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            listScroll = Scroll(listViewport, listContent);
+            listScrollHint = Text(view, "ListScrollHint", Theme.Small); listScrollHint.color = Theme.Muted;
+            Place(listScrollHint.rectTransform, 160, 890, 600, 26);
 
-            RectTransform detail = Panel(shell, "Detail", new Vector2(.375f, .15f), new Vector2(.96f, .72f), Color.clear);
-            detailSlot = Image(detail, "IconSlot", new Vector2(.045f, .67f), new Vector2(.25f, .93f));
-            HudSkin.Apply(detailSlot, "Slot", Theme.Text);
-            detailIcon = Image(detail, "Icon", new Vector2(.075f, .70f), new Vector2(.22f, .90f));
-            detailIcon.preserveAspect = true;
-            detailTitle = Text(detail, "DetailTitle", new Vector2(0, .72f), new Vector2(.96f, .90f), 36, FontStyles.Bold);
-            detailTitle.textWrappingMode = TextWrappingModes.Normal;
-            detailTitle.enableAutoSizing = true; detailTitle.fontSizeMin = Theme.Body; detailTitle.fontSizeMax = Theme.Title;
-            detailStatus = Text(detail, "DetailStatus", new Vector2(0, .90f), new Vector2(.96f, 1f), 18);
-            detailStatus.color = Theme.Muted;
-            detailCategory = Text(detail, "DetailCategory", new Vector2(0, .90f), new Vector2(.96f, 1f), 18);
-            detailCategory.color = Theme.Muted;
-            RectTransform bodyViewport = Panel(detail, "BodyViewport", new Vector2(0, .07f), new Vector2(.96f, .70f), Color.clear);
+            // Detail (key items and missions): an icon frame beside the text, never under it.
+            detail = Rect(view, "Detail");
+            Place(detail, 840, 262, 920, 620);
+            detailFrame = Image(detail, "IconFrame", Theme.Keycap);
+            detailFrame.type = UnityEngine.UI.Image.Type.Sliced; detailFrame.color = Theme.Muted;
+            Place(detailFrame.rectTransform, 0, 0, 220, 220, 920, 620);
+            detailIcon = Image(detailFrame.transform, "Icon", null); detailIcon.preserveAspect = true;
+            Stretch(detailIcon.rectTransform, new Vector2(16, 16), new Vector2(-16, -16));
+            detailTitle = Text(detail, "DetailTitle", Theme.Title); detailTitle.textWrappingMode = TextWrappingModes.Normal;
+            detailStatus = Text(detail, "DetailStatus", Theme.Small); detailStatus.color = Theme.Muted; detailStatus.characterSpacing = 8;
+            var bodyViewport = Rect(detail, "BodyViewport");
+            AddImage(bodyViewport.gameObject, Color.clear).raycastTarget = true;
             bodyViewport.gameObject.AddComponent<RectMask2D>();
-            detailBody = Text(bodyViewport, "Body", new Vector2(0, 1), new Vector2(1, 1), 23);
-            detailBody.rectTransform.pivot = new Vector2(.5f, 1); detailBody.rectTransform.sizeDelta = new Vector2(0, 1);
-            detailBody.enableWordWrapping = true; detailBody.overflowMode = TextOverflowModes.Overflow;
-            ContentSizeFitter bodyFit = detailBody.gameObject.AddComponent<ContentSizeFitter>(); bodyFit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            bodyScroll = bodyViewport.gameObject.AddComponent<ScrollRect>();
-            bodyScroll.content = detailBody.rectTransform; bodyScroll.viewport = bodyViewport; bodyScroll.horizontal = false;
-            ConfigureScrolling(bodyScroll);
-            bodyScrollHint = Text(detail, "BodyScrollHint", Vector2.zero, new Vector2(.96f, .06f), Theme.Small);
-            bodyScrollHint.color = Theme.Muted;
-            resumeButton = TextButton(shell, "ResumeCheckpoint", "RESUME CHECKPOINT", new Vector2(.65f, .025f), new Vector2(.965f, .09f), () => { campaign.RequestRetry(true); Close(); });
-            resumeButton.transform.Find("ActiveLine").gameObject.SetActive(false);
-            resumeButton.GetComponentInChildren<TMP_Text>().alignment = TextAlignmentOptions.MidlineRight;
+            detailBody = Text(bodyViewport, "Body", Theme.Body); detailBody.richText = true; detailBody.textWrappingMode = TextWrappingModes.Normal;
+            detailBody.overflowMode = TextOverflowModes.Overflow; detailBody.lineSpacing = 12;
+            detailBody.color = Color.Lerp(Theme.Muted, Theme.Text, .7f);
+            TopStretch(detailBody.rectTransform);
+            detailBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            bodyScroll = Scroll(bodyViewport, detailBody.rectTransform);
+            bodyScrollHint = Text(view, "BodyScrollHint", Theme.Small); bodyScrollHint.color = Theme.Muted; bodyScrollHint.alignment = TextAlignmentOptions.Right;
+            Place(bodyScrollHint.rectTransform, 1160, 890, 600, 26);
+
+            // Files: the same paper sheet as in the world.
+            var paper = Image(view, "PaperSheet", Resources.Load<Sprite>("HudSkin/Selected/PaperSheet"));
+            sheet = paper.rectTransform;
+            Place(sheet, 980, 250, 620, 620);
+            sheet.localRotation = Quaternion.Euler(0, 0, -.6f);
+            Color ink = Theme.Background, inkMuted = Color.Lerp(Theme.Background, Theme.Muted, .45f);
+            sheetKicker = Text(sheet, "Kicker", Theme.Small); sheetKicker.color = inkMuted; sheetKicker.characterSpacing = 8;
+            Place(sheetKicker.rectTransform, 56, 52, 508, 24, 620, 620);
+            sheetTitle = Text(sheet, "Heading", Theme.Title); sheetTitle.color = ink; sheetTitle.textWrappingMode = TextWrappingModes.Normal;
+            Place(sheetTitle.rectTransform, 56, 84, 508, 88, 620, 620);
+            var sheetViewport = Rect(sheet, "SheetViewport");
+            Place(sheetViewport, 56, 180, 508, 390, 620, 620);
+            AddImage(sheetViewport.gameObject, Color.clear).raycastTarget = true;
+            sheetViewport.gameObject.AddComponent<RectMask2D>();
+            sheetBody = Text(sheetViewport, "Body", Theme.Body); sheetBody.richText = true; sheetBody.color = ink; sheetBody.textWrappingMode = TextWrappingModes.Normal;
+            sheetBody.overflowMode = TextOverflowModes.Overflow; sheetBody.lineSpacing = 12;
+            TopStretch(sheetBody.rectTransform);
+            sheetBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            sheetScroll = Scroll(sheetViewport, sheetBody.rectTransform);
+
+            // Key hints: each key appears once on screen. Q/E sit by the tabs, I by Close; Esc closes without a label.
+            hints = Rect(view, "Hints");
+            hints.anchorMin = hints.anchorMax = new Vector2(.5f, 0); hints.pivot = new Vector2(.5f, 0);
+            hints.anchoredPosition = new Vector2(0, 140); // clear of the subtitle band (16-126 px) below
+            // No plate: the dimmed backdrop already sets the hints apart, as on the gameplay HUD.
+            var hintLayout = hints.gameObject.AddComponent<HorizontalLayoutGroup>();
+            hintLayout.spacing = 48; hintLayout.padding = new RectOffset(28, 28, 10, 10); hintLayout.childAlignment = TextAnchor.MiddleCenter;
+            hintLayout.childControlWidth = hintLayout.childControlHeight = true; hintLayout.childForceExpandWidth = hintLayout.childForceExpandHeight = false;
+            var fit = hints.gameObject.AddComponent<ContentSizeFitter>(); fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
+            chooseHint = Hint(hints, "Choose", "W", "S");
+            trackHint = Hint(hints, "Track", "T");
+
+            resumeButton = Rect(view, "ResumeCheckpoint").gameObject.AddComponent<Button>();
+            Place((RectTransform)resumeButton.transform, 1460, 960, 300, 48);
+            AddImage(resumeButton.gameObject, Color.clear).raycastTarget = true;
+            var resumeLabel = Text(resumeButton.transform, "Label", Theme.Body); resumeLabel.text = "Resume checkpoint";
+            resumeLabel.alignment = TextAlignmentOptions.MidlineRight; Stretch(resumeLabel.rectTransform, Vector2.zero, Vector2.zero);
+            resumeButton.onClick.AddListener(() => { campaign.RequestRetry(true); Close(); });
             resumeButton.gameObject.SetActive(false);
+
+            pinButton.transform.SetAsLastSibling();
+
             UpdateClosePrompt();
-            Divider(shell, "HeaderDivider", new Vector2(.035f, .83f), new Vector2(.965f, .832f));
-            Divider(shell, "ContentDivider", new Vector2(.34f, .15f), new Vector2(.341f, .72f));
-            footerDivider = Divider(shell, "FooterDivider", new Vector2(.035f, .11f), new Vector2(.965f, .112f)).gameObject;
-            SelectedUiTheme.Place(shell, 210, 95, 1500, 810, 1920, 1080);
-            void Put(string name, float x, float y, float w, float h) => SelectedUiTheme.Place((RectTransform)shell.Find(name), x, y, w, h, 1500, 810);
-            Put("Eyebrow", 52, 44, 900, 24); Put("Title", 52, 78, 1000, 48);
-            Put("Close", 1200, 44, 248, 32); Put("HeaderDivider", 52, 146, 1396, 1);
-            Put("KeyItemsTab", 52, 174, 110, 36); Put("FilesTab", 208, 174, 54, 36); Put("MissionsTab", 308, 174, 110, 36);
-            var tabStrip = new GameObject("Tabs", typeof(RectTransform), typeof(HorizontalLayoutGroup)).GetComponent<RectTransform>();
-            tabStrip.SetParent(shell, false); SelectedUiTheme.Place(tabStrip, 52, 174, 1396, 36, 1500, 810);
-            var tabLayout = tabStrip.GetComponent<HorizontalLayoutGroup>(); tabLayout.spacing = 46;
-            tabLayout.childControlWidth = tabLayout.childControlHeight = true; tabLayout.childForceExpandWidth = false; tabLayout.childForceExpandHeight = true;
-            foreach (var button in new[] { keyItemsTab, filesTab, missionsTab })
-            {
-                button.transform.SetParent(tabStrip, false);
-                button.gameObject.AddComponent<LayoutElement>().minWidth = button == filesTab ? 54 : 110;
-                var itemLayout = button.gameObject.AddComponent<HorizontalLayoutGroup>();
-                itemLayout.childControlWidth = itemLayout.childControlHeight = true; itemLayout.childForceExpandWidth = false; itemLayout.childForceExpandHeight = true;
-                button.transform.Find("ActiveLine").gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            }
-            Put("ListViewport", 52, 238, 460, 470); Put("Detail", 564, 238, 832, 470);
-            Put("ListScrollHint", 52, 712, 460, 26);
-            Put("ContentDivider", 538, 238, 1, 470); Put("FooterDivider", 52, 742, 1396, 1);
-            Put("ResumeCheckpoint", 1050, 756, 398, 44);
-            detailBody.lineSpacing = 8;
             root.SetActive(false);
         }
 
-        private static void ConfigureScrolling(ScrollRect scroll)
+        private Button TabButton(Transform parent, string name, string label, Tab target)
         {
-            scroll.movementType = ScrollRect.MovementType.Clamped;
-            scroll.scrollSensitivity = Theme.Body;
-            scroll.content.offsetMax = new Vector2(-Theme.Body, scroll.content.offsetMax.y);
-            var track = Panel(scroll.viewport, "Scrollbar", new Vector2(1, 0), Vector2.one, Theme.Selection);
-            track.offsetMin = new Vector2(-Theme.Small, 0);
-            SelectedUiTheme.Surface(track.GetComponent<Image>(), Theme.Panel);
-            track.GetComponent<Image>().color = Theme.Selection;
-            var handle = Image(track, "Handle", Vector2.zero, Vector2.one);
-            SelectedUiTheme.Surface(handle, Theme.Panel); handle.color = Theme.Muted;
-            var scrollbar = track.gameObject.AddComponent<Scrollbar>();
-            scrollbar.handleRect = handle.rectTransform; scrollbar.targetGraphic = handle;
-            scrollbar.direction = Scrollbar.Direction.BottomToTop;
-            var colors = scrollbar.colors; colors.normalColor = Theme.Text;
-            colors.highlightedColor = colors.selectedColor = Theme.Text; colors.pressedColor = Theme.Muted;
-            scrollbar.colors = colors;
-            scroll.verticalScrollbar = scrollbar;
-            scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
+            var rect = Rect(parent, name);
+            var image = AddImage(rect.gameObject, Color.clear); image.raycastTarget = true;
+            var button = rect.gameObject.AddComponent<Button>();
+            button.onClick.AddListener(() => { tab = target; if (journalMode) journalTab = tab; focusOnRefresh = true; ForceRefresh(); });
+            var colors = ColorBlock.defaultColorBlock; colors.normalColor = Color.clear;
+            colors.highlightedColor = colors.selectedColor = Theme.Selection; colors.pressedColor = Theme.SelectionPressed;
+            button.colors = colors;
+            var text = Text(rect, "Label", Theme.Body); text.text = label;
+            Stretch(text.rectTransform, Vector2.zero, Vector2.zero);
+            var element = rect.gameObject.AddComponent<LayoutElement>();
+            element.preferredWidth = Mathf.Ceil(text.GetPreferredValues(label).x) + 4; element.preferredHeight = 48;
+            var line = Image(rect, "ActiveLine", HudSkin.Get("Fill")); line.color = Theme.Text;
+            line.rectTransform.anchorMin = Vector2.zero; line.rectTransform.anchorMax = new Vector2(1, 0);
+            line.rectTransform.pivot = new Vector2(.5f, 0); line.rectTransform.sizeDelta = new Vector2(0, 2); line.rectTransform.anchoredPosition = Vector2.zero;
+            return button;
         }
 
-        private Button AddRow(string label, string status, Sprite icon, Action clicked)
+        private GameObject Hint(Transform parent, string action, string key, string secondKey = null)
         {
-            RectTransform row = Panel(listContent, label, Vector2.zero, Vector2.one, Color.clear);
-            row.gameObject.AddComponent<LayoutElement>().minHeight = 92;
+            var hint = Rect(parent, "Hint " + action);
+            var layout = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
+            layout.spacing = 12; layout.childAlignment = TextAnchor.MiddleCenter;
+            layout.childControlWidth = layout.childControlHeight = true; layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            Keycap(hint, key);
+            if (secondKey != null) Keycap(hint, secondKey);
+            var label = Text(hint, "Action", Theme.Body); label.text = action;
+            CombatHudArt.Shadow(label);
+            return hint.gameObject;
+        }
+
+        private TMP_Text Keycap(Transform parent, string key)
+        {
+            var cap = Image(parent, "Keycap " + key, Theme.Keycap);
+            SelectedUiTheme.Surface(cap, Theme.Keycap);
+            var text = Text(cap.transform, "Key", Theme.Body); text.text = key; text.alignment = TextAlignmentOptions.Center;
+            Stretch(text.rectTransform, Vector2.zero, Vector2.zero);
+            cap.gameObject.AddComponent<LayoutElement>().preferredHeight = 40;
+            FitKeycap(text);
+            return text;
+        }
+
+        private static void FitKeycap(TMP_Text key)
+        {
+            var element = key.transform.parent.GetComponent<LayoutElement>();
+            if (element != null) element.preferredWidth = Mathf.Max(38, Mathf.Ceil(key.GetPreferredValues(key.text).x) + 18);
+        }
+
+        private static ScrollRect Scroll(RectTransform viewport, RectTransform content)
+        {
+            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
+            scroll.content = content; scroll.viewport = viewport; scroll.horizontal = false;
+            scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 30;
+            return scroll;
+        }
+
+        // One list row: optional icon, name and a muted status; the selected row gets the keycap outline.
+        private Button AddRow(string label, string status, Sprite icon, Action clicked, bool unread = false)
+        {
+            RectTransform row = Rect(listContent, label);
+            var background = AddImage(row.gameObject, Theme.Text); background.raycastTarget = true;
+            row.gameObject.AddComponent<LayoutElement>().minHeight = icon != null ? 62 : 68;
             var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(16, 16, 17, 17); layout.spacing = 20;
+            layout.padding = new RectOffset(16, 16, 5, 5); layout.spacing = 18;
             layout.childAlignment = TextAnchor.MiddleLeft;
             layout.childControlWidth = layout.childControlHeight = true;
             layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-            Button button = row.gameObject.AddComponent<Button>(); StyleRow(button, false);
+            Button button = row.gameObject.AddComponent<Button>();
+            button.targetGraphic = background;
             button.onClick.AddListener(() =>
             {
                 if (selectedRow != null) StyleRow(selectedRow, false);
-                selectedRow = button; StyleRow(button, true); clicked();
+                selectedRow = button; StyleRow(button, true); previewed = button.gameObject; clicked();
             });
-            Image image = Image(row, "Icon", Vector2.zero, Vector2.one); image.sprite = icon; image.preserveAspect = true;
+            previews[row.gameObject] = clicked;
+            var frame = Image(row, "SelectionFrame", Theme.Keycap);
+            frame.type = UnityEngine.UI.Image.Type.Sliced; frame.color = SelectedUiTheme.WithAlpha(Theme.Text, .6f);
+            frame.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
+            Stretch(frame.rectTransform, Vector2.zero, Vector2.zero);
+            Image image = Image(row, "Icon", icon); image.preserveAspect = true;
             image.gameObject.SetActive(icon != null);
-            var iconSize = image.gameObject.AddComponent<LayoutElement>(); iconSize.preferredWidth = iconSize.preferredHeight = 32;
+            var iconSize = image.gameObject.AddComponent<LayoutElement>(); iconSize.preferredWidth = iconSize.preferredHeight = 44;
             var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
             content.transform.SetParent(row, false);
             var contentSize = content.GetComponent<LayoutElement>(); contentSize.minWidth = contentSize.preferredWidth = 0; contentSize.flexibleWidth = 1;
             var labels = content.GetComponent<VerticalLayoutGroup>();
-            labels.spacing = 4; labels.childControlWidth = labels.childControlHeight = true;
+            labels.spacing = 2; labels.childControlWidth = labels.childControlHeight = true;
             labels.childForceExpandWidth = true; labels.childForceExpandHeight = false;
-            TMP_Text name = Text(content.transform, "Name", Vector2.zero, Vector2.one, 23); name.text = label;
-            name.textWrappingMode = TextWrappingModes.Normal;
-            TMP_Text state = Text(content.transform, "Status", Vector2.zero, Vector2.one, 16); state.text = status; state.color = Theme.Muted;
-            var separator = Divider(row, "Separator", new Vector2(0, 0), new Vector2(1, .012f));
-            separator.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            var selectionLine = Divider(row, "SelectionLine", Vector2.zero, new Vector2(.006f, 1));
-            selectionLine.color = Theme.Text; selectionLine.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            selectionLine.gameObject.SetActive(false);
+            TMP_Text name = Text(content.transform, "Name", Theme.Body); name.text = label; name.textWrappingMode = TextWrappingModes.Normal;
+            TMP_Text state = Text(content.transform, "Status", Theme.Small); state.text = status; state.color = Theme.Muted;
+            if (unread)
+            {
+                var tag = Text(row, "New", Theme.Small); tag.text = "New"; tag.color = Theme.Text;
+            }
+            StyleRow(button, false);
             rows.Add(row.gameObject);
             return button;
         }
@@ -515,96 +704,100 @@ namespace FPS
         private void ClearRows()
         {
             for (int i = 0; i < rows.Count; i++) if (rows[i] != null) { rows[i].SetActive(false); Destroy(rows[i]); }
-            rows.Clear();
-            selectedRow = null;
+            rows.Clear(); previews.Clear();
+            selectedRow = null; previewed = null;
         }
 
         private void ShowDetail(Sprite icon, string heading, string status, string body)
         {
-            detailIcon.sprite = icon; detailIcon.enabled = icon != null && tab == Tab.KeyItems;
-            detailSlot.enabled = icon != null && tab == Tab.KeyItems;
-            bool mission = tab == Tab.Missions;
-            detailCategory.gameObject.SetActive(mission);
-            detailTitle.rectTransform.anchorMin = new Vector2(0, mission ? .80f : .72f);
-            detailStatus.rectTransform.anchorMin = new Vector2(0, mission ? .70f : .90f);
-            detailStatus.rectTransform.anchorMax = new Vector2(.96f, mission ? .78f : 1f);
-            detailBody.rectTransform.parent.GetComponent<RectTransform>().anchorMax = new Vector2(.96f, .70f);
-            detailTitle.text = heading; detailStatus.text = status; detailBody.text = body ?? "";
+            if (pinButton != null) pinButton.gameObject.SetActive(false);
+            detail.gameObject.SetActive(true); sheet.gameObject.SetActive(false);
+            bool withIcon = icon != null && tab == Tab.KeyItems;
+            detailFrame.gameObject.SetActive(withIcon);
+            detailIcon.sprite = icon;
+            float x = withIcon ? 252 : 0, w = 920 - x;
+            Place(detailTitle.rectTransform, x, 0, w, 96, 920, 620);
+            detailTitle.text = heading;
+            float titleHeight = Mathf.Min(96, Mathf.Ceil(detailTitle.GetPreferredValues(heading, w, 200).y));
+            Place(detailStatus.rectTransform, x, titleHeight + 10, w, 24, 920, 620);
+            detailStatus.text = status.ToUpperInvariant();
+            float bodyTop = titleHeight + 54;
+            Place((RectTransform)bodyScroll.transform, x, bodyTop, w, 620 - bodyTop, 920, 620);
+            detailBody.text = body ?? "";
             detailBody.rectTransform.anchoredPosition = Vector2.zero;
+        }
+
+        private void ShowSheet(string kicker, string heading, string body)
+        {
+            detail.gameObject.SetActive(false); sheet.gameObject.SetActive(true);
+            sheetKicker.text = kicker; sheetTitle.text = heading; sheetBody.text = body ?? "";
+            sheetBody.rectTransform.anchoredPosition = Vector2.zero;
+            UpdatePinButton();
         }
 
         private static void SetTabState(Button button, bool selected)
         {
             if (button == null) return;
-            var label = button.GetComponentInChildren<TMP_Text>();
-            label.color = selected ? Theme.Text : Theme.Muted;
-            var line = (RectTransform)button.transform.Find("ActiveLine");
-            line.anchorMin = new Vector2(0, .04f); line.anchorMax = new Vector2(0, .08f);
-            line.pivot = new Vector2(0, .5f); line.anchoredPosition = Vector2.zero;
-            line.sizeDelta = new Vector2(label.preferredWidth, 0);
-            line.gameObject.SetActive(selected);
+            button.GetComponentInChildren<TMP_Text>().color = selected ? Theme.Text : Theme.Muted;
+            button.transform.Find("ActiveLine").gameObject.SetActive(selected);
         }
 
-        private static Image Divider(Transform parent, string name, Vector2 min, Vector2 max)
+        private static void StyleRow(Button button, bool selected)
         {
-            var line = Image(parent, name, min, max);
-            line.sprite = HudSkin.Get("Fill");
-            line.color = Theme.Border;
-            return line;
-        }
-
-        private void ApplyCampaignPanel(Image image)
-        {
-            image.sprite = Theme.Panel;
-            image.type = image.sprite.border == Vector4.zero ? UnityEngine.UI.Image.Type.Simple : UnityEngine.UI.Image.Type.Sliced;
-            image.color = SelectedUiTheme.SurfaceTint(Theme.PanelAlpha);
-        }
-
-        private void StyleRow(Button button, bool selected)
-        {
-            var image = (Image)button.targetGraphic;
-            image.sprite = null;
-            image.type = UnityEngine.UI.Image.Type.Simple;
-            image.color = Theme.Text;
+            if (button == null) return;
             var colors = ColorBlock.defaultColorBlock;
             colors.normalColor = selected ? Theme.Selection : Color.clear;
             colors.highlightedColor = colors.selectedColor = Theme.SelectionFocus;
             colors.pressedColor = Theme.SelectionPressed;
-            colors.disabledColor = Color.clear;
+            colors.disabledColor = Color.clear; colors.fadeDuration = .06f;
             button.colors = colors;
-            var selectionLine = button.transform.Find("SelectionLine");
-            if (selectionLine != null) selectionLine.gameObject.SetActive(selected);
+            var frame = button.transform.Find("SelectionFrame");
+            if (frame != null) frame.gameObject.SetActive(selected);
         }
 
-        private static RectTransform Panel(Transform parent, string name, Vector2 min, Vector2 max, Color color)
+        // ---------- primitives ----------
+
+        private static void Place(RectTransform rect, float x, float y, float width, float height, float parentWidth = W, float parentHeight = H)
+            => SelectedUiTheme.Place(rect, x, y, width, height, parentWidth, parentHeight);
+
+        private static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
         {
-            RectTransform rect = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
-            rect.SetParent(parent, false); rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = rect.offsetMax = Vector2.zero;
-            rect.GetComponent<Image>().color = color; return rect;
+            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = min; rect.offsetMax = max;
         }
 
-        private static TMP_Text Text(Transform parent, string name, Vector2 min, Vector2 max, float size, FontStyles style = FontStyles.Normal)
+        private static void TopStretch(RectTransform rect)
         {
-            TMP_Text text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-            text.transform.SetParent(parent, false); RectTransform rect = text.rectTransform; rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = rect.offsetMax = Vector2.zero;
-            text.font = Theme.BodyFont; text.fontSize = Theme.Size(size); text.fontStyle = style; text.color = Theme.Text; text.raycastTarget = false; text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Ellipsis;
-            return text;
+            rect.anchorMin = new Vector2(0, 1); rect.anchorMax = Vector2.one; rect.pivot = new Vector2(.5f, 1);
+            rect.sizeDelta = new Vector2(0, 1); rect.anchoredPosition = Vector2.zero;
         }
 
-        private static Image Image(Transform parent, string name, Vector2 min, Vector2 max)
+        private static RectTransform Rect(Transform parent, string name)
+        {
+            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
+            rect.SetParent(parent, false);
+            return rect;
+        }
+
+        private static Image AddImage(GameObject go, Color color)
+        {
+            var image = go.AddComponent<Image>(); image.color = color; image.raycastTarget = false;
+            return image;
+        }
+
+        private static Image Image(Transform parent, string name, Sprite sprite)
         {
             Image image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            image.transform.SetParent(parent, false); RectTransform rect = image.rectTransform; rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = rect.offsetMax = Vector2.zero;
-            image.raycastTarget = false; return image;
+            image.transform.SetParent(parent, false); image.sprite = sprite; image.raycastTarget = false;
+            return image;
         }
 
-        private static Button TextButton(Transform parent, string name, string label, Vector2 min, Vector2 max, Action action)
+        private static TMP_Text Text(Transform parent, string name, float size)
         {
-            RectTransform rect = Panel(parent, name, min, max, Color.clear);
-            Button button = rect.gameObject.AddComponent<Button>(); button.onClick.AddListener(() => action());
-            TMP_Text text = Text(rect, "Label", Vector2.zero, Vector2.one, 18); text.text = label; text.alignment = TextAlignmentOptions.MidlineLeft;
-            if (name != "Close") Divider(rect, "ActiveLine", new Vector2(0, .04f), new Vector2(1, .08f)).color = Theme.Text;
-            return button;
+            TMP_Text text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
+            text.transform.SetParent(parent, false);
+            text.font = Theme.BodyFont; text.fontSize = size; text.color = Theme.Text; text.raycastTarget = false;
+            text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Ellipsis; text.richText = false;
+            return text;
         }
     }
 }

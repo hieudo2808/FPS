@@ -186,7 +186,7 @@ namespace FPS
 
         private void Update()
         {
-            if (!IsServer || !IsSpawned)
+            if (!IsServer || !IsSpawned || GameplayClock.IsPaused)
                 return;
 
             Weapon weapon = GetCurrentWeaponAndEnsureServerState();
@@ -253,7 +253,7 @@ namespace FPS
                 return false;
             }
 
-            if (!TryConsumeFireRequestBudget(weapon.Data, now))
+            if (!TryConsumeFireRequestBudget(weapon.Data, LagCompensationManager.GetServerTime()))
             {
                 PublishFireResult(FireRejectReason.CooldownOrAmmo, command.sequence, GetServerTick());
                 return false;
@@ -289,7 +289,7 @@ namespace FPS
             }
 
             bool okTick = LagCompensationManager.TryResolveRewindTime(
-                    now,
+                    LagCompensationManager.GetServerTime(),
                     currentServerTick,
                     estimatedTick,
                     NetworkManager != null && NetworkManager.NetworkConfig.TickRate > 0 ? (int)NetworkManager.NetworkConfig.TickRate : NetworkGameplayPolicy.SimulationHz,
@@ -401,7 +401,7 @@ namespace FPS
                 (byte)Mathf.Clamp(weaponManager != null ? weaponManager.CurrentWeaponIndex : 0, 0, byte.MaxValue));
             double rewindTime = clientTimeAlreadyResolved
                 ? clientShotLocalTime
-                : LagCompensationManager.ResolveRewindTime(now, clientShotLocalTime);
+                : LagCompensationManager.ResolveRewindTime(LagCompensationManager.GetServerTime(), clientShotLocalTime);
 
             bool appliedDamage = false;
             bool anyHeadshot = false;
@@ -606,11 +606,12 @@ namespace FPS
 
         private bool CanUseCombat()
         {
+            if (GameplayClock.IsPaused) return false;
             if (playerHealth == null)
                 playerHealth = GetComponent<PlayerHealth>();
             // Downed players keep their sidearm; everything else needs a standing player.
             WeaponData current = weaponManager != null ? weaponManager.GetWeapon(weaponManager.CurrentWeaponIndex)?.Data : null;
-            return playerHealth != null && playerHealth.CanUseWeapon(current) && GetComponent<SurvivalInventory>()?.IsBusy != true;
+            return playerHealth != null && playerHealth.CanUseWeapon(current) && GetComponent<SurvivalInventory>()?.BlocksWeapon != true;
         }
 
         private int FindOwnedAmmoSlot(WeaponData ammoWeapon)
@@ -962,7 +963,7 @@ namespace FPS
                 state.IsReloading(GetServerTime()),
                 state.MagazineAmmo,
                 weapon.Data.magazineSize,
-                GetServerTime());
+                LagCompensationManager.GetServerTime());
         }
 
         private int GetServerTick()
@@ -1047,8 +1048,7 @@ namespace FPS
         private double GetServerTime()
         {
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
-                return NetworkManager.Singleton.ServerTime.Time;
-
+                return GameplayClock.Now(NetworkManager.Singleton);
             return Time.timeAsDouble;
         }
     }
