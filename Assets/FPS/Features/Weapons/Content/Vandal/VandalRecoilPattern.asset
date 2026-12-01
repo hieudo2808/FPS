@@ -170,7 +170,8 @@ MonoBehaviour:
     inTangent: 0
     outTangent: 0
     mode: 1
-  sprintRecoilMultiplier: {x: 1.8, y: 1}
+  sprintRecoilMultiplier: {x: 1.8, y: 1.5}
+  jumpRecoilMultiplier: {x: 1, y: 1}
   adsRecoilMultiplier: {x: 0.7, y: 0.7}
   aimedFiringError: []
   cameraPopPitchCurve:
@@ -222,6 +223,8 @@ MonoBehaviour:
   protectedShots: 6
   yawSwitchDuration: 0.6
   yawSwitchChance: 0.1
+  yawSwitchRunningMultiplier: 1.5
+  yawSwitchJumpingMultiplier: 1.5
   tapEfficiency: 6
   adsErrorMultiplier: 1.15
   adsErrorAddend: -0.13

@@ -20,29 +20,29 @@ MonoBehaviour:
     outTangent: 0
     mode: 1
   - time: 1
-    value: 0.6
+    value: 0.45
     inTangent: 0
     outTangent: 0
     mode: 1
   - time: 2
-    value: 1.5
+    value: 0.9
     inTangent: 0
     outTangent: 0
     mode: 1
   - time: 3
-    value: 2.5
+    value: 1.8
     inTangent: 0
     outTangent: 0
     mode: 1
   - time: 4
-    value: 3.75
+    value: 3.2
     inTangent: 0
     outTangent: 0
     mode: 1
   - time: 6
     value: 6
-    inTangent: 0.85714287
-    outTangent: 0.85714287
+    inTangent: 1.0142857
+    outTangent: 1.0142857
     mode: 2
   - time: 7.5
     value: 6.75
@@ -191,6 +191,7 @@ MonoBehaviour:
     outTangent: 0
     mode: 1
   sprintRecoilMultiplier: {x: 1.5, y: 1.5}
+  jumpRecoilMultiplier: {x: 1, y: 1}
   adsRecoilMultiplier: {x: 0.7, y: 0.7}
   aimedFiringError: []
   cameraPopPitchCurve:
@@ -242,6 +243,8 @@ MonoBehaviour:
   protectedShots: 3
   yawSwitchDuration: 0.6
   yawSwitchChance: 0.07
+  yawSwitchRunningMultiplier: 1.5
+  yawSwitchJumpingMultiplier: 1.5
   tapEfficiency: 9
   adsErrorMultiplier: 1.15
   adsErrorAddend: -0.13

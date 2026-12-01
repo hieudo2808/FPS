@@ -11,6 +11,8 @@ namespace FPS
         public RecoilPort.UnrealRecoilCurve.Key[] pitchEnvelope, yawEnvelope, firingError, recoveryTime;
         public RecoilPort.UnrealRecoilCurve.Key[] walkingError, runningError, jumpingError;
         public Vector2 sprintRecoilMultiplier = new Vector2(1.5f, 1.5f);
+        [Tooltip("Recoil multiplier while not grounded (native Jumping state). Takes precedence over sprint.")]
+        public Vector2 jumpRecoilMultiplier = Vector2.one;
         public Vector2 adsRecoilMultiplier = new Vector2(.7f, .7f);
         public RecoilPort.UnrealRecoilCurve.Key[] aimedFiringError;
         public RecoilPort.UnrealRecoilCurve.Key[] cameraPopPitchCurve, cameraPopYawCurve;
@@ -22,7 +24,12 @@ namespace FPS
         public RecoilPort.UnrealRecoilCurve.Key[] hipPitchCameraFollow;
         [Min(0)] public int protectedShots = 3;
         [FormerlySerializedAs("yawSwitchInterval"), Min(0.001f)] public float yawSwitchDuration = 0.6f;
-        [Range(0f, 1f)] public float yawSwitchChance = 0.07f;
+        [Range(0f, 1f), Tooltip("Native BaseYawSwitchChance: added to the accumulated switch chance on each failed sample.")]
+        public float yawSwitchChance = 0.07f;
+        [Min(0f), Tooltip("Native YawSwitchStabilityMultipliers[Running].")]
+        public float yawSwitchRunningMultiplier = 1f;
+        [Min(0f), Tooltip("Native YawSwitchStabilityMultipliers[Jumping].")]
+        public float yawSwitchJumpingMultiplier = 1f;
         [Min(1f)] public float tapEfficiency = 1f;
         [Min(0f)] public float adsErrorMultiplier = 1.15f;
         public float adsErrorAddend = -0.13f;
@@ -67,6 +74,7 @@ namespace FPS
             var scalars = new[] { yawSwitchDuration, yawSwitchChance, tapEfficiency, adsErrorMultiplier,
                 adsErrorAddend, cameraPop, snappiness, returnSpeed, resetCooldown, pitchJitter,
                 yawJitter, sustainedPitch, sustainedYaw, sprintRecoilMultiplier.x, sprintRecoilMultiplier.y,
+                jumpRecoilMultiplier.x, jumpRecoilMultiplier.y, yawSwitchRunningMultiplier, yawSwitchJumpingMultiplier,
                 adsRecoilMultiplier.x, adsRecoilMultiplier.y, cameraPopScale.x, cameraPopScale.y,
                 cameraRecoilFollow.x, cameraRecoilFollow.y, adsCameraRecoilFollow.x, adsCameraRecoilFollow.y };
             foreach (float value in scalars)
@@ -75,6 +83,8 @@ namespace FPS
             if (tapEfficiency < 1f || yawSwitchDuration <= 0f || protectedShots < 0
                 || yawSwitchChance < 0f || yawSwitchChance > 1f || adsErrorMultiplier < 0f
                 || sprintRecoilMultiplier.x < 0f || sprintRecoilMultiplier.y < 0f
+                || jumpRecoilMultiplier.x < 0f || jumpRecoilMultiplier.y < 0f
+                || yawSwitchRunningMultiplier < 0f || yawSwitchJumpingMultiplier < 0f
                 || adsRecoilMultiplier.x < 0f || adsRecoilMultiplier.y < 0f
                 || cameraPopScale.x < 0f || cameraPopScale.y < 0f || cameraPop < 0f)
                 throw new System.ArgumentException("Invalid recoil efficiency or yaw configuration.");

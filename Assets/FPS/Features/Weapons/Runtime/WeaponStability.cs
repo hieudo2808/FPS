@@ -15,6 +15,7 @@ namespace FPS
     {
         public float index, firingErrorIndex;
         public float pitchTarget, yawMagnitude;
+        public float yawSwitchChance;
         public double lastShotTime, yawSwitchStartTime;
         public int acceptedShots, yawFromSign, yawToSign;
         public uint burstSeed;
@@ -51,20 +52,31 @@ namespace FPS
                 yawFromSign = yawToSign = Noise(shotSeed) < 0.5f ? -1 : 1;
                 yawSwitchStartTime = now;
                 acceptedShots = 0;
+                yawSwitchChance = 0f;
+            }
+            else
+            {
+                // [INFERENCE] Native has YawSwitchChanceRecoveryInterpolationType but its caller is unidentified;
+                // the chance decays with the same recovery fraction as pitch and yaw.
+                yawSwitchChance *= 1f - recovery;
             }
             acceptedShots++;
+            MovementState state = StateOf(context);
             bool transitioning = yawFromSign != yawToSign
                 && now < yawSwitchStartTime + profile.yawSwitchDuration;
-            // shortcut: eligible-shot RNG replaces the unknown native yaw accumulator; tune against recorded sprays.
-            if (acceptedShots > profile.protectedShots && !transitioning
-                && Noise(shotSeed ^ burstSeed ^ 0xA511E9B3u) < profile.yawSwitchChance)
+            float yawStateMultiplier = state == MovementState.Jumping ? profile.yawSwitchJumpingMultiplier
+                : state == MovementState.Running ? profile.yawSwitchRunningMultiplier : 1f;
+            if (YawSwitchStep(ref yawSwitchChance, transitioning, previous, profile.protectedShots,
+                    profile.yawSwitchChance, yawStateMultiplier, Noise(shotSeed ^ burstSeed ^ 0xA511E9B3u)))
             {
                 yawFromSign = yawToSign;
                 yawToSign = -yawFromSign;
                 yawSwitchStartTime = now;
             }
             float next = Mathf.Min(previous + 1f, profile.MaximumStabilityIndex);
-            Vector2 multiplier = Vector2.Scale(context.sprinting ? profile.sprintRecoilMultiplier : Vector2.one,
+            Vector2 stateMultiplier = state == MovementState.Jumping ? profile.jumpRecoilMultiplier
+                : state == MovementState.Running ? profile.sprintRecoilMultiplier : Vector2.one;
+            Vector2 multiplier = Vector2.Scale(stateMultiplier,
                 context.aimed ? profile.adsRecoilMultiplier : Vector2.one);
             pitchTarget = pitchTarget * (1f - recovery)
                 + (profile.Evaluate(profile.pitchEnvelope, next) - profile.Evaluate(profile.pitchEnvelope, previous)) * multiplier.x;
@@ -79,6 +91,33 @@ namespace FPS
             return spread;
         }
 
+        public enum MovementState { Walking, Running, Jumping }
+
+        // Native uses one exclusive stability state; airborne wins over sprinting.
+        public static MovementState StateOf(WeaponStabilityContext context)
+            => !context.grounded ? MovementState.Jumping
+                : context.sprinting ? MovementState.Running : MovementState.Walking;
+
+        /// <summary>
+        /// Native yaw switch decision (accrue_yaw_switch_chance + yaw_switch_then_advance_index).
+        /// No sample while the direction is still transitioning. A sample at or below the accumulated
+        /// chance switches and resets it; otherwise the chance grows, but only once the decayed
+        /// stability index before the shot has reached the protected count.
+        /// </summary>
+        public static bool YawSwitchStep(ref float chance, bool transitioning, float previousIndex,
+            float protectedIndex, float baseChance, float stateMultiplier, float sample)
+        {
+            if (transitioning) return false; // [INFERENCE] native skips sampling; accrual while skipped is unverified.
+            if (sample <= chance)
+            {
+                chance = 0f;
+                return true;
+            }
+            // [INFERENCE] native interpolates this increase over a caller-supplied duration; applied immediately here.
+            if (previousIndex >= protectedIndex) chance += baseChance * stateMultiplier;
+            return false;
+        }
+
         private static float Noise(uint value)
         {
             value ^= value >> 16; value *= 0x7FEB352Du;
@@ -88,7 +127,8 @@ namespace FPS
 
         public bool Equals(WeaponStability other) => index.Equals(other.index)
             && firingErrorIndex.Equals(other.firingErrorIndex) && pitchTarget.Equals(other.pitchTarget)
-            && yawMagnitude.Equals(other.yawMagnitude) && lastShotTime.Equals(other.lastShotTime)
+            && yawMagnitude.Equals(other.yawMagnitude) && yawSwitchChance.Equals(other.yawSwitchChance)
+            && lastShotTime.Equals(other.lastShotTime)
             && yawSwitchStartTime.Equals(other.yawSwitchStartTime) && acceptedShots == other.acceptedShots
             && yawFromSign == other.yawFromSign && yawToSign == other.yawToSign
             && burstSeed == other.burstSeed && hasShot == other.hasShot;
@@ -99,6 +139,7 @@ namespace FPS
             serializer.SerializeValue(ref firingErrorIndex);
             serializer.SerializeValue(ref pitchTarget);
             serializer.SerializeValue(ref yawMagnitude);
+            serializer.SerializeValue(ref yawSwitchChance);
             serializer.SerializeValue(ref lastShotTime);
             serializer.SerializeValue(ref yawSwitchStartTime);
             serializer.SerializeValue(ref acceptedShots);

@@ -1,0 +1,14 @@
+{
+    "name": "FPS.Weapons.Tests.PlayMode",
+    "rootNamespace": "FPS.Tests",
+    "references": [
+        "FPS",
+        "Unity.Netcode.Runtime",
+        "Unity.Networking.Transport",
+        "Unity.Collections"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false
+}
