@@ -114,6 +114,9 @@ namespace FPS.Tests
             bool heardBriefing = false;
             bool departing = false;
             bool clientSawCinematic = false;
+            int nextShot = 0;
+            float[] shotTimes = { 9.85f, 11.8f, 14.1f };
+            string[] shotNames = { "01-descent.png", "02-equip-and-reel.png", "03-departure.png" };
             double deadline = Time.realtimeSinceStartupAsDouble + expectedDuration + 12d;
             while (campaign.State.phase == CampaignPhase.Insertion)
             {
@@ -121,6 +124,19 @@ namespace FPS.Tests
                 Assert.That(helicopter.shotCamera.isActiveAndEnabled, Is.True);
                 Assert.That(bodyCamera.isActiveAndEnabled, Is.False);
                 heardBriefing |= !string.IsNullOrEmpty(caption.text);
+                if (withClient && nextShot < shotTimes.Length &&
+                    (campaign.Now - start) * HelicopterInsertionRappel.AuthoredDuration / campaign.settings.insertionSeconds >= shotTimes[nextShot])
+                {
+                    yield return new WaitForEndOfFrame();
+                    if (nextShot == 0)
+                    {
+                        foreach (var player in campaign.Players)
+                        foreach (var renderer in player.GetComponentsInChildren<Renderer>())
+                            Assert.That(renderer.forceRenderingOff || !renderer.enabled, Is.True, renderer.name);
+                    }
+                    CaptureFrame(helicopter.shotCamera, Path.Combine(exchange, shotNames[nextShot]));
+                    nextShot++;
+                }
                 Vector3 current = helicopter.transform.position;
                 if (withClient && !clientSawCinematic
                     && ReadPeer(exchange) is { insertionCamera: true, playerCamera: false, isServer: false } client
@@ -145,6 +161,7 @@ namespace FPS.Tests
             Debug.Log($"[Helicopter test] Factory host ({partySize}): insertion ended at {elapsed:F3} s (scheduled {expectedDuration:F3} s), departure traveled {flightDistance:F1} m and the gameplay camera resumed.");
             if (withClient)
             {
+                Assert.That(nextShot, Is.EqualTo(shotTimes.Length));
                 Assert.That(clientSawCinematic, Is.True, "The actual client must see its cinematic camera during insertion.");
                 yield return WaitFor(() => ReadPeer(exchange) is { insertionCamera: false, playerCamera: true, isServer: false } peerStatus
                     && peerStatus.phase == (int)CampaignPhase.Exploring, 15, "the client receives Exploring and restores its player camera");
@@ -182,6 +199,30 @@ namespace FPS.Tests
                 var backup = checkpoint;
                 checkpoint = null;
                 RestoreCheckpoints(backup);
+            }
+        }
+
+        private static void CaptureFrame(Camera camera, string path)
+        {
+            const int width = 1280, height = 720;
+            var previousTarget = camera.targetTexture;
+            var previousActive = RenderTexture.active;
+            var target = RenderTexture.GetTemporary(width, height, 24, RenderTextureFormat.ARGB32);
+            var image = new Texture2D(width, height, TextureFormat.RGB24, false);
+            try
+            {
+                camera.targetTexture = target;
+                camera.Render();
+                RenderTexture.active = target;
+                image.ReadPixels(new Rect(0, 0, width, height), 0, 0);
+                File.WriteAllBytes(path, image.EncodeToPNG());
+            }
+            finally
+            {
+                camera.targetTexture = previousTarget;
+                RenderTexture.active = previousActive;
+                RenderTexture.ReleaseTemporary(target);
+                Object.Destroy(image);
             }
         }
 

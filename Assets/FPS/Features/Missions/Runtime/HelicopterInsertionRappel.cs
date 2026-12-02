@@ -5,6 +5,8 @@ using UnityEngine;
 namespace FPS
 {
     /// <summary>Clock-sampled visuals only. Campaign/player authority is unchanged.</summary>
+    // Hide gameplay renderers after SurvivalPresentation has applied its LateUpdate visibility.
+    [DefaultExecutionOrder(31000)]
     [DisallowMultipleComponent]
     public sealed class HelicopterInsertionRappel : MonoBehaviour
     {
@@ -123,7 +125,6 @@ namespace FPS
                     foreach (var r in player.GetComponentsInChildren<Renderer>(true))
                     {
                         if (!hiddenPlayers.ContainsKey(r)) hiddenPlayers.Add(r, r.forceRenderingOff);
-                        r.forceRenderingOff = true;
                     }
                     // The cinematic camera already renders the world; player cameras would render it again underneath.
                     if (shotCamera == null) continue;
@@ -134,8 +135,11 @@ namespace FPS
                     }
                 }
             }
-            // Weapon presentation can re-enable its camera in Update between visibility scans.
-            foreach (var camera in hiddenPlayerCameras.Keys) if (camera != null) camera.enabled = false;
+            // Gameplay presenters can restore their renderers or cameras between visibility scans.
+            foreach (var renderer in hiddenPlayers.Keys)
+                if (renderer != null) renderer.forceRenderingOff = true;
+            foreach (var camera in hiddenPlayerCameras.Keys)
+                if (camera != null) camera.enabled = false;
             float seconds = (float)(campaign.Now - campaign.PhaseStarted);
             Evaluate(seconds * AuthoredDuration / Mathf.Max(.01f, campaign.settings.insertionSeconds), live: true);
             if (shotCamera != null && shotCamera.isActiveAndEnabled)
