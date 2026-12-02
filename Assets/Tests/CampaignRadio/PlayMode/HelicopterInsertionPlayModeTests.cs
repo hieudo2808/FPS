@@ -169,9 +169,10 @@ namespace FPS.Tests
             {
                 Assert.That(nextShot, Is.EqualTo(shotTimes.Length));
                 Assert.That(clientSawCinematic, Is.True, "The actual client must see its cinematic camera during insertion.");
-                yield return WaitFor(() => ReadPeer(exchange) is { insertionCamera: false, playerCamera: true, isServer: false } peerStatus
+                CampaignPeerProbe.Status handoff = null;
+                yield return WaitFor(() => (handoff = ReadPeer(exchange)) is { insertionCamera: false, playerCamera: true, isServer: false } peerStatus
                     && peerStatus.phase == (int)CampaignPhase.Exploring, 15, "the client receives Exploring and restores its player camera");
-                Assert.That(ReadPeer(exchange)?.heldWeapon, Is.EqualTo("Vandal"), "The remote player must see Vandal at camera handoff.");
+                Assert.That(handoff.heldWeapon, Is.EqualTo("Vandal"), "The remote player must see Vandal at camera handoff.");
                 Debug.Log("[Helicopter test] Factory client returned to its player camera with Vandal. Log: " + exchange);
             }
         }
