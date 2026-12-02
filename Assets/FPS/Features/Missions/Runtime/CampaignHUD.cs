@@ -386,7 +386,7 @@ namespace FPS
                 shippingErrors = receipt.Result == CampaignResult.MissingSelection ? receipt.MissingGroups : receipt.MismatchedGroups;
                 shippingErrorFiles = Campaign.State.discoveredFiles; shippingErrorCompleted = Campaign.State.completed; shippingErrorPhase = Campaign.State.phase;
                 ShowMessage((receipt.Result == CampaignResult.MissingSelection ? "Select: " : "Mismatch: ") + CampaignRules.ShippingGroupNames(shippingErrors));
-                if (focused?.objectiveId == CampaignObjectiveId.FactoryShipping) { CancelHold(); RenderDocument(); }
+                if (focused?.objectiveId == CampaignObjectiveId.FactoryShipping) { releaseBeforeHold = true; CancelHold(); RenderDocument(); }
                 shippingErrorsUntil = Time.unscaledTime + 4f;
                 return;
             }
@@ -410,6 +410,8 @@ namespace FPS
             if(result==CampaignResult.AmmoUnavailable){ShowMessage("Ammo not taken. Carry the matching weapon and make room for the whole pack.");return;}
             if(result==CampaignResult.Accepted){ResolveTracking(Owner);Close();return;}
             if(result==CampaignResult.Interrupted){releaseBeforeHold=true;holding=false;mouseHeld=false;}
+            // A hold that got its answer ends there; the key must be let go before the next hold, so it does not start over.
+            else if(result==CampaignResult.WrongAnswer){releaseBeforeHold=true;CancelHold();if(IsReaderOpen)RenderDocument();}
             string wrong = "The evidence does not match. Check the fields again.";
             ShowMessage(result switch{CampaignResult.WrongAnswer=>wrong,CampaignResult.Prerequisite=>"Prerequisites are incomplete. Check the team objective.",CampaignResult.Busy=>"Another operator is using this.",CampaignResult.OutOfRange=>"Move closer and keep the interaction point visible.",CampaignResult.AlreadyDone=>"The squad already completed this step.",_=>"Interaction interrupted; completed steps are preserved."});
         }
@@ -498,7 +500,6 @@ namespace FPS
             if(focused!=null)
             {
                 if(!owner.CanUseCombat || Campaign.BlocksInput) { Close(); return; }
-                if (IsReaderOpen && !ReaderCanConfirm() && ReaderPutDownPressed(actions)) { Close(); return; }
                 bool pressed=!releaseBeforeHold&&(mouseHeld||actions?.FindAction("Interact")?.IsPressed()==true);
                 if(fire&&!mouseHeld)pressed=false;
                 if(!focused.InReach(owner,Campaign.settings.interactionRange)){CancelHold();SetInteractionText("");if(handHold)Close();return;}

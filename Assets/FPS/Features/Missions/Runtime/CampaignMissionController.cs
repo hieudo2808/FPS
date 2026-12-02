@@ -696,6 +696,7 @@ namespace FPS
                 if (preparation && !Current.Contains(Current.preparationArea, actor.transform.position)) { holds.Remove(pair.Key); continue; }
                 var result = CampaignRules.TryComplete(state, h.objective, h.first, h.second);
                 holds.Remove(pair.Key);
+                releaseRequired.Add(pair.Key); // the answer is in: heartbeats still arriving from this press are stale
                 if (result != CampaignResult.Accepted) { ObjectiveFeedback(pair.Key, h.objective, result, h.first, h.second); continue; }
                 if (preparation) { ready.Clear(); readyCount.Value = 0; phaseStarted.Value = Now; }
                 else if (h.objective is CampaignObjectiveId.FactoryGenerator or CampaignObjectiveId.FactoryShipping or CampaignObjectiveId.FactoryCase or CampaignObjectiveId.LabPower)

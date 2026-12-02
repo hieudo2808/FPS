@@ -371,10 +371,10 @@ namespace FPS
 
             ClearHints();
             if (hasChoices) AddHint(power ? "Choose load" : paper ? "Choose line" : "Choose entry", "W", "S");
-            if (hasChoices && !paper) AddHint(power ? "Switch" : "Select", "Space");
+            if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", "Space");
             if (canConfirm) readerHoldFill = AddHint("Hold to " + ConfirmVerb(objective), SurvivalHotbar.Key("Interact", "F"), withFill: true);
-            if (canConfirm) AddHint(paper ? "Put down" : "Step back", "Esc");
-            else AddHint(paper ? "Put down" : "Step back", SurvivalHotbar.Key("Interact", "F"), "Esc");
+            // Only Esc leaves an objective page; F is kept for confirming, so it never closes the puzzle by surprise.
+            AddHint(paper ? "Put down" : "Step back", "Esc");
             RestoreRowFocus(previous);
             Canvas.ForceUpdateCanvases();
             readerScrollHint.gameObject.SetActive(readerBody.preferredHeight > readerViewport.rect.height + 1);
@@ -664,9 +664,6 @@ namespace FPS
         }
 
         // ---------- per-frame ----------
-
-        private bool ReaderCanConfirm() => focused != null && Campaign != null && !Campaign.State.Has(focused.objectiveId)
-            && CampaignRules.CanUse(Campaign.State, focused.objectiveId) == CampaignResult.Accepted && first >= 0 && second >= 0;
 
         private const string TransmitCaption = "Raven: Sending the full evidence package to BRT. Keep the link open.";
         /// <summary>The radio hold speaks: a caption runs in the subtitle band while the transmit key is held.</summary>
