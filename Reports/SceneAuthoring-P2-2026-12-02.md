@@ -71,4 +71,4 @@ Không xoá object nào. `HealthReadabilityPlate`, `HealthFrame`, `WeaponFrame`,
 - **Xung đột GameScene có thể xảy ra** với task `helicopter-rappel-sequence` nếu task đó cũng đang sửa `GameScene.unity`. Diff của đợt này chỉ chạm các object HUD/UI, không chạm trực thăng hay rappel.
 - Màn "survival" của `UiVisualVerification` (edit mode) không dùng được làm bằng chứng: nó hiện thẻ rich text thô ở các ô legacy và hotbar chưa bật. Thanh quick-use được kiểm chứng bằng ảnh Play Mode ở trên.
 - Test runner thay đổi `LiberationSans SDF - Fallback.asset` sau mỗi lần chạy; mình đã trả file về bản đã commit.
-- Ảnh review trong `Reports/SceneAuthoring-P2/` sẽ được xoá sau khi chủ dự án xem xong.
+- Ảnh review trong `Reports/SceneAuthoring-P2/` (172 file) đã xoá sau khi chủ dự án xem xong.
