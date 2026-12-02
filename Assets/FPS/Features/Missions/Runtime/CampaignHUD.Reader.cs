@@ -30,6 +30,8 @@ namespace FPS
         private CampaignViewFocus viewFocus;
         private readonly List<Button> readerRows = new();
         private Sprite paperSprite;
+        private UnityEngine.InputSystem.UI.InputSystemUIInputModule readerInputModule;
+        private bool readerModuleDeselected;
 
         public bool IsReaderOpen => readerRoot != null && readerRoot.gameObject.activeSelf;
         private CampaignFileId CurrentReaderFile => readerFile != CampaignFileId.None ? readerFile
@@ -169,6 +171,25 @@ namespace FPS
             readerViewport.GetComponent<ScrollRect>().StopMovement();
             ApplySkin(skin, item);
             UiStateStack.Push(UiScreen.Document, readerRoot.gameObject, Close);
+            KeepSelectionOnBackgroundClick(true);
+        }
+
+        // A click that misses the rows (page, bezel, world) must not drop the focused row, or W/S and Space stop working.
+        private void KeepSelectionOnBackgroundClick(bool reading)
+        {
+            if (reading)
+            {
+                if (readerInputModule != null || EventSystem.current == null) return;
+                readerInputModule = EventSystem.current.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
+                if (readerInputModule == null) return;
+                readerModuleDeselected = readerInputModule.deselectOnBackgroundClick;
+                readerInputModule.deselectOnBackgroundClick = false;
+            }
+            else if (readerInputModule != null)
+            {
+                readerInputModule.deselectOnBackgroundClick = readerModuleDeselected;
+                readerInputModule = null;
+            }
         }
 
         private void ApplySkin(ReaderSkin skin, CampaignInteractable item)
@@ -267,6 +288,7 @@ namespace FPS
         {
             TeamInventoryUI.Instance?.CancelPendingJournalFile();
             if (viewFocus != null) { viewFocus.End(); viewFocus = null; }
+            KeepSelectionOnBackgroundClick(false);
             ReturnPageToOverlay();
             readerSkin = ReaderSkin.None; readerFile = CampaignFileId.None;
             if (readerRoot != null && readerRoot.gameObject.activeSelf) readerRoot.gameObject.SetActive(false);
@@ -335,10 +357,16 @@ namespace FPS
             readerSignRow.SetActive(paper && !done && result == CampaignResult.Accepted);
             readerSignLabel.text = objective == CampaignObjectiveId.LabIndex ? "READ BY" : "VERIFIED BY";
             readerSignFill.fillAmount = 0;
+            // A wrong release is checked to the end like a right one; the page then says what was rejected.
+            bool rejected = !done && objective == CampaignObjectiveId.FactoryShipping && shippingErrors != CampaignShippingGroup.None;
             readerStatus.text = done ? "Recorded by squad"
                 : !sourceReady ? "Recording the source document…"
                 : result != CampaignResult.Accepted ? "Requires: " + CampaignRules.LockReason(state, objective)
-                : first < 0 || second < 0 ? (paper ? "Mark one line to continue" : "Select an entry to continue") : "";
+                : first < 0 || second < 0 ? (paper ? "Mark one line to continue" : "Select an entry to continue")
+                : rejected ? "Release rejected: " + CampaignRules.ShippingGroupNames(shippingErrors) + " do not match the manifest." : "";
+            // A terminal that can confirm keeps the status line reserved, so the rows do not move when the hold starts.
+            if (readerStatus.text.Length == 0 && canConfirm && !paper) readerStatus.text = " ";
+            readerStatus.color = rejected && first >= 0 && second >= 0 ? Theme.Danger : paper ? InkMuted : Theme.Muted;
             readerStatus.gameObject.SetActive(!string.IsNullOrEmpty(readerStatus.text));
 
             ClearHints();
@@ -424,6 +452,16 @@ namespace FPS
             CampaignObjectiveId.LabPower => "apply",
             CampaignObjectiveId.LabArchive => "verify archive",
             _ => "sign"
+        };
+
+        private static string ProgressVerb(CampaignObjectiveId id) => id switch
+        {
+            CampaignObjectiveId.FactoryShipping => "Verifying release…",
+            CampaignObjectiveId.AsylumAccess => "Copying log…",
+            CampaignObjectiveId.LabTrace => "Running trace…",
+            CampaignObjectiveId.LabPower => "Applying…",
+            CampaignObjectiveId.LabArchive => "Verifying archive…",
+            _ => "Confirming…"
         };
 
         private static string ChoiceQuestion(CampaignObjectiveId id, bool secondary) => id switch
@@ -644,6 +682,16 @@ namespace FPS
         private void ShowReaderHold(float held)
         {
             if (readerHoldFill != null) readerHoldFill.fillAmount = held;
+            // A terminal says the check is running until the server answers; paper shows the pen signature instead.
+            if (readerSkin == ReaderSkin.Terminal && focused != null && readerStatus != null)
+            {
+                string running = ProgressVerb(focused.objectiveId);
+                if (readerStatus.text != running)
+                {
+                    readerStatus.text = running; readerStatus.color = Theme.Muted;
+                    readerStatus.gameObject.SetActive(true);
+                }
+            }
             if (readerSignFill != null) readerSignFill.fillAmount = held;
             if (readerSignature != null) readerSignature.maxVisibleCharacters = Mathf.CeilToInt(held * readerSignature.text.Length);
         }

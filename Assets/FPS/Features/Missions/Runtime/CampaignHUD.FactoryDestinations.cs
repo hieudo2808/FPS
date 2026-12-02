@@ -8,6 +8,9 @@ namespace FPS
     {
         private const float BranchLabelWidth = 260, FactoryDotSize = 20, FactoryArrowExtent = 39;
         private const float FactoryTrackerWidth = 750;
+        // The tracker column (tracker + pinned clue) is drawn smaller as one unit (approved 2026-12-02, about 430 px
+        // wide at 1080p) so it reads as a corner note, not a panel; its layout keeps the unscaled units below.
+        private const float TrackerScale = .62f;
         private const float FactoryTextLeft = 62, FactoryTextRight = 40;
         private const float BranchStepLeft = 162, BranchCountWidth = 64;
         // Non-breaking spaces keep the done mark on the same line as the end of the step.
@@ -78,12 +81,13 @@ namespace FPS
             tracker.anchoredPosition = Vector2.zero;
             stepDoneIcon.gameObject.SetActive(false);
             locationLabel.text = CampaignRules.ChapterName(state.chapter);
-            locationLabel.gameObject.SetActive(!reduced);
+            // Aiming or firing keeps the chapter name and the title in place; only the route note gives way.
+            locationLabel.gameObject.SetActive(true);
             // The chapter goal is a plain headline; phase titles keep their Tank danger highlight.
             string title = TrackerTitle(state);
             status.text = state.phase == CampaignPhase.Exploring && !CampaignRules.TankIsNext(state)
                 ? title : CampaignTextHighlight.Format(title, Theme);
-            float titleTop = reduced ? 9 : 48;
+            const float titleTop = 48;
             float titleWidth = FactoryTrackerWidth - FactoryTextLeft - FactoryTextRight;
             float titleHeight = status.GetPreferredValues(status.text, titleWidth, 0).y;
             float wrapWidth = BalancedWidth(status, titleWidth, titleHeight);

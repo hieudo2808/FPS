@@ -124,6 +124,7 @@ namespace FPS
             trackerSurface.sprite = HudSkin.Get("Selected/TrackerShade");
             trackerSurface.type = Image.Type.Simple;
             HudLayout.Corner(tracker, new Vector2(0, 1), Vector2.zero, new Vector2(FactoryTrackerWidth, 160));
+            tracker.localScale = Vector3.one * TrackerScale;
             locationLabel = DeviceText(tracker, "Location", Vector2.up, Vector2.one, 24, FontStyles.Normal);
             locationLabel.rectTransform.offsetMin = new Vector2(FactoryTextLeft, -48);
             locationLabel.rectTransform.offsetMax = new Vector2(-FactoryTextRight, -9);
