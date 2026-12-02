@@ -127,7 +127,6 @@ namespace FPS.Tests
                 if (withClient && nextShot < shotTimes.Length &&
                     (campaign.Now - start) * HelicopterInsertionRappel.AuthoredDuration / campaign.settings.insertionSeconds >= shotTimes[nextShot])
                 {
-                    yield return new WaitForEndOfFrame();
                     if (nextShot == 0)
                     {
                         foreach (var player in campaign.Players)
