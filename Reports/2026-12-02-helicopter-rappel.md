@@ -22,7 +22,17 @@ Test run completed: 6/6 passed.
 Save Gate passed. All loaded scenes are clean.
 ```
 
-Bản Development client đã build thành công. Fixture Play Mode đã biên dịch độc lập bằng Roslyn với tham chiếu Unity của dự án. Kết quả chạy host/client đang chờ Unity đóng hộp thoại lưu scene.
+Bản Development client mới build thành công với 0 lỗi. Play Mode chạy 2/2 bài, gồm host solo và host có client Development kết nối thật. Bài kiểm tra xác nhận phụ đề briefing xuất hiện, camera cinematic chạy trong phase Insertion và camera nhân vật hoạt động sau khi chuyển Exploring.
+
+```text
+[Helicopter test] Factory host (2): insertion ended at 15.647 s (scheduled 15.600 s), departure traveled 31.0 m and the gameplay camera resumed.
+[Helicopter test] Factory client switched from the cinematic camera to its player camera after receiving Exploring.
+[Helicopter test] Factory host (1): insertion ended at 14.922 s (scheduled 14.900 s), departure traveled 31.0 m and the gameplay camera resumed.
+Test run completed: 2/2 passed.
+[Helicopter test] Restored original Game View Play Mode settings.
+```
+
+[PLAYTEST screenshot] Ba khung hình 1280 × 720 từ camera cutscene cho thấy dây thẳng dưới thân máy bay, hai nhân vật đã chạm đất trong lúc đoạn dây ngắn dần, và trực thăng đã rời sân khi dây thu hết. Một lần chụp trước đó phát hiện model súng gameplay lộ trong shot. Cutscene giờ ẩn các renderer đó sau bước cập nhật của SurvivalPresentation, và khung hình chụp lại không còn súng lơ lửng. [CODE Assets/FPS/Features/Missions/Runtime/HelicopterInsertionRappel.cs:138]
 
 ## Hướng dẫn đã áp dụng
 
