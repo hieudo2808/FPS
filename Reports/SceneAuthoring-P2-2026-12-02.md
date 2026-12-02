@@ -50,7 +50,7 @@ Không xoá object nào. `HealthReadabilityPlate`, `HealthFrame`, `WeaponFrame`,
 - [PLAYTEST host + client] Build lại `Builds/CampaignPeer` (Build Finished, Result: Success), Editor làm host:
   - `MatchLoadingHostTests.CoopDeployHandOffOnHostAndRemoteClient`: Passed (60.8 s).
   - `MatchLoadingHostTests.SoloDeployValidatesReadyAndHandsOverlayToInsertion`: Passed (25.0 s).
-  - `JournalGuidanceAcceptanceTests.CoOpJournalKeepsRunningOnHostAndClient`: **không kết luận được** (xem bên dưới).
+  - `JournalGuidanceAcceptanceTests.CoOpJournalKeepsRunningOnHostAndClient`: Passed (68.5 s) ở lần chạy thứ hai, khi Game view đang hiển thị và Unity ở foreground (chủ dự án cho phép). Log: "PASS co-op host/client: Journal không pause; timer chạy; pin theo từng người". Ảnh 1080p/4K lưu trong `Reports/SceneAuthoring-P2/after/journal/`.
   - Log host không có `NullReferenceException`, `MissingReferenceException`, `UnassignedReferenceException` hay `[HUD] No ... preset` từ code đợt này. Chỉ có dòng thông tin "Destroying duplicate instance of SettingsManager" (cũng có ở các lần chạy "trước").
 - [PLAYTEST screenshot] Ảnh "sau" chụp bằng đúng 3 lần chạy như bước "trước", tất cả Passed: `HudReviewCapture.CaptureGameplayHud` (106 s, host + client), `MatchLoadingHostTests.CaptureLoadingAndGrenadeOffscreen` (41 s), `HudReviewCapture.CaptureChaptersAndAds` (126 s). Ảnh nằm trong `Reports/SceneAuthoring-P2/{before,after}/{gameplay,loading,ads}`, cùng số file (31/18/30).
   - So pixel từng cặp ảnh 1080p và 4K (ngưỡng sai khác > 24/255):
@@ -63,7 +63,7 @@ Không xoá object nào. `HealthReadabilityPlate`, `HealthFrame`, `WeaponFrame`,
   - Công cụ kiểm tra báo 3 lỗi tràn chữ ở tiêu đề (`OUTBREAK`, `PROTOCOL`, `SETTINGS`). Đây là chữ tiêu đề có sẵn, không thuộc đợt này.
 
 ## Chưa kiểm chứng / lưu ý
-- **Test journal co-op**: lần đầu fail ngay vì Game view chưa ở chế độ Play Unfocused. Sau khi chạy menu `Tools/FPS/Verification/Prepare Journal Play Unfocused`, host và peer vào được Factory Exploring, nhưng ảnh native Game view ra toàn đen, rồi test treo ở `WaitForEndOfFrame` hơn 15 phút. Mình đã dừng Play Mode và tắt peer còn sót lại. Nguyên nhân có vẻ là Game view không render khi Editor chạy nền [INFERENCE]; chưa chứng minh được là không liên quan đến đợt này. Cần chạy lại khi Game view đang hiển thị.
+- **Test journal co-op, lần chạy đầu** (Unity chạy nền): Game view render ra ảnh đen rồi test treo ở `WaitForEndOfFrame`. Lần chạy lại với Game view hiển thị thì Passed, nên lỗi đến từ môi trường chạy nền, không phải từ đợt này.
 - **Dump MainMenu "trước" bị mất**: mình đã ghi đè nó khi thử menu dump bằng tay. So sánh MainMenu dựa vào ảnh Settings tab Input: ảnh "sau" 1080p có cùng kích thước file với ảnh "trước" (328 873 byte).
 - **Ảnh "trước" dùng bản peer build của đợt 1**, không build lại ở bước 1.2 như task ghi. Bản peer đã được build lại trước khi chạy test "sau".
 - **Bản peer "sau" chứa cả thay đổi chưa commit của task khác** (`CampaignHUD*.cs`, `CampaignMissionController.cs`), vì build lấy từ working tree.
