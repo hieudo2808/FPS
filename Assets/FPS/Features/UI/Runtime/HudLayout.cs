@@ -111,7 +111,6 @@ namespace FPS
     internal static class CombatHudArt
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
-        private static readonly Dictionary<Material, Material> shadowMaterials = new();
         internal static float NumericTitle => Theme.HudNumber;
 
         internal static void Place(RectTransform rect, float x, float y, float width, float height)
@@ -151,26 +150,7 @@ namespace FPS
             Shadow(text);
         }
 
-        internal static void Shadow(TMP_Text text)
-        {
-            var source = text.font.material;
-            if (!source.HasProperty(ShaderUtilities.ID_UnderlayColor)) return;
-            if (!shadowMaterials.TryGetValue(source, out var material) || material == null)
-            {
-                material = new Material(source) { name = source.name + " (Gameplay HUD)", hideFlags = HideFlags.HideAndDontSave };
-                material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                material.SetColor(ShaderUtilities.ID_UnderlayColor, new Color(0, 0, 0, .8f));
-                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, .18f);
-                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, -.22f);
-                material.SetFloat(ShaderUtilities.ID_UnderlayDilate, .20f);
-                material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, .22f);
-                shadowMaterials[source] = material;
-            }
-            text.fontSharedMaterial = material;
-            text.UpdateMeshPadding();
-        }
-
-        private static readonly Dictionary<Material, Material> outlineMaterials = new();
+        internal static void Shadow(TMP_Text text) => UsePreset(text, Theme.HudShadow(text.font.material), "shadow");
 
         /// <summary>
         /// Solid dark rim (theme background) instead of the soft drop shadow, for HUD text that must stay readable
@@ -179,21 +159,22 @@ namespace FPS
         internal static void Outline(TMP_Text text)
         {
             if (text == null) return;
+            UsePreset(text, Theme.HudOutline(text.font.material), "outline");
+        }
+
+        private static readonly HashSet<Material> missingPresets = new();
+
+        // Presets are assets on the selected theme (Content/Materials/HudText); a missing one is a theme setup error.
+        private static void UsePreset(TMP_Text text, Material preset, string kind)
+        {
             var source = text.font.material;
-            if (!source.HasProperty(ShaderUtilities.ID_UnderlayColor)) return;
-            if (!outlineMaterials.TryGetValue(source, out var material) || material == null)
+            if (preset == null)
             {
-                material = new Material(source) { name = source.name + " (HUD Outline)", hideFlags = HideFlags.HideAndDontSave };
-                material.EnableKeyword(ShaderUtilities.Keyword_Underlay);
-                var rim = Theme.Background; rim.a = 1;
-                material.SetColor(ShaderUtilities.ID_UnderlayColor, rim);
-                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetX, 0);
-                material.SetFloat(ShaderUtilities.ID_UnderlayOffsetY, 0);
-                material.SetFloat(ShaderUtilities.ID_UnderlayDilate, .9f);
-                material.SetFloat(ShaderUtilities.ID_UnderlaySoftness, 0f);
-                outlineMaterials[source] = material;
+                if (source.HasProperty(ShaderUtilities.ID_UnderlayColor) && missingPresets.Add(source))
+                    Debug.LogError($"[HUD] No {kind} preset for '{source.name}' in the selected UI theme.");
+                return;
             }
-            text.fontSharedMaterial = material;
+            text.fontSharedMaterial = preset;
             text.UpdateMeshPadding();
         }
 

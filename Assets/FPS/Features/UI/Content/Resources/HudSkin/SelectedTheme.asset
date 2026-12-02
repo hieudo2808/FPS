@@ -50,3 +50,13 @@ MonoBehaviour:
   ReturnKey: {fileID: 21300000, guid: 94a001fb00a15e4458bfdeffa76539d4, type: 3}
   DeviceHeader: {fileID: 21300000, guid: 5cd57accb2c37cf45b81f7e09020ce4f, type: 3}
   DeviceFooter: {fileID: 21300000, guid: 83d4d45a7576a004ea9b3a4e59a496a8, type: 3}
+  HudTextMaterials:
+  - source: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+    shadow: {fileID: 2100000, guid: 881a88789e4013e4fb1a9633a89fd017, type: 2}
+    outline: {fileID: 2100000, guid: 84cfc06fa55804447aa5fbf16725d0d7, type: 2}
+  - source: {fileID: 24202990792880216, guid: d0f0bf716f26dd144ada58ec2fbc7a45, type: 2}
+    shadow: {fileID: 2100000, guid: 6bbf7db915ac959479235cf4c4362edb, type: 2}
+    outline: {fileID: 2100000, guid: 2016a9dd57722ec41a280aa0f39d2d99, type: 2}
+  - source: {fileID: 6627212191197645881, guid: 00bbcb8c9ed29e746bc1842fac515f79, type: 2}
+    shadow: {fileID: 2100000, guid: 8f08dc0ee927bb34695377f5b30f8a70, type: 2}
+    outline: {fileID: 2100000, guid: 23b0f56cb35d751499af6ac10127ab69, type: 2}

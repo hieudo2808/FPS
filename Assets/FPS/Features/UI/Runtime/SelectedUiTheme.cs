@@ -38,6 +38,22 @@ namespace FPS
         public Sprite WardenIcon;
         public Sprite Divider, Keycap, ReturnKey, DeviceHeader, DeviceFooter;
 
+        /// <summary>TMP material presets for HUD text: a soft drop shadow and a solid dark rim, per font material.</summary>
+        [System.Serializable]
+        public struct HudTextMaterial { public Material source, shadow, outline; }
+        [Header("HUD text material presets")]
+        public HudTextMaterial[] HudTextMaterials = new HudTextMaterial[0];
+
+        public Material HudShadow(Material source) => FindHudText(source).shadow;
+        public Material HudOutline(Material source) => FindHudText(source).outline;
+
+        private HudTextMaterial FindHudText(Material source)
+        {
+            foreach (var entry in HudTextMaterials)
+                if (entry.source == source) return entry;
+            return default;
+        }
+
         public float Size(float requested) => requested <= 18 ? Small : requested <= 28 ? Body : Title;
 
         public static Color WithAlpha(Color color, float alpha) { color.a = alpha; return color; }
