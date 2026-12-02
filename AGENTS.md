@@ -31,6 +31,13 @@ This is a large Unity project. Do not begin non-trivial work with a repository-w
   - HUD/UI: `unity-mcp-ui-layout`, `game-ui-ux`
   - Feedback/audio: `game-feel`, `audio-design`
   - Combat/encounters/Tank: `fps-shooter`
+  - Unity API, packages, project settings, Unity code review: `unity-engine-specialist`
+  - HUD/UI code and UI performance: `unity-ui-specialist`
+  - Shaders, particles, post-processing: `unity-shader-vfx`
+  - Gameplay code from an approved flow: `gameplay-programmer`
+  - Enemy AI framework, perception, navigation: `game-ai-programmer`
+  - Netcode, host/client sync: `netcode-programmer`
+  - Tests, test cases, bug reports, regression: `game-qa-tester`
   - Save/checkpoints: `save-systems` (atomic writes, schema version, no GameObject references)
 
 ## Network, Verification & Reports
