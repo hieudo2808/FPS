@@ -157,6 +157,13 @@ namespace FPS.Tests
             Assert.That(heardBriefing, Is.True, "The insertion briefing was presented before handing over to gameplay.");
             yield return WaitFor(() => !helicopter.shotCamera.isActiveAndEnabled && bodyCamera.isActiveAndEnabled,
                 3, "gameplay camera restored");
+            foreach (var player in campaign.Players)
+            {
+                var weapons = player.GetComponent<WeaponManager>();
+                Assert.That(weapons.ActivePrimaryWeaponId, Is.EqualTo(PrimaryWeaponId.Vandal), player.name);
+                Assert.That(weapons.GetWeapon(weapons.CurrentWeaponIndex)?.Data?.weaponName, Is.EqualTo("Vandal"), player.name);
+            }
+            Debug.Log($"[Helicopter test] Factory server verified Vandal equipped for all {partySize} player(s) at camera handoff.");
             Debug.Log($"[Helicopter test] Factory host ({partySize}): insertion ended at {elapsed:F3} s (scheduled {expectedDuration:F3} s), departure traveled {flightDistance:F1} m and the gameplay camera resumed.");
             if (withClient)
             {
@@ -164,7 +171,8 @@ namespace FPS.Tests
                 Assert.That(clientSawCinematic, Is.True, "The actual client must see its cinematic camera during insertion.");
                 yield return WaitFor(() => ReadPeer(exchange) is { insertionCamera: false, playerCamera: true, isServer: false } peerStatus
                     && peerStatus.phase == (int)CampaignPhase.Exploring, 15, "the client receives Exploring and restores its player camera");
-                Debug.Log("[Helicopter test] Factory client switched from the cinematic camera to its player camera after receiving Exploring. Log: " + exchange);
+                Assert.That(ReadPeer(exchange)?.heldWeapon, Is.EqualTo("Vandal"), "The remote player must see Vandal at camera handoff.");
+                Debug.Log("[Helicopter test] Factory client returned to its player camera with Vandal. Log: " + exchange);
             }
         }
 

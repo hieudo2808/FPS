@@ -493,7 +493,7 @@ MonoBehaviour:
   weapons:
   - {fileID: 4558620662893592696}
   - {fileID: 7168565834496547232}
-  defaultPrimaryWeapon: 4
+  defaultPrimaryWeapon: 0
   primaryWeaponCandidates:
   - id: 0
     weaponObject: {fileID: 2003459142195065819}
