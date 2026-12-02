@@ -14,18 +14,14 @@ namespace FPS
         private MouseMovement look;
         private Canvas canvas;
         private RectTransform rect;
-        private Image impact;
-        private Sprite art;
-        private Sprite lineArt;
+        [SerializeField] private Image impact;
+        [SerializeField] private Image segmentTemplate;
         private int visibleSegments;
 
         private void Awake()
         {
             rect = (RectTransform)transform;
             canvas = GetComponentInParent<Canvas>();
-            art = HudSkin.Get("FPSSample/GoalProgress");
-            lineArt = HudSkin.Get("Fill");
-            impact = MakeImage("First impact", SelectedUiTheme.WithAlpha(Color.white, .55f));
         }
 
         public void Bind(SurvivalInventory value)
@@ -35,11 +31,11 @@ namespace FPS
             Hide();
         }
 
-        private Image MakeImage(string objectName, Color tint, Sprite sprite = null)
+        // Arc segments grow on demand from the authored, disabled template.
+        private Image NewSegment()
         {
-            var image = CombatHudArt.Picture(transform, objectName, sprite != null ? sprite : art, 0, 0, 0, 0);
-            image.color = tint;
-            image.rectTransform.anchorMin = image.rectTransform.anchorMax = image.rectTransform.pivot = Vector2.one * .5f;
+            var image = Instantiate(segmentTemplate, transform);
+            image.name = "Flight arc";
             image.enabled = false;
             return image;
         }
@@ -72,7 +68,7 @@ namespace FPS
                     if (delta.sqrMagnitude >= .04f)
                     {
                         if (segments[drawn] == null)
-                            segments[drawn] = MakeImage("Flight arc", SelectedUiTheme.WithAlpha(Color.white, .48f), lineArt);
+                            segments[drawn] = NewSegment();
                         Vector2 center = (from + to) * .5f;
                         Quaternion rotation = Quaternion.Euler(0, 0, Mathf.Atan2(delta.y, delta.x) * Mathf.Rad2Deg);
                         PlaceSegment(segments[drawn], center, rotation, delta.magnitude + .5f, 2f);

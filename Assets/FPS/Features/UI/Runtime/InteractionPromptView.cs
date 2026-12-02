@@ -22,8 +22,8 @@ namespace FPS
         private static readonly Regex KeyPattern = new(@"^\[(?<key>[^\]]+)\]\s*", RegexOptions.Compiled);
         private static readonly HashSet<string> KeepUpper = new() { "BRT", "HP", "PC", "CRT", "ID", "UV", "OK" };
 
+        [SerializeField] private Line[] lines = new Line[MaxLines];
         private RectTransform root;
-        private readonly Line[] lines = new Line[MaxLines];
         private string worldText, campaignText, shown;
         private bool worldVisible;
 
@@ -50,6 +50,7 @@ namespace FPS
             return any;
         }
 
+        [System.Serializable]
         private sealed class Line
         {
             public RectTransform rect;
@@ -57,56 +58,14 @@ namespace FPS
             public TMP_Text key, label;
         }
 
-        public static InteractionPromptView Create(RectTransform canvasRoot)
+        // Authored active so Awake registers the instance; it hides itself until a prompt arrives.
+        private void Awake()
         {
-            var go = new GameObject("InteractionPrompt", typeof(RectTransform));
-            go.transform.SetParent(canvasRoot, false);
-            var view = go.AddComponent<InteractionPromptView>();
-            view.Build();
-            return view;
-        }
-
-        private void Awake() => Instance = this;
-        private void OnDestroy() { if (Instance == this) Instance = null; }
-
-        private void Build()
-        {
+            Instance = this;
             root = (RectTransform)transform;
-            root.anchorMin = root.anchorMax = new Vector2(.5f, .5f);
-            root.pivot = new Vector2(.5f, 1);
-            root.anchoredPosition = new Vector2(0, -BelowCrosshair);
-            root.sizeDelta = new Vector2(1400, MaxLines * (KeyHeight + LineGap));
-            for (int i = 0; i < MaxLines; i++)
-            {
-                var line = new Line { rect = new GameObject("Line" + i, typeof(RectTransform)).GetComponent<RectTransform>() };
-                line.rect.SetParent(root, false);
-                line.rect.anchorMin = line.rect.anchorMax = new Vector2(.5f, 1);
-                line.rect.pivot = new Vector2(.5f, 1);
-                line.cap = new GameObject("Keycap", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-                line.cap.transform.SetParent(line.rect, false);
-                SelectedUiTheme.Surface(line.cap, Theme.Keycap);
-                line.key = Text(line.rect, "Key", Theme.HudBody, TextAlignmentOptions.Center);
-                line.key.transform.SetParent(line.cap.transform, false);
-                Stretch(line.key.rectTransform);
-                line.label = Text(line.rect, "Action", Theme.HudBody, TextAlignmentOptions.MidlineLeft);
-                lines[i] = line;
-            }
-            root.gameObject.SetActive(false);
+            if (shown == null) root.gameObject.SetActive(false);
         }
-
-        private static TMP_Text Text(Transform parent, string name, float size, TextAlignmentOptions alignment)
-        {
-            var text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-            text.transform.SetParent(parent, false);
-            CombatHudArt.Style(text, size, alignment);
-            text.overflowMode = TextOverflowModes.Overflow;
-            return text;
-        }
-
-        private static void Stretch(RectTransform rect)
-        {
-            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero;
-        }
+        private void OnDestroy() { if (Instance == this) Instance = null; }
 
         /// <summary>Prompt from whatever the crosshair is on (pickups, doors, objectives).</summary>
         public void SetWorld(string text, bool visible)

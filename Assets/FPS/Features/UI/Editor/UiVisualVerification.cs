@@ -73,9 +73,10 @@ namespace FPS.UI.Editor
                 {
                     var probe = new GameObject("HUD inventory preview"); SceneManager.MoveGameObjectToScene(probe, preview);
                     var inventory = probe.AddComponent<SurvivalInventory>();
-                    var bar = new GameObject("SurvivalHotbar", typeof(RectTransform)); bar.transform.SetParent(clone.transform, false);
-                    bar.AddComponent<SurvivalHotbar>().Bind(inventory);
-                    bar.GetComponent<SurvivalHotbar>().AdaptToCanvasScale(scale);
+                    // The hotbar is authored in the GameScene HUD (scene authoring phase 2).
+                    var bar = clone.GetComponentInChildren<SurvivalHotbar>(true);
+                    bar.Bind(inventory);
+                    bar.AdaptToCanvasScale(scale);
                     foreach (var t in bar.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;
                     foreach (string legacy in new[] { "FragSlot", "IncendiarySlot", "MedkitSlot", "AntidoteSlot" }) SetActive(clone.transform, legacy, false);
                 }

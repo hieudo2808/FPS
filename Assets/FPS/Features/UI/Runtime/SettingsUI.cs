@@ -38,8 +38,8 @@ namespace FPS
         [Header("Mouse Settings")]
         [SerializeField] private Slider sensitivitySlider;
         [SerializeField] private TextMeshProUGUI sensitivityValueText;
-        private Slider hudOpacitySlider;
-        private TextMeshProUGUI hudOpacityValueText;
+        [SerializeField] private Slider hudOpacitySlider;
+        [SerializeField] private TextMeshProUGUI hudOpacityValueText;
 
         [Header("Keybindings")]
         [SerializeField] private Button fireKeyBtn;
@@ -52,9 +52,9 @@ namespace FPS
         [SerializeField] private Button cycleGrenadeKeyBtn;
         [SerializeField] private Button medkitKeyBtn;
         [SerializeField] private Button antidoteKeyBtn;
-        private readonly Button[] guidanceKeyButtons = new Button[3];
+        [SerializeField] private Button[] guidanceKeyButtons = new Button[3];
         private static readonly string[] GuidanceActions = { "Inventory", "Journal", "ObjectiveScan" };
-        private ScrollRect bindingsScroll;
+        [SerializeField] private ScrollRect bindingsScroll;
         private GameObject lastBindingSelection;
         [SerializeField] private TextMeshProUGUI rebindStatusText;
 
@@ -82,8 +82,6 @@ namespace FPS
 
         private void InitializeUi()
         {
-            EnsureHudOpacitySlider();
-            EnsureGuidanceBindings();
             UnregisterRuntimeListeners();
             InitializeTabs();
             InitializeAudioSettings();
@@ -126,73 +124,6 @@ namespace FPS
             qualityDropdown?.onValueChanged.RemoveAllListeners();
             sensitivitySlider?.onValueChanged.RemoveAllListeners();
             hudOpacitySlider?.onValueChanged.RemoveAllListeners();
-        }
-
-        private void EnsureHudOpacitySlider()
-        {
-            if (hudOpacitySlider != null || graphicsPanel == null || sensitivitySlider == null || sensitivitySlider.transform.parent == null) return;
-            var row = Instantiate(sensitivitySlider.transform.parent.gameObject, graphicsPanel.transform, false);
-            row.name = "HudOpacitySliderRow";
-            var rect = (RectTransform)row.transform;
-            rect.anchoredPosition = new Vector2(rect.anchoredPosition.x, -100f);
-            var label = row.transform.Find("Label")?.GetComponent<TextMeshProUGUI>();
-            if (label != null) label.text = "HUD panel opacity";
-            hudOpacityValueText = row.transform.Find("ValueText")?.GetComponent<TextMeshProUGUI>();
-            hudOpacitySlider = row.GetComponentInChildren<Slider>(true);
-            hudOpacitySlider.name = "HudOpacitySlider";
-            var hint = hudOpacitySlider.GetComponent<MenuHint>();
-            if (hint != null) hint.Text = "How solid the gameplay HUD panels look.";
-            hudOpacitySlider.onValueChanged = new Slider.SliderEvent();
-            hudOpacitySlider.wholeNumbers = false;
-            hudOpacitySlider.minValue = 0f; hudOpacitySlider.maxValue = 1f;
-        }
-
-        private void EnsureGuidanceBindings()
-        {
-            if (guidanceKeyButtons[0] != null || inputPanel == null || fireKeyBtn == null) return;
-            var template = fireKeyBtn.transform.parent as RectTransform;
-            if (template == null) return;
-            var rows = new System.Collections.Generic.List<RectTransform>();
-            foreach (Transform child in template.parent)
-                if (child.name.EndsWith("Row") && child.GetComponentInChildren<Button>(true) != null) rows.Add((RectTransform)child);
-            float column = rows.Count > 1 ? rows[1].anchoredPosition.x - template.anchoredPosition.x : template.rect.width + 22;
-            float rowStep = rows.Count > 2 ? Mathf.Abs(rows[2].anchoredPosition.y - template.anchoredPosition.y) : template.rect.height + 8;
-            string[] labels = { "Inventory", "Journal", "Mission waypoints" };
-            int existingCount = rows.Count;
-            for (int i = 0; i < GuidanceActions.Length; i++)
-            {
-                var row = Instantiate(template, template.parent, false);
-                row.name = GuidanceActions[i] + "Row";
-                int index = existingCount + i;
-                row.anchoredPosition = template.anchoredPosition + new Vector2(index % 2 * column, -(index / 2) * rowStep);
-                var label = row.Find("ActionLabel")?.GetComponent<TextMeshProUGUI>();
-                if (label != null) label.text = labels[i];
-                var button = row.GetComponentInChildren<Button>(true);
-                button.name = GuidanceActions[i] + "Btn";
-                button.onClick = new Button.ButtonClickedEvent();
-                guidanceKeyButtons[i] = button;
-                rows.Add(row);
-            }
-            var viewport = new GameObject("KeybindingsViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
-            viewport.transform.SetParent(template.parent, false);
-            var viewportRect = (RectTransform)viewport.transform;
-            viewportRect.anchorMin = Vector2.zero; viewportRect.anchorMax = Vector2.one;
-            viewportRect.offsetMin = Vector2.zero; viewportRect.offsetMax = new Vector2(0, template.anchoredPosition.y);
-            viewport.GetComponent<Image>().color = Color.clear;
-            var content = new GameObject("Bindings", typeof(RectTransform)).GetComponent<RectTransform>();
-            content.SetParent(viewport.transform, false);
-            content.anchorMin = new Vector2(0, 1); content.anchorMax = Vector2.one; content.pivot = new Vector2(.5f, 1);
-            content.sizeDelta = new Vector2(0, Mathf.Ceil(rows.Count / 2f) * rowStep);
-            float top = -template.anchoredPosition.y;
-            foreach (var row in rows)
-            {
-                var position = row.anchoredPosition;
-                row.SetParent(content, false); row.anchoredPosition = position + new Vector2(0, top);
-            }
-            bindingsScroll = viewport.GetComponent<ScrollRect>();
-            bindingsScroll.viewport = viewportRect; bindingsScroll.content = content;
-            bindingsScroll.horizontal = false; bindingsScroll.movementType = ScrollRect.MovementType.Clamped;
-            bindingsScroll.scrollSensitivity = rowStep;
         }
 
         private const string IdleRebindText = "Select a binding, then press a new key. Esc cancels. Scroll for more.";

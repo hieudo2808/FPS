@@ -8,79 +8,25 @@ namespace FPS
     /// <summary>Persistent, local presentation for a normal lobby-to-match load.</summary>
     internal sealed class MatchLoadingScreen : MonoBehaviour
     {
+        [SerializeField] private GameObject overlay;
+        [SerializeField] private Image background;
+        [SerializeField] private TMP_Text label;
         private NetworkGameManager sessions;
-        private GameObject overlay;
-        private Image background;
-        private TMP_Text label;
         private GameObject previousSelection;
         private float shownAt;
 
-        internal static void Attach(NetworkGameManager sessions, Sprite corridor)
+        // Authored on the NetworkGameManager object (MainMenu and GameScene); it follows that object across loads.
+        private void OnEnable()
         {
-            if (sessions == null || corridor == null) return;
-            var view = sessions.GetComponent<MatchLoadingScreen>();
-            if (view == null) view = sessions.gameObject.AddComponent<MatchLoadingScreen>();
-            if (view.sessions == null)
-            {
-                view.sessions = sessions;
-                sessions.OnMatchLoadingChanged += view.OnStageChanged;
-                view.Build(corridor);
-            }
-            else if (view.background.sprite != corridor)
-            {
-                view.SetBackground(corridor);
-            }
-            view.OnStageChanged(sessions.MatchLoading);
+            sessions = GetComponent<NetworkGameManager>();
+            if (sessions == null) return;
+            sessions.OnMatchLoadingChanged += OnStageChanged;
+            OnStageChanged(sessions.MatchLoading);
         }
 
-        private void Build(Sprite corridor)
+        private void OnDisable()
         {
-            overlay = new GameObject("Match loading", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            overlay.SetActive(false);
-            overlay.transform.SetParent(transform, false);
-            var canvas = overlay.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = TacticalUiTheme.MenuOrder + 100;
-            var scaler = overlay.GetComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = TacticalUiTheme.ReferenceResolution;
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.Expand;
-
-            background = AddRect("Corridor", overlay.transform).gameObject.AddComponent<Image>();
-            background.color = Color.Lerp(Color.white, MenuTheme.Ink, .48f);
-            var fitter = background.gameObject.AddComponent<AspectRatioFitter>();
-            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-            SetBackground(corridor);
-
-            var safe = AddRect("Safe area", overlay.transform);
-            safe.gameObject.AddComponent<UiSafeArea>();
-            var row = AddRect("Status", safe);
-            row.anchorMin = new Vector2(.05f, .06f);
-            row.anchorMax = new Vector2(.95f, .06f);
-            row.pivot = Vector2.zero;
-            row.sizeDelta = new Vector2(0f, 50f);
-            label = row.gameObject.AddComponent<TextMeshProUGUI>();
-            label.font = SelectedUiTheme.Current != null ? SelectedUiTheme.Current.BodyFont : TMP_Settings.defaultFontAsset;
-            label.fontSize = MenuTheme.Body;
-            label.color = MenuTheme.Text;
-            label.alignment = TextAlignmentOptions.BottomLeft;
-            label.raycastTarget = false;
-        }
-
-        private void SetBackground(Sprite corridor)
-        {
-            background.sprite = corridor;
-            background.GetComponent<AspectRatioFitter>().aspectRatio = corridor.rect.width / corridor.rect.height;
-        }
-
-        private static RectTransform AddRect(string objectName, Transform parent)
-        {
-            var rect = new GameObject(objectName, typeof(RectTransform)).GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            rect.anchorMin = Vector2.zero;
-            rect.anchorMax = Vector2.one;
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-            return rect;
+            if (sessions != null) sessions.OnMatchLoadingChanged -= OnStageChanged;
         }
 
         private void OnStageChanged(MatchLoadingStage stage)
@@ -124,11 +70,6 @@ namespace FPS
             var colors = label.textInfo.meshInfo[ellipsis.materialReferenceIndex].colors32;
             for (int i = 0; i < 4; i++) colors[ellipsis.vertexIndex + i] = color;
             label.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
-        }
-
-        private void OnDestroy()
-        {
-            if (sessions != null) sessions.OnMatchLoadingChanged -= OnStageChanged;
         }
     }
 }

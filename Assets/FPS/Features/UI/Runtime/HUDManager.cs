@@ -8,8 +8,17 @@ namespace FPS
     public class HUDManager : SceneSingleton<HUDManager>
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
-        private TMP_Text selectedHealthCaption;
-        private bool compactLoadout;
+        [Header("Authored Layout")]
+        [SerializeField] private RectTransform peripheralRoot;
+        [SerializeField] private GameObject centerHudRoot;
+        [SerializeField] private TMP_Text selectedHealthCaption;
+        [SerializeField] private TMP_Text ammoSlash;
+        [SerializeField] private TMP_Text primaryKeyLabel, secondaryKeyLabel;
+        [SerializeField] private RectTransform equippedKeycap, holsteredKeycap;
+        [SerializeField] private RectTransform adsReticleRect;
+        [SerializeField] private Outline adsReticleOutline;
+        [SerializeField] private SurvivalHotbar survivalHotbar;
+        [SerializeField] private InteractionPromptView promptView;
         [Header("Legacy Disconnect")]
         [SerializeField] private Button disconnectButton;
 
@@ -109,15 +118,7 @@ namespace FPS
         private int validatedCrosshairScreenHeight = -1;
         private Vector2 validatedHudSize;
         private bool crosshairAlignmentWarningIssued;
-        private RectTransform adsReticleRect;
-        private Canvas adsReticleCanvas;
-        private Sprite adsReticleSprite;
-        private SurvivalHotbar survivalHotbar;
-        private RectTransform peripheralRoot;
-        private GameObject centerHudRoot;
         private InputManager promptInput;
-        private TMP_Text primaryKeyLabel, secondaryKeyLabel;
-        private TMP_Text ammoSlash;
 
         private AIDirector boundDirector;
         private DifficultyManager boundDifficulty;
@@ -217,18 +218,12 @@ namespace FPS
             UpdateInteractionPromptVisibility();
             if (adsReticleRect != null) adsReticleRect.GetComponent<Image>().enabled = visible;
             if (scopeOverlayImage != null) scopeOverlayImage.enabled = visible;
-            if (healthText == null) return;
-            peripheralRoot ??= HudLayout.PeripheralRoot(healthText.canvas.rootCanvas);
-            peripheralRoot.gameObject.SetActive(visible);
-            if (centerHudRoot == null && healthText.canvas.rootCanvas.transform.Find("MinimalHUDRoot") is Transform center)
-                centerHudRoot = center.gameObject;
+            if (peripheralRoot != null) peripheralRoot.gameObject.SetActive(visible);
             if (centerHudRoot != null) centerHudRoot.SetActive(visible);
         }
 
         private void Start()
         {
-            ConfigureVitalsPresentation();
-            ConfigureLoadoutPresentation();
             if (firePromptText != null) firePromptText.transform.parent.gameObject.SetActive(false);
             if (aimPromptText != null) aimPromptText.transform.parent.gameObject.SetActive(false);
             // Director phases are internal pacing state, not player-facing HUD information.
@@ -237,7 +232,6 @@ namespace FPS
                 phaseText.text = string.Empty;
                 phaseText.gameObject.SetActive(false);
             }
-            EnsureSpecialThreatWarning();
             SetAimHudVisible(false, false);
             weaponManager = WeaponManager.LocalInstance;
             if (weaponManager != null)
@@ -279,141 +273,9 @@ namespace FPS
             BindSources();
         }
 
-        private void ConfigureVitalsPresentation()
-        {
-            if (healthFill == null || healthText == null) return;
-            var panel = (RectTransform)healthFill.transform.parent;
-            HudLayout.Corner(panel, Vector2.zero, Vector2.one * HudLayout.CombatInset,
-                new Vector2(HudLayout.VitalsWidth, HudLayout.VitalsHeight));
-            foreach (string name in new[] { "HealthReadabilityPlate", "HealthFrame" })
-                panel.Find(name)?.gameObject.SetActive(false);
-
-            PlaceChild(panel, "HealthIcon", 0, 23, 56, 56);
-            if (panel.Find("HealthIcon") is Transform icon)
-            {
-                icon.gameObject.SetActive(true);
-                icon.GetComponent<Image>().enabled = true;
-            }
-            CombatHudArt.Style(healthText, CombatHudArt.NumericTitle, TextAlignmentOptions.MidlineLeft, numeric: true);
-            healthText.overflowMode = TextOverflowModes.Overflow;
-            CombatHudArt.Place(healthText.rectTransform, 64, -12, 190, 104);
-            selectedHealthCaption = CombatHudArt.Text(panel, "HealthCaption", 170, 44, 50, 40, Theme.HudSmall);
-            selectedHealthCaption.text = "HP";
-            PlaceChild(panel, "HealthTrack", 0, 106, 308, 13);
-            CombatHudArt.Place(healthFill.rectTransform, 0, 106, 308, 13);
-
-            var oldInfectionPanel = infectionFill != null ? infectionFill.transform.parent : null;
-            if (infectionIcon != null)
-            {
-                infectionIcon.transform.SetParent(panel, false);
-                CombatHudArt.Place(infectionIcon.rectTransform, 0, 133, 40, 40);
-            }
-            if (infectionStageText != null)
-            {
-                infectionStageText.transform.SetParent(panel, false);
-                CombatHudArt.Place(infectionStageText.rectTransform, 48, 131, 235, 40);
-                CombatHudArt.Style(infectionStageText, Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
-            }
-            if (sepsisWarning != null && sepsisWarning.TryGetComponent<TMP_Text>(out var sepsisText))
-            {
-                sepsisText.transform.SetParent(panel, false);
-                CombatHudArt.Place(sepsisText.rectTransform, 295, 131, 135, 40);
-                CombatHudArt.Style(sepsisText, Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
-                sepsisText.text = "Sepsis";
-                sepsisText.color = Theme.Danger;
-            }
-            if (oldInfectionPanel != null && oldInfectionPanel != panel)
-                oldInfectionPanel.gameObject.SetActive(false);
-            if (healthStateText != null)
-            {
-                CombatHudArt.Place(healthStateText.rectTransform, 0, -54, 340, 40);
-                CombatHudArt.Style(healthStateText, Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
-            }
-
-            // Vitals sit over open ground: a solid dark rim keeps them readable on bright paint without a plate.
-            CombatHudArt.Outline(healthText);
-            CombatHudArt.Outline(selectedHealthCaption);
-            CombatHudArt.Outline(infectionStageText);
-            CombatHudArt.Outline(sepsisWarning != null ? sepsisWarning.GetComponent<TMP_Text>() : null);
-            CombatHudArt.Outline(healthStateText);
-            CombatHudArt.Outline(panel.Find("HealthIcon")?.GetComponent<Image>());
-            CombatHudArt.Outline(infectionIcon, 1f); // thin line art: a wider rim smears it
-        }
-
-        private void ConfigureLoadoutPresentation()
-        {
-            if (weaponIcon == null || weaponNameText == null) return;
-            var panel = (RectTransform)weaponIcon.transform.parent;
-            HudLayout.Corner(panel, Vector2.right, new Vector2(-HudLayout.CombatInset, HudLayout.CombatInset),
-                new Vector2(HudLayout.CombatWidth, HudLayout.LoadoutHeight));
-            panel.Find("WeaponFrame")?.gameObject.SetActive(false);
-            panel.Find("AmmoSeparator")?.gameObject.SetActive(false);
-            if (ammoTypeUI != null) ammoTypeUI.gameObject.SetActive(false);
-            var rail = CombatHudArt.Picture(panel, "CombatRail", HudSkin.Get("Selected/CombatRail"),
-                0, 216, HudLayout.CombatWidth, 13);
-            rail.color = SelectedUiTheme.SurfaceTint(Theme.HudRailOpacity);
-
-            UpdateWeaponPromptBindings();
-            StyleWeaponRow(primaryKeyLabel, weaponNameText, weaponIcon, 250, true);
-            StyleWeaponRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, 304, false);
-            if (currentAmmo != null)
-            {
-                CombatHudArt.Style(currentAmmo, CombatHudArt.NumericTitle, TextAlignmentOptions.MidlineRight, numeric: true);
-                currentAmmo.overflowMode = TextOverflowModes.Overflow;
-            }
-            if (reservedAmmo != null)
-            {
-                CombatHudArt.Style(reservedAmmo, Theme.HudReserve, TextAlignmentOptions.MidlineRight, numeric: true);
-                reservedAmmo.overflowMode = TextOverflowModes.Overflow;
-            }
-            ammoSlash = CombatHudArt.Text(panel, "AmmoSlash", 0, 267, 28, 48, Theme.HudSmall, TextAlignmentOptions.Center);
-            ammoSlash.text = "/";
-            ammoSlash.color = Theme.HudMuted;
-            if (ammoStatusText != null)
-            {
-                CombatHudArt.Place(ammoStatusText.rectTransform, 454, 304, 296, 40);
-                CombatHudArt.Style(ammoStatusText, Theme.HudSmall, TextAlignmentOptions.MidlineRight);
-            }
-            compactLoadout = true;
-        }
-
-        private static void PlaceChild(Transform parent, string name, float x, float y, float width, float height)
-        {
-            if (parent.Find(name) is RectTransform rect) CombatHudArt.Place(rect, x, y, width, height);
-        }
-
-        private void StyleWeaponRow(TMP_Text key, TMP_Text name, Image icon, float y, bool equipped)
-        {
-            var parent = weaponIcon.transform.parent;
-            if (key != null)
-            {
-                key.transform.SetParent(parent, false);
-                var cap = CombatHudArt.Picture(parent, equipped ? "EquippedKeycap" : "HolsteredKeycap",
-                    equipped ? HudSkin.Get("Selected/ActiveKeycap") : Theme.Keycap, 0, y + 1, 39, 39);
-                cap.color = equipped ? Theme.Text : SelectedUiTheme.WithAlpha(Theme.HudMuted, .86f);
-                key.transform.SetAsLastSibling();
-                CombatHudArt.Place(key.rectTransform, 2, y, 35, 41);
-                CombatHudArt.Style(key, Theme.HudSmall, TextAlignmentOptions.Center);
-                CombatHudArt.FitBinding(key);
-                key.color = equipped ? Theme.Background : Theme.HudMuted;
-            }
-            if (icon != null)
-            {
-                icon.transform.SetParent(parent, false);
-                CombatHudArt.Place(icon.rectTransform, 58, y - 1, equipped ? 120 : 96, equipped ? 49 : 40);
-                icon.preserveAspect = true;
-            }
-            if (name != null)
-            {
-                name.transform.SetParent(parent, false);
-                CombatHudArt.Place(name.rectTransform, 178, y, 290, 42);
-                CombatHudArt.Style(name, equipped ? Theme.HudBody : Theme.HudSmall, TextAlignmentOptions.MidlineLeft);
-            }
-        }
-
         private void PlaceAmmoNumbers()
         {
-            if (!compactLoadout || currentAmmo == null || reservedAmmo == null) return;
+            if (currentAmmo == null || reservedAmmo == null || ammoSlash == null) return;
             float reserveWidth = Mathf.Ceil(reservedAmmo.GetPreferredValues().x) + 2;
             float slashLeft = HudLayout.CombatWidth - reserveWidth - 38;
             CombatHudArt.Place(reservedAmmo.rectTransform, HudLayout.CombatWidth - reserveWidth, 263, reserveWidth, 70);
@@ -423,13 +285,13 @@ namespace FPS
 
         private void FitWeaponBindings()
         {
-            if (!compactLoadout || primaryKeyLabel == null || secondaryKeyLabel == null) return;
+            if (primaryKeyLabel == null || secondaryKeyLabel == null) return;
             float keyWidth = Mathf.Clamp(Mathf.Max(primaryKeyLabel.GetPreferredValues().x,
                 secondaryKeyLabel.GetPreferredValues().x) + 10, 39, 128);
-            var panel = weaponIcon.transform.parent;
             void PlaceRow(TMP_Text key, TMP_Text label, Image icon, bool equipped, float y)
             {
-                PlaceChild(panel, equipped ? "EquippedKeycap" : "HolsteredKeycap", 0, y + 1, keyWidth, 39);
+                var cap = equipped ? equippedKeycap : holsteredKeycap;
+                if (cap != null) CombatHudArt.Place(cap, 0, y + 1, keyWidth, 39);
                 CombatHudArt.Place(key.rectTransform, 2, y, keyWidth - 4, 41);
                 if (icon != null) CombatHudArt.Place(icon.rectTransform, keyWidth + 19, y - 1,
                     equipped ? 120 : 96, equipped ? 49 : 40);
@@ -483,29 +345,7 @@ namespace FPS
         {
             specialThreatWorldPosition = worldPosition;
             specialThreatWarningUntil = Time.unscaledTime + Mathf.Max(0.1f, durationSeconds);
-            EnsureSpecialThreatWarning();
             UpdateSpecialThreatWarning();
-        }
-
-        private void EnsureSpecialThreatWarning()
-        {
-            if (specialThreatWarningText != null)
-                return;
-
-            GameObject warning = new GameObject(
-                "SpecialThreatWarning",
-                typeof(RectTransform),
-                typeof(TextMeshProUGUI));
-            RectTransform rect = warning.GetComponent<RectTransform>();
-            rect.SetParent(healthText != null && healthText.canvas != null ? HudLayout.PeripheralRoot(healthText.canvas) : transform, false);
-            HudLayout.Corner(rect, Vector2.zero, new Vector2(HudLayout.CombatInset, HudLayout.SquadBottom + HudLayout.SquadHeight + 12), new Vector2(HudLayout.VitalsWidth, 48));
-
-            specialThreatWarningText = warning.GetComponent<TextMeshProUGUI>();
-            CombatHudArt.Style(specialThreatWarningText, Theme.Body, TextAlignmentOptions.MidlineLeft);
-            specialThreatWarningText.fontStyle = FontStyles.Bold;
-            specialThreatWarningText.raycastTarget = false;
-            specialThreatWarningText.color = WarningColor;
-            warning.SetActive(false);
         }
 
         private void UpdateSpecialThreatWarning()
@@ -585,28 +425,11 @@ namespace FPS
             survivalInventory = playerHealth.GetComponent<SurvivalInventory>();
             if (survivalInventory == null) return;
             survivalInventory.InventoryChanged += UpdateSurvivalInventoryUI;
-            EnsureSurvivalInventoryLabels();
             UpdateSurvivalInventoryUI();
-        }
-
-        private void EnsureSurvivalInventoryLabels()
-        {
-            if (survivalHotbar != null) return;
-            Canvas canvas = healthText != null ? healthText.canvas : GetComponentInParent<Canvas>();
-            if (canvas == null) return;
-            var root = new GameObject("SurvivalHotbar", typeof(RectTransform));
-            root.transform.SetParent(weaponIcon != null ? weaponIcon.transform.parent : HudLayout.PeripheralRoot(canvas), false);
-            survivalHotbar = root.AddComponent<SurvivalHotbar>();
-            survivalHotbar.Bind(survivalInventory);
-            if (grenadeCount != null) grenadeCount.transform.parent.gameObject.SetActive(false);
-            if (incendiaryCount != null) incendiaryCount.gameObject.SetActive(false);
-            if (medkitCount != null) medkitCount.gameObject.SetActive(false);
-            if (antidoteCount != null) antidoteCount.gameObject.SetActive(false);
         }
 
         private void UpdateSurvivalInventoryUI()
         {
-            EnsureSurvivalInventoryLabels();
             if (survivalHotbar != null) survivalHotbar.Bind(survivalInventory);
         }
 
@@ -756,12 +579,6 @@ namespace FPS
         private void UpdateWeaponPromptBindings()
         {
             if (weaponNameText == null) return;
-            if (primaryKeyLabel == null)
-                foreach (var text in weaponNameText.transform.parent.GetComponentsInChildren<TMP_Text>(true))
-                {
-                    if (text.name == "PrimaryWeaponKeyText") primaryKeyLabel = text;
-                    else if (text.name == "SlotKey") secondaryKeyLabel = text;
-                }
             bool second = weaponManager != null && weaponManager.CurrentWeaponIndex == 1;
             if (primaryKeyLabel != null) primaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon2" : "Weapon1", second ? "2" : "1");
             if (secondaryKeyLabel != null) secondaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon1" : "Weapon2", second ? "1" : "2");
@@ -818,18 +635,8 @@ namespace FPS
                 return;
             // The legacy band text stays hidden; the prompt is drawn under the crosshair.
             interactionPromptText.gameObject.SetActive(false);
-            EnsurePromptView()?.SetWorld(text, visible);
+            if (promptView != null) promptView.SetWorld(text, visible);
             interactionPromptRequested = visible;
-        }
-
-        private InteractionPromptView promptView;
-        private InteractionPromptView EnsurePromptView()
-        {
-            if (promptView != null) return promptView;
-            var canvas = interactionPromptText != null ? interactionPromptText.canvas : null;
-            if (canvas == null) return null;
-            promptView = InteractionPromptView.Create((RectTransform)canvas.rootCanvas.transform);
-            return promptView;
         }
 
         private void UpdateHealthUI(float current, float max)
@@ -976,9 +783,6 @@ namespace FPS
             Sprite scopeSprite = null,
             bool showAdsReticle = false)
         {
-            EnsureCrosshairReference();
-            if (showScopeOverlay)
-                EnsureScopeOverlay();
             if (scopeOverlayImage != null && scopeSprite != null && scopeOverlayImage.sprite != scopeSprite)
             {
                 scopeOverlayImage.sprite = scopeSprite;
@@ -1001,51 +805,20 @@ namespace FPS
             // A physical-ADS weapon can opt into a small reflex-style marker.
             // Scope weapons never opt in, including their raise/lower transition.
             bool reticleVisible = aiming && showAdsReticle && !showScopeOverlay;
-            if (reticleVisible)
-                EnsureAdsReticle();
             if (adsReticleRect != null)
             {
-                if (reticleVisible && adsReticleCanvas != null)
+                if (reticleVisible && adsReticleRect.GetComponentInParent<Canvas>() is Canvas reticleCanvas)
                 {
-                    // Keep the 3 px core readable without growing with CanvasScaler.
-                    Vector2 size = Vector2.one * (10f / Mathf.Max(.01f, adsReticleCanvas.scaleFactor));
+                    // Keep the 3 px core and its rim readable without growing with CanvasScaler.
+                    float scale = Mathf.Max(.01f, reticleCanvas.rootCanvas.scaleFactor);
+                    Vector2 size = Vector2.one * (10f / scale);
                     if (adsReticleRect.sizeDelta != size)
                         adsReticleRect.sizeDelta = size;
+                    if (adsReticleOutline != null)
+                        adsReticleOutline.effectDistance = Vector2.one * (.7f / scale);
                 }
                 adsReticleRect.gameObject.SetActive(reticleVisible);
             }
-        }
-
-        private void EnsureAdsReticle()
-        {
-            if (adsReticleRect != null)
-                return;
-
-            Canvas canvas = crosshairRoot != null
-                ? crosshairRoot.GetComponentInParent<Canvas>(true)
-                : GetComponentInParent<Canvas>(true);
-            if (canvas == null)
-                canvas = FindAnyObjectByType<Canvas>(FindObjectsInactive.Include);
-            if (canvas == null)
-                return;
-
-            adsReticleCanvas = canvas.rootCanvas;
-            GameObject reticle = new GameObject(
-                "ADSReflexReticle", typeof(RectTransform), typeof(Image));
-            reticle.layer = adsReticleCanvas.gameObject.layer;
-            adsReticleRect = (RectTransform)reticle.transform;
-            adsReticleRect.SetParent(adsReticleCanvas.transform, false);
-            adsReticleRect.anchorMin = adsReticleRect.anchorMax = Vector2.one * .5f;
-            adsReticleRect.pivot = Vector2.one * .5f;
-            adsReticleRect.anchoredPosition = Vector2.zero;
-            adsReticleRect.SetAsLastSibling();
-            Image graphic = reticle.GetComponent<Image>();
-            graphic.sprite = adsReticleSprite = HudSkin.Get("ADSReflexDot");
-            graphic.color = Theme.Text;
-            var outline = reticle.AddComponent<Outline>();
-            outline.effectColor = Theme.Background;
-            outline.effectDistance = Vector2.one * (.7f / Mathf.Max(.01f, adsReticleCanvas.scaleFactor));
-            graphic.raycastTarget = false;
         }
 
         public void SetScopeVisible(bool visible)
@@ -1053,28 +826,8 @@ namespace FPS
             SetAimHudVisible(visible, visible);
         }
 
-        private void EnsureCrosshairReference()
-        {
-            if (crosshairRoot != null)
-                return;
-
-            foreach (Canvas candidateCanvas in FindObjectsByType<Canvas>(
-                         FindObjectsInactive.Include))
-            {
-                foreach (RectTransform child in candidateCanvas.GetComponentsInChildren<RectTransform>(true))
-                {
-                    if (child.name != "Crosshair")
-                        continue;
-
-                    crosshairRoot = child.gameObject;
-                    return;
-                }
-            }
-        }
-
         public bool ValidateCrosshairAlignment(out float pixelError)
         {
-            EnsureCrosshairReference();
             RectTransform crosshairRect = crosshairRoot != null
                 ? crosshairRoot.GetComponent<RectTransform>()
                 : null;
@@ -1133,65 +886,6 @@ namespace FPS
             // The prompt lives under the crosshair now; the band below keeps its base height for campaign hints.
             HudLayout.CentralBand(interactionPromptText.rectTransform, interactionPromptText.canvas, bottom, HudLayout.InteractionHeight);
             return HudLayout.InteractionHeight;
-        }
-
-        private void EnsureScopeOverlay()
-        {
-            if (scopeOverlayRoot != null)
-            {
-                if (scopeOverlayImage == null)
-                    scopeOverlayImage = scopeOverlayRoot.GetComponentInChildren<Image>(true);
-                return;
-            }
-
-            Canvas canvas = crosshairRoot != null
-                ? crosshairRoot.GetComponentInParent<Canvas>(true)
-                : FindAnyObjectByType<Canvas>(FindObjectsInactive.Include);
-            if (canvas == null)
-                return;
-
-            GameObject root = new GameObject(
-                "ScopeOverlay",
-                typeof(RectTransform),
-                typeof(CanvasGroup));
-            root.transform.SetParent(canvas.transform, false);
-            RectTransform rootRect = (RectTransform)root.transform;
-            rootRect.anchorMin = Vector2.zero;
-            rootRect.anchorMax = Vector2.one;
-            rootRect.offsetMin = Vector2.zero;
-            rootRect.offsetMax = Vector2.zero;
-            // The opaque optic frame must stay behind ammo, prompts and health text.
-            rootRect.SetAsFirstSibling();
-            root.GetComponent<CanvasGroup>().blocksRaycasts = false;
-
-            // AspectRatioFitter owns the fitted frame's anchors and position, so
-            // keep that RectTransform centered. A separate child offsets the
-            // authored reticle point without fighting the fitter's driven values.
-            GameObject artworkFrame = new GameObject(
-                "ScopeArtworkFrame",
-                typeof(RectTransform),
-                typeof(AspectRatioFitter));
-            artworkFrame.transform.SetParent(rootRect, false);
-            RectTransform frameRect = (RectTransform)artworkFrame.transform;
-            frameRect.anchorMin = new Vector2(0.5f, 0.5f);
-            frameRect.anchorMax = new Vector2(0.5f, 0.5f);
-            frameRect.pivot = new Vector2(0.5f, 0.5f);
-            frameRect.anchoredPosition = Vector2.zero;
-
-            GameObject artwork = new GameObject(
-                "ScopeArtwork",
-                typeof(RectTransform),
-                typeof(Image));
-            artwork.transform.SetParent(frameRect, false);
-            scopeOverlayImage = artwork.GetComponent<Image>();
-            scopeOverlayImage.preserveAspect = true;
-            scopeOverlayImage.raycastTarget = false;
-
-            AspectRatioFitter fitter = artworkFrame.GetComponent<AspectRatioFitter>();
-            fitter.aspectMode = AspectRatioFitter.AspectMode.EnvelopeParent;
-
-            scopeOverlayRoot = root;
-            scopeOverlayRoot.SetActive(false);
         }
 
         private bool LocalPlayerAlive => playerHealth != null && playerHealth.IsOwner && playerHealth.IsSpawned

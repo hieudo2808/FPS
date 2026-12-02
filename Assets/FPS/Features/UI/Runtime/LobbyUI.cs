@@ -44,9 +44,6 @@ namespace FPS
 
         private void Start()
         {
-            var canvas = GetComponentInParent<Canvas>();
-            var menuBackdrop = canvas != null ? canvas.rootCanvas.transform.Find("Background")?.GetComponent<Image>() : null;
-            MatchLoadingScreen.Attach(NetworkGameManager.Instance, menuBackdrop != null ? menuBackdrop.sprite : null);
             // Initial Window State
             OpenMainMenu();
 
