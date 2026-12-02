@@ -2200,6 +2200,7 @@ GameObject:
   - component: {fileID: 6478947751111537263}
   - component: {fileID: 7899600175863651136}
   - component: {fileID: 3630366246891488177}
+  - component: {fileID: 1709572020458255266}
   m_Layer: 0
   m_Name: AudioTabBtn
   m_TagString: Untagged
@@ -2359,6 +2360,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Volume of the game, music and effects.
+--- !u!114 &1709572020458255266
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1255367881828775083}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &1272331375422374890
 GameObject:
   m_ObjectHideFlags: 0
@@ -2662,6 +2676,7 @@ GameObject:
   - component: {fileID: 2858951352012010127}
   - component: {fileID: 6793657730617407880}
   - component: {fileID: 6784438219076816655}
+  - component: {fileID: 2350710190658356260}
   m_Layer: 0
   m_Name: FireBtn
   m_TagString: Untagged
@@ -2819,6 +2834,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Select, then press a new key.
+--- !u!114 &2350710190658356260
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1428109821645741644}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &1434841702542336139
 GameObject:
   m_ObjectHideFlags: 0
@@ -4639,6 +4667,7 @@ GameObject:
   - component: {fileID: 8926431076447390843}
   - component: {fileID: 6316749839633496983}
   - component: {fileID: 780315469184621733}
+  - component: {fileID: 5694305400306002081}
   m_Layer: 0
   m_Name: GraphicsTabBtn
   m_TagString: Untagged
@@ -4798,6 +4827,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Display quality and HUD.
+--- !u!114 &5694305400306002081
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2423328353176214557}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &2488306357410614476
 GameObject:
   m_ObjectHideFlags: 0
@@ -6222,6 +6264,7 @@ GameObject:
   - component: {fileID: 8132159375964139399}
   - component: {fileID: 3648692375584202587}
   - component: {fileID: 1868467070949315861}
+  - component: {fileID: 1881628507174337875}
   m_Layer: 0
   m_Name: InteractBtn
   m_TagString: Untagged
@@ -6379,6 +6422,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Select, then press a new key.
+--- !u!114 &1881628507174337875
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3578110501579761940}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &3706460253705785286
 GameObject:
   m_ObjectHideFlags: 0
@@ -6488,6 +6544,7 @@ GameObject:
   - component: {fileID: 1317576125441743994}
   - component: {fileID: 6692217150465924238}
   - component: {fileID: 3115637019359605739}
+  - component: {fileID: 8450536548415589789}
   m_Layer: 0
   m_Name: Wep1Btn
   m_TagString: Untagged
@@ -6645,6 +6702,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Select, then press a new key.
+--- !u!114 &8450536548415589789
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 3779453783161478338}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &3795070668361633740
 GameObject:
   m_ObjectHideFlags: 0
@@ -7495,6 +7565,7 @@ GameObject:
   - component: {fileID: 3246356414348868005}
   - component: {fileID: 8320289344733545496}
   - component: {fileID: 3077787186338816183}
+  - component: {fileID: 8764395438850513798}
   m_Layer: 0
   m_Name: GrenadeBtn
   m_TagString: Untagged
@@ -7652,6 +7723,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Select, then press a new key.
+--- !u!114 &8764395438850513798
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4422892213114827998}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &4457697085051392238
 GameObject:
   m_ObjectHideFlags: 0
@@ -9053,6 +9137,7 @@ GameObject:
   - component: {fileID: 3204415663021666252}
   - component: {fileID: 50495760907499351}
   - component: {fileID: 8513990345953432178}
+  - component: {fileID: 4523220939323630228}
   m_Layer: 0
   m_Name: ResetDefaultsBtn
   m_TagString: Untagged
@@ -9210,6 +9295,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Restore every setting to its default.
+--- !u!114 &4523220939323630228
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4995697154739254811}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &5127682720984978479
 GameObject:
   m_ObjectHideFlags: 0
@@ -13108,6 +13206,7 @@ GameObject:
   - component: {fileID: 8486242881834935243}
   - component: {fileID: 876244936966521390}
   - component: {fileID: 301940095271693487}
+  - component: {fileID: 6396416027957336997}
   m_Layer: 0
   m_Name: InputTabBtn
   m_TagString: Untagged
@@ -13267,6 +13366,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Mouse sensitivity and key bindings.
+--- !u!114 &6396416027957336997
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7181478896086055579}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &7246913063360851258
 GameObject:
   m_ObjectHideFlags: 0
@@ -13282,6 +13394,7 @@ GameObject:
   - component: {fileID: 3810231719558719196}
   - component: {fileID: 2864910859591966129}
   - component: {fileID: 5880823195046228161}
+  - component: {fileID: 1514245944318419268}
   m_Layer: 0
   m_Name: Wep2Btn
   m_TagString: Untagged
@@ -13439,6 +13552,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Select, then press a new key.
+--- !u!114 &1514245944318419268
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7246913063360851258}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &7369500758775334649
 GameObject:
   m_ObjectHideFlags: 0
@@ -13613,6 +13739,7 @@ GameObject:
   - component: {fileID: 5142834521668397107}
   - component: {fileID: 1883787896836726641}
   - component: {fileID: 1884499922173796676}
+  - component: {fileID: 6687855813772444407}
   m_Layer: 0
   m_Name: ReloadBtn
   m_TagString: Untagged
@@ -13770,6 +13897,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Select, then press a new key.
+--- !u!114 &6687855813772444407
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 7419971494949962563}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &7421516318316561715
 GameObject:
   m_ObjectHideFlags: 0
@@ -17500,6 +17640,7 @@ GameObject:
   - component: {fileID: 584939719866485290}
   - component: {fileID: 8063515794956059449}
   - component: {fileID: 4822703972733206103}
+  - component: {fileID: 4701624525658743593}
   m_Layer: 0
   m_Name: AimBtn
   m_TagString: Untagged
@@ -17657,6 +17798,19 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.MenuHint
   text: Select, then press a new key.
+--- !u!114 &4701624525658743593
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 9108763412975082160}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 584b481d6c3459840b17e130a9a4d3f3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.UiButtonSelectionResetter
+  clearSelectionOnPointerUp: 1
 --- !u!1 &9203548132897353814
 GameObject:
   m_ObjectHideFlags: 0

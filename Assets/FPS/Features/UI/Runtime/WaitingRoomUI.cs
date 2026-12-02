@@ -49,8 +49,6 @@ namespace FPS
 
         private void Start()
         {
-            AttachButtonResetters();
-
             if (joinCodeText != null && NetworkGameManager.HasInstance)
                 joinCodeText.text = NetworkGameManager.Instance.CurrentJoinCode;
 
@@ -65,14 +63,12 @@ namespace FPS
 
             if (difficultyDropdown != null)
             {
-                DropdownTemplateUtility.Normalize(difficultyDropdown);
                 difficultyDropdown.interactable = isHost;
 
             }
 
             if (characterDropdown != null)
             {
-                DropdownTemplateUtility.Normalize(characterDropdown);
                 characterDropdown.ClearOptions();
                 var options = new System.Collections.Generic.List<string>();
                 for (int i = 0; i < CharacterOptions.Length; i++)
@@ -134,14 +130,6 @@ namespace FPS
         private void OnDestroy()
         {
             UnregisterUiListeners();
-        }
-
-        private void AttachButtonResetters()
-        {
-            UiButtonSelectionResetter.Attach(copyCodeButton);
-            UiButtonSelectionResetter.Attach(readyButton);
-            UiButtonSelectionResetter.Attach(startGameButton);
-            UiButtonSelectionResetter.Attach(leaveButton);
         }
 
         private void TrySubscribe()

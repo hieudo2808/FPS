@@ -11,22 +11,18 @@ namespace FPS
         private CampaignMissionController campaign;
         private PlayerHealth owner;
         private Camera localBodyCamera;
-        private Camera spectatorCamera;
+        [Tooltip("Authored child camera (disabled, FOV 70) with a disabled AudioListener.")]
+        [SerializeField] private Camera spectatorCamera;
         private int targetIndex;
         private float nextTargetRefresh;
 
         private void Awake()
         {
-            spectatorCamera = new GameObject("SpectatorCamera", typeof(Camera), typeof(AudioListener)).GetComponent<Camera>();
-            spectatorCamera.transform.SetParent(transform, false);
-            spectatorCamera.enabled = false;
-            spectatorCamera.fieldOfView = 70f;
-            spectatorCamera.GetComponent<AudioListener>().enabled = false;
-        }
-
-        private void OnDestroy()
-        {
-            if (spectatorCamera != null) Destroy(spectatorCamera.gameObject);
+            if (spectatorCamera == null)
+            {
+                Debug.LogError("[SpectatorController] Assign the authored SpectatorCamera child.", this);
+                enabled = false;
+            }
         }
 
         private void Update()

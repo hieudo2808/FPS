@@ -4,7 +4,6 @@ using UnityEngine;
 namespace FPS
 {
     /// <summary>The pooled voices behind GameAudio; lives across scenes and hosts the music director.</summary>
-    [AddComponentMenu("")]
     [DefaultExecutionOrder(1000)]
     internal sealed class GameAudioHost : MonoBehaviour
     {
@@ -19,8 +18,11 @@ namespace FPS
             public float fadePerSecond;
         }
 
-        private const int InitialSlots = 16;
         private const int MaxSlots = 48;
+        [Tooltip("Authored voice sources (16 on CoreServices).")]
+        [SerializeField] private AudioSource[] voices = new AudioSource[0];
+        [Tooltip("Disabled authored voice cloned when every voice is busy, up to 48.")]
+        [SerializeField] private AudioSource voiceTemplate;
         private readonly List<Slot> slots = new();
         private readonly Dictionary<SoundEvent, int> lastTake = new();
         private readonly Dictionary<SoundEvent, float> lastPlay = new();
@@ -30,20 +32,27 @@ namespace FPS
 
         private void Awake()
         {
+            if (!GameAudio.Register(this))
+            {
+                // A later scene's CoreServices copy: the first one (DontDestroyOnLoad) keeps playing.
+                gameObject.SetActive(false);
+                Destroy(gameObject);
+                return;
+            }
+            if (transform.parent != null) transform.SetParent(null);
             DontDestroyOnLoad(gameObject);
-            for (int i = 0; i < InitialSlots; i++) slots.Add(CreateSlot());
-            gameObject.AddComponent<GameMusic>();
+            foreach (var source in voices)
+                if (source != null) slots.Add(new Slot { source = source });
+            if (!GameAudio.CanPlay && TryGetComponent(out GameMusic music)) music.enabled = false;
         }
+
+        private void OnDestroy() => GameAudio.Unregister(this);
 
         private Slot CreateSlot()
         {
-            var go = new GameObject("Voice");
-            go.transform.SetParent(transform, false);
-            var source = go.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.dopplerLevel = 0f;
-            source.spread = 0f;
-            source.rolloffMode = AudioRolloffMode.Logarithmic;
+            var source = Instantiate(voiceTemplate, voiceTemplate.transform.parent);
+            source.name = "Voice " + slots.Count;
+            source.gameObject.SetActive(true);
             return new Slot { source = source };
         }
 
@@ -154,7 +163,7 @@ namespace FPS
         {
             for (int i = 0; i < slots.Count; i++)
                 if (slots[i].id == 0) return i;
-            if (slots.Count < MaxSlots)
+            if (slots.Count < MaxSlots && voiceTemplate != null)
             {
                 slots.Add(CreateSlot());
                 return slots.Count - 1;

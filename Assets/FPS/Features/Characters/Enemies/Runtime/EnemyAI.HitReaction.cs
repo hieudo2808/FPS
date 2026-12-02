@@ -42,8 +42,8 @@ namespace FPS
         {
             get
             {
-                if (hitPresenter == null && !TryGetComponent(out hitPresenter))
-                    hitPresenter = gameObject.AddComponent<EnemyHitReactionPresenter>();
+                // Authored on every enemy prefab ([RequireComponent] on EnemyAI).
+                if (hitPresenter == null) TryGetComponent(out hitPresenter);
                 return hitPresenter;
             }
         }

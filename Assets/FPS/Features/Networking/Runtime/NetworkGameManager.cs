@@ -218,12 +218,6 @@ namespace FPS
 
                     string profile = playerName.Split(' ')[0];
                     profile = profile.Substring(0, Mathf.Min(profile.Length, 30));
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    // Two local Players share Windows PlayerPrefs. The opt-in harness
-                    // supplies a process-local profile, still using real UGS sign-in.
-                    if (!string.IsNullOrEmpty(DirectorAcceptanceHarness.AuthenticationProfile))
-                        profile = DirectorAcceptanceHarness.AuthenticationProfile;
-#endif
                     if (!string.Equals(AuthenticationService.Instance.Profile, profile, StringComparison.Ordinal))
                         AuthenticationService.Instance.SwitchProfile(profile);
 
@@ -1452,10 +1446,6 @@ namespace FPS
 
         private static string GetLocalPlayerName()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            if (!string.IsNullOrEmpty(DirectorAcceptanceHarness.AuthenticationProfile))
-                return DirectorAcceptanceHarness.AuthenticationProfile;
-#endif
             string fallback = $"Player{UnityEngine.Random.Range(1000, 9999)}";
             string value = PlayerPrefs.GetString("PlayerName", fallback).Trim();
             if (string.IsNullOrEmpty(value))

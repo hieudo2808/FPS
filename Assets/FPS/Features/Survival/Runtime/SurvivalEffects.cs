@@ -20,6 +20,8 @@ namespace FPS
             public List<Vector3> fireSites;
             public double startedAt, nextFlames;
         }
+        [Tooltip("Disabled authored child with a 3D AudioSource, cloned for sound-only entries.")]
+        [SerializeField] private AudioSource audioTemplate;
         private readonly List<Entry> entries = new();
         private static readonly System.Random visualRandom = new();
         private static SurvivalEffects instance;
@@ -28,12 +30,22 @@ namespace FPS
         {
             get
             {
-                if (instance == null) instance = new GameObject("Survival Effects Pool").AddComponent<SurvivalEffects>();
+                if (instance == null && !missingReported)
+                {
+                    missingReported = true;
+                    Debug.LogError("[SurvivalEffects] No authored SurvivalEffects pool in the loaded scenes.");
+                }
                 return instance;
             }
         }
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics() { instance = null; Blast = null; }
+        private static void ResetStatics() { instance = null; Blast = null; missingReported = false; }
+        private static bool missingReported;
+        private void Awake()
+        {
+            if (instance != null && instance != this) { Destroy(gameObject); return; }
+            instance = this;
+        }
         private void OnDestroy() { if (instance == this) instance = null; }
         private Entry Rent(GameObject source, Vector3 point, Quaternion rotation, float seconds, AudioClip clip = null,
             float volume = .6f, float scale = 1f, FireEffect fire = FireEffect.None)
@@ -43,11 +55,11 @@ namespace FPS
                 if (!candidate.active && candidate.source == source && candidate.fire == fire) { entry = candidate; break; }
             if (entry == null)
             {
-                GameObject go = source != null ? Instantiate(source, transform) : new GameObject("Survival Audio");
+                GameObject go = Instantiate(source != null ? source : audioTemplate.gameObject, transform);
                 go.transform.SetParent(transform, false);
                 entry = new Entry { source = source, instance = go, particles = go.GetComponentsInChildren<ParticleSystem>(true), fire = fire };
+                // Every pooled effect prefab carries its own authored AudioSource.
                 entry.audio = go.GetComponent<AudioSource>();
-                if (entry.audio == null) entry.audio = go.AddComponent<AudioSource>();
                 entry.audio.playOnAwake = false;
                 entry.audio.spatialBlend = 1f;
                 entry.audio.minDistance = 2f;
@@ -131,13 +143,14 @@ namespace FPS
                 if (entry.instance == visual) { instance.Release(entry); return; }
         }
         public static void PlayOneShot(AudioClip clip, Vector3 point, float volume = .6f)
-        { if (clip != null) Instance.Rent(null, point, Quaternion.identity, clip.length + .1f, clip, volume); }
+        { if (clip != null) Instance?.Rent(null, point, Quaternion.identity, clip.length + .1f, clip, volume); }
         public static GameObject BeginFire(Vector3 point, Quaternion rotation)
         {
             var catalog = SurvivalCatalog.Load();
             if (catalog == null || catalog.fireEffect == null) return null;
-            var entry = Instance.Rent(catalog.fireEffect, point, rotation, float.PositiveInfinity, catalog.fireClip, .24f,
+            var entry = Instance?.Rent(catalog.fireEffect, point, rotation, float.PositiveInfinity, catalog.fireClip, .24f,
                 fire: FireEffect.Loop);
+            if (entry == null) return null;
             if (entry.fireSites != null)
             {
                 BuildFireSites(entry.fireSites, point, rotation);
@@ -186,9 +199,9 @@ namespace FPS
 
         private static void Ignite(SurvivalCatalog catalog, Vector3 point, Vector3 normal)
         {
-            var entry = Instance.Rent(catalog.fireEffect, point, Quaternion.identity, .5f,
+            var entry = Instance?.Rent(catalog.fireEffect, point, Quaternion.identity, .5f,
                 catalog.fireClip, .32f, fire: FireEffect.Burst);
-            if (entry.flames == null) return;
+            if (entry == null || entry.flames == null) return;
             for (int i = 0; i < 22; i++)
             {
                 Vector3 offset = new Vector3(VisualRange(-.18f, .18f), VisualRange(-.18f, .18f), VisualRange(-.18f, .18f));
@@ -209,16 +222,16 @@ namespace FPS
             var catalog = SurvivalCatalog.Load();
             if (catalog == null) return;
             if (kind == ThrowableKind.Frag)
-                Instance.Rent(catalog.fragEffect, point, Quaternion.identity, 3f, catalog.explosionClip, .8f, 1.24f);
+                Instance?.Rent(catalog.fragEffect, point, Quaternion.identity, 3f, catalog.explosionClip, .8f, 1.24f);
             else Ignite(catalog, point, normal);
             if (catalog.scorchEffect != null && Physics.Raycast(point, -normal, out var hit, .5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                Instance.Rent(catalog.scorchEffect, hit.point + hit.normal * .015f, Quaternion.LookRotation(hit.normal), 12f);
+                Instance?.Rent(catalog.scorchEffect, hit.point + hit.normal * .015f, Quaternion.LookRotation(hit.normal), 12f);
             Blast?.Invoke(point);
         }
         public static void Medical(Vector3 point, ConsumableKind kind)
         {
             var catalog = SurvivalCatalog.Load();
-            if (catalog != null) Instance.Rent(catalog.medicalEffect, point, Quaternion.identity, 1.5f, catalog.completionClip, .25f);
+            if (catalog != null) Instance?.Rent(catalog.medicalEffect, point, Quaternion.identity, 1.5f, catalog.completionClip, .25f);
         }
     }
 }

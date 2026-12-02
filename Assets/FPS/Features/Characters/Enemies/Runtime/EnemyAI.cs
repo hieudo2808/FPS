@@ -6,6 +6,7 @@ using UnityEngine.AI;
 
 namespace FPS
 {
+    [RequireComponent(typeof(EnemyHitReactionPresenter), typeof(SpecialSpatialAudio))]
     public partial class EnemyAI : NetworkBehaviour, IPoolResettable
     {
         private static readonly HashSet<EnemyAI> pressureRoster = new HashSet<EnemyAI>();
@@ -846,7 +847,7 @@ namespace FPS
             if (spatialAudio == null)
                 spatialAudio = GetComponent<SpecialSpatialAudio>();
             if (spatialAudio == null)
-                spatialAudio = gameObject.AddComponent<SpecialSpatialAudio>();
+                return;
 
             spatialAudio.PlayOneShot(
                 clip,

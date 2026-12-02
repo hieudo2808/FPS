@@ -3,6 +3,7 @@ using UnityEngine;
 namespace FPS
 {
     [DisallowMultipleComponent]
+    [RequireComponent(typeof(AudioSource))]
     public sealed class SpecialSpatialAudio : MonoBehaviour, IPoolResettable
     {
         [SerializeField, Range(0f, 1f)] private float spatialBlend = 1f;
@@ -36,8 +37,6 @@ namespace FPS
         {
             if (source == null)
                 source = GetComponent<AudioSource>();
-            if (source == null)
-                source = gameObject.AddComponent<AudioSource>();
 
             source.playOnAwake = false;
             source.loop = false;

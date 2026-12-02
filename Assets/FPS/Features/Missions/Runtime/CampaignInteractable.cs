@@ -23,7 +23,9 @@ namespace FPS
         public bool showPanel;
         [TextArea] public string hint;
         public CampaignObjectiveId ObjectiveId => objectiveId;
-        private Light presentationLight;
+        [Tooltip("Factory objectives: authored point light (CampaignTargetLight, range 3, intensity 1.4, disabled) "
+            + "lit while this objective is tracked and the local player is within 10 m.")]
+        [SerializeField] private Light presentationLight;
         private CampaignObjectiveDefinition Definition => CampaignMissionController.Instance?.ContentCatalog?.FindObjective(objectiveId);
         public CampaignFileDefinition LinkedFile
         {
@@ -143,26 +145,7 @@ namespace FPS
             return OwnsCollider(hit.collider);
         }
 
-        private void Start() => EnsurePresentation();
-        private void Update()
-        {
-            if (presentationLight == null) EnsurePresentation();
-            UpdatePresentation();
-        }
-
-        private void EnsurePresentation()
-        {
-            if (objectiveId == CampaignObjectiveId.None || CampaignRules.ChapterOf(objectiveId) != CampaignChapter.Factory) return;
-            GameObject visual = interactionBody != null ? interactionBody.gameObject : gameObject;
-            var beacon = new GameObject("CampaignTargetLight", typeof(Light));
-            beacon.transform.SetParent(visual.transform, false);
-            presentationLight = beacon.GetComponent<Light>();
-            presentationLight.type = LightType.Point;
-            presentationLight.range = 3f;
-            presentationLight.intensity = 1.4f;
-            presentationLight.color = objectiveId == CampaignObjectiveId.FactoryManifest ? SelectedUiTheme.Current.Text : SelectedUiTheme.Current.Accent;
-            presentationLight.enabled = false;
-        }
+        private void Update() => UpdatePresentation();
 
         private void UpdatePresentation()
         {

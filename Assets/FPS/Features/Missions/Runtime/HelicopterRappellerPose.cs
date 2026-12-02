@@ -2,6 +2,8 @@ using UnityEngine;
 namespace FPS
 {
     /// <summary>A hand-authored fast-rope pose for the project's shared Generic bone names.</summary>
+    // SampleAnimation requires an Animator for these Generic clips in a player build; it is authored with the pose.
+    [RequireComponent(typeof(Animator))]
     public sealed class HelicopterRappellerPose : MonoBehaviour
     {
         public Transform pelvis, leftShoulder, leftElbow, leftHand, rightShoulder, rightElbow, rightHand;
@@ -20,11 +22,6 @@ namespace FPS
         [SerializeField] private Quaternion[] poseRotations;
         private Vector3[] landingPositions;
         private Quaternion[] landingRotations;
-        private void Awake()
-        {
-            // SampleAnimation requires an Animator for these Generic clips in a player build.
-            if (GetComponent<Animator>() == null) gameObject.AddComponent<Animator>();
-        }
         public void CaptureRest()
         {
             poseTransforms=GetComponentsInChildren<Transform>(true);

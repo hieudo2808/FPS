@@ -44,7 +44,6 @@ namespace FPS
 
         private void Start()
         {
-            AttachButtonResetters();
             var canvas = GetComponentInParent<Canvas>();
             var menuBackdrop = canvas != null ? canvas.rootCanvas.transform.Find("Background")?.GetComponent<Image>() : null;
             MatchLoadingScreen.Attach(NetworkGameManager.Instance, menuBackdrop != null ? menuBackdrop.sprite : null);
@@ -141,17 +140,6 @@ namespace FPS
             NetworkGameManager.Instance.OnConnectionFailed -= HandleConnectionFailed;
         }
 
-        private void AttachButtonResetters()
-        {
-            Button[] buttons =
-            {
-                openPlayBtn, openSettingsBtn, quitBtn, hostButton, joinButton,
-                closePlayPopupBtn, closeSettingsPopupBtn, saveNameBtn
-            };
-            foreach (Button button in buttons)
-                UiButtonSelectionResetter.Attach(button);
-        }
-
         private void OnDestroy()
         {
             UnregisterUiListeners();
@@ -221,10 +209,12 @@ namespace FPS
         private void SetMainInteraction(bool enabled)
         {
             if (mainPanel == null) return;
-            var group = mainPanel.GetComponent<CanvasGroup>();
-            if (group == null) group = mainPanel.AddComponent<CanvasGroup>();
-            group.interactable = enabled;
-            group.blocksRaycasts = enabled;
+            // The CanvasGroup is authored on the main panel.
+            if (mainPanel.TryGetComponent(out CanvasGroup group))
+            {
+                group.interactable = enabled;
+                group.blocksRaycasts = enabled;
+            }
             if (mainContent != null) mainContent.SetActive(enabled);
             EventSystem.current?.SetSelectedGameObject(null);
         }

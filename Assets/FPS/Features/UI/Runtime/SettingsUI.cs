@@ -85,7 +85,6 @@ namespace FPS
             EnsureHudOpacitySlider();
             EnsureGuidanceBindings();
             UnregisterRuntimeListeners();
-            AttachButtonResetters();
             InitializeTabs();
             InitializeAudioSettings();
             InitializeGraphicsSettings();
@@ -172,7 +171,6 @@ namespace FPS
                 button.name = GuidanceActions[i] + "Btn";
                 button.onClick = new Button.ButtonClickedEvent();
                 guidanceKeyButtons[i] = button;
-                UiButtonSelectionResetter.Attach(button);
                 rows.Add(row);
             }
             var viewport = new GameObject("KeybindingsViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D), typeof(ScrollRect));
@@ -195,18 +193,6 @@ namespace FPS
             bindingsScroll.viewport = viewportRect; bindingsScroll.content = content;
             bindingsScroll.horizontal = false; bindingsScroll.movementType = ScrollRect.MovementType.Clamped;
             bindingsScroll.scrollSensitivity = rowStep;
-        }
-
-        private void AttachButtonResetters()
-        {
-            Button[] buttons =
-            {
-                audioTabButton, graphicsTabButton, inputTabButton,
-                fireKeyBtn, aimKeyBtn, reloadKeyBtn, weapon1KeyBtn,
-                weapon2KeyBtn, interactKeyBtn, grenadeKeyBtn, resetDefaultsButton
-            };
-            foreach (Button button in buttons)
-                UiButtonSelectionResetter.Attach(button);
         }
 
         private const string IdleRebindText = "Select a binding, then press a new key. Esc cancels. Scroll for more.";
@@ -357,7 +343,6 @@ namespace FPS
         {
             if (qualityDropdown != null)
             {
-                DropdownTemplateUtility.Normalize(qualityDropdown);
                 qualityDropdown.ClearOptions();
                 var options = new List<string>(QualitySettings.names);
                 qualityDropdown.AddOptions(options);

@@ -9,17 +9,17 @@ namespace FPS
     /// alive, then crossfades between the calm / build / combat / Tank tracks. Calmer cues wait a few
     /// seconds before stepping down; long tracks resume where they left off.
     /// </summary>
-    [AddComponentMenu("")]
     internal sealed class GameMusic : MonoBehaviour
     {
         public static MusicCue CurrentCue { get; private set; }
         public static MusicCue WantedCue { get; private set; }
         public static bool AmbiencePlaying { get; private set; }
 
-        private readonly AudioSource[] music = new AudioSource[2];
+        [Tooltip("Two authored looping music sources for crossfades.")]
+        [SerializeField] private AudioSource[] music = new AudioSource[2];
         private readonly float[] musicTarget = new float[2];
         private readonly Dictionary<MusicCue, float> resumeAt = new();
-        private AudioSource bed, wind;
+        [SerializeField] private AudioSource bed, wind;
         private int active;
         private MusicCue playing = MusicCue.None;
         private MusicCue wanted = MusicCue.None;
@@ -35,26 +35,6 @@ namespace FPS
             CurrentCue = MusicCue.None;
             WantedCue = MusicCue.None;
             AmbiencePlaying = false;
-        }
-
-        private void Awake()
-        {
-            for (int i = 0; i < music.Length; i++) music[i] = CreateSource("Music " + i);
-            bed = CreateSource("Ambience Bed");
-            wind = CreateSource("Ambience Wind");
-        }
-
-        private AudioSource CreateSource(string sourceName)
-        {
-            var go = new GameObject(sourceName);
-            go.transform.SetParent(transform, false);
-            var source = go.AddComponent<AudioSource>();
-            source.playOnAwake = false;
-            source.loop = true;
-            source.spatialBlend = 0f;
-            source.priority = 0;
-            source.volume = 0f;
-            return source;
         }
 
         private void Update()

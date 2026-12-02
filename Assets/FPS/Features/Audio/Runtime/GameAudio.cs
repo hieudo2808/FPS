@@ -86,28 +86,31 @@ namespace FPS
             VoiceEnded = null;
         }
 
-        // Music and ambience follow the director from the first gameplay frame, whichever scene starts.
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
-        private static void Bootstrap()
-        {
-            if (CanPlay && GameAudioSettings.Load() != null) EnsureRunning();
-        }
-
         /// <summary>No sound in batch mode (dedicated server, CI).</summary>
         public static bool CanPlay => Application.isPlaying && !Application.isBatchMode;
 
-        internal static GameAudioHost Host
+        /// <summary>The authored voice pool and music director (CoreServices prefab, kept across scenes).</summary>
+        internal static GameAudioHost Host => CanPlay && host != null ? host : null;
+
+        /// <summary>Called by the authored host; the first one wins and later copies remove themselves.</summary>
+        internal static bool Register(GameAudioHost candidate)
         {
-            get
-            {
-                if (host == null && CanPlay)
-                    host = new GameObject("Game Audio").AddComponent<GameAudioHost>();
-                return host;
-            }
+            if (host != null && host != candidate) return false;
+            host = candidate;
+            return true;
         }
 
-        /// <summary>Makes sure the music director and voice pool exist (they create themselves on first use).</summary>
-        public static void EnsureRunning() => _ = Host;
+        internal static void Unregister(GameAudioHost candidate)
+        {
+            if (host == candidate) host = null;
+        }
+
+        /// <summary>Reports a scene that lacks the CoreServices prefab (the host is authored, never created here).</summary>
+        public static void EnsureRunning()
+        {
+            if (CanPlay && host == null)
+                Debug.LogError("[GameAudio] No GameAudio host in the loaded scenes. Add the CoreServices prefab to this scene.");
+        }
 
         public static AudioMixerGroup Group(AudioBus bus)
         {
@@ -129,16 +132,16 @@ namespace FPS
 
         /// <summary>3D sound at a point, optionally following a transform.</summary>
         public static AudioVoice Play(SoundEvent sound, Vector3 position, float volumeScale = 1f, Transform follow = null)
-            => sound != null && CanPlay ? Host.Play(sound, null, sound.bus, position, follow, false, volumeScale, 0f, 0f) : default;
+            => sound != null && Host != null ? Host.Play(sound, null, sound.bus, position, follow, false, volumeScale, 0f, 0f) : default;
 
         /// <summary>Sound heard by the local player as their own (2D, no falloff).</summary>
         public static AudioVoice PlayLocal(SoundEvent sound, float volumeScale = 1f)
-            => sound != null && CanPlay ? Host.Play(sound, null, sound.bus, Vector3.zero, null, true, volumeScale, 0f, 0f) : default;
+            => sound != null && Host != null ? Host.Play(sound, null, sound.bus, Vector3.zero, null, true, volumeScale, 0f, 0f) : default;
 
         /// <summary>A bare clip (legacy fields) on a bus.</summary>
         public static AudioVoice PlayClip(AudioClip clip, AudioBus bus, Vector3 position, float volume = 1f,
             float minDistance = 2f, float maxDistance = 35f, Transform follow = null, bool local = false)
-            => clip != null && CanPlay ? Host.Play(null, clip, bus, position, follow, local, volume, minDistance, maxDistance) : default;
+            => clip != null && Host != null ? Host.Play(null, clip, bus, position, follow, local, volume, minDistance, maxDistance) : default;
 
         public static void Stop(AudioVoice voice, float fadeSeconds = 0.15f)
         {

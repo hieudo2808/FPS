@@ -72,9 +72,9 @@ namespace FPS
         private void Initialize()
         {
             if (initialized) return;
-            // Non-Legacy clips need an Animator when sampled in a standalone player.
+            // Non-Legacy clips need an Animator when sampled in a standalone player; it is authored on doorModel.
             if (Application.isPlaying && doorModel != null && doorModel.GetComponent<Animator>() == null)
-                doorModel.AddComponent<Animator>();
+                Debug.LogError("[HelicopterInsertionRappel] doorModel needs an authored Animator for its door clips.", doorModel);
             localRopeAnchors = new Vector3[ropeAnchors.Length];
             floorLeads = new Renderer[ropeAnchors.Length];
             for (int i = 0; i < ropeAnchors.Length; i++)

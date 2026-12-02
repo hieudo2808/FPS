@@ -24,8 +24,8 @@ namespace FPS
         private float sfxVolume = DEFAULT_VOLUME;
         private bool musicMixed;
 
-        private GameObject fallbackListenerObject;
-        private AudioListener fallbackAudioListener;
+        [Tooltip("Authored child with a disabled Camera; keeps audio audible when no player camera listens.")]
+        [SerializeField] private AudioListener fallbackAudioListener;
 
         public AudioListener FallbackAudioListener => fallbackAudioListener;
 
@@ -39,18 +39,11 @@ namespace FPS
         private void Start()
         {
             EnsureFallbackAudioListener();
-            // Auto-tạo AudioSource nếu quên gán trong Inspector
-            if (sfxSource == null)
+            if (sfxSource == null || musicSource == null)
             {
-                sfxSource = gameObject.AddComponent<AudioSource>();
-                sfxSource.playOnAwake = false;
-                Debug.LogWarning("[AudioManager] SFX AudioSource was not assigned — auto-created one.");
-            }
-
-            if (musicSource == null)
-            {
-                musicSource = gameObject.AddComponent<AudioSource>();
-                musicSource.playOnAwake = false;
+                Debug.LogError("[AudioManager] Assign the SFX and music AudioSources on the CoreServices prefab.", this);
+                enabled = false;
+                return;
             }
             musicSource.loop = true;
             musicSource.spatialBlend = 0f;
@@ -74,20 +67,6 @@ namespace FPS
 
         private void EnsureFallbackAudioListener()
         {
-            if (fallbackAudioListener == null)
-            {
-                if (fallbackListenerObject == null)
-                {
-                    fallbackListenerObject = new GameObject("AudioListenerFallback");
-                    fallbackListenerObject.transform.SetParent(transform, false);
-                    Camera fallbackCamera = fallbackListenerObject.AddComponent<Camera>();
-                    fallbackCamera.enabled = false;
-                }
-
-                fallbackAudioListener = fallbackListenerObject.GetComponent<AudioListener>()
-                    ?? fallbackListenerObject.AddComponent<AudioListener>();
-            }
-
             if (fallbackAudioListener != null)
                 fallbackAudioListener.enabled = true;
         }

@@ -13,12 +13,6 @@ namespace FPS
     {
         [SerializeField] private bool clearSelectionOnPointerUp = true;
 
-        public static void Attach(Button button)
-        {
-            if (button != null && button.GetComponent<UiButtonSelectionResetter>() == null)
-                button.gameObject.AddComponent<UiButtonSelectionResetter>();
-        }
-
         public void OnPointerUp(PointerEventData eventData)
         {
             if (clearSelectionOnPointerUp)

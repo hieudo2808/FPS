@@ -68,7 +68,7 @@ namespace FPS
         {
             visuals = GetComponentsInChildren<Renderer>();
             colliders = GetComponentsInChildren<Collider>();
-            presentation = SurvivalPickupPresentation.EnsureFor(this);
+            presentation = GetComponent<SurvivalPickupPresentation>();
         }
         private void Update()
         {
@@ -85,7 +85,6 @@ namespace FPS
     public sealed class CampaignSupplyOption : MonoBehaviour, INetworkInteractable
     {
         public CampaignSupply owner;
-        private void Awake() => SurvivalPickupPresentation.EnsureFor(this);
         public bool CanInteract => owner != null && owner.chooseReward && owner.CanInteract;
         public string GetInteractText() => $"[{SurvivalHotbar.Key("Interact", "F")}] Take medkit{CampaignSupply.ChoiceNote}";
         public void Interact(NetworkObject actor) => RequestNetworkInteraction(actor);

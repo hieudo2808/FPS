@@ -24,6 +24,7 @@ namespace FPS
         public GameObject WeaponObject => weaponObject;
     }
 
+    [RequireComponent(typeof(WeaponAudio))]
     public class WeaponManager : NetworkBehaviour
     {
         private const int PrimarySlotIndex = 0;
@@ -435,7 +436,7 @@ namespace FPS
 
         private WeaponAudio weaponAudio;
 
-        /// <summary>This player's weapon sound emitter (created on first use).</summary>
+        /// <summary>This player's weapon sound emitter (authored on the player prefab).</summary>
         public WeaponAudio Audio
         {
             get
@@ -443,7 +444,6 @@ namespace FPS
                 if (weaponAudio == null)
                 {
                     weaponAudio = GetComponent<WeaponAudio>();
-                    if (weaponAudio == null) weaponAudio = gameObject.AddComponent<WeaponAudio>();
                 }
                 return weaponAudio;
             }

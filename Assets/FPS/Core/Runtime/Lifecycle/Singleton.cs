@@ -26,7 +26,7 @@ namespace FPS
 
                         if (instance == null)
                         {
-                            Setup();
+                            ReportMissing();
                         }
                         else if (Application.isPlaying)
                         {
@@ -38,14 +38,14 @@ namespace FPS
             }
         }
 
-        private static void Setup()
-        {
-            GameObject singletonObject = new GameObject($"{typeof(T).Name} (Singleton)");
-            instance = singletonObject.AddComponent<T>();
-            if (Application.isPlaying)
-                DontDestroyOnLoad(singletonObject);
+        private static bool missingReported;
 
-            Debug.Log($"[Singleton] Created new instance of {typeof(T).Name}");
+        // Services are authored (CoreServices prefab in every build scene); a missing one is a scene setup error.
+        private static void ReportMissing()
+        {
+            if (missingReported || !Application.isPlaying) return;
+            missingReported = true;
+            Debug.LogError($"[Singleton] No {typeof(T).Name} in the loaded scenes. Add the CoreServices prefab to this scene.");
         }
 
         protected virtual void Awake()
@@ -66,6 +66,8 @@ namespace FPS
                 // while the DontDestroyOnLoad instance is retained. Destruction is
                 // deterministic and should not be reported as a runtime warning.
                 Debug.Log($"[Singleton] Destroying duplicate instance of {typeof(T).Name}");
+                // Deactivate first so no other service on this copy reaches Start or Update.
+                gameObject.SetActive(false);
                 Destroy(gameObject);
                 return;
             }

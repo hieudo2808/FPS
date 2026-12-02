@@ -20,8 +20,12 @@ namespace FPS
 
         public static CampaignViewFocus For(Camera camera)
         {
-            var focus = camera.GetComponent<CampaignViewFocus>();
-            if (focus == null) focus = camera.gameObject.AddComponent<CampaignViewFocus>();
+            // Authored on every player prefab's body camera.
+            if (!camera.TryGetComponent(out CampaignViewFocus focus))
+            {
+                Debug.LogError("[CampaignViewFocus] The player camera has no CampaignViewFocus component.", camera);
+                return null;
+            }
             focus.view = camera.transform;
             return focus;
         }

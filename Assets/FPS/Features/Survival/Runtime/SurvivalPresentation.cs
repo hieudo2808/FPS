@@ -19,7 +19,8 @@ namespace FPS
         private float shakeUntil, throwUntil;
         private GameObject item;
         private int itemIndex = -1;
-        private AudioSource treatmentAudio;
+        [Tooltip("Authored child AudioSource: looping treatment clip, volume 0.2, max distance 8.")]
+        [SerializeField] private AudioSource treatmentAudio;
         private bool wasUsing;
         private Renderer[] weaponRenderers;
         private bool[] previousForceHidden;
@@ -34,13 +35,7 @@ namespace FPS
                 cameraTransform = GetComponent<MouseMovement>()?.BodyCam?.transform;
                 SurvivalEffects.Blast += OnBlast;
             }
-            treatmentAudio = gameObject.AddComponent<AudioSource>();
-            treatmentAudio.playOnAwake = false;
-            treatmentAudio.loop = true;
-            treatmentAudio.spatialBlend = IsOwner ? 0f : 1f;
-            treatmentAudio.volume = .2f;
-            treatmentAudio.maxDistance = 8f;
-            treatmentAudio.clip = SurvivalCatalog.Load()?.treatmentClip;
+            if (treatmentAudio != null) treatmentAudio.spatialBlend = IsOwner ? 0f : 1f;
             var renderers = new System.Collections.Generic.HashSet<Renderer>();
             void AddWeaponRenderers(GameObject weapon)
             {
@@ -70,7 +65,7 @@ namespace FPS
             selfInjection?.Stop();
             HideWeapons(false);
             if (item != null) Destroy(item);
-            if (treatmentAudio != null) Destroy(treatmentAudio);
+            if (treatmentAudio != null) treatmentAudio.Stop();
         }
         private void OnDisable()
         {
@@ -115,7 +110,8 @@ namespace FPS
             HideWeapons(inventory.IsBusy || inventory.ShowsHeldGrenade || Time.time < throwUntil);
             if (usingItem != wasUsing)
             {
-                if (usingItem && treatmentAudio.clip != null) treatmentAudio.Play(); else treatmentAudio.Stop();
+                if (treatmentAudio == null) { }
+                else if (usingItem && treatmentAudio.clip != null) treatmentAudio.Play(); else treatmentAudio.Stop();
                 wasUsing = usingItem;
             }
             bool medicalAnimation = usingItem && IsOwner && inventory.IsSelfUse && selfInjection != null

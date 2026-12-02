@@ -16,7 +16,9 @@ namespace FPS
         private static readonly Color NearbyColor = new Color(1f, .79f, .39f);
         private static readonly Color AimedColor = new Color(1f, .64f, .17f);
 
-        private Renderer[] outlineRenderers;
+        [Tooltip("Authored outline shells (children reusing the pickup meshes with the outline material). "
+            + "Rebuild them with the component context menu 'Bake Outline Shells'.")]
+        [SerializeField] private Renderer[] outlineRenderers;
         private MaterialPropertyBlock outlineProperties;
         private IInteractable pickup;
         private Vector3 rest;
@@ -24,55 +26,14 @@ namespace FPS
         private bool available = true;
         private OutlineState outlineState;
 
-        internal static SurvivalPickupPresentation EnsureFor(Component source)
-        {
-            if (source.TryGetComponent(out SurvivalPickupPresentation presentation)) return presentation;
-
-            var catalog = SurvivalCatalog.Load();
-            if (catalog == null || catalog.pickups == null) return null;
-            foreach (var prefab in catalog.pickups)
-            {
-                var template = prefab != null ? prefab.GetComponent<SurvivalPickupPresentation>() : null;
-                if (template == null || template.outlineMaterial == null) continue;
-                presentation = source.gameObject.AddComponent<SurvivalPickupPresentation>();
-                presentation.animateIdle = false;
-                presentation.CreateOutline(source.transform, template.outlineMaterial);
-                return presentation;
-            }
-            return null;
-        }
-
         private void Awake()
         {
             pickup = GetComponentInParent<IInteractable>(true);
-            if (visual == null) return;
-            rest = visual.localPosition;
-            if (outlineMaterial != null) CreateOutline(visual, outlineMaterial);
+            outlineProperties = new MaterialPropertyBlock();
+            if (visual != null) rest = visual.localPosition;
         }
 
-        private void CreateOutline(Transform root, Material material)
-        {
-            outlineProperties = new MaterialPropertyBlock();
-            var meshes = root.GetComponentsInChildren<MeshFilter>();
-            var shells = new System.Collections.Generic.List<Renderer>();
-            foreach (var mesh in meshes)
-            {
-                if (mesh.sharedMesh == null || mesh.GetComponentInParent<IInteractable>(true) != pickup) continue;
-                var shell = new GameObject("InteractionOutline", typeof(MeshFilter), typeof(MeshRenderer));
-                shell.transform.SetParent(mesh.transform, false);
-                shell.layer = mesh.gameObject.layer;
-                shell.GetComponent<MeshFilter>().sharedMesh = mesh.sharedMesh;
-                var renderer = shell.GetComponent<MeshRenderer>();
-                var materials = new Material[mesh.sharedMesh.subMeshCount];
-                for (int i = 0; i < materials.Length; i++) materials[i] = material;
-                renderer.sharedMaterials = materials;
-                renderer.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off;
-                renderer.receiveShadows = false;
-                renderer.forceRenderingOff = true;
-                shells.Add(renderer);
-            }
-            outlineRenderers = shells.ToArray();
-        }
+
         public void Highlight(bool value)
         {
             highlighted = value;
