@@ -29,9 +29,15 @@ Task UDK: `scene-authoring-p1-components` (refactor, risk normal, duyệt mã C5
 - Kiểm tra Editor: 0 missing script ở cả 3 scene; mỗi scene đúng 1 AudioManager/SettingsManager/GameAudioHost; số shell khớp tham chiếu.
 - [PLAYTEST host trong Editor] MainMenu → LobbyScene → GameScene → MainMenu: luôn đúng 1 instance mỗi service (bản trùng tự huỷ), nhạc menu chạy ở menu, GameScene chuyển nhạc Calm + ambience, không exception mới (chỉ log thông tin "Destroying duplicate instance of SettingsManager").
 
+- [PLAYTEST host + client] Build lại `Builds/CampaignPeer` (Succeeded, 0 lỗi, 97 s), rồi chạy PlayMode test với Editor làm host và bản build làm client:
+  - `AudioHostClientTests`: 2/2 Passed (114.7 s). Gồm nhạc director, tiếng bắn và reload của người chơi kia, zombie đau/chết, người chơi gục và chết trên cả 2 peer.
+  - `EnemyHitReactionHostClientTests`: 1/1 Passed (53.3 s). Client thấy cú trúng của server đúng xương, có máu.
+  - `HelicopterInsertionPlayModeTests`: 2/2 Passed (84.4 s). Gồm insertion bằng rappel, host giữ camera cinematic, host và client chuyển sang gameplay.
+  - Log của host không có exception hay thông báo lỗi mới nào của đợt này. Chỉ có dòng thông tin "Destroying duplicate instance of SettingsManager".
+  - Sau khi test, test runner lưu lại `MainMenu.unity` với các giá trị RectTransform do layout group tính lại. Không có thay đổi chủ đích nên mình đã trả file về bản đã commit.
+
 ## Chưa kiểm chứng
-- **Playtest host + client** (bắt buộc theo AGENTS.md): cần build lại `Builds/CampaignPeer` rồi chạy test host+client; bản peer mở cửa sổ riêng nên chờ bạn cho phép.
-- Âm thanh khi bắn, zombie đau/chết, grenade, medkit, viền pickup khi nhìn vào, đèn beacon Factory: mới kiểm tra cấu hình, chưa nghe/nhìn trong trận thật.
+- Grenade, medkit, viền pickup khi nhìn vào, đèn beacon Factory: chưa có test tự động nào phủ; mới kiểm tra cấu hình và số lượng trong Editor.
 - Chưa ghi playtest "trước khi sửa" (task 1.2): so sánh hiện chỉ dựa trên đọc code cũ (cùng giá trị cấu hình AudioSource, Light, Camera như code đã tạo).
 - Ảnh 1080p/4K: đợt này không đổi giao diện nhìn thấy được (chỉ thêm component hành vi lên nút/dropdown), nên chưa chụp.
 
