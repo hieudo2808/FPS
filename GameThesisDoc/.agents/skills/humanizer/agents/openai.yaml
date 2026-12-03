@@ -1,0 +1,4 @@
+interface:
+  display_name: "Humanizer"
+  short_description: "Biên tập văn phong đồ án LaTeX"
+  default_prompt: "Dùng $humanizer để rà đoạn đồ án sau, giữ nguyên dữ kiện và cú pháp LaTeX rồi cho tôi xem bản đề xuất."
