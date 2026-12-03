@@ -15,21 +15,25 @@ namespace FPS
         public static event Action InteractionMessageChanged;
         public static bool IsDocumentOpen => UiStateStack.Contains(UiScreen.Document);
         public bool HasInteractionMessage => progress != null && progress.isActiveAndEnabled && !string.IsNullOrWhiteSpace(progress.text);
-        private Canvas canvas;
-        private RectTransform panel, controls;
-        private Text body, feedback, progress, subtitle;
-        private TMP_Text status;
-        private Image holdRing;
-        private RectTransform subtitleBand;
-        private Image subtitlePlate;
-        private Text closeLabel;
-        private RectTransform documentViewport;
+        [SerializeField] private Canvas canvas;
+        // The canvas safe area (HudSafeArea); the pinned key data reads its width.
+        [SerializeField] private RectTransform safeArea;
+        [SerializeField] private RectTransform panel, controls;
+        // Host-only button in the failed-mission panel; its click is a persistent listener to RetryCheckpoint.
+        [SerializeField] private UnityEngine.UI.Button retryButton;
+        [SerializeField] private Text body, feedback, progress, subtitle;
+        [SerializeField] private TMP_Text status;
+        [SerializeField] private Image holdRing;
+        [SerializeField] private RectTransform subtitleBand;
+        [SerializeField] private Image subtitlePlate;
+        [SerializeField] private Text closeLabel;
+        [SerializeField] private RectTransform documentViewport;
         // Campaign state the open page was drawn from; a change redraws it.
         private ulong deviceFiles, deviceCompleted;
         private CampaignPhase devicePhase;
         private CampaignChapter deviceCampaignChapter;
         private readonly CampaignRadioPlayback radio = new();
-        private AudioSource dialogueAudio;
+        [SerializeField] private AudioSource dialogueAudio;
         private CampaignInteractable focused;
         private bool journal, aidHeld, holding, mouseHeld;
         private bool releaseBeforeHold;
@@ -46,7 +50,6 @@ namespace FPS
         private bool hintPaused, interactionMessageVisible;
         private float nextThreatCheck, combatUntil;
         private bool nearbyThreat;
-        private Font font;
         private string message = "";
         private PlayerHealth Owner => PlayerHealth.LocalInstance;
         private CampaignMissionController Campaign => CampaignMissionController.Instance;
@@ -56,13 +59,13 @@ namespace FPS
         private TeamInventoryUI boundInventory;
         private Vector2 layoutSize;
         private bool trackerReduced;
-        private SelectedUiTypography selectedTypography;
+        [SerializeField] private SelectedUiTypography selectedTypography;
         public float InteractionBandBottom { get; private set; } = HudLayout.InteractionBottom;
         public bool HasEndingDialogue => radio.HasEnding;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         internal string RadioCaption => CampaignTextHighlight.StripRichText(subtitle != null ? subtitle.text : string.Empty);
 #endif
-        private void Awake() { Instance = this; Build(); HudSignals.NotifySourcesChanged(); }
+        private void Awake() { Instance = this; ExcludeTrackerFromTypography(); HudSignals.NotifySourcesChanged(); }
         private void OnEnable()
         {
             HudSkin.PanelOpacityChanged += ApplyTrackerOpacity;
@@ -232,85 +235,11 @@ namespace FPS
             InteractionMessageChanged?.Invoke();
         }
         private void ShowDocument() => UiStateStack.Push(UiScreen.Document, panel.gameObject, Close);
-        private void Build()
-        {
-            font = Theme.LegacyBody;
-            var c = new GameObject("CampaignCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster), typeof(AudioSource));
-            c.transform.SetParent(transform, false); canvas = c.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = TacticalUiTheme.CampaignOrder;
-            dialogueAudio = c.GetComponent<AudioSource>(); dialogueAudio.playOnAwake = false; dialogueAudio.spatialBlend = 0;
-            HudLayout.ConfigureCanvas(canvas);
-            selectedTypography = c.AddComponent<SelectedUiTypography>();
-            var safe = HudLayout.PeripheralRoot(canvas);
-            BuildNavigation(safe);
-            BuildPinnedClue(safe);
-            feedback = Label(safe, "Feedback", Vector2.zero, Vector2.one, 24); feedback.alignment = TextAnchor.MiddleCenter;
-            feedback.verticalOverflow = VerticalWrapMode.Overflow; // The device footer slot is shorter than one line box.
-            progress = Label(safe, "Interaction", Vector2.zero, Vector2.one, 26); progress.alignment = TextAnchor.MiddleCenter;
-            holdRing = Box(safe, "HoldProgress", Vector2.zero, Vector2.one).GetComponent<Image>();
-            HudSkin.Apply(holdRing, "FPSSample/GoalProgress", HudSkin.Accent);
-            holdRing.type = Image.Type.Filled; holdRing.fillMethod = Image.FillMethod.Radial360; holdRing.fillOrigin = 2; holdRing.fillClockwise = true;
-            holdRing.rectTransform.anchorMin = holdRing.rectTransform.anchorMax = holdRing.rectTransform.pivot = new Vector2(.5f, .5f);
-            holdRing.rectTransform.anchoredPosition = Vector2.zero; holdRing.rectTransform.sizeDelta = new Vector2(64, 64); holdRing.gameObject.SetActive(false);
-            var subtitles = new GameObject("SubtitlesLayer", typeof(RectTransform), typeof(Canvas));
-            subtitles.transform.SetParent(safe, false);
-            var subtitleRect = subtitles.GetComponent<RectTransform>(); subtitleRect.anchorMin = Vector2.zero; subtitleRect.anchorMax = Vector2.one; subtitleRect.offsetMin = subtitleRect.offsetMax = Vector2.zero;
-            var subtitleCanvas = subtitles.GetComponent<Canvas>(); subtitleCanvas.overrideSorting = true; subtitleCanvas.sortingOrder = TacticalUiTheme.CampaignOrder + 3;
-            subtitleBand = Box(subtitles.transform, "SubtitleBand", Vector2.zero, Vector2.one);
-            subtitlePlate = subtitleBand.GetComponent<Image>(); HudSkin.Apply(subtitlePlate, "Panel", HudLayout.Plate);
-            subtitlePlate.raycastTarget = false; subtitlePlate.enabled = false;
-            subtitle = Label(subtitleBand,"MandatorySubtitles",new Vector2(.02f,.02f),new Vector2(.98f,.98f),26);subtitle.alignment=TextAnchor.MiddleCenter;subtitle.fontStyle=FontStyle.Bold;
-            var outline=subtitle.gameObject.AddComponent<Outline>();outline.effectColor=Color.black;outline.effectDistance=new Vector2(1,-1);
-            panel = Box(safe, "JournalAndDocument", new Vector2(.18f,.12f), new Vector2(.82f,.87f));
-            HudSkin.Apply(panel.GetComponent<Image>(), "Panel", HudSkin.PanelTint, 2f);
-            documentViewport=Box(panel,"DocumentViewport",new Vector2(.04f,.36f),new Vector2(.96f,.93f));
-            documentViewport.GetComponent<Image>().color=Color.clear;documentViewport.GetComponent<Image>().raycastTarget=true;documentViewport.gameObject.AddComponent<RectMask2D>();
-            body = Label(documentViewport, "Document", Vector2.zero, Vector2.one, 23);
-            body.rectTransform.anchorMin=new Vector2(0,1);body.rectTransform.anchorMax=Vector2.one;body.rectTransform.pivot=new Vector2(0,1);
-            body.verticalOverflow = VerticalWrapMode.Overflow;
-            body.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var scroll=documentViewport.gameObject.AddComponent<ScrollRect>();scroll.content=body.rectTransform;scroll.viewport=documentViewport;scroll.horizontal=false;scroll.movementType=ScrollRect.MovementType.Clamped;
-            controls = Box(panel, "Controls", new Vector2(.04f,.07f), new Vector2(.96f,.29f)); controls.GetComponent<Image>().color = Color.clear;
-            closeLabel = Button(panel, "Close", new Vector2(.65f,.94f), new Vector2(.98f,.995f), Close).GetComponentInChildren<Text>();
-            panel.gameObject.SetActive(false);
-            BuildReader(c.transform);
-            feedback.transform.SetParent(c.transform, false);
-            holdRing.transform.SetParent(c.transform, false);
-        }
-        private RectTransform Box(Transform parent, string name, Vector2 min, Vector2 max)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Image)); go.transform.SetParent(parent,false);
-            var r = go.GetComponent<RectTransform>(); r.anchorMin=min; r.anchorMax=max; r.offsetMin=r.offsetMax=Vector2.zero;
-            go.GetComponent<Image>().color = TacticalUiTheme.Surface; go.GetComponent<Image>().raycastTarget = false; return r;
-        }
-        private static TMP_Text DeviceText(Transform parent, string name, Vector2 min, Vector2 max, float size, FontStyles style)
-        {
-            var text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-            text.transform.SetParent(parent, false); text.rectTransform.anchorMin = min; text.rectTransform.anchorMax = max;
-            text.rectTransform.offsetMin = text.rectTransform.offsetMax = Vector2.zero;
-            text.font = Theme.BodyFont; text.fontSize = Theme.Size(size);
-            text.fontStyle = style; text.color = Theme.Text; text.raycastTarget = false;
-            return text;
-        }
-        private Text Label(Transform parent, string name, Vector2 min, Vector2 max, int size)
-        {
-            var go = new GameObject(name, typeof(RectTransform), typeof(Text)); go.transform.SetParent(parent,false);
-            var r=go.GetComponent<RectTransform>();r.anchorMin=min;r.anchorMax=max;r.offsetMin=r.offsetMax=Vector2.zero;
-            var t=go.GetComponent<Text>();t.font=font;t.fontSize=(int)Theme.Size(size);t.color=Theme.Text;t.raycastTarget=false;t.horizontalOverflow=HorizontalWrapMode.Wrap;t.verticalOverflow=VerticalWrapMode.Truncate;
-            var outline=go.AddComponent<Outline>();outline.effectColor=Color.black;outline.effectDistance=new Vector2(1,-1);return t;
-        }
-        private UnityEngine.UI.Button Button(Transform parent,string label,Vector2 min,Vector2 max,Action clicked)
-        {
-            var r=Box(parent,label,min,max);r.GetComponent<Image>().color=Theme.Text;
-            r.GetComponent<Image>().raycastTarget = true;
-            var b=r.gameObject.AddComponent<UnityEngine.UI.Button>(); b.colors=TacticalUiTheme.ButtonColors(); b.onClick.AddListener(()=>clicked());
-            HudSkin.StyleButton(b);
-            var t=Label(r,"Label",new Vector2(.02f,0),new Vector2(.98f,1),19);t.font=HudSkin.Font(true);t.alignment=TextAnchor.MiddleCenter;t.text=label;return b;
-        }
         private void ClearControls()
         {
             mouseHeld = false;
             body.rectTransform.anchoredPosition=Vector2.zero;
-            foreach (Transform c in controls) { c.gameObject.SetActive(false); Destroy(c.gameObject); }
+            if (retryButton != null) retryButton.gameObject.SetActive(false);
         }
         public void Open(CampaignInteractable item)
         {
@@ -365,9 +294,10 @@ namespace FPS
 
         // Completion state lives in Missions; this record keeps only received transmissions.
         public string JournalRecordText() => CampaignDialogue.Journal(Campaign.State).TrimStart();
-        private void Close()
+        public void Close()
         {ClearShippingErrors();CancelHold();CancelAid();focused=null;handHold=false;journal=false;SetInteractionText("");panel.gameObject.SetActive(false);UiStateStack.Remove(UiScreen.Document);CloseReader();ClearControls();RefreshHintTarget();}
         public void CloseDocument() => Close();
+        public void RetryCheckpoint() { Campaign.RequestRetry(); Close(); }
         private void CancelHold()
         {
             if (holding && focused != null) Campaign?.RequestHold(focused.objectiveId, first, second, false);
@@ -617,7 +547,7 @@ namespace FPS
             // Preparation has no screen of its own: the tracker carries the gate and readying up is a hold prompt in the zone.
             if(phase is CampaignPhase.Preparing or CampaignPhase.Failed or CampaignPhase.Completed) Close();
             if(phase==CampaignPhase.Failed)
-            {journal=true;ShowDocument();ClearControls();body.text="Mission failed\n\nRestore the nearest checkpoint. HP, ammo, medicine and objectives return to the saved state.";if(Campaign.IsServer)Button(controls,"Retry checkpoint",new Vector2(.2f,.2f),new Vector2(.8f,.8f),()=>{Campaign.RequestRetry();Close();});}
+            {journal=true;ShowDocument();ClearControls();body.text="Mission failed\n\nRestore the nearest checkpoint. HP, ammo, medicine and objectives return to the saved state.";if(Campaign.IsServer&&retryButton!=null)retryButton.gameObject.SetActive(true);}
             if(phase==CampaignPhase.Completed)
             {journal=true;ShowDocument();ClearControls();body.text="Cold Ledger: complete\n\nThe freight route opened and the evidence copy was transmitted outside.\n\nThe original archive and custody records have been preserved.\nThe zone remains quarantined; the investigation starts now.\n\nThe squad extracted with both sealed cases.";}
         }

@@ -14,14 +14,14 @@ namespace FPS
         public CampaignObjectiveId TrackedObjectiveId { get; private set; }
         public event Action TrackingChanged;
         public bool HasMissionTracker => tracker != null && tracker.gameObject.activeInHierarchy;
-        private Text navigation;
-        private FactoryBranchHud powerHud, logisticsHud, nextHud;
-        private TMP_Text locationLabel, routeNote;
+        [SerializeField] private Text navigation;
+        [SerializeField] private FactoryBranchHud powerHud, logisticsHud, nextHud;
+        [SerializeField] private TMP_Text locationLabel, routeNote;
         private const float RouteRefreshSeconds = .5f, CornerHeight = .6f, CornerMatch = .35f;
         private const float EdgePadding = 24, LocalHudMove = 60, MarkerPulseMax = 1.12f;
         private const float MarkerWidth = 280, LabelOffset = 64, LabelHeight = 96;
-        private RectTransform tracker, marker;
-        private RectTransform routeIcon;
+        [SerializeField] private RectTransform tracker, marker;
+        [SerializeField] private RectTransform routeIcon;
         private NavMeshPath guidancePath;
         private Vector3[] routeCorners = Array.Empty<Vector3>();
         private int nextRouteCorner = 1;
@@ -42,7 +42,7 @@ namespace FPS
         private const float StepDoneSeconds = 2f;
         private CampaignObjectiveId stepDone;
         private float stepDoneUntil;
-        private Image stepDoneIcon;
+        [SerializeField] private Image stepDoneIcon;
         private bool StepDoneActive => stepDone != CampaignObjectiveId.None && Time.unscaledTime < stepDoneUntil;
         public bool ObjectiveWaypointsVisible => Time.timeAsDouble < objectiveWaypointsUntil;
         public void ShowObjectiveWaypoints()
@@ -117,72 +117,17 @@ namespace FPS
             return 1000 + (int)id;
         }
 
-        private void BuildNavigation(Transform safe)
+        // SelectedUiTypography keeps its exclusions in memory only, so they are registered on every load.
+        private void ExcludeTrackerFromTypography()
         {
-            tracker = Box(safe, "MissionTracker", Vector2.zero, Vector2.one);
-            trackerSurface = tracker.GetComponent<Image>();
-            trackerSurface.sprite = HudSkin.Get("Selected/TrackerShade");
-            trackerSurface.type = Image.Type.Simple;
-            HudLayout.Corner(tracker, new Vector2(0, 1), Vector2.zero, new Vector2(FactoryTrackerWidth, 160));
-            tracker.localScale = Vector3.one * TrackerScale;
-            locationLabel = DeviceText(tracker, "Location", Vector2.up, Vector2.one, 24, FontStyles.Normal);
-            locationLabel.rectTransform.offsetMin = new Vector2(FactoryTextLeft, -48);
-            locationLabel.rectTransform.offsetMax = new Vector2(-FactoryTextRight, -9);
-            locationLabel.color = Theme.Muted; locationLabel.fontSize = Theme.HudSmall;
-            status = DeviceText(tracker, "TrackedObjective", Vector2.zero, Vector2.one, 24, FontStyles.Bold);
-            status.fontSize = Theme.HudTitle;
-            status.alignment = TextAlignmentOptions.TopLeft;
-            stepDoneIcon = Box(tracker, "StepDoneIcon", Vector2.zero, Vector2.one).GetComponent<Image>();
-            HudSkin.Apply(stepDoneIcon, "Complete", Theme.Muted);
-            stepDoneIcon.preserveAspect = true;
-            stepDoneIcon.rectTransform.anchorMin = stepDoneIcon.rectTransform.anchorMax = stepDoneIcon.rectTransform.pivot = new Vector2(0, 1);
-            stepDoneIcon.rectTransform.sizeDelta = new Vector2(24, 24);
-            stepDoneIcon.gameObject.SetActive(false);
-            marker = Box(safe, "NavigationMarker", Vector2.zero, Vector2.one);
-            marker.GetComponent<Image>().color = Color.clear;
-            HudLayout.Corner(marker, new Vector2(.5f, .5f), Vector2.zero, new Vector2(MarkerWidth, 128));
-            BuildNavigationDot(marker);
-            routeIcon = BuildNavigationArrow(marker);
-            navigation = Label(marker, "Distance", Vector2.zero, Vector2.one, 24);
-            HudLayout.Corner(navigation.rectTransform, new Vector2(.5f, .5f), new Vector2(0, -LabelOffset), new Vector2(MarkerWidth, LabelHeight));
-            navigation.alignment = TextAnchor.MiddleCenter;
-            navigation.resizeTextForBestFit = true;
-            navigation.resizeTextMinSize = 16;
-            navigation.resizeTextMaxSize = 24;
-            marker.gameObject.SetActive(false);
-            powerHud = BuildFactoryBranch(safe, "Power");
-            logisticsHud = BuildFactoryBranch(safe, "Logistics");
-            nextHud = BuildFactoryBranch(safe, "Next", withMarker: false);
-            routeNote = CombatHudArt.Text(tracker, "RouteNote", 0, 0, 10, 10, Theme.Small, TextAlignmentOptions.TopLeft);
-            routeNote.text = "Route unavailable"; routeNote.color = Theme.Muted;
-            routeNote.gameObject.SetActive(false);
-            selectedTypography.Exclude(tracker);
-            selectedTypography.Exclude(powerHud.marker);
-            selectedTypography.Exclude(logisticsHud.marker);
-            CombatHudArt.Shadow(locationLabel);
-            CombatHudArt.Shadow(status);
-            CombatHudArt.Shadow(routeNote);
+            if (selectedTypography == null) return;
+            if (tracker != null) selectedTypography.Exclude(tracker);
+            if (powerHud?.marker != null) selectedTypography.Exclude(powerHud.marker);
+            if (logisticsHud?.marker != null) selectedTypography.Exclude(logisticsHud.marker);
         }
 
-        private void BuildNavigationDot(RectTransform parent, float size = 28)
-        {
-            var icon = Box(parent, "Destination", Vector2.zero, Vector2.one);
-            HudLayout.Corner(icon, new Vector2(.5f, .5f), Vector2.zero, Vector2.one * size);
-            HudSkin.Apply(icon.GetComponent<Image>(), "FPSSample/GoalMarkerCentre", Theme.Text);
-        }
 
-        private RectTransform BuildNavigationArrow(RectTransform parent)
-        {
-            var pivot = Box(parent, "EdgeArrow", Vector2.zero, Vector2.one);
-            pivot.GetComponent<Image>().color = Color.clear;
-            pivot.anchorMin = pivot.anchorMax = new Vector2(.5f, .5f);
-            pivot.sizeDelta = new Vector2(34, 24);
-            var arrow = Box(pivot, "Arrow", Vector2.zero, Vector2.one);
-            HudLayout.Corner(arrow, new Vector2(.5f, .5f), new Vector2(0, 28), new Vector2(24, 18));
-            HudSkin.Apply(arrow.GetComponent<Image>(), "FPSSample/GoalMarker", Theme.Text);
-            pivot.gameObject.SetActive(false);
-            return pivot;
-        }
+
 
         private void UpdateTracker(PlayerHealth owner)
         {

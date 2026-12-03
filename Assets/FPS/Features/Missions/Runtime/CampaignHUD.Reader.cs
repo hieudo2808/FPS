@@ -17,19 +17,24 @@ namespace FPS
         // The page is drawn on the monitor itself (world space), sized to the glass and slightly larger so the bezel
         // covers its edge; CRT glass sits behind a bezel lip, the flat panels have none.
         private const float CrtOverscan = .03f, PanelOverscan = .0f;
-        private Canvas terminalCanvas;
+        [SerializeField] private Canvas terminalCanvas;
         private ReaderSkin readerSkin;
-        private RectTransform readerRoot, readerPage, readerContent, readerViewport, readerChoices, readerHints;
-        private Image readerBackdrop, readerSheet, readerDivider, readerSignTrack, readerSignFill, readerHoldFill;
-        private GameObject readerSignRow;
-        private TMP_Text readerKicker, readerTitle, readerBody, readerScrollHint, readerStatus, readerSignLabel, readerSignature;
+        [SerializeField] private RectTransform readerRoot, readerPage, readerContent, readerViewport, readerChoices, readerHints;
+        [SerializeField] private Image readerBackdrop, readerSheet, readerDivider, readerSignTrack, readerSignFill;
+        private Image readerHoldFill;
+        [SerializeField] private GameObject readerSignRow;
+        [SerializeField] private TMP_Text readerKicker, readerTitle, readerBody, readerScrollHint, readerStatus, readerSignLabel, readerSignature;
         private CampaignDocumentFonts.Lettering readerLettering;
-        private VerticalLayoutGroup readerLayout;
+        [SerializeField] private VerticalLayoutGroup readerLayout;
         private CampaignFileId readerFile;
         private bool readerReleaseFirst;
         private CampaignViewFocus viewFocus;
         private readonly List<Button> readerRows = new();
-        private Sprite paperSprite;
+        [SerializeField] private Sprite paperSprite;
+        [SerializeField] private ReaderOptionView optionPrefab;
+        [SerializeField] private ReaderHintView hintPrefab;
+        [SerializeField] private ReaderKeycapView keycapPrefab;
+        [SerializeField] private ReaderLineView linePrefab;
         private UnityEngine.InputSystem.UI.InputSystemUIInputModule readerInputModule;
         private bool readerModuleDeselected;
 
@@ -43,111 +48,7 @@ namespace FPS
         private Color Ink => Theme.Background;
         private Color InkMuted => Color.Lerp(Theme.Background, Theme.Muted, .45f);
 
-        private void BuildReader(Transform canvasRoot)
-        {
-            paperSprite = Resources.Load<Sprite>("HudSkin/Selected/PaperSheet");
-            readerRoot = new GameObject("Reader", typeof(RectTransform)).GetComponent<RectTransform>();
-            readerRoot.SetParent(canvasRoot, false);
-            Stretch(readerRoot);
-            readerBackdrop = Picture(readerRoot, "ReaderBackdrop", null);
-            Stretch(readerBackdrop.rectTransform);
-            readerBackdrop.color = Theme.DeviceBackdrop;
 
-            readerPage = new GameObject("ReaderPage", typeof(RectTransform)).GetComponent<RectTransform>();
-            readerPage.SetParent(readerRoot, false);
-            readerSheet = Picture(readerPage, "PaperSheet", paperSprite);
-            Stretch(readerSheet.rectTransform);
-            readerSheet.type = Image.Type.Simple;
-
-            readerContent = new GameObject("ReaderContent", typeof(RectTransform)).GetComponent<RectTransform>();
-            readerContent.SetParent(readerPage, false);
-            Stretch(readerContent);
-            readerLayout = readerContent.gameObject.AddComponent<VerticalLayoutGroup>();
-            readerLayout.childControlWidth = readerLayout.childControlHeight = true;
-            readerLayout.childForceExpandWidth = true; readerLayout.childForceExpandHeight = false;
-            readerLayout.spacing = 16;
-
-            readerKicker = ReaderText(readerContent, "Kicker", Theme.Small);
-            readerKicker.characterSpacing = 8;
-            readerTitle = ReaderText(readerContent, "Title", Theme.Title);
-            readerDivider = Picture(readerContent, "Divider", HudSkin.Get("Fill"));
-            readerDivider.gameObject.AddComponent<LayoutElement>().preferredHeight = 2;
-
-            readerViewport = new GameObject("BodyViewport", typeof(RectTransform), typeof(Image), typeof(RectMask2D)).GetComponent<RectTransform>();
-            readerViewport.SetParent(readerContent, false);
-            var viewportImage = readerViewport.GetComponent<Image>(); viewportImage.color = Color.clear; viewportImage.raycastTarget = true;
-            var viewportLayout = readerViewport.gameObject.AddComponent<LayoutElement>();
-            viewportLayout.flexibleHeight = 1; viewportLayout.minHeight = 72;
-            readerBody = ReaderText(readerViewport, "Body", Theme.Body);
-            readerBody.richText = true;
-            readerBody.rectTransform.anchorMin = new Vector2(0, 1); readerBody.rectTransform.anchorMax = Vector2.one;
-            readerBody.rectTransform.pivot = new Vector2(.5f, 1); readerBody.rectTransform.sizeDelta = Vector2.zero;
-            readerBody.lineSpacing = 12;
-            readerBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            var scroll = readerViewport.gameObject.AddComponent<ScrollRect>();
-            scroll.content = readerBody.rectTransform; scroll.viewport = readerViewport; scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 30;
-            readerScrollHint = ReaderText(readerContent, "ScrollHint", Theme.Small);
-            readerScrollHint.text = "Scroll for more"; readerScrollHint.alignment = TextAlignmentOptions.Right;
-
-            readerChoices = new GameObject("Choices", typeof(RectTransform)).GetComponent<RectTransform>();
-            readerChoices.SetParent(readerContent, false);
-            var choiceLayout = readerChoices.gameObject.AddComponent<VerticalLayoutGroup>();
-            choiceLayout.childControlWidth = choiceLayout.childControlHeight = true;
-            choiceLayout.childForceExpandWidth = true; choiceLayout.childForceExpandHeight = false; choiceLayout.spacing = 8;
-
-            readerSignRow = new GameObject("SignRow", typeof(RectTransform)).gameObject;
-            readerSignRow.transform.SetParent(readerContent, false);
-            readerSignRow.AddComponent<LayoutElement>().preferredHeight = 34;
-            readerSignLabel = ReaderText(readerSignRow.transform, "SignLabel", Theme.Small);
-            readerSignLabel.characterSpacing = 8;
-            Anchor(readerSignLabel.rectTransform, new Vector2(0, 0), new Vector2(.34f, 1));
-            readerSignLabel.alignment = TextAlignmentOptions.BottomLeft;
-            readerSignTrack = Picture(readerSignRow.transform, "SignLine", HudSkin.Get("Fill"));
-            Anchor(readerSignTrack.rectTransform, new Vector2(.34f, 0), new Vector2(1, 0));
-            readerSignTrack.rectTransform.sizeDelta = new Vector2(0, 2); readerSignTrack.rectTransform.pivot = new Vector2(.5f, 0);
-            readerSignFill = Picture(readerSignTrack.transform, "SignProgress", HudSkin.Get("Fill"));
-            Stretch(readerSignFill.rectTransform); readerSignFill.rectTransform.offsetMin = new Vector2(0, -1); readerSignFill.rectTransform.offsetMax = new Vector2(0, 1);
-            readerSignFill.type = Image.Type.Filled; readerSignFill.fillMethod = Image.FillMethod.Horizontal; readerSignFill.color = Theme.Accent;
-            // The operator's name written in pen while the sign key is held.
-            readerSignature = ReaderText(readerSignRow.transform, "Signature", Theme.Title);
-            Anchor(readerSignature.rectTransform, new Vector2(.36f, 0), new Vector2(1, 1));
-            readerSignature.rectTransform.offsetMax = new Vector2(0, 14);
-            readerSignature.alignment = TextAlignmentOptions.BottomLeft; readerSignature.textWrappingMode = TextWrappingModes.NoWrap;
-            CampaignDocumentFonts.Apply(readerSignature, CampaignDocumentFonts.Lettering.Handwritten, Theme.Title);
-            readerSignature.rectTransform.localRotation = Quaternion.Euler(0, 0, 3);
-
-            readerStatus = ReaderText(readerContent, "Status", Theme.Small);
-
-            readerHints = new GameObject("ReaderHints", typeof(RectTransform)).GetComponent<RectTransform>();
-            readerHints.SetParent(readerRoot, false);
-            readerHints.anchorMin = readerHints.anchorMax = new Vector2(.5f, 0); readerHints.pivot = new Vector2(.5f, 0);
-            readerHints.anchoredPosition = new Vector2(0, 118);
-            var hintLayout = readerHints.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hintLayout.spacing = 48; hintLayout.childAlignment = TextAnchor.MiddleCenter;
-            hintLayout.childControlWidth = hintLayout.childControlHeight = true; hintLayout.childForceExpandWidth = hintLayout.childForceExpandHeight = false;
-            hintLayout.padding = new RectOffset(28, 28, 10, 10);
-            var fitter = readerHints.gameObject.AddComponent<ContentSizeFitter>();
-            fitter.horizontalFit = fitter.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            readerRoot.gameObject.SetActive(false);
-        }
-
-        private static void Stretch(RectTransform rect) { rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = rect.offsetMax = Vector2.zero; }
-        private static void Anchor(RectTransform rect, Vector2 min, Vector2 max) { rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = rect.offsetMax = Vector2.zero; }
-        private static Image Picture(Transform parent, string name, Sprite sprite)
-        {
-            var image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            image.transform.SetParent(parent, false); image.sprite = sprite; image.raycastTarget = false;
-            return image;
-        }
-        private static TMP_Text ReaderText(Transform parent, string name, float size)
-        {
-            var text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-            text.transform.SetParent(parent, false);
-            text.font = Theme.BodyFont; text.fontSize = size; text.color = Theme.Text; text.raycastTarget = false;
-            text.textWrappingMode = TextWrappingModes.Normal; text.overflowMode = TextOverflowModes.Overflow; text.richText = false;
-            return text;
-        }
 
         // ---------- opening ----------
 
@@ -231,7 +132,7 @@ namespace FPS
         {
             var surface = item != null ? item.screenSurface : null;
             var cam = Owner != null ? Owner.GetComponentInChildren<Camera>() : null;
-            if (surface == null || cam == null) return false;
+            if (surface == null || cam == null || terminalCanvas == null) return false;
             Vector2 size = new(Mathf.Abs(surface.lossyScale.x), Mathf.Abs(surface.lossyScale.y));
             float tanV = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad), tanH = tanV * cam.aspect;
             // Leave the top band for messages and the bottom band for key hints and subtitles. A CRT carries a deep
@@ -248,13 +149,6 @@ namespace FPS
             viewFocus = CampaignViewFocus.For(cam);
             viewFocus.Begin(position, rotation);
 
-            if (terminalCanvas == null)
-            {
-                var go = new GameObject("TerminalScreen", typeof(RectTransform), typeof(Canvas), typeof(GraphicRaycaster));
-                go.transform.SetParent(transform, false);
-                terminalCanvas = go.GetComponent<Canvas>();
-                terminalCanvas.renderMode = RenderMode.WorldSpace;
-            }
             terminalCanvas.worldCamera = cam;
             terminalCanvas.gameObject.SetActive(true);
             // Canvas units per metre chosen so text keeps the size it had as a full-screen page at the panel framing;
@@ -414,6 +308,8 @@ namespace FPS
             CampaignDocumentFonts.Apply(readerSignLabel, label, Theme.Small);
             readerBody.lineSpacing = readerLettering == CampaignDocumentFonts.Lettering.Handwritten ? 0 : 12;
             readerKicker.characterSpacing = readerSignLabel.characterSpacing = 2;
+            // Document faces are made at runtime (CampaignDocumentFonts), so the saved text keeps the body font until here.
+            CampaignDocumentFonts.Apply(readerSignature, CampaignDocumentFonts.Lettering.Handwritten, Theme.Title);
             if (readerSignature != null) { readerSignature.text = SignatureName(); readerSignature.maxVisibleCharacters = 0; readerSignature.color = Ink; }
         }
 
@@ -479,7 +375,7 @@ namespace FPS
             var id = focused.objectiveId;
             bool error = id == CampaignObjectiveId.FactoryShipping
                 && (shippingErrors & (secondary ? CampaignShippingGroup.DestinationReceivingTime : CampaignShippingGroup.ShipmentSeal)) != 0;
-            var heading = ReaderText(readerChoices, "Question", Theme.Small);
+            var heading = ReaderLine(readerChoices, "Question", Theme.Small).Text;
             CampaignDocumentFonts.Apply(heading, ChoiceLettering, Theme.Small);
             heading.text = ChoiceQuestion(id, secondary) + (error ? "  ·  check this entry" : "");
             heading.color = error ? Theme.Danger : readerSkin == ReaderSkin.Paper ? InkMuted : Theme.Muted;
@@ -499,7 +395,7 @@ namespace FPS
         {
             string[] names = { "Safety", "Test rig", "Data", "Freight lift" };
             int[] loads = { 2, 4, 2, 2 };
-            var heading = ReaderText(readerChoices, "Question", Theme.Small);
+            var heading = ReaderLine(readerChoices, "Question", Theme.Small).Text;
             CampaignDocumentFonts.Apply(heading, ChoiceLettering, Theme.Small);
             heading.text = "Keep safety online. Total load 6 or less.";
             heading.color = Theme.Muted;
@@ -515,7 +411,7 @@ namespace FPS
                     else ShowMessage("Keep safety online; total load cannot exceed 6.");
                 });
             }
-            var sum = ReaderText(readerChoices, "Total", Theme.Body);
+            var sum = ReaderLine(readerChoices, "Total", Theme.Body).Text;
             CampaignDocumentFonts.Apply(sum, ChoiceLettering, Theme.Body);
             sum.text = $"Total  {total} / 6"; sum.alignment = TextAlignmentOptions.Right; sum.color = Theme.Text;
         }
@@ -527,74 +423,58 @@ namespace FPS
         private void AddRow(string label, bool selected, string state, Action clicked)
         {
             bool paper = readerSkin == ReaderSkin.Paper;
-            var row = new GameObject("Option", typeof(RectTransform), typeof(Image), typeof(Button)).GetComponent<RectTransform>();
-            row.SetParent(readerChoices, false);
-            row.gameObject.AddComponent<LayoutElement>().preferredHeight = 40;
-            var background = row.GetComponent<Image>();
-            var button = row.GetComponent<Button>();
+            var view = Instantiate(optionPrefab, readerChoices, false);
+            view.name = "Option";
+            var background = view.Background;
+            var button = view.Button;
             button.onClick.AddListener(() => clicked());
-            button.transition = Selectable.Transition.ColorTint;
             var colors = ColorBlock.defaultColorBlock; colors.fadeDuration = .06f;
+            var text = view.Label;
+            CampaignDocumentFonts.Apply(text, ChoiceLettering, Theme.Body);
+            text.text = label;
+            view.Box.gameObject.SetActive(paper);
+            bool showState = !paper && (state != null || selected);
+            view.State.gameObject.SetActive(showState);
             if (paper)
             {
-                background.sprite = HudSkin.Get("Fill");
+                background.sprite = HudSkin.Get("Fill"); background.type = Image.Type.Simple;
                 background.color = SelectedUiTheme.WithAlpha(Theme.Accent, .18f);
                 colors.normalColor = new Color(1, 1, 1, selected ? .7f : 0); colors.highlightedColor = colors.selectedColor = Color.white;
                 colors.pressedColor = Color.white;
-                var box = Picture(row, "Box", Theme.Keycap);
-                box.type = Image.Type.Sliced; box.color = Ink;
-                Place(box.rectTransform, 10, 26, 26);
-                var mark = ReaderText(box.transform, "PenMark", Theme.Title);
-                Stretch(mark.rectTransform); mark.alignment = TextAlignmentOptions.Center;
-                CampaignDocumentFonts.Apply(mark, CampaignDocumentFonts.Lettering.Handwritten, Theme.Title);
-                mark.text = selected ? "X" : ""; mark.color = Theme.Accent;
-                var text = ReaderText(row, "Label", Theme.Body);
-                CampaignDocumentFonts.Apply(text, ChoiceLettering, Theme.Body);
-                Anchor(text.rectTransform, Vector2.zero, Vector2.one); text.rectTransform.offsetMin = new Vector2(52, 0);
-                text.alignment = TextAlignmentOptions.MidlineLeft; text.color = Ink; text.textWrappingMode = TextWrappingModes.Normal;
-                text.text = label;
-                FitRowHeight(row, text, 52);
+                CampaignDocumentFonts.Apply(view.PenMark, CampaignDocumentFonts.Lettering.Handwritten, Theme.Title);
+                view.PenMark.text = selected ? "X" : "";
+                text.rectTransform.offsetMin = new Vector2(52, 0); text.rectTransform.offsetMax = Vector2.zero;
+                text.color = Ink;
+                FitRowHeight(view.Layout, text, 52);
             }
             else
             {
                 background.sprite = Theme.Keycap; background.type = Image.Type.Sliced;
                 background.color = selected ? Theme.Text : SelectedUiTheme.WithAlpha(Theme.Muted, .5f);
                 colors.normalColor = Color.white; colors.highlightedColor = colors.selectedColor = colors.pressedColor = Theme.Accent;
-                var text = ReaderText(row, "Label", Theme.Body);
-                CampaignDocumentFonts.Apply(text, ChoiceLettering, Theme.Body);
-                Anchor(text.rectTransform, Vector2.zero, Vector2.one); text.rectTransform.offsetMin = new Vector2(18, 0); text.rectTransform.offsetMax = new Vector2(-18, 0);
-                text.alignment = TextAlignmentOptions.MidlineLeft; text.color = selected ? Theme.Text : Theme.Muted;
-                text.textWrappingMode = TextWrappingModes.Normal;
-                text.text = label;
-                FitRowHeight(row, text, 36 + 96);
-                if (state != null || selected)
+                text.rectTransform.offsetMin = new Vector2(18, 0); text.rectTransform.offsetMax = new Vector2(-18, 0);
+                text.color = selected ? Theme.Text : Theme.Muted;
+                FitRowHeight(view.Layout, text, 36 + 96);
+                if (showState)
                 {
-                    var right = ReaderText(row, "State", Theme.Body);
-                    CampaignDocumentFonts.Apply(right, ChoiceLettering, Theme.Body);
-                    Anchor(right.rectTransform, Vector2.zero, Vector2.one); right.rectTransform.offsetMax = new Vector2(-18, 0);
-                    right.alignment = TextAlignmentOptions.MidlineRight; right.color = selected ? Theme.Text : Theme.Muted;
-                    right.text = state ?? "Selected";
+                    CampaignDocumentFonts.Apply(view.State, ChoiceLettering, Theme.Body);
+                    view.State.color = selected ? Theme.Text : Theme.Muted;
+                    view.State.text = state ?? "Selected";
                 }
             }
             button.colors = colors;
-            background.raycastTarget = true;
             if (selected && readerSelectedRow < 0) readerSelectedRow = readerRows.Count;
             readerRows.Add(button);
         }
 
         // Full-sentence options may take two lines: the row grows instead of cutting the text.
-        private void FitRowHeight(RectTransform row, TMP_Text text, float reserved)
+        private void FitRowHeight(LayoutElement row, TMP_Text text, float reserved)
         {
             float width = Mathf.Max(80, readerPage.rect.width - readerLayout.padding.horizontal - reserved);
             float height = text.GetPreferredValues(text.text, width, 0).y;
-            row.GetComponent<LayoutElement>().preferredHeight = Mathf.Max(40, Mathf.Ceil(height) + 12);
+            row.preferredHeight = Mathf.Max(40, Mathf.Ceil(height) + 12);
         }
 
-        private static void Place(RectTransform rect, float x, float width, float height)
-        {
-            rect.anchorMin = rect.anchorMax = new Vector2(0, .5f); rect.pivot = new Vector2(0, .5f);
-            rect.anchoredPosition = new Vector2(x, 0); rect.sizeDelta = new Vector2(width, height);
-        }
 
         private int SelectedRowIndex()
         {
@@ -620,47 +500,44 @@ namespace FPS
             foreach (Transform child in readerHints) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
         }
 
+        // Question, total and note lines of the reader.
+        private ReaderLineView ReaderLine(Transform parent, string name, float size)
+        {
+            var line = Instantiate(linePrefab, parent, false);
+            line.name = name; line.Text.fontSize = size;
+            return line;
+        }
+
         private void AddNote(string text)
         {
-            var note = ReaderText(readerHints, "Note", Theme.HudSmall);
+            var line = ReaderLine(readerHints, "Note", Theme.HudSmall);
+            var note = line.Text;
             note.text = text; note.color = Theme.Muted; note.textWrappingMode = TextWrappingModes.NoWrap;
-            CombatHudArt.Outline(note); // hints can sit on a white monitor bezel: a solid dark rim, as on the vitals
+            // Hints can sit on a white monitor bezel: the HUD outline preset gives a solid dark rim, as on the vitals.
+            if (line.OutlineMaterial != null) { note.fontSharedMaterial = line.OutlineMaterial; note.UpdateMeshPadding(); }
         }
 
         private Image AddHint(string action, string key, string secondKey = null, bool withFill = false)
         {
-            var hint = new GameObject("Hint", typeof(RectTransform)).GetComponent<RectTransform>();
-            hint.SetParent(readerHints, false);
-            var layout = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 12; layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childControlWidth = layout.childControlHeight = true; layout.childForceExpandWidth = layout.childForceExpandHeight = false;
+            var hint = Instantiate(hintPrefab, readerHints, false);
+            hint.name = "Hint";
             AddKeycap(hint, key);
             if (secondKey != null) AddKeycap(hint, secondKey);
-            var label = ReaderText(hint, "Action", Theme.HudSmall);
-            label.text = action; label.textWrappingMode = TextWrappingModes.NoWrap;
-            CombatHudArt.Outline(label);
+            hint.Action.text = action;
+            hint.HoldTrack.gameObject.SetActive(withFill);
             if (!withFill) return null;
-            var track = Picture(hint, "HoldTrack", HudSkin.Get("Fill"));
-            track.color = SelectedUiTheme.WithAlpha(Theme.Text, .25f);
-            var element = track.gameObject.AddComponent<LayoutElement>(); element.preferredWidth = 150; element.preferredHeight = 4;
-            var fill = Picture(track.transform, "HoldFill", HudSkin.Get("Fill"));
-            Stretch(fill.rectTransform); fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal;
-            fill.fillAmount = 0; fill.color = Theme.Accent;
-            return fill;
+            hint.HoldFill.fillAmount = 0;
+            return hint.HoldFill;
         }
 
-        private void AddKeycap(Transform parent, string key)
+        // Keycaps go before the action label, in the order given.
+        private void AddKeycap(ReaderHintView hint, string key)
         {
-            var cap = Picture(parent, "Keycap", Theme.Keycap);
-            SelectedUiTheme.Surface(cap, Theme.Keycap);
-            var text = ReaderText(cap.transform, "Key", Theme.HudSmall);
-            Stretch(text.rectTransform); text.alignment = TextAlignmentOptions.Center; text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.text = key;
-            CombatHudArt.Outline(text);
-            CombatHudArt.Outline(cap, 1.5f);
-            var element = cap.gameObject.AddComponent<LayoutElement>();
-            element.preferredHeight = 42;
-            element.preferredWidth = Mathf.Max(40, Mathf.Ceil(text.GetPreferredValues(key).x) + 18);
+            var cap = Instantiate(keycapPrefab, hint.transform, false);
+            cap.name = "Keycap";
+            cap.transform.SetSiblingIndex(hint.Action.transform.GetSiblingIndex());
+            cap.Key.text = key;
+            cap.Layout.preferredWidth = Mathf.Max(40, Mathf.Ceil(cap.Key.GetPreferredValues(key).x) + 18);
         }
 
         // ---------- per-frame ----------

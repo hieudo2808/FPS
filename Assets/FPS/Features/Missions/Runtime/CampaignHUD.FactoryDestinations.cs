@@ -17,63 +17,24 @@ namespace FPS
         private const string DoneSuffix = "  ·  Done";
         private const float DoneTickRoom = 36;
         private const float FactoryShadeAlpha = .66f;
-        private Image trackerSurface;
+        [SerializeField] private Image trackerSurface;
         private readonly Rect[] factoryTextObstacles = new Rect[7];
         private readonly Rect[] factoryMarkerObstacles = new Rect[11];
 
+        [System.Serializable]
         private sealed class FactoryBranchHud
         {
             public RectTransform row, marker, arrow;
             public TMP_Text name, count, step, label;
-            public CampaignInteractable target;
-            public bool atEdge;
-            public Vector2 lastBearing;
+            [System.NonSerialized] public CampaignInteractable target;
+            [System.NonSerialized] public bool atEdge;
+            [System.NonSerialized] public Vector2 lastBearing;
         }
 
         private static bool FactoryDestinationsActive(CampaignState state) => state.chapter == CampaignChapter.Factory
             && state.phase == CampaignPhase.Exploring && !(CampaignRules.UtilitiesReady(state) && CampaignRules.LogisticsReady(state));
 
-        private FactoryBranchHud BuildFactoryBranch(Transform safe, string name, bool withMarker = true)
-        {
-            var row = new GameObject(name + "Row", typeof(RectTransform)).GetComponent<RectTransform>();
-            row.SetParent(tracker, false);
-            row.anchorMin = Vector2.up;
-            row.anchorMax = Vector2.one;
-            var heading = FactoryBranchText(row, name + "Name", 0, BranchStepLeft - 14);
-            heading.fontStyle = FontStyles.Bold;
-            var step = FactoryBranchText(row, name + "Step", BranchStepLeft, FactoryTrackerWidth - FactoryTextLeft
-                - FactoryTextRight - BranchCountWidth - BranchStepLeft - 8);
-            step.textWrappingMode = TextWrappingModes.Normal;
-            step.overflowMode = TextOverflowModes.Overflow;
-            step.richText = true; // Catalog steps carry highlight tags.
-            var count = FactoryBranchText(row, name + "Count", FactoryTrackerWidth - FactoryTextLeft
-                - FactoryTextRight - BranchCountWidth, BranchCountWidth);
-            count.alignment = TextAlignmentOptions.TopRight;
-            // The count sits where the tracker shade fades out, so it uses the HUD grey and a shadow to stay legible over a bright sky.
-            count.color = Theme.HudMuted;
-            CombatHudArt.Shadow(count);
 
-            var marker = new GameObject("Factory" + name + "Marker", typeof(RectTransform)).GetComponent<RectTransform>();
-            marker.SetParent(safe, false);
-            HudLayout.Corner(marker, new Vector2(.5f, .5f), Vector2.zero, Vector2.one * FactoryDotSize);
-            BuildNavigationDot(marker, FactoryDotSize);
-            var arrow = BuildNavigationArrow(marker);
-            var label = DeviceText(marker, "BranchLabel", Vector2.one * .5f, Vector2.one * .5f, Theme.Small, FontStyles.Bold);
-            label.alignment = TextAlignmentOptions.Center;
-            label.textWrappingMode = TextWrappingModes.Normal;
-            CombatHudArt.Shadow(label);
-            row.gameObject.SetActive(false);
-            marker.gameObject.SetActive(false);
-            if (!withMarker) { Destroy(marker.gameObject); marker = null; arrow = null; label = null; }
-            heading.text = name;
-            return new FactoryBranchHud { row = row, name = heading, count = count, step = step, marker = marker, arrow = arrow, label = label };
-        }
-
-        private static TMP_Text FactoryBranchText(RectTransform row, string name, float x, float width)
-        {
-            var text = CombatHudArt.Text(row, name, x, 0, width, 38, Theme.HudSmall, TextAlignmentOptions.TopLeft);
-            return text;
-        }
 
         // Every chapter and phase uses the same tracker: chapter name, chapter goal, then one row per step line.
         private void UpdateTrackerPanel(CampaignState state, bool branches, bool reduced)
@@ -230,7 +191,7 @@ namespace FPS
 
         private void HideFactoryMarkers()
         {
-            if (powerHud == null) return;
+            if (powerHud?.marker == null || logisticsHud?.marker == null) return;
             powerHud.marker.gameObject.SetActive(false);
             logisticsHud.marker.gameObject.SetActive(false);
         }

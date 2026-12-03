@@ -6,21 +6,10 @@ namespace FPS
 {
     public sealed partial class CampaignHUD
     {
-        private RectTransform pinnedClue;
-        private TMP_Text pinnedHeading, pinnedData;
+        [SerializeField] private RectTransform pinnedClue;
+        [SerializeField] private TMP_Text pinnedHeading, pinnedData;
         public RectTransform PinnedClueRect => pinnedClue != null && pinnedClue.gameObject.activeInHierarchy ? pinnedClue : null;
 
-        private void BuildPinnedClue(Transform safe)
-        {
-            pinnedClue = Box(safe, "PinnedKeyData", Vector2.zero, Vector2.one);
-            HudSkin.Apply(pinnedClue.GetComponent<Image>(), "Panel", HudLayout.Plate);
-            pinnedHeading = DeviceText(pinnedClue, "Source", Vector2.zero, Vector2.one, 18, FontStyles.Normal);
-            pinnedHeading.color = Theme.Muted; pinnedHeading.fontSize = Theme.HudSmall;
-            pinnedData = DeviceText(pinnedClue, "KeyData", Vector2.zero, Vector2.one, 24, FontStyles.Normal);
-            pinnedData.fontSize = Theme.HudBody; pinnedData.richText = true;
-            pinnedData.textWrappingMode = TextWrappingModes.Normal;
-            pinnedClue.gameObject.SetActive(false);
-        }
 
         private void RefreshPinnedClue()
         {
@@ -31,7 +20,7 @@ namespace FPS
                 && !string.IsNullOrWhiteSpace(file?.summary);
             pinnedClue.gameObject.SetActive(visible);
             if (!visible) return;
-            float width = Mathf.Min(FactoryTrackerWidth, HudLayout.PeripheralRoot(canvas).rect.width / TrackerScale);
+            float width = Mathf.Min(FactoryTrackerWidth, safeArea.rect.width / TrackerScale);
             pinnedHeading.text = "KEY DATA · " + file.title;
             pinnedData.text = CampaignTextHighlight.Format(file.summary, Theme);
             float headingHeight = pinnedHeading.GetPreferredValues(pinnedHeading.text, width - 48, 200).y;
