@@ -4626,9 +4626,9 @@ MonoBehaviour:
   staggerDuration: 5.167
   staggerImmunityDuration: 5
   allowAuthoredMiniBossEncounter: 0
-  roarSound: {fileID: 8300000, guid: 4a03b58a10c7bba48bd291c711099992, type: 3}
-  slamSound: {fileID: 8300000, guid: 71afa108ae5503844bc31d5fe3b6c371, type: 3}
-  heavySwingSound: {fileID: 8300000, guid: ac3946f179c7d92439981ff323baa334, type: 3}
+  roarSound: {fileID: 8300000, guid: 56c641d3faf022b4b9b9591f035765df, type: 3}
+  slamSound: {fileID: 8300000, guid: 77c370b68645de841ade2a9dc23dbb0f, type: 3}
+  heavySwingSound: {fileID: 8300000, guid: 137beec954614d144ad8657f32b0ce31, type: 3}
   audioVolume: 1
 --- !u!114 &989145260280510516
 MonoBehaviour:
