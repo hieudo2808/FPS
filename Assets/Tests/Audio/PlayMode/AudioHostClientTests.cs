@@ -86,10 +86,12 @@ namespace FPS.Tests
             network.OnClientDisconnectCallback += id => Clock("disconnected " + id);
             Assert.That(network.StartHost(), Is.True);
 
+            string batchMode = TestContext.CurrentContext.Test.Name == nameof(TankCombatCuesPlayOnceAcrossPeers)
+                ? "-batchmode " : string.Empty;
             player = Process.Start(new ProcessStartInfo
             {
                 FileName = Path.GetFullPath(PlayerPath),
-                Arguments = $"-campaignPeer {port} \"{exchange}\" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile \"{Path.Combine(exchange, "player.log")}\"",
+                Arguments = $"{batchMode}-campaignPeer {port} \"{exchange}\" -screen-fullscreen 0 -screen-width 960 -screen-height 540 -logFile \"{Path.Combine(exchange, "player.log")}\"",
                 UseShellExecute = false,
                 CreateNoWindow = true,
                 WindowStyle = ProcessWindowStyle.Hidden
@@ -222,6 +224,89 @@ namespace FPS.Tests
                 Clock($"death source: {death.Clip.name}, length={death.Clip.length:0.0000}s, pitch={death.Pitch}, bus={death.Bus}");
             }
             finally { GameAudio.VoiceStarted -= Started; }
+        }
+
+        [UnityTest, Timeout(900000)]
+        public IEnumerator TankCombatCuesPlayOnceAcrossPeers()
+        {
+            const string windup = "Tank_AttackWindup";
+            const string impact = "Tank_SlamImpact";
+            const string stagger = "Tank_Stagger";
+            const string death = "Tank_Death";
+            string[] cues = { windup, impact, stagger, death };
+            var hostBefore = cues.ToDictionary(cue => cue, GameAudio.CountOf);
+            var clientBefore = cues.ToDictionary(cue => cue, ClientCount);
+            var started = new List<AudioStartInfo>();
+            void Record(AudioStartInfo info)
+            {
+                if (info.Sound != null && cues.Contains(info.Sound.name)) started.Add(info);
+            }
+
+            IEnumerator Expect(string cue, int plays)
+            {
+                yield return WaitFor(() => GameAudio.CountOf(cue) >= hostBefore[cue] + plays
+                    && ClientCount(cue) >= clientBefore[cue] + plays, 12, $"{cue} #{plays} on both peers");
+                Assert.That(GameAudio.CountOf(cue) - hostBefore[cue], Is.EqualTo(plays), $"host {cue}");
+                Assert.That(ClientCount(cue) - clientBefore[cue], Is.EqualTo(plays), $"client {cue}");
+                Clock($"{cue}: host={plays}, client={plays}");
+            }
+
+            Vector3 spot = hostPlayer.transform.position + hostPlayer.transform.forward * 12f;
+            Assert.That(NavMesh.SamplePosition(spot, out var hit, 6f, NavMesh.AllAreas), Is.True, "Tank test NavMesh");
+            var tank = Object.Instantiate(AssetDatabase.LoadAssetAtPath<GameObject>(TankPath), hit.position, Quaternion.identity);
+            var networkTank = tank.GetComponent<NetworkObject>();
+            var ai = tank.GetComponent<SI_Tank>();
+            GameAudio.VoiceStarted += Record;
+            try
+            {
+                networkTank.Spawn(true);
+                yield return null;
+                // Drive the real ability coroutines deterministically while keeping network replication active.
+                ai.enabled = false;
+                yield return Pause(0.5f);
+
+                RunTankAbility(ai, "HeavySwingRoutine");
+                yield return Expect(windup, 1);
+                yield return WaitFor(() => !ai.IsPerformingAbility, 8, "swing recovery");
+
+                RunTankAbility(ai, "SlamRoutine");
+                Assert.That(GameAudio.CountOf(impact), Is.EqualTo(hostBefore[impact]), "impact waits for the slam windup");
+                yield return Expect(windup, 2);
+                yield return Expect(impact, 1);
+                yield return WaitFor(() => !ai.IsPerformingAbility, 8, "slam recovery");
+
+                RunTankAbility(ai, "SlamRoutine");
+                yield return Pause(0.3f); // Give the client time to receive the windup before cancelling it.
+                ai.TriggerStagger();
+                yield return Expect(stagger, 1);
+                yield return Pause(ai.SlamWindup + 0.3f);
+                yield return Expect(windup, 3);
+                Assert.That(GameAudio.CountOf(impact) - hostBefore[impact], Is.EqualTo(1), "host cancelled impact");
+                Assert.That(ClientCount(impact) - clientBefore[impact], Is.EqualTo(1), "client cancelled impact");
+                Clock("Cancelled slam: no additional impact on either peer");
+
+                ai.OnDeath();
+                ai.OnDeath();
+                yield return Expect(death, 1);
+                Assert.That(started.Select(info => info.Sound.name),
+                    Is.EqualTo(new[] { windup, windup, impact, windup, stagger, death }));
+                var attackTakes = started.Where(info => info.Sound.name == windup).Select(info => info.Clip).ToArray();
+                Assert.That(attackTakes[0], Is.Not.EqualTo(attackTakes[1]));
+                Assert.That(attackTakes[2], Is.EqualTo(attackTakes[0]));
+                Assert.That(started.All(info => info.Bus == AudioBus.Enemies && info.SpatialBlend == 1f), Is.True);
+                Clock("Host playback order and attack take variation verified");
+            }
+            finally
+            {
+                GameAudio.VoiceStarted -= Record;
+                if (networkTank != null && networkTank.IsSpawned) networkTank.Despawn(true);
+            }
+        }
+
+        private static void RunTankAbility(SI_Tank tank, string routineName)
+        {
+            var routine = (IEnumerator)typeof(SI_Tank).GetMethod(routineName, Private).Invoke(tank, null);
+            typeof(SI_Tank).GetField("activeAbilityRoutine", Private).SetValue(tank, tank.StartCoroutine(routine));
         }
 
         [UnityTest, Timeout(900000)]

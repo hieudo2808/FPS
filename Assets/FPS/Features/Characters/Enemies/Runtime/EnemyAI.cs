@@ -829,7 +829,7 @@ namespace FPS
                 PlayLocalSound(attackSound, attackAudioMinDistance, attackAudioMaxDistance);
         }
 
-        private void PlayDeathVoice()
+        protected virtual void PlayDeathVoice()
         {
             if (voice == null || !voice.PlayDeath())
                 PlayLocalSound(deathSound, deathAudioMinDistance, deathAudioMaxDistance);

@@ -1,0 +1,18 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d65bfaeba50df0e4599ec183a80a501b, type: 3}
+  m_Name: Tank_CombatAudio
+  m_EditorClassIdentifier: FPS::FPS.TankAudioProfile
+  attackWindup: {fileID: 11400000, guid: dda4420c9f51e874daaef991222adae8, type: 2}
+  slamImpact: {fileID: 11400000, guid: 794ed07950fc5fc4aba29cdf3ec65795, type: 2}
+  stagger: {fileID: 11400000, guid: 51e7ca41400dd2844aa0f45ed6842058, type: 2}
+  death: {fileID: 11400000, guid: 7dfd79c613dda7b4588daa7cb9dbc35e, type: 2}

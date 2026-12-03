@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UniBT;
+using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
 
@@ -45,10 +46,11 @@ namespace FPS
         [SerializeField] private bool allowAuthoredMiniBossEncounter;
 
         [Header("Audio")]
-        [SerializeField] private AudioClip roarSound;
-        [SerializeField] private AudioClip slamSound;
-        [SerializeField] private AudioClip heavySwingSound;
+        [SerializeField] private TankAudioProfile audioProfile;
         [SerializeField] private float audioVolume = 1f;
+        [SerializeField, HideInInspector] private AudioClip roarSound;
+        [SerializeField, HideInInspector] private AudioClip slamSound;
+        [SerializeField, HideInInspector] private AudioClip heavySwingSound;
 
         private static readonly int AnimAttack = Animator.StringToHash("Attack");
         private static readonly int AnimSlam = Animator.StringToHash("Slam");
@@ -330,7 +332,10 @@ namespace FPS
             BeginAbility(EnemySpecialActionKind.Secondary, timing, AnimSlam, slamSound);
             yield return new WaitForSeconds(timing.ImpactSeconds);
             if (!isStaggered && !isDead)
+            {
+                PlaySlamImpact();
                 ExecuteSlamAoE();
+            }
             yield return new WaitForSeconds(timing.MotionLockSeconds - timing.ImpactSeconds);
             CompleteAbility();
         }
@@ -423,7 +428,50 @@ namespace FPS
             double now = GameplayClock.Now(NetworkManager);
             SetSpecialActionReplicated(actionKind, now + timing.PresentationSeconds);
             TrySetAnimatorTrigger(animationTrigger);
-            PlayLocalSound(sound, 3f, 30f, audioVolume);
+            PlayAttackWindup(sound);
+        }
+
+        private void PlayAttackWindup(AudioClip legacyClip)
+        {
+            if (audioProfile != null && audioProfile.AttackWindup != null)
+                GameAudio.Play(audioProfile.AttackWindup, transform.position, audioVolume, transform);
+            else
+                PlayLocalSound(legacyClip, 3f, 30f, audioVolume);
+        }
+
+        private void PlayStaggerVoice()
+        {
+            if (audioProfile != null && audioProfile.Stagger != null)
+                GameAudio.Play(audioProfile.Stagger, transform.position, audioVolume, transform);
+            else
+                PlayLocalSound(roarSound, 5f, 50f, audioVolume);
+        }
+
+        protected override void PlayDeathVoice()
+        {
+            if (audioProfile != null && audioProfile.Death != null)
+                GameAudio.Play(audioProfile.Death, transform.position, audioVolume);
+            else
+                base.PlayDeathVoice();
+        }
+
+        private void PlaySlamImpact()
+        {
+            if (!CanRunServerLogic() || audioProfile == null || audioProfile.SlamImpact == null)
+                return;
+
+            Vector3 position = transform.position;
+            if (!IsSpawned || IsClient)
+                GameAudio.Play(audioProfile.SlamImpact, position, audioVolume);
+            if (IsSpawned)
+                PlaySlamImpactRpc(position);
+        }
+
+        [Rpc(SendTo.NotServer, InvokePermission = RpcInvokePermission.Server)]
+        private void PlaySlamImpactRpc(Vector3 position)
+        {
+            if (audioProfile != null)
+                GameAudio.Play(audioProfile.SlamImpact, position, audioVolume);
         }
 
         private void CompleteAbility()
@@ -524,7 +572,7 @@ namespace FPS
             double now = GameplayClock.Now(NetworkManager);
             SetSpecialActionReplicated(EnemySpecialActionKind.Stagger, now + FullStaggerDuration);
             TrySetAnimatorTrigger(AnimStagger);
-            PlayLocalSound(roarSound, 5f, 50f, audioVolume);
+            PlayStaggerVoice();
 
             yield return new WaitForSeconds(FullStaggerDuration);
 
@@ -743,15 +791,15 @@ namespace FPS
             {
                 case EnemySpecialActionKind.Primary:
                     TrySetAnimatorTrigger(AnimAttack);
-                    PlayLocalSound(heavySwingSound, 3f, 30f, audioVolume);
+                    PlayAttackWindup(heavySwingSound);
                     break;
                 case EnemySpecialActionKind.Secondary:
                     TrySetAnimatorTrigger(AnimSlam);
-                    PlayLocalSound(slamSound, 3f, 30f, audioVolume);
+                    PlayAttackWindup(slamSound);
                     break;
                 case EnemySpecialActionKind.Stagger:
                     TrySetAnimatorTrigger(AnimStagger);
-                    PlayLocalSound(roarSound, 5f, 50f, audioVolume);
+                    PlayStaggerVoice();
                     break;
             }
         }
