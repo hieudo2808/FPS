@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Text.RegularExpressions;
 using System.Threading;
 using System.Threading.Tasks;
 using Unity.Collections;
@@ -19,9 +20,11 @@ namespace FPS
     /// SessionCoordinator owns operation/FSM state, PlayerSessionRegistry owns stable identity,
     /// and NetworkMatchStateManager owns replicated gameplay state.
     /// </summary>
-    public class NetworkGameManager : MonoBehaviour
+    public partial class NetworkGameManager : MonoBehaviour
     {
         private const string ReconnectGrantMessage = "FPS/A1/ReconnectGrant";
+        private const string AuthenticationProfilePref = "OnlineAuthenticationProfile";
+        private const string DefaultAuthenticationProfile = "default";
 
         private sealed class PendingApproval
         {
@@ -209,21 +212,23 @@ namespace FPS
             {
                 Task initializationTask = UnityServices.InitializeAsync();
                 await AwaitWithCancellation(initializationTask, cancellationToken);
-                if (!AuthenticationService.Instance.IsSignedIn)
+                var authentication = AuthenticationService.Instance;
+                if (!authentication.IsSignedIn)
                 {
-                    string fallbackName = $"Player{UnityEngine.Random.Range(1000, 9999)}";
-                    string playerName = PlayerPrefs.GetString("PlayerName", fallbackName).Trim();
-                    if (string.IsNullOrEmpty(playerName))
-                        playerName = fallbackName;
-
-                    string profile = playerName.Split(' ')[0];
-                    profile = profile.Substring(0, Mathf.Min(profile.Length, 30));
-                    if (!string.Equals(AuthenticationService.Instance.Profile, profile, StringComparison.Ordinal))
-                        AuthenticationService.Instance.SwitchProfile(profile);
-
-                    await AwaitWithCancellation(AuthenticationService.Instance.SignInAnonymouslyAsync(), cancellationToken);
+                    string profile = SelectAuthenticationProfile(
+                        PlayerPrefs.GetString(AuthenticationProfilePref),
+                        PlayerPrefs.GetString("PlayerName"),
+                        candidate =>
+                        {
+                            SwitchAuthenticationProfile(authentication, candidate);
+                            return authentication.SessionTokenExists;
+                        });
+                    SwitchAuthenticationProfile(authentication, profile);
+                    await AwaitWithCancellation(authentication.SignInAnonymouslyAsync(), cancellationToken);
                 }
 
+                PlayerPrefs.SetString(AuthenticationProfilePref, authentication.Profile);
+                PlayerPrefs.Save();
                 IsServicesInitialized = true;
             }
             catch (OperationCanceledException)
@@ -237,6 +242,26 @@ namespace FPS
                 GameLog.Error($"[Services] Initialization failed: {exception.Message}");
                 OnConnectionFailed?.Invoke("Online services could not be initialized.");
             }
+        }
+
+        private static void SwitchAuthenticationProfile(IAuthenticationService authentication, string profile)
+        {
+            if (!string.Equals(authentication.Profile, profile, StringComparison.Ordinal))
+                authentication.SwitchProfile(profile);
+        }
+
+        internal static string SelectAuthenticationProfile(string savedProfile, string callsign, Func<string, bool> hasCachedSession)
+        {
+            const string profilePattern = @"\A[a-zA-Z0-9_-]{1,30}\z";
+            if (Regex.IsMatch(savedProfile ?? string.Empty, profilePattern))
+                return savedProfile;
+
+            string legacyProfile = (callsign ?? string.Empty).Trim().Split(' ')[0];
+            if (legacyProfile.Length > 30)
+                legacyProfile = legacyProfile.Substring(0, 30);
+            return Regex.IsMatch(legacyProfile, profilePattern) && hasCachedSession(legacyProfile)
+                ? legacyProfile
+                : DefaultAuthenticationProfile;
         }
 
         public void StartHostGame() => _ = StartHostGameAsync();
@@ -274,6 +299,7 @@ namespace FPS
                     throw new InvalidOperationException("Relay session was created but NGO host did not start.");
 
                 RegisterCustomMessageHandler();
+                VerifyHostCampaignOwner();
                 IsInLobby = true;
                 SceneEventProgressStatus loadStatus = manager.SceneManager.LoadScene(lobbyScene, LoadSceneMode.Single);
                 if (loadStatus != SceneEventProgressStatus.Started)
@@ -332,6 +358,7 @@ namespace FPS
                     throw new InvalidOperationException("Relay join completed without an NGO client connection.");
 
                 IsInLobby = true;
+                _ = RequestCampaignOwnerProofAsync(currentSession);
                 sessionCoordinator.Complete(operation, SessionState.Lobby);
                 return SessionOperationResult.Success();
             }
@@ -391,6 +418,7 @@ namespace FPS
                     NetworkManager manager = NetworkManager.Singleton;
                     if (manager != null && manager.IsListening && manager.IsConnectedClient)
                     {
+                        _ = RequestCampaignOwnerProofAsync(currentSession);
                         IsInLobby = false;
                         sessionCoordinator.Complete(operation, SessionState.InMatch);
                         return SessionOperationResult.Success();
@@ -798,16 +826,19 @@ namespace FPS
                 return;
 
             manager.CustomMessagingManager.RegisterNamedMessageHandler(ReconnectGrantMessage, HandleReconnectGrantMessage);
+            manager.CustomMessagingManager.RegisterNamedMessageHandler(CampaignOwnerMessage, HandleCampaignOwnerMessage);
             customMessageRegistered = true;
         }
 
         private void UnregisterCustomMessageHandler()
         {
             NetworkManager manager = NetworkManager.Singleton;
-            if (manager?.CustomMessagingManager == null || !customMessageRegistered)
+            ResetCampaignOwnerProofs();
+            if (!customMessageRegistered)
                 return;
 
-            manager.CustomMessagingManager.UnregisterNamedMessageHandler(ReconnectGrantMessage);
+            manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(ReconnectGrantMessage);
+            manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(CampaignOwnerMessage);
             customMessageRegistered = false;
         }
 
@@ -848,6 +879,7 @@ namespace FPS
 
             if (manager.IsServer && clientId != manager.LocalClientId)
             {
+                campaignOwnerChallenges.Remove(clientId);
                 if (IsInLobby)
                 {
                     playerRegistry.Remove(clientId);

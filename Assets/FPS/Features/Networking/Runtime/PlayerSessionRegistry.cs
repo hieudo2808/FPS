@@ -21,6 +21,7 @@ namespace FPS
     {
         public SessionPlayerId PlayerId { get; internal set; }
         public string UnityPlayerId { get; internal set; }
+        internal string VerifiedCampaignOwner { get; set; }
         public ulong ClientId { get; internal set; }
         public PlayerCharacterId CharacterId { get; internal set; } = PlayerCharacterId.Clove;
         public bool IsConnected { get; internal set; }
@@ -193,6 +194,17 @@ namespace FPS
         public bool TryGetByStableId(SessionPlayerId stableId, out PlayerSessionRecord record)
         {
             return byStableId.TryGetValue(stableId.Value, out record);
+        }
+
+        internal bool TryVerifyCampaignOwner(PlayerSessionRecord record, string authenticatedPlayerId)
+        {
+            if (record == null || !record.IsConnected || string.IsNullOrEmpty(authenticatedPlayerId)
+                || !string.Equals(record.UnityPlayerId, authenticatedPlayerId, StringComparison.Ordinal)
+                || !byClientId.TryGetValue(record.ClientId, out var connected) || connected != record)
+                return false;
+
+            record.VerifiedCampaignOwner = authenticatedPlayerId;
+            return true;
         }
 
         public void ExpireReservations(double now)

@@ -80,6 +80,7 @@ namespace FPS
         public Animator CharacterAnimation => characterAnimation;
         public Animator FirstPersonArmsAnimator => firstPersonArmsAnimator;
         public PrimaryWeaponId ActivePrimaryWeaponId => networkedPrimaryWeapon.Value;
+        internal PrimaryWeaponId DefaultPrimaryWeaponId => defaultPrimaryWeapon;
         public int PrimaryCandidateCount => primaryWeaponCandidates != null ? primaryWeaponCandidates.Count : 0;
 
         public override void OnNetworkSpawn()

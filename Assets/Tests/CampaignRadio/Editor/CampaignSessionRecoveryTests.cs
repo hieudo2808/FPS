@@ -1,0 +1,175 @@
+using System;
+using System.IO;
+using System.Reflection;
+using NUnit.Framework;
+using UnityEngine;
+
+namespace FPS.Tests.CampaignRadio.Editor
+{
+    public sealed class CampaignSessionRecoveryTests
+    {
+        private const BindingFlags NonPublicStatic = BindingFlags.Static | BindingFlags.NonPublic;
+        private const BindingFlags NonPublicInstance = BindingFlags.Instance | BindingFlags.NonPublic;
+
+        [TestCase("", "Đức Nguyễn", null, "default")]
+        [TestCase("", "Anh!", null, "default")]
+        [TestCase("!invalid", "Đức Nguyễn", "default", "default")]
+        [TestCase("", "Legacy Coop", "Legacy", "Legacy")]
+        [TestCase("", "Legacy Coop", "default", "default")]
+        [TestCase("Legacy", "Tên mới!", null, "Legacy")]
+        [TestCase("default", "Another", "Another", "default")]
+        public void SelectProfileUsesValidCachedOrStableProfile(string stored, string callsign, string cached, string expected)
+        {
+            var select = typeof(NetworkGameManager).GetMethod("SelectAuthenticationProfile", NonPublicStatic);
+            int probes = 0;
+            Func<string, bool> hasToken = profile =>
+            {
+                probes++;
+                Assert.That(profile, Does.Match(@"\A[A-Za-z0-9_-]{1,30}\z"));
+                return profile == cached;
+            };
+
+            Assert.That(select.Invoke(null, new object[] { stored, callsign, hasToken }), Is.EqualTo(expected));
+            if (stored is "Legacy" or "default")
+                Assert.That(probes, Is.Zero);
+        }
+
+        [Test]
+        public void BackupLoadAndDualFailureAreIsolatedFromAnActiveCheckpoint()
+        {
+            string folder = CreateTemporaryFolder();
+            try
+            {
+                string path = Path.Combine(folder, "checkpoint.json");
+                CreateCheckpoint(Player(1, "owner", 70, 12, 2)).Save(path);
+                var active = CreateCheckpoint(Player(1, "owner", 35, 7, 1));
+                active.Save(path);
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var primary, out string error), Is.True, error);
+                Assert.That(primary.players[0].health, Is.EqualTo(35));
+
+                File.WriteAllText(path, "{broken");
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var backup, out error), Is.True, error);
+                Assert.That(backup.players[0].health, Is.EqualTo(70));
+
+                File.WriteAllText(path + ".previous", "{broken");
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var candidate, out error), Is.False);
+                Assert.That(candidate, Is.Null);
+                Assert.That(error, Is.Not.Empty);
+                Assert.That(active.players[0].health, Is.EqualTo(35));
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void LegacyCheckpointKeepsCampaignProgressWithoutAttributingPersonalState(int schema)
+        {
+            string folder = CreateTemporaryFolder();
+            try
+            {
+                string path = Path.Combine(folder, "checkpoint.json");
+                var checkpoint = CreateCheckpoint(Player(1, "unprovable", 37, 12, 2));
+                checkpoint.version = schema;
+                checkpoint.state.completed = CampaignState.Bit(CampaignObjectiveId.FactoryCase);
+                checkpoint.claimedSupplies.Add("factory-supply");
+                string original = JsonUtility.ToJson(checkpoint);
+                File.WriteAllText(path, original);
+
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var loaded, out string error), Is.True, error);
+                Assert.That(loaded.version, Is.EqualTo(5));
+                Assert.That(typeof(CampaignCheckpoint).GetField("needsLegacyPlayerDefaults", NonPublicInstance).GetValue(loaded), Is.True);
+                Assert.That(loaded.state.Has(CampaignObjectiveId.FactoryCase), Is.True);
+                Assert.That(loaded.claimedSupplies, Does.Contain("factory-supply"));
+                Assert.That(FindPlayer(loaded, "unprovable"), Is.Null);
+                Assert.That(File.ReadAllText(path), Is.EqualTo(original));
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+
+        [Test]
+        public void DiskSnapshotMatchesVerifiedOwnersAfterConnectionOrderChanges()
+        {
+            string folder = CreateTemporaryFolder();
+            try
+            {
+                string path = Path.Combine(folder, "checkpoint.json");
+                CreateCheckpoint(Player(2, "a", 27, 5, 1), Player(3, "b", 82, 19, 2)).Save(path);
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var loaded, out string error), Is.True, error);
+
+                var room = new PlayerSessionRegistry(4);
+                Register(room, "host", 0);
+                var b = Register(room, "b", 1);
+                var a = Register(room, "a", 2);
+                var guest = Register(room, "guest", 3);
+                Assert.That(VerifyOwner(room, guest, "a"), Is.False);
+                Assert.That(FindPlayer(loaded, VerifiedOwner(guest)), Is.Null);
+                Assert.That(VerifyOwner(room, guest, "guest"), Is.True);
+                Assert.That(FindPlayer(loaded, VerifiedOwner(guest)), Is.Null);
+
+                Assert.That(VerifyOwner(room, a, "a"), Is.True);
+                Assert.That(VerifyOwner(room, b, "b"), Is.True);
+                var restoredA = FindPlayer(loaded, VerifiedOwner(a)).Restore(a.PlayerId);
+                var restoredB = FindPlayer(loaded, VerifiedOwner(b)).Restore(b.PlayerId);
+                Assert.That((restoredA.sessionPlayerId.Value, restoredA.health, restoredA.weaponSlot0.magazineAmmo, restoredA.medkitCount),
+                    Is.EqualTo((3ul, 27f, 5, (byte)1)));
+                Assert.That((restoredB.sessionPlayerId.Value, restoredB.health, restoredB.weaponSlot0.magazineAmmo, restoredB.medkitCount),
+                    Is.EqualTo((2ul, 82f, 19, (byte)2)));
+            }
+            finally
+            {
+                Directory.Delete(folder, recursive: true);
+            }
+        }
+
+        [Test]
+        public void DuplicatePersistentOwnersAreRejected()
+        {
+            var checkpoint = CreateCheckpoint(Player(2, "a", 27, 5, 1), Player(3, "a", 82, 19, 2));
+            Assert.Throws<InvalidDataException>(() => checkpoint.Validate());
+        }
+
+        private static CampaignCheckpoint CreateCheckpoint(params CampaignPlayerSave[] players)
+            => new() { state = new CampaignState { phase = CampaignPhase.Exploring }, players = new(players) };
+
+        private static CampaignPlayerSave Player(ulong id, string owner, float health, int ammo, byte meds)
+            => new()
+            {
+                playerId = id, unityPlayerId = owner, health = health, rotation = Quaternion.identity,
+                first = new CampaignWeaponSave { magazine = ammo },
+                second = new CampaignWeaponSave { slot = 1 },
+                survivalInventoryVersion = 1, medkitCount = meds
+            };
+
+        private static string CreateTemporaryFolder()
+        {
+            string path = Path.Combine(Path.GetTempPath(), "fps-campaign-recovery-" + Guid.NewGuid().ToString("N"));
+            Directory.CreateDirectory(path);
+            return path;
+        }
+
+        private static CampaignPlayerSave FindPlayer(CampaignCheckpoint checkpoint, string owner)
+            => (CampaignPlayerSave)typeof(CampaignCheckpoint).GetMethod("FindPlayerByOwner", NonPublicInstance)
+                .Invoke(checkpoint, new object[] { owner });
+
+        private static PlayerSessionRecord Register(PlayerSessionRegistry registry, string owner, ulong client)
+        {
+            Assert.That(registry.TryRegisterNew(owner, client, 0, out var record, out _, out var failure), Is.True, failure.ToString());
+            return record;
+        }
+
+        private static bool VerifyOwner(PlayerSessionRegistry registry, PlayerSessionRecord record, string owner)
+            => (bool)typeof(PlayerSessionRegistry).GetMethod("TryVerifyCampaignOwner", NonPublicInstance)
+                .Invoke(registry, new object[] { record, owner });
+
+        private static string VerifiedOwner(PlayerSessionRecord record)
+            => (string)typeof(PlayerSessionRecord).GetProperty("VerifiedCampaignOwner", NonPublicInstance).GetValue(record);
+    }
+}

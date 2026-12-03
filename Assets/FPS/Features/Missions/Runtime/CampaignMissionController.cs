@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using Unity.Collections;
@@ -25,6 +26,7 @@ namespace FPS
         private NetworkList<FixedString64Bytes> claimedSupplies;
         private CampaignState state = new();
         private CampaignCheckpoint checkpoint;
+        private bool diskResumePending;
         private readonly Dictionary<ulong, Hold> holds = new();
         private readonly HashSet<ulong> releaseRequired = new();
         private readonly HashSet<ulong> ready = new();
@@ -532,18 +534,28 @@ namespace FPS
         {
             // Retry may have rewound the checkpoint while this peer was disconnected.
             if (rosterSnapshots.TryGetValue(saved.sessionPlayerId.Value, out var retained)) saved = retained;
+            TrackRestoredPlayer(saved, client);
+            return PlaceRestoredSnapshot(saved, client, SnapshotChapter, chapters[(int)SnapshotChapter]);
+        }
+
+        private void TrackRestoredPlayer(PlayerRuntimeSnapshot saved, ulong client)
+        {
             knownPlayers.Add(saved.sessionPlayerId.Value);
             clientPlayers[client] = saved.sessionPlayerId.Value;
             disconnected.Remove(saved.sessionPlayerId.Value);
-            var destination = chapters[(int)SnapshotChapter];
-            bool sameChapter = saved.campaignChapter == (byte)((int)SnapshotChapter + 1);
+        }
+
+        private PlayerRuntimeSnapshot PlaceRestoredSnapshot(PlayerRuntimeSnapshot saved, ulong client,
+            CampaignChapter chapter, CampaignChapterRoot destination)
+        {
+            bool sameChapter = saved.campaignChapter == (byte)((int)chapter + 1);
             // Validate after choosing the retained snapshot; otherwise it can overwrite the
             // spawn service's validated position with a stale wall/fall/closed-chapter pose.
             if (sameChapter && CampaignPlacement.TryReconnectPosition(destination, saved.position, saved.sessionPlayerId.Value, out var safe))
             { saved.position = safe; return saved; }
             var target = destination.arrivals[(int)(client % (ulong)destination.arrivals.Length)];
             saved.position = target.position; saved.rotation = target.rotation;
-            saved.campaignChapter = (byte)((int)SnapshotChapter + 1);
+            saved.campaignChapter = (byte)((int)chapter + 1);
             if (!sameChapter && saved.lifeState != PlayerLifeState.Alive)
             { saved.lifeState = PlayerLifeState.Alive; saved.health = settings.reviveHealth; saved.lifeStateDeadline = 0; }
             return saved;
@@ -817,18 +829,29 @@ namespace FPS
             }
             var connected = Players.Where(p => p.LifeState != PlayerLifeState.Spectating)
                 .OrderBy(p => p.OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId ? 0 : 1).ToArray();
-            foreach (var p in connected) RememberPlayerSnapshot(p.CaptureRuntimeSnapshot());
-            checkpoint = new CampaignCheckpoint { state = saved, players = connected.Select(CampaignPlayerSave.Capture).ToList() };
+            var network = NetworkGameManager.Instance;
+            checkpoint = new CampaignCheckpoint { state = saved };
+            foreach (var player in connected)
+            {
+                var snapshot = player.CaptureRuntimeSnapshot();
+                RememberPlayerSnapshot(snapshot);
+                checkpoint.players.Add(CampaignPlayerSave.Capture(snapshot, network?.GetVerifiedCampaignOwner(snapshot.sessionPlayerId)));
+            }
             foreach (var retained in rosterSnapshots.Values.OrderBy(s => s.sessionPlayerId.Value))
             {
                 if (checkpoint.players.Count >= 4) break;
                 if (checkpoint.players.Any(p => p.playerId == retained.sessionPlayerId.Value)) continue;
-                var absent = CampaignPlayerSave.Capture(retained);
+                var absent = CampaignPlayerSave.Capture(retained, network?.GetVerifiedCampaignOwner(retained.sessionPlayerId));
                 checkpoint.players.Add(absent);
             }
             foreach (var id in claimedSupplies) checkpoint.claimedSupplies.Add(id.ToString());
             // Entering a new session must not erase the existing continue slot before the host can load it.
-            try { if (index != 0 || !System.IO.File.Exists(CampaignCheckpoint.SavePath)) checkpoint.Save(); }
+            try
+            {
+                string path = CampaignCheckpoint.SavePath;
+                if (index != 0 || (!System.IO.File.Exists(path) && !System.IO.File.Exists(path + ".previous")))
+                    checkpoint.Save(path);
+            }
             catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Debug.LogError("Campaign save failed: " + e.Message); }
             Publish();
         }
@@ -837,9 +860,112 @@ namespace FPS
         private void RetryRpc(bool fromDisk, RpcParams rpc = default)
         {
             if (rpc.Receive.SenderClientId != Unity.Netcode.NetworkManager.ServerClientId || (state.phase != CampaignPhase.Failed && !fromDisk)) return;
-            if (fromDisk && !CanResumeSavedCampaign) return;
-            if (fromDisk && !CampaignCheckpoint.TryLoad(out checkpoint, out var error)) { Debug.LogWarning(error); return; }
-            if (checkpoint == null) return;
+            if (fromDisk)
+            {
+                if (!CanResumeSavedCampaign || diskResumePending) return;
+                if (!CampaignCheckpoint.TryLoad(out var loaded, out var error))
+                {
+                    ReportResumeFailure(error);
+                    return;
+                }
+                if (!loaded.needsLegacyPlayerDefaults && HasPendingCampaignOwners())
+                    StartCoroutine(WaitForCampaignOwners(loaded));
+                else
+                    ResumeCheckpoint(loaded);
+                return;
+            }
+            if (checkpoint != null) ApplyCheckpoint(null);
+        }
+
+        private bool HasPendingCampaignOwners()
+        {
+            var network = NetworkGameManager.Instance;
+            return network != null && network.HasCampaignOwnerVerification
+                && Players.Any(player => string.IsNullOrEmpty(network.GetVerifiedCampaignOwner(player.StablePlayerId)));
+        }
+
+        private IEnumerator WaitForCampaignOwners(CampaignCheckpoint loaded)
+        {
+            diskResumePending = true;
+            double expiresAt = Time.realtimeSinceStartupAsDouble + NetworkGameManager.CampaignOwnerTimeoutSeconds;
+            var originalCheckpoint = checkpoint;
+            uint revision = state.revision;
+            try
+            {
+                while (IsSpawned && CanResumeSavedCampaign && state.revision == revision && checkpoint == originalCheckpoint)
+                {
+                    if (!HasPendingCampaignOwners())
+                    {
+                        ResumeCheckpoint(loaded);
+                        yield break;
+                    }
+                    if (Time.realtimeSinceStartupAsDouble >= expiresAt)
+                    {
+                        ReportResumeFailure("Could not verify the connected players in time.");
+                        yield break;
+                    }
+                    yield return new WaitForSecondsRealtime(0.25f);
+                }
+                if (IsSpawned) ReportResumeFailure("The current attempt changed while checking player identities.");
+            }
+            finally
+            {
+                diskResumePending = false;
+            }
+        }
+
+        private void ResumeCheckpoint(CampaignCheckpoint loaded)
+        {
+            var network = NetworkGameManager.Instance;
+            int chapter = (int)loaded.state.chapter;
+            var destination = chapters != null && chapter < chapters.Length ? chapters[chapter] : null;
+            if (destination == null || destination.arrivals == null || destination.arrivals.Length == 0
+                || destination.arrivals.Any(arrival => arrival == null))
+            {
+                ReportResumeFailure("The checkpoint chapter has no valid arrivals.");
+                return;
+            }
+
+            var prepared = new Dictionary<ulong, PlayerRuntimeSnapshot>();
+            var rebased = new CampaignCheckpoint { state = loaded.state, claimedSupplies = loaded.claimedSupplies };
+            foreach (var player in Players)
+            {
+                var id = player.StablePlayerId;
+                if (!id.IsValid) continue;
+                string owner = network?.GetVerifiedCampaignOwner(id);
+                PlayerRuntimeSnapshot restored;
+                if (loaded.needsLegacyPlayerDefaults)
+                {
+                    var arrival = destination.arrivals[(int)(player.OwnerClientId % (ulong)destination.arrivals.Length)];
+                    restored = player.CreateDefaultCampaignSnapshot(arrival.position, arrival.rotation, loaded.state.chapter);
+                }
+                else
+                {
+                    var saved = loaded.FindPlayerByOwner(owner);
+                    if (saved == null) continue;
+                    restored = PlaceRestoredSnapshot(saved.Restore(id), player.OwnerClientId, loaded.state.chapter, destination);
+                }
+                prepared.Add(id.Value, restored);
+                rebased.players.Add(CampaignPlayerSave.Capture(restored, owner));
+            }
+            if (prepared.Count == 0)
+            {
+                ReportResumeFailure("No connected player matches the saved checkpoint.");
+                return;
+            }
+
+            checkpoint = rebased;
+            ApplyCheckpoint(prepared);
+        }
+
+        private static void ReportResumeFailure(string error)
+        {
+            Debug.LogWarning("Campaign Resume failed: " + error);
+            CampaignHUD.Instance?.ShowMessage("Could not resume the saved checkpoint.");
+        }
+
+        private void ApplyCheckpoint(Dictionary<ulong, PlayerRuntimeSnapshot> prepared)
+        {
             ClearEnemies(); holds.Clear(); releaseRequired.Clear(); ready.Clear(); readyCount.Value = 0;
             state = CampaignRules.RestoreCheckpoint(checkpoint.state, state.revision); claimedSupplies.Clear();
             if (state.tankStage == CampaignTankStage.Active) state.tankStage = CampaignTankStage.Pending;
@@ -848,21 +974,16 @@ namespace FPS
             foreach (var savedPlayer in checkpoint.players)
                 rosterSnapshots[savedPlayer.playerId] = savedPlayer.Restore(new SessionPlayerId(savedPlayer.playerId));
             foreach (string id in checkpoint.claimedSupplies) claimedSupplies.Add(new FixedString64Bytes(id));
-            int slot = 0;
             foreach (var p in Players)
             {
-                var saved = checkpoint.players.FirstOrDefault(s => s.playerId == p.StablePlayerId.Value);
-                // Only the local host may inherit a previous local session's host snapshot.
-                if (saved == null && fromDisk && p.OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId)
-                { saved = checkpoint.players[0]; rosterSnapshots.Remove(saved.playerId); }
-                if (saved != null)
+                if (prepared != null && prepared.TryGetValue(p.StablePlayerId.Value, out var restored))
                 {
-                    var restored = saved.Restore(p.StablePlayerId);
-                    rosterSnapshots[p.StablePlayerId.Value] = restored;
-                    p.RestoreCampaignSnapshot(PrepareReconnect(restored, p.OwnerClientId));
+                    TrackRestoredPlayer(restored, p.OwnerClientId);
+                    p.RestoreCampaignSnapshot(restored);
                 }
+                else if (prepared == null && rosterSnapshots.TryGetValue(p.StablePlayerId.Value, out var saved))
+                    p.RestoreCampaignSnapshot(PrepareReconnect(saved, p.OwnerClientId));
                 else p.SetCampaignSpectating();
-                slot++;
             }
             transferLocked.Value = false; transferred = false; disconnected.Clear();
             BeginAttempt();

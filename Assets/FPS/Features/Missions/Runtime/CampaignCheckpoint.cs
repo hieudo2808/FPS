@@ -20,6 +20,7 @@ namespace FPS
     public sealed class CampaignPlayerSave
     {
         public ulong playerId;
+        public string unityPlayerId;
         public Vector3 position;
         public Quaternion rotation;
         public float health;
@@ -39,11 +40,13 @@ namespace FPS
         {
             return Capture(p.CaptureRuntimeSnapshot());
         }
-        public static CampaignPlayerSave Capture(PlayerRuntimeSnapshot s)
+        public static CampaignPlayerSave Capture(PlayerRuntimeSnapshot s) => Capture(s, null);
+
+        internal static CampaignPlayerSave Capture(PlayerRuntimeSnapshot s, string verifiedOwner)
         {
             // Checkpoints cannot resume a live revive deadline after a party timeout.
             if (s.lifeState == PlayerLifeState.Downed) { s.lifeState = PlayerLifeState.Dead; s.lifeStateDeadline = 0; }
-            return new() { playerId = s.sessionPlayerId.Value, position = s.position, rotation = s.rotation,
+            return new() { playerId = s.sessionPlayerId.Value, unityPlayerId = verifiedOwner, position = s.position, rotation = s.rotation,
                 health = s.health, infection = s.infection, lifeState = s.lifeState, equipped = s.equippedWeaponSlot,
                 lifeStateDeadline = s.lifeStateDeadline,
                 survivalInventoryVersion = s.survivalInventoryVersion, fragCount = s.fragCount,
@@ -71,11 +74,18 @@ namespace FPS
     [Serializable]
     public sealed class CampaignCheckpoint
     {
-        public int version = 4;
+        private const int CurrentVersion = 5;
+        public int version = CurrentVersion;
         public CampaignState state;
         public List<CampaignPlayerSave> players = new();
         public List<string> claimedSupplies = new();
         public string savedUtc;
+        [NonSerialized] internal bool needsLegacyPlayerDefaults;
+
+        internal CampaignPlayerSave FindPlayerByOwner(string verifiedOwner) => string.IsNullOrEmpty(verifiedOwner)
+            ? null
+            : players.Find(player => string.Equals(player.unityPlayerId, verifiedOwner, StringComparison.Ordinal));
+
         public static string SavePath
         {
             get
@@ -122,7 +132,7 @@ namespace FPS
 
         private void Migrate()
         {
-            if (version is < 1 or > 4 || state == null || state.version is < 1 or > 3)
+            if (version is < 1 or > CurrentVersion || state == null || state.version is < 1 or > 3)
                 throw new InvalidDataException("Unsupported checkpoint version.");
             if (version == 1) version = 2;
             if (version == 2)
@@ -140,11 +150,19 @@ namespace FPS
                 state.version = 3;
                 version = 4;
             }
+            if (version == 4)
+            {
+                needsLegacyPlayerDefaults = true;
+                if (players != null)
+                    foreach (var player in players)
+                        if (player != null) player.unityPlayerId = null;
+                version = CurrentVersion;
+            }
         }
 
         public void Validate()
         {
-            if (version != 4 || state == null || state.version != 3 || players == null || players.Count is < 1 or > 4
+            if (version != CurrentVersion || state == null || state.version != 3 || players == null || players.Count is < 1 or > 4
                 || !Enum.IsDefined(typeof(CampaignChapter), state.chapter) || state.phase != CampaignPhase.Exploring
                 || !Enum.IsDefined(typeof(CampaignTankStage), state.tankStage)
                 || !Enum.IsDefined(typeof(CampaignTankWaitReason), state.tankWaitReason)
@@ -154,9 +172,12 @@ namespace FPS
                 || claimedSupplies == null || claimedSupplies.Count > 128)
                 throw new InvalidDataException("Incompatible or incomplete checkpoint.");
             var ids = new HashSet<ulong>();
+            var owners = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in players)
             {
                 if (p == null || !ids.Add(p.playerId) || p.first == null || p.second == null
+                    || (!string.IsNullOrEmpty(p.unityPlayerId) && (p.unityPlayerId.Length > 64
+                        || string.IsNullOrWhiteSpace(p.unityPlayerId) || !owners.Add(p.unityPlayerId)))
                     || !float.IsFinite(p.health) || p.health < 0 || !float.IsFinite(p.infection)
                     || !Finite(p.position) || !Finite(new Vector3(p.rotation.x, p.rotation.y, p.rotation.z)) || !float.IsFinite(p.rotation.w)
                     || !Enum.IsDefined(typeof(PlayerLifeState), p.lifeState) || p.lifeState == PlayerLifeState.Downed

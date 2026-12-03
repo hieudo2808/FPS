@@ -448,8 +448,12 @@ namespace FPS.Tests
             start.state.completed = replaceDone ? extraDone : done | extraDone;
             start.state.discoveredFiles |= extraFiles;
             start.claimedSupplies.Clear();
-            foreach (var saved in start.players) saved.chapter = 0; // a different chapter: restore places them on the arrival points
-            start.Save();
+            // The direct-loopback fixture has no authenticated owners. Seed a legacy save for the chapter jump.
+            start.Validate();
+            start.version = 4;
+            string savePath = CampaignCheckpoint.SavePath;
+            Directory.CreateDirectory(System.IO.Path.GetDirectoryName(savePath));
+            File.WriteAllText(savePath, JsonUtility.ToJson(start));
 
             setPhase.Invoke(campaign, new object[] { CampaignPhase.Failed });
             yield return null;

@@ -397,6 +397,36 @@ namespace FPS
             preparedAsReconnect = true;
         }
 
+        internal PlayerRuntimeSnapshot CreateDefaultCampaignSnapshot(Vector3 position, Quaternion rotation, CampaignChapter chapter)
+        {
+            var snapshot = PlayerRuntimeSnapshot.CreateDefault(StablePlayerId, position, rotation);
+            snapshot.sceneName = new FixedString64Bytes(SceneManager.GetActiveScene().name);
+            snapshot.health = maxHealth;
+            snapshot.campaignChapter = (byte)((int)chapter + 1);
+            if (TryGetComponent<WeaponManager>(out var manager))
+            {
+                snapshot.primaryWeaponId = manager.DefaultPrimaryWeaponId;
+                if (!manager.TryGetPrimaryCandidate(snapshot.primaryWeaponId, out var primary))
+                {
+                    snapshot.primaryWeaponId = PrimaryWeaponId.Vandal;
+                    manager.TryGetPrimaryCandidate(snapshot.primaryWeaponId, out primary);
+                }
+
+                snapshot.weaponSlot0 = CreateDefaultWeaponSnapshot(primary != null ? primary.GetComponent<Weapon>() : null, 0);
+                snapshot.weaponSlot1 = CreateDefaultWeaponSnapshot(manager.GetWeapon(1), 1);
+            }
+            return snapshot;
+        }
+
+        private static WeaponRuntimeSnapshot CreateDefaultWeaponSnapshot(Weapon weapon, byte index)
+        {
+            if (weapon == null || weapon.Data == null)
+                return default;
+            var state = new WeaponServerState();
+            state.EnsureInitialized(weapon.GetEntityId().GetHashCode(), weapon.Data);
+            return state.Capture(index, weapon.Data);
+        }
+
         public PlayerRuntimeSnapshot CaptureRuntimeSnapshot()
         {
             int serverTick = NetworkManager != null && NetworkManager.IsListening
