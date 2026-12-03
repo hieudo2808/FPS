@@ -43,6 +43,7 @@ namespace FPS
         private static GameAudioHost host;
         private static readonly Dictionary<AudioBus, AudioMixerGroup> groups = new();
         private static AudioMixer groupsMixer;
+        private static bool? batchAudioOptIn;
 
         public static int PlayedCount { get; private set; }
         public static readonly int[] PlayedPerBus = new int[System.Enum.GetValues(typeof(AudioBus)).Length];
@@ -77,6 +78,7 @@ namespace FPS
             host = null;
             groups.Clear();
             groupsMixer = null;
+            batchAudioOptIn = null;
             PlayedCount = 0;
             counts.Clear();
             System.Array.Clear(PlayedPerBus, 0, PlayedPerBus.Length);
@@ -86,8 +88,26 @@ namespace FPS
             VoiceEnded = null;
         }
 
-        /// <summary>No sound in batch mode (dedicated server, CI).</summary>
-        public static bool CanPlay => Application.isPlaying && !Application.isBatchMode;
+        /// <summary>No sound in batch mode unless an explicit Development/Editor test opt-in is supplied.</summary>
+        public static bool CanPlay => Application.isPlaying && (!Application.isBatchMode || BatchAudioOptIn);
+
+        private static bool BatchAudioOptIn
+        {
+            get
+            {
+                if (batchAudioOptIn.HasValue) return batchAudioOptIn.Value;
+                batchAudioOptIn = false;
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                foreach (string argument in System.Environment.GetCommandLineArgs())
+                    if (string.Equals(argument, "-enableTestAudio", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        batchAudioOptIn = true;
+                        break;
+                    }
+#endif
+                return batchAudioOptIn.Value;
+            }
+        }
 
         /// <summary>The authored voice pool and music director (CoreServices prefab, kept across scenes).</summary>
         internal static GameAudioHost Host => CanPlay && host != null ? host : null;

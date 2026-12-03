@@ -29,7 +29,8 @@ namespace FPS.Tests
     public sealed class AudioHostClientTests
     {
         const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
-        const string Evidence = "Reports/Audio-2026-11-14/";
+        const string AudioEvidence = "Reports/Audio-2026-11-14/";
+        const string TankEvidence = "Reports/TankAudio-2026-12-03/";
         const string PlayerPath = "Builds/CampaignPeer/FPS.exe";
         const string TankPath = "Assets/FPS/Features/Characters/Content/Enemies/Tanker/Prefabs/Tank.prefab";
         const string ZombiePath = "Assets/FPS/Features/Characters/Content/Enemies/ZombieRig/Prefabs/ZombieRig.prefab";
@@ -37,6 +38,7 @@ namespace FPS.Tests
 
         PlayerHealth clientPlayer, hostPlayer;
         Process player;
+        string evidence;
         string exchange;
         string saveBackup;
         bool hadSave, hadPrevious;
@@ -61,8 +63,10 @@ namespace FPS.Tests
             hadPrevious = File.Exists(CampaignCheckpoint.SavePath + ".previous");
             if (hadSave) File.Copy(CampaignCheckpoint.SavePath, saveBackup, true);
             if (hadPrevious) File.Copy(CampaignCheckpoint.SavePath + ".previous", saveBackup + ".previous", true);
-            Directory.CreateDirectory(Evidence);
-            exchange = Path.GetFullPath(Path.Combine(Evidence, "exchange"));
+            bool isTankTest = TestContext.CurrentContext.Test.Name == nameof(TankCombatCuesPlayOnceAcrossPeers);
+            evidence = isTankTest ? TankEvidence : AudioEvidence;
+            Directory.CreateDirectory(evidence);
+            exchange = Path.GetFullPath(Path.Combine(evidence, "exchange"));
             if (Directory.Exists(exchange)) Directory.Delete(exchange, true);
             Directory.CreateDirectory(exchange);
             log.Clear();
@@ -86,8 +90,7 @@ namespace FPS.Tests
             network.OnClientDisconnectCallback += id => Clock("disconnected " + id);
             Assert.That(network.StartHost(), Is.True);
 
-            string batchMode = TestContext.CurrentContext.Test.Name == nameof(TankCombatCuesPlayOnceAcrossPeers)
-                ? "-batchmode " : string.Empty;
+            string batchMode = isTankTest ? "-batchmode -enableTestAudio " : string.Empty;
             player = Process.Start(new ProcessStartInfo
             {
                 FileName = Path.GetFullPath(PlayerPath),
@@ -136,7 +139,7 @@ namespace FPS.Tests
         [UnityTearDown]
         public IEnumerator StopSession()
         {
-            File.WriteAllLines(Evidence + TestContext.CurrentContext.Test.Name + ".txt", log);
+            if (evidence != null) File.WriteAllLines(Path.Combine(evidence, TestContext.CurrentContext.Test.Name + ".txt"), log);
             try { if (player != null && !player.HasExited) player.Kill(); } catch (InvalidOperationException) { }
             if (NetworkManager.Singleton != null) NetworkManager.Singleton.Shutdown();
             for (int i = 0; i < 5; i++) yield return null;
