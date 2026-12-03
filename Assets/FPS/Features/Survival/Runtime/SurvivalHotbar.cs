@@ -34,6 +34,8 @@ namespace FPS
             [SerializeField] private TMP_Text key, verb;
             [SerializeField] private float width;
             [SerializeField] private bool centered;
+            [Tooltip("Ends the key and verb on the right edge of the hint (ignored when centered).")]
+            [SerializeField] private bool alignEnd;
 
             public void Show(bool value) => root.gameObject.SetActive(value);
 
@@ -42,7 +44,8 @@ namespace FPS
                 key.text = value;
                 float verbWidth = Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, width - 47);
                 float keyWidth = Mathf.Clamp(Mathf.Ceil(key.GetPreferredValues().x) + 10, 39, width - verbWidth - 8);
-                float left = centered ? (width - verbWidth - keyWidth - 8) * .5f : 0;
+                float spare = width - verbWidth - keyWidth - 8;
+                float left = centered ? spare * .5f : alignEnd ? spare : 0;
                 CombatHudArt.Place(cap.rectTransform, left, .5f, keyWidth, 39);
                 CombatHudArt.Place(key.rectTransform, left + 2, 0, keyWidth - 4, 40);
                 float verbLeft = left + keyWidth + 8;
@@ -116,6 +119,7 @@ namespace FPS
                 names[i].text = Labels[i];
                 names[i].color = selected ? Theme.Accent : count > 0 ? Theme.Text : Theme.Muted;
                 if (i < 2) selection[i].gameObject.SetActive(selected);
+                PlaceColumn(i);
             }
             throwHint.SetKey(Key("Grenade", "G"));
             bool aiming = inventory.IsGrenadeAiming;
@@ -129,6 +133,40 @@ namespace FPS
             medkitHint.SetKey(Key("Medkit", "4"));
             antidoteHint.SetKey(Key("Antidote", "5"));
             prompt.text = usingItem ? (inventory.IsSelfUse ? "Self: " : "Assist: ") + Labels[active] : "";
+        }
+
+        // Column grid (hotbar-local units from the column's top-left): the icon keeps its sprite aspect inside
+        // IconBox, and the icon + count pair is centred on the column with both centres on IconRowMiddle.
+        private static readonly Vector2 IconBox = new Vector2(80, 60);
+        private const float IconRowMiddle = 82, PairGap = 10, CountHeight = 36, ChevronGap = 2;
+
+        private void PlaceColumn(int i)
+        {
+            var icon = icons[i].rectTransform;
+            float columnWidth = ((RectTransform)icon.parent).rect.width;
+            float iconWidth = IconBox.x, iconHeight = IconBox.y;
+            var sprite = icons[i].sprite;
+            if (sprite != null)
+            {
+                float aspect = sprite.rect.width / sprite.rect.height;
+                iconWidth = Mathf.Min(IconBox.x, IconBox.y * aspect);
+                iconHeight = iconWidth / aspect;
+            }
+            float countWidth = Mathf.Ceil(counts[i].GetPreferredValues().x);
+            float left = (columnWidth - iconWidth - PairGap - countWidth) * .5f;
+            CombatHudArt.Place(icon, left, IconRowMiddle - iconHeight * .5f, iconWidth, iconHeight);
+            CombatHudArt.Place(counts[i].rectTransform, left + iconWidth + PairGap, IconRowMiddle - CountHeight * .5f,
+                countWidth + 4, CountHeight);
+            var ring = rings[i].rectTransform;
+            Vector2 ringSize = ring.sizeDelta;
+            CombatHudArt.Place(ring, left + (iconWidth - ringSize.x) * .5f, IconRowMiddle - ringSize.y * .5f,
+                ringSize.x, ringSize.y);
+            if (i >= selection.Length) return;
+            // The chevron ends just before the centred label's ink, so toggling it never moves the label.
+            var chevron = selection[i].rectTransform;
+            Vector2 at = chevron.anchoredPosition;
+            at.x = (columnWidth - Mathf.Ceil(names[i].GetPreferredValues().x)) * .5f - ChevronGap - chevron.sizeDelta.x;
+            chevron.anchoredPosition = at;
         }
 
         public static string Key(string action, string fallback) => InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName(action) : fallback;

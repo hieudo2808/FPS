@@ -288,15 +288,18 @@ namespace FPS
             if (primaryKeyLabel == null || secondaryKeyLabel == null) return;
             float keyWidth = Mathf.Clamp(Mathf.Max(primaryKeyLabel.GetPreferredValues().x,
                 secondaryKeyLabel.GetPreferredValues().x) + 10, 39, 128);
+            // Icon box ends at keyWidth + 139; the name starts 12 units later. Icons are centred on the keycap.
+            const float CapHeight = 39, NameLeft = 151;
             void PlaceRow(TMP_Text key, TMP_Text label, Image icon, bool equipped, float y)
             {
                 var cap = equipped ? equippedKeycap : holsteredKeycap;
-                if (cap != null) CombatHudArt.Place(cap, 0, y + 1, keyWidth, 39);
+                if (cap != null) CombatHudArt.Place(cap, 0, y + 1, keyWidth, CapHeight);
                 CombatHudArt.Place(key.rectTransform, 2, y, keyWidth - 4, 41);
-                if (icon != null) CombatHudArt.Place(icon.rectTransform, keyWidth + 19, y - 1,
-                    equipped ? 120 : 96, equipped ? 49 : 40);
-                if (label != null) CombatHudArt.Place(label.rectTransform, keyWidth + 139, y,
-                    468 - keyWidth - 139, 42);
+                float iconHeight = equipped ? 49 : 40;
+                if (icon != null) CombatHudArt.Place(icon.rectTransform, keyWidth + 19,
+                    y + 1 + (CapHeight - iconHeight) * .5f, equipped ? 120 : 96, iconHeight);
+                if (label != null) CombatHudArt.Place(label.rectTransform, keyWidth + NameLeft, y,
+                    468 - keyWidth - NameLeft, 42);
             }
             PlaceRow(primaryKeyLabel, weaponNameText, weaponIcon, true, 250);
             PlaceRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, false, 304);
