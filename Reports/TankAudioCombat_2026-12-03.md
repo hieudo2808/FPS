@@ -35,7 +35,7 @@ Host xác nhận thứ tự phát, hai take xen kẽ và thông số âm 3D. Cli
 
 - Runtime mặc định tắt audio trong batch mode. Fixture Tank truyền `-enableTestAudio` trên build Development, và host batch truyền cùng cờ. `OnDeath()` đã gọi `base.OnDeath()` ngay từ trước khi sửa cách chạy test. [GameAudio.cs](E:/Unity/Project/FPS/Assets/FPS/Features/Audio/Runtime/GameAudio.cs:92) · [SI_Tank.cs](E:/Unity/Project/FPS/Assets/FPS/Features/Characters/Enemies/Runtime/SpecialInfected/SI_Tank.cs:205)
 - Lượt thử từ Editor chính bị ngắt khi Unity nạp lại assembly. Test runner dùng assembly cũ ở lượt đó, làm thư mục `exchange` của bài audio trước bị ghi đè. Fixture hiện ghi log Tank vào thư mục riêng.
-- Universal Dev Kit từ chối bước `verify` vì tính các mục xoá chưa commit trong `Assets/_Recovery` và `Assets/Temp.meta` vào task Tank. Hai bài Unity đã chạy và có kết quả ở trên. Task còn ở trạng thái `APPROVED`.
+- Lượt Universal Dev Kit `verify` ngày 03/12 dừng vì tính các mục xoá chưa commit trong `Assets/_Recovery` và `Assets/Temp.meta` vào task Tank. Ngày 04/12, người dùng cho phép chạy lại với `--allow-dirty`. Lượt đầu với cờ này gặp lỗi kết nối vì Unity Skills chuyển từ cổng `8090` sang `8091`.
 
 ## Skill áp dụng
 
