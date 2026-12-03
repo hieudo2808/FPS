@@ -26,21 +26,34 @@ namespace FPS
         public static bool IsOpen => UiStateStack.Contains(UiScreen.Inventory) || UiStateStack.Contains(UiScreen.Journal);
         public static bool IsJournalOpen => UiStateStack.Contains(UiScreen.Journal);
 
-        private GameObject root;
-        private RectTransform listContent, detail, sheet, hints;
-        private TMP_Text title, closeLabel, closeKey;
-        private TMP_Text detailTitle, detailStatus, detailBody;
-        private TMP_Text sheetKicker, sheetTitle, sheetBody;
-        private Image detailIcon, detailFrame;
+        // Authored in GameScene under TeamInventoryCanvas (scene authoring phase 3).
+        [SerializeField] private GameObject root;
+        [SerializeField] private SelectedUiTypography typography;
+        [SerializeField] private TMP_Text title, pauseStatus;
+        [SerializeField] private Button closeButton;
+        [SerializeField] private TMP_Text closeKey;
+        [SerializeField] private Button keyItemsTab, missionsTab, filesTab;
+        [SerializeField] private GameObject previousTabKey, nextTabKey;
+        [SerializeField] private Button pinButton;
+        [SerializeField] private TMP_Text pinLabel;
+        [SerializeField] private RectTransform listContent;
+        [SerializeField] private ScrollRect listScroll;
+        [SerializeField] private TMP_Text listScrollHint;
+        [SerializeField] private RectTransform detail;
+        [SerializeField] private Image detailFrame, detailIcon;
+        [SerializeField] private TMP_Text detailTitle, detailStatus, detailBody;
+        [SerializeField] private ScrollRect bodyScroll;
+        [SerializeField] private TMP_Text bodyScrollHint;
+        [SerializeField] private RectTransform sheet;
+        [SerializeField] private TMP_Text sheetKicker, sheetTitle, sheetBody;
+        [SerializeField] private ScrollRect sheetScroll;
+        [SerializeField] private RectTransform hints;
+        [SerializeField] private GameObject chooseHint, trackHint;
+        [SerializeField] private Button resumeButton;
+        [Header("List row prefabs")]
+        [SerializeField] private TeamInventoryRowView rowPrefab;
+        [SerializeField] private TeamInventoryGroupView groupPrefab;
         private Button selectedRow;
-        private Button keyItemsTab, filesTab, missionsTab;
-        private SelectedUiTypography typography;
-        private Button closeButton, resumeButton, pinButton;
-        private TMP_Text pinLabel, pauseStatus;
-        private GameObject previousTabKey, nextTabKey;
-        private ScrollRect listScroll, bodyScroll, sheetScroll;
-        private TMP_Text listScrollHint, bodyScrollHint;
-        private GameObject trackHint, chooseHint;
         private CampaignHUD trackingHud;
         private InputManager input;
         private CampaignMissionController campaign;
@@ -72,7 +85,11 @@ namespace FPS
         {
             if (Instance != null && Instance != this) { Destroy(this); return; }
             Instance = this;
-            Build();
+            // Each tab button passes its own tab, so these stay code listeners.
+            AddTabListener(keyItemsTab, Tab.KeyItems);
+            AddTabListener(missionsTab, Tab.Missions);
+            AddTabListener(filesTab, Tab.Files);
+            UpdateClosePrompt();
             HudSignals.NotifySourcesChanged();
         }
 
@@ -412,9 +429,9 @@ namespace FPS
                     // A mouse click also tracks, as before; the keyboard previews and tracks with T.
                     row.onClick.AddListener(() => { if (available) trackingHud?.TryTrackObjective(objective.id); });
                     StyleRow(row, false);
-                    var content = row.transform.Find("Content");
-                    if (tracked) content.Find("Status").GetComponent<TMP_Text>().color = Theme.Text;
-                    if (!available && !done) { content.Find("Name").GetComponent<TMP_Text>().color = Theme.Muted; row.transform.Find("Icon").GetComponent<Image>().color = SelectedUiTheme.SurfaceTint(.55f); }
+                    var view = row.GetComponent<TeamInventoryRowView>();
+                    if (tracked) view.Status.color = Theme.Text;
+                    if (!available && !done) { view.Label.color = Theme.Muted; view.Icon.color = SelectedUiTheme.SurfaceTint(.55f); }
                     if (selection == null || objective.id == selectedObjective
                         || selectedObjective == CampaignObjectiveId.None && tracked) { selection = objective; selectedRow = row; }
                 }
@@ -425,19 +442,13 @@ namespace FPS
         // A non-interactive list row: group title on the left, completed / total on the right in the numeric font.
         private void AddGroup(string label, string count)
         {
-            RectTransform row = Rect(listContent, "Group " + label);
-            row.gameObject.AddComponent<LayoutElement>().minHeight = rows.Count == 0 ? 34 : 52;
-            TMP_Text name = Text(row, "GroupName", Theme.Small); name.text = label; name.color = Theme.Muted;
-            name.characterSpacing = 8; name.alignment = TextAlignmentOptions.BottomLeft;
-            Stretch(name.rectTransform, new Vector2(16, 6), new Vector2(-120, 0));
-            if (count != null)
-            {
-                TMP_Text value = Text(row, "GroupCount", Theme.Title);
-                value.font = Theme.HudNumericFont; value.fontSharedMaterial = value.font.material;
-                value.text = count; value.alignment = TextAlignmentOptions.BottomRight;
-                Stretch(value.rectTransform, new Vector2(0, 0), new Vector2(-16, 0));
-            }
-            rows.Add(row.gameObject);
+            TeamInventoryGroupView group = Instantiate(groupPrefab, listContent);
+            group.name = "Group " + label;
+            group.Layout.minHeight = rows.Count == 0 ? 34 : 52;
+            group.Label.text = label;
+            group.Count.gameObject.SetActive(count != null);
+            if (count != null) group.Count.text = count;
+            rows.Add(group.gameObject);
         }
 
         private void ShowMission(CampaignObjectiveDefinition objective)
@@ -454,188 +465,23 @@ namespace FPS
 
         // ---------- layout ----------
 
-        private void Build()
+        private void AddTabListener(Button button, Tab target)
         {
-            GameObject canvasObject = new("TeamInventoryCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasObject.transform.SetParent(transform, false);
-            Canvas canvas = canvasObject.GetComponent<Canvas>();
-            canvas.renderMode = RenderMode.ScreenSpaceOverlay;
-            canvas.sortingOrder = TacticalUiTheme.CampaignOrder + 2;
-            HudLayout.ConfigureCanvas(canvas);
-            typography = canvasObject.AddComponent<SelectedUiTypography>();
-
-            // No panel: the whole view dims, like reading a sheet of paper in the world.
-            var backdrop = Image(HudLayout.PeripheralRoot(canvas), "TeamInventory", null);
-            Stretch(backdrop.rectTransform, Vector2.zero, Vector2.zero);
-            backdrop.color = Theme.DeviceBackdrop; backdrop.raycastTarget = true;
-            root = backdrop.gameObject;
-            var view = root.transform;
-
-            title = Text(view, "Title", Theme.Title); title.text = "Squad inventory";
-            Place(title.rectTransform, 160, 74, 900, 48);
-
-            closeButton = Rect(view, "Close").gameObject.AddComponent<Button>();
-            Place((RectTransform)closeButton.transform, 1460, 74, 300, 48);
-            AddImage(closeButton.gameObject, Color.clear).raycastTarget = true;
-            closeButton.onClick.AddListener(Close);
-            var closeLayout = closeButton.gameObject.AddComponent<HorizontalLayoutGroup>();
-            closeLayout.childAlignment = TextAnchor.MiddleRight; closeLayout.spacing = 12;
-            closeLayout.childControlWidth = closeLayout.childControlHeight = true; closeLayout.childForceExpandWidth = closeLayout.childForceExpandHeight = false;
-            closeKey = Keycap(closeButton.transform, SurvivalHotbar.Key("Inventory", "I"));
-            closeLabel = Text(closeButton.transform, "Label", Theme.Body); closeLabel.text = "Close";
-
-            var tabStrip = Rect(view, "Tabs");
-            Place(tabStrip, 160, 168, 1200, 52);
-            var tabLayout = tabStrip.gameObject.AddComponent<HorizontalLayoutGroup>();
-            tabLayout.spacing = 36; tabLayout.childAlignment = TextAnchor.MiddleLeft;
-            tabLayout.childControlWidth = tabLayout.childControlHeight = true; tabLayout.childForceExpandWidth = tabLayout.childForceExpandHeight = false;
-            previousTabKey = Keycap(tabStrip, "Q").transform.parent.gameObject;
-            keyItemsTab = TabButton(tabStrip, "KeyItemsTab", "Key items", Tab.KeyItems);
-            missionsTab = TabButton(tabStrip, "MissionsTab", "Missions", Tab.Missions);
-            filesTab = TabButton(tabStrip, "FilesTab", "Evidence", Tab.Files);
-            nextTabKey = Keycap(tabStrip, "E").transform.parent.gameObject;
-
-            pauseStatus = Text(view, "PauseStatus", Theme.Small); pauseStatus.color = Theme.Muted;
-            Place(pauseStatus.rectTransform, 160, 126, 1200, 28);
-            pinButton = Rect(view, "PinKeyData").gameObject.AddComponent<Button>();
-            Place((RectTransform)pinButton.transform, 1036, 824, 508, 44);
-            var pinSurface = AddImage(pinButton.gameObject, Theme.Text); HudSkin.Apply(pinSurface, "Panel", HudLayout.Plate);
-            pinSurface.raycastTarget = true;
-            pinButton.targetGraphic = pinSurface;
-            pinLabel = Text(pinButton.transform, "Label", Theme.Body); pinLabel.alignment = TextAlignmentOptions.Center;
-            Stretch(pinLabel.rectTransform, Vector2.zero, Vector2.zero);
-            pinButton.onClick.AddListener(() => { if (pinnedFile == selectedFile) UnpinFile(); else PinFile(selectedFile); });
-            pinButton.gameObject.SetActive(false);
-
-            var rule = Image(view, "HeaderRule", HudSkin.Get("Fill"));
-            rule.color = SelectedUiTheme.WithAlpha(Theme.Muted, .25f);
-            Place(rule.rectTransform, 160, 236, 1600, 2);
-
-            // List
-            var listViewport = Rect(view, "ListViewport");
-            Place(listViewport, 160, 262, 620, 620);
-            AddImage(listViewport.gameObject, Color.clear).raycastTarget = true;
-            listViewport.gameObject.AddComponent<RectMask2D>();
-            listContent = Rect(listViewport, "List");
-            listContent.anchorMin = new Vector2(0, 1); listContent.anchorMax = Vector2.one; listContent.pivot = new Vector2(.5f, 1);
-            listContent.offsetMin = Vector2.zero; listContent.offsetMax = new Vector2(-20, 0);
-            var layout = listContent.gameObject.AddComponent<VerticalLayoutGroup>();
-            layout.spacing = 2; layout.childControlWidth = true; layout.childForceExpandWidth = true; // 2: seven Factory steps fit the 620 viewport down to 1024x768
-            layout.childControlHeight = true; layout.childForceExpandHeight = false;
-            listContent.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            listScroll = Scroll(listViewport, listContent);
-            listScrollHint = Text(view, "ListScrollHint", Theme.Small); listScrollHint.color = Theme.Muted;
-            Place(listScrollHint.rectTransform, 160, 890, 600, 26);
-
-            // Detail (key items and missions): an icon frame beside the text, never under it.
-            detail = Rect(view, "Detail");
-            Place(detail, 840, 262, 920, 620);
-            detailFrame = Image(detail, "IconFrame", Theme.Keycap);
-            detailFrame.type = UnityEngine.UI.Image.Type.Sliced; detailFrame.color = Theme.Muted;
-            Place(detailFrame.rectTransform, 0, 0, 220, 220, 920, 620);
-            detailIcon = Image(detailFrame.transform, "Icon", null); detailIcon.preserveAspect = true;
-            Stretch(detailIcon.rectTransform, new Vector2(16, 16), new Vector2(-16, -16));
-            detailTitle = Text(detail, "DetailTitle", Theme.Title); detailTitle.textWrappingMode = TextWrappingModes.Normal;
-            detailStatus = Text(detail, "DetailStatus", Theme.Small); detailStatus.color = Theme.Muted; detailStatus.characterSpacing = 8;
-            var bodyViewport = Rect(detail, "BodyViewport");
-            AddImage(bodyViewport.gameObject, Color.clear).raycastTarget = true;
-            bodyViewport.gameObject.AddComponent<RectMask2D>();
-            detailBody = Text(bodyViewport, "Body", Theme.Body); detailBody.richText = true; detailBody.textWrappingMode = TextWrappingModes.Normal;
-            detailBody.overflowMode = TextOverflowModes.Overflow; detailBody.lineSpacing = 12;
-            detailBody.color = Color.Lerp(Theme.Muted, Theme.Text, .7f);
-            TopStretch(detailBody.rectTransform);
-            detailBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            bodyScroll = Scroll(bodyViewport, detailBody.rectTransform);
-            bodyScrollHint = Text(view, "BodyScrollHint", Theme.Small); bodyScrollHint.color = Theme.Muted; bodyScrollHint.alignment = TextAlignmentOptions.Right;
-            Place(bodyScrollHint.rectTransform, 1160, 890, 600, 26);
-
-            // Files: the same paper sheet as in the world.
-            var paper = Image(view, "PaperSheet", Resources.Load<Sprite>("HudSkin/Selected/PaperSheet"));
-            sheet = paper.rectTransform;
-            Place(sheet, 980, 250, 620, 620);
-            sheet.localRotation = Quaternion.Euler(0, 0, -.6f);
-            Color ink = Theme.Background, inkMuted = Color.Lerp(Theme.Background, Theme.Muted, .45f);
-            sheetKicker = Text(sheet, "Kicker", Theme.Small); sheetKicker.color = inkMuted; sheetKicker.characterSpacing = 8;
-            Place(sheetKicker.rectTransform, 56, 52, 508, 24, 620, 620);
-            sheetTitle = Text(sheet, "Heading", Theme.Title); sheetTitle.color = ink; sheetTitle.textWrappingMode = TextWrappingModes.Normal;
-            Place(sheetTitle.rectTransform, 56, 84, 508, 88, 620, 620);
-            var sheetViewport = Rect(sheet, "SheetViewport");
-            Place(sheetViewport, 56, 180, 508, 390, 620, 620);
-            AddImage(sheetViewport.gameObject, Color.clear).raycastTarget = true;
-            sheetViewport.gameObject.AddComponent<RectMask2D>();
-            sheetBody = Text(sheetViewport, "Body", Theme.Body); sheetBody.richText = true; sheetBody.color = ink; sheetBody.textWrappingMode = TextWrappingModes.Normal;
-            sheetBody.overflowMode = TextOverflowModes.Overflow; sheetBody.lineSpacing = 12;
-            TopStretch(sheetBody.rectTransform);
-            sheetBody.gameObject.AddComponent<ContentSizeFitter>().verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            sheetScroll = Scroll(sheetViewport, sheetBody.rectTransform);
-
-            // Key hints: each key appears once on screen. Q/E sit by the tabs, I by Close; Esc closes without a label.
-            hints = Rect(view, "Hints");
-            hints.anchorMin = hints.anchorMax = new Vector2(.5f, 0); hints.pivot = new Vector2(.5f, 0);
-            hints.anchoredPosition = new Vector2(0, 140); // clear of the subtitle band (16-126 px) below
-            // No plate: the dimmed backdrop already sets the hints apart, as on the gameplay HUD.
-            var hintLayout = hints.gameObject.AddComponent<HorizontalLayoutGroup>();
-            hintLayout.spacing = 48; hintLayout.padding = new RectOffset(28, 28, 10, 10); hintLayout.childAlignment = TextAnchor.MiddleCenter;
-            hintLayout.childControlWidth = hintLayout.childControlHeight = true; hintLayout.childForceExpandWidth = hintLayout.childForceExpandHeight = false;
-            var fit = hints.gameObject.AddComponent<ContentSizeFitter>(); fit.horizontalFit = fit.verticalFit = ContentSizeFitter.FitMode.PreferredSize;
-            chooseHint = Hint(hints, "Choose", "W", "S");
-            trackHint = Hint(hints, "Track", "T");
-
-            resumeButton = Rect(view, "ResumeCheckpoint").gameObject.AddComponent<Button>();
-            Place((RectTransform)resumeButton.transform, 1460, 960, 300, 48);
-            AddImage(resumeButton.gameObject, Color.clear).raycastTarget = true;
-            var resumeLabel = Text(resumeButton.transform, "Label", Theme.Body); resumeLabel.text = "Resume checkpoint";
-            resumeLabel.alignment = TextAlignmentOptions.MidlineRight; Stretch(resumeLabel.rectTransform, Vector2.zero, Vector2.zero);
-            resumeButton.onClick.AddListener(() => { campaign.RequestRetry(true); Close(); });
-            resumeButton.gameObject.SetActive(false);
-
-            pinButton.transform.SetAsLastSibling();
-
-            UpdateClosePrompt();
-            root.SetActive(false);
-        }
-
-        private Button TabButton(Transform parent, string name, string label, Tab target)
-        {
-            var rect = Rect(parent, name);
-            var image = AddImage(rect.gameObject, Color.clear); image.raycastTarget = true;
-            var button = rect.gameObject.AddComponent<Button>();
+            if (button == null) return;
             button.onClick.AddListener(() => { tab = target; if (journalMode) journalTab = tab; focusOnRefresh = true; ForceRefresh(); });
-            var colors = ColorBlock.defaultColorBlock; colors.normalColor = Color.clear;
-            colors.highlightedColor = colors.selectedColor = Theme.Selection; colors.pressedColor = Theme.SelectionPressed;
-            button.colors = colors;
-            var text = Text(rect, "Label", Theme.Body); text.text = label;
-            Stretch(text.rectTransform, Vector2.zero, Vector2.zero);
-            var element = rect.gameObject.AddComponent<LayoutElement>();
-            element.preferredWidth = Mathf.Ceil(text.GetPreferredValues(label).x) + 4; element.preferredHeight = 48;
-            var line = Image(rect, "ActiveLine", HudSkin.Get("Fill")); line.color = Theme.Text;
-            line.rectTransform.anchorMin = Vector2.zero; line.rectTransform.anchorMax = new Vector2(1, 0);
-            line.rectTransform.pivot = new Vector2(.5f, 0); line.rectTransform.sizeDelta = new Vector2(0, 2); line.rectTransform.anchoredPosition = Vector2.zero;
-            return button;
         }
 
-        private GameObject Hint(Transform parent, string action, string key, string secondKey = null)
+        /// <summary>Pin button (persistent listener on PinKeyData): pins or unpins the selected file.</summary>
+        public void TogglePinSelectedFile()
         {
-            var hint = Rect(parent, "Hint " + action);
-            var layout = hint.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.spacing = 12; layout.childAlignment = TextAnchor.MiddleCenter;
-            layout.childControlWidth = layout.childControlHeight = true; layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-            Keycap(hint, key);
-            if (secondKey != null) Keycap(hint, secondKey);
-            var label = Text(hint, "Action", Theme.Body); label.text = action;
-            CombatHudArt.Shadow(label);
-            return hint.gameObject;
+            if (pinnedFile == selectedFile) UnpinFile(); else PinFile(selectedFile);
         }
 
-        private TMP_Text Keycap(Transform parent, string key)
+        /// <summary>Resume button (persistent listener on ResumeCheckpoint).</summary>
+        public void ResumeCheckpoint()
         {
-            var cap = Image(parent, "Keycap " + key, Theme.Keycap);
-            SelectedUiTheme.Surface(cap, Theme.Keycap);
-            var text = Text(cap.transform, "Key", Theme.Body); text.text = key; text.alignment = TextAlignmentOptions.Center;
-            Stretch(text.rectTransform, Vector2.zero, Vector2.zero);
-            cap.gameObject.AddComponent<LayoutElement>().preferredHeight = 40;
-            FitKeycap(text);
-            return text;
+            if (campaign == null) return;
+            campaign.RequestRetry(true); Close();
         }
 
         private static void FitKeycap(TMP_Text key)
@@ -644,52 +490,23 @@ namespace FPS
             if (element != null) element.preferredWidth = Mathf.Max(38, Mathf.Ceil(key.GetPreferredValues(key.text).x) + 18);
         }
 
-        private static ScrollRect Scroll(RectTransform viewport, RectTransform content)
-        {
-            var scroll = viewport.gameObject.AddComponent<ScrollRect>();
-            scroll.content = content; scroll.viewport = viewport; scroll.horizontal = false;
-            scroll.movementType = ScrollRect.MovementType.Clamped; scroll.scrollSensitivity = 30;
-            return scroll;
-        }
-
-        // One list row: optional icon, name and a muted status; the selected row gets the keycap outline.
+        // One list row from TeamInventoryRow.prefab: optional icon, name and a muted status; the selected row gets the keycap outline.
         private Button AddRow(string label, string status, Sprite icon, Action clicked, bool unread = false)
         {
-            RectTransform row = Rect(listContent, label);
-            var background = AddImage(row.gameObject, Theme.Text); background.raycastTarget = true;
-            row.gameObject.AddComponent<LayoutElement>().minHeight = icon != null ? 62 : 68;
-            var layout = row.gameObject.AddComponent<HorizontalLayoutGroup>();
-            layout.padding = new RectOffset(16, 16, 5, 5); layout.spacing = 18;
-            layout.childAlignment = TextAnchor.MiddleLeft;
-            layout.childControlWidth = layout.childControlHeight = true;
-            layout.childForceExpandWidth = layout.childForceExpandHeight = false;
-            Button button = row.gameObject.AddComponent<Button>();
-            button.targetGraphic = background;
+            TeamInventoryRowView row = Instantiate(rowPrefab, listContent);
+            row.name = label;
+            row.Layout.minHeight = icon != null ? 62 : 68;
+            row.Icon.sprite = icon; row.Icon.gameObject.SetActive(icon != null);
+            row.Label.text = label;
+            row.Status.text = status;
+            row.NewTag.SetActive(unread);
+            Button button = row.Button;
             button.onClick.AddListener(() =>
             {
                 if (selectedRow != null) StyleRow(selectedRow, false);
                 selectedRow = button; StyleRow(button, true); previewed = button.gameObject; clicked();
             });
             previews[row.gameObject] = clicked;
-            var frame = Image(row, "SelectionFrame", Theme.Keycap);
-            frame.type = UnityEngine.UI.Image.Type.Sliced; frame.color = SelectedUiTheme.WithAlpha(Theme.Text, .6f);
-            frame.gameObject.AddComponent<LayoutElement>().ignoreLayout = true;
-            Stretch(frame.rectTransform, Vector2.zero, Vector2.zero);
-            Image image = Image(row, "Icon", icon); image.preserveAspect = true;
-            image.gameObject.SetActive(icon != null);
-            var iconSize = image.gameObject.AddComponent<LayoutElement>(); iconSize.preferredWidth = iconSize.preferredHeight = 44;
-            var content = new GameObject("Content", typeof(RectTransform), typeof(VerticalLayoutGroup), typeof(LayoutElement));
-            content.transform.SetParent(row, false);
-            var contentSize = content.GetComponent<LayoutElement>(); contentSize.minWidth = contentSize.preferredWidth = 0; contentSize.flexibleWidth = 1;
-            var labels = content.GetComponent<VerticalLayoutGroup>();
-            labels.spacing = 2; labels.childControlWidth = labels.childControlHeight = true;
-            labels.childForceExpandWidth = true; labels.childForceExpandHeight = false;
-            TMP_Text name = Text(content.transform, "Name", Theme.Body); name.text = label; name.textWrappingMode = TextWrappingModes.Normal;
-            TMP_Text state = Text(content.transform, "Status", Theme.Small); state.text = status; state.color = Theme.Muted;
-            if (unread)
-            {
-                var tag = Text(row, "New", Theme.Small); tag.text = "New"; tag.color = Theme.Text;
-            }
             StyleRow(button, false);
             rows.Add(row.gameObject);
             return button;
@@ -751,53 +568,13 @@ namespace FPS
             colors.pressedColor = Theme.SelectionPressed;
             colors.disabledColor = Color.clear; colors.fadeDuration = .06f;
             button.colors = colors;
-            var frame = button.transform.Find("SelectionFrame");
-            if (frame != null) frame.gameObject.SetActive(selected);
+            var row = button.GetComponent<TeamInventoryRowView>();
+            if (row != null) row.SelectionFrame.SetActive(selected);
         }
 
         // ---------- primitives ----------
 
         private static void Place(RectTransform rect, float x, float y, float width, float height, float parentWidth = W, float parentHeight = H)
             => SelectedUiTheme.Place(rect, x, y, width, height, parentWidth, parentHeight);
-
-        private static void Stretch(RectTransform rect, Vector2 min, Vector2 max)
-        {
-            rect.anchorMin = Vector2.zero; rect.anchorMax = Vector2.one; rect.offsetMin = min; rect.offsetMax = max;
-        }
-
-        private static void TopStretch(RectTransform rect)
-        {
-            rect.anchorMin = new Vector2(0, 1); rect.anchorMax = Vector2.one; rect.pivot = new Vector2(.5f, 1);
-            rect.sizeDelta = new Vector2(0, 1); rect.anchoredPosition = Vector2.zero;
-        }
-
-        private static RectTransform Rect(Transform parent, string name)
-        {
-            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            return rect;
-        }
-
-        private static Image AddImage(GameObject go, Color color)
-        {
-            var image = go.AddComponent<Image>(); image.color = color; image.raycastTarget = false;
-            return image;
-        }
-
-        private static Image Image(Transform parent, string name, Sprite sprite)
-        {
-            Image image = new GameObject(name, typeof(RectTransform), typeof(Image)).GetComponent<Image>();
-            image.transform.SetParent(parent, false); image.sprite = sprite; image.raycastTarget = false;
-            return image;
-        }
-
-        private static TMP_Text Text(Transform parent, string name, float size)
-        {
-            TMP_Text text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>();
-            text.transform.SetParent(parent, false);
-            text.font = Theme.BodyFont; text.fontSize = size; text.color = Theme.Text; text.raycastTarget = false;
-            text.textWrappingMode = TextWrappingModes.NoWrap; text.overflowMode = TextOverflowModes.Ellipsis; text.richText = false;
-            return text;
-        }
     }
 }

@@ -14,24 +14,30 @@ namespace FPS
         public static bool IsDebriefOpen => UiStateStack.Contains(UiScreen.Debrief);
         private CampaignMissionController campaign;
         private PlayerHealth owner;
-        private Canvas canvas;
-        private TMP_Text phaseText;
-        private TMP_Text lifeText;
-        private TMP_Text debriefText;
-        private TMP_Text[] debriefStats;
-        private TMP_Text debriefDiscovery;
-        private TMP_Text debriefDiscoveryValues, debriefDescription, debriefFooter, debriefEnd;
-        private GameObject debriefPanel;
-        private Button retryButton;
-        private TMP_Text retryLabel;
-        private RectTransform retryKey;
+        // Authored in GameScene under CampaignStatusCanvas (scene authoring phase 3).
+        [SerializeField] private Canvas canvas;
+        [SerializeField] private TMP_Text phaseText;
+        [SerializeField] private TMP_Text lifeText;
+        [SerializeField] private GameObject debriefPanel;
+        [SerializeField] private RectTransform debriefContent;
+        [SerializeField] private TMP_Text debriefText, debriefDescription;
+        [SerializeField] private TMP_Text[] debriefStats = new TMP_Text[4];
+        [SerializeField] private TMP_Text debriefDiscovery, debriefDiscoveryValues, debriefFooter, debriefEnd;
+        [SerializeField] private Button retryButton;
+        [SerializeField] private TMP_Text retryLabel;
+        [SerializeField] private RectTransform retryKey;
         private TMP_Text[] debriefTexts;
         private float[] debriefBaseSizes;
         private float debriefScale;
         private float debriefSafeWidth;
-        private RectTransform debriefContent;
 
-        private void Awake() { Instance = this; Build(); }
+        private void Awake()
+        {
+            Instance = this;
+            if (debriefPanel == null) return;
+            debriefTexts = debriefPanel.GetComponentsInChildren<TMP_Text>(true);
+            debriefBaseSizes = debriefTexts.Select(text => text.fontSize).ToArray();
+        }
         private void OnEnable()
         {
             HudSignals.SourcesChanged += BindSources;
@@ -70,7 +76,7 @@ namespace FPS
         private void OnDestroy() { if (Instance == this) Instance = null; }
         private void LateUpdate()
         {
-            if (!debriefPanel.activeInHierarchy || canvas.scaleFactor <= 0 || Screen.safeArea.width <= 0) return;
+            if (debriefPanel == null || !debriefPanel.activeInHierarchy || canvas.scaleFactor <= 0 || Screen.safeArea.width <= 0) return;
             if (Mathf.Approximately(debriefScale, canvas.scaleFactor) && Mathf.Approximately(debriefSafeWidth, Screen.safeArea.width)) return;
             debriefScale = canvas.scaleFactor;
             debriefSafeWidth = Screen.safeArea.width;
@@ -179,7 +185,8 @@ namespace FPS
             retryButton.gameObject.SetActive(true);
         }
 
-        private void OnDebriefAction()
+        /// <summary>Retry / end-session button (persistent listener on RetryCheckpoint).</summary>
+        public void OnDebriefAction()
         {
             if (campaign == null) return;
             if (campaign.State.phase == CampaignPhase.Failed && campaign.IsServer) campaign.RequestRetry();
@@ -197,77 +204,6 @@ namespace FPS
             int count = 0;
             while (mask != 0) { count += (int)(mask & 1); mask >>= 1; }
             return count;
-        }
-
-        private void Build()
-        {
-            GameObject canvasObject = new("CampaignStatusCanvas", typeof(RectTransform), typeof(Canvas), typeof(CanvasScaler), typeof(GraphicRaycaster));
-            canvasObject.transform.SetParent(transform, false);
-            canvas = canvasObject.GetComponent<Canvas>(); canvas.renderMode = RenderMode.ScreenSpaceOverlay; canvas.sortingOrder = TacticalUiTheme.CampaignOrder + 1;
-            HudLayout.ConfigureCanvas(canvas);
-            var safe = HudLayout.PeripheralRoot(canvas);
-            phaseText = Text(canvasObject.transform, "Phase", new Vector2(.32f, .87f), new Vector2(.68f, .95f), 24, FontStyles.Bold); phaseText.alignment = TextAlignmentOptions.Center;
-            lifeText = Text(safe, "LifeState", new Vector2(.22f, .38f), new Vector2(.78f, .63f), 32, FontStyles.Bold); lifeText.alignment = TextAlignmentOptions.Center; lifeText.color = Theme.Danger;
-            phaseText.font = lifeText.font = HudSkin.FontAsset(true);
-            debriefPanel = new GameObject("Debrief", typeof(RectTransform), typeof(Image));
-            debriefPanel.transform.SetParent(safe, false);
-            RectTransform backdrop = debriefPanel.GetComponent<RectTransform>(); backdrop.anchorMin = Vector2.zero; backdrop.anchorMax = Vector2.one; backdrop.offsetMin = backdrop.offsetMax = Vector2.zero;
-            backdrop.GetComponent<Image>().color = Theme.DeviceBackdrop;
-            var panelObject = new GameObject("DebriefContent", typeof(RectTransform), typeof(Image)); panelObject.transform.SetParent(backdrop, false);
-            RectTransform panel = panelObject.GetComponent<RectTransform>(); panel.anchorMin = new Vector2(.276f, .21f); panel.anchorMax = new Vector2(.724f, .843f); panel.offsetMin = panel.offsetMax = Vector2.zero;
-            debriefContent = panel;
-            var panelImage = panel.GetComponent<Image>();
-            panelImage.sprite = Theme.Panel;
-            panelImage.type = panelImage.sprite.border == Vector4.zero ? Image.Type.Simple : Image.Type.Sliced;
-            panelImage.color = SelectedUiTheme.SurfaceTint(Theme.PanelAlpha);
-            debriefText = Text(panel, "Summary", new Vector2(.06f, .82f), new Vector2(.94f, .93f), 36, FontStyles.Bold);
-            debriefDescription = Text(panel, "Description", new Vector2(.06f, .75f), new Vector2(.94f, .80f), 18, FontStyles.Normal); debriefDescription.color = Theme.Muted;
-            debriefStats = new TMP_Text[4];
-            string[] statNames = { "Time", "Survivors", "Team downs", "Eliminated" };
-            for (int index = 0; index < debriefStats.Length; index++)
-            {
-                float left = .06f + index * .225f;
-                var label = Text(panel, "StatisticLabel" + index, new Vector2(left, .64f), new Vector2(left + .22f, .69f), 18, FontStyles.Normal);
-                label.text = statNames[index]; label.color = Theme.Muted;
-                debriefStats[index] = Text(panel, "Statistic" + index, new Vector2(left, .54f), new Vector2(left + .22f, .64f), 36, FontStyles.Bold);
-                debriefStats[index].font = HudSkin.FontAsset(true);
-            }
-            var discoveryLabel = Text(panel, "DiscoveryLabel", new Vector2(.06f, .42f), new Vector2(.94f, .47f), 18, FontStyles.Normal); discoveryLabel.text = "Discovery"; discoveryLabel.color = Theme.Muted;
-            debriefDiscovery = Text(panel, "Discovery", new Vector2(.06f, .20f), new Vector2(.58f, .40f), 23, FontStyles.Normal);
-            debriefDiscoveryValues = Text(panel, "DiscoveryValues", new Vector2(.58f, .20f), new Vector2(.94f, .40f), 23, FontStyles.Normal);
-            debriefDiscovery.lineSpacing = debriefDiscoveryValues.lineSpacing = 16;
-            debriefDiscoveryValues.alignment = TextAlignmentOptions.TopRight; debriefDiscoveryValues.color = Theme.Muted;
-            debriefFooter = Text(panel, "Footer", new Vector2(.06f, .06f), new Vector2(.53f, .11f), 18, FontStyles.Normal); debriefFooter.color = Theme.Muted;
-            debriefEnd = Text(panel, "EndOfSummary", new Vector2(.57f, .06f), new Vector2(.94f, .11f), 18, FontStyles.Normal); debriefEnd.text = "End of summary"; debriefEnd.color = Theme.Muted; debriefEnd.alignment = TextAlignmentOptions.TopRight;
-            Divider(panel, "HeaderDivider", .73f); Divider(panel, "StatisticsDivider", .53f); Divider(panel, "FooterDivider", .17f);
-            var retry = new GameObject("RetryCheckpoint", typeof(RectTransform), typeof(Image), typeof(Button));
-            retry.transform.SetParent(panel, false);
-            var retryRect = retry.GetComponent<RectTransform>(); retryRect.anchorMin = new Vector2(.55f, .045f); retryRect.anchorMax = new Vector2(.94f, .13f); retryRect.offsetMin = retryRect.offsetMax = Vector2.zero;
-            var retryImage = retry.GetComponent<Image>(); retryImage.color = Color.clear;
-            retryButton = retry.GetComponent<Button>();
-            retryButton.onClick.AddListener(OnDebriefAction);
-            retryLabel = Text(retry.transform, "Label", Vector2.zero, Vector2.one, 18, FontStyles.Normal); retryLabel.text = "Retry checkpoint"; retryLabel.alignment = TextAlignmentOptions.MidlineRight; retryLabel.enableWordWrapping = false;
-            var key = new GameObject("ReturnKey", typeof(RectTransform), typeof(Image)); key.transform.SetParent(retry.transform, false);
-            retryKey = key.GetComponent<RectTransform>(); retryKey.anchorMin = retryKey.anchorMax = new Vector2(1, .5f); retryKey.pivot = new Vector2(1, .5f); retryKey.sizeDelta = new Vector2(34, 31);
-            var keyImage = key.GetComponent<Image>(); keyImage.sprite = Theme.ReturnKey; keyImage.preserveAspect = true; keyImage.raycastTarget = false;
-            retryButton.targetGraphic = retryLabel;
-            var retryColors = retryButton.colors; retryColors.normalColor = Theme.Text; retryColors.highlightedColor = Theme.Accent; retryColors.selectedColor = Theme.Text; retryColors.pressedColor = Theme.Muted; retryButton.colors = retryColors;
-            SelectedUiTheme.Place(panel, 530, 170, 860, 684, 1920, 1080);
-            debriefTexts = debriefPanel.GetComponentsInChildren<TMP_Text>(true);
-            debriefBaseSizes = debriefTexts.Select(text => text.fontSize).ToArray();
-            phaseText.gameObject.SetActive(false); lifeText.gameObject.SetActive(false); debriefPanel.SetActive(false);
-        }
-
-        private static void Divider(Transform parent, string name, float y)
-        {
-            var line = new GameObject(name, typeof(RectTransform), typeof(Image)); line.transform.SetParent(parent, false);
-            var rect = line.GetComponent<RectTransform>(); rect.anchorMin = new Vector2(.06f, y); rect.anchorMax = new Vector2(.94f, y + .002f); rect.offsetMin = rect.offsetMax = Vector2.zero;
-            var image = line.GetComponent<Image>(); image.sprite = HudSkin.Get("Fill"); image.color = Theme.Border; image.raycastTarget = false;
-        }
-
-        private static TMP_Text Text(Transform parent, string name, Vector2 min, Vector2 max, float size, FontStyles style)
-        {
-            TMP_Text text = new GameObject(name, typeof(RectTransform), typeof(TextMeshProUGUI)).GetComponent<TMP_Text>(); text.transform.SetParent(parent, false); RectTransform rect = text.rectTransform; rect.anchorMin = min; rect.anchorMax = max; rect.offsetMin = rect.offsetMax = Vector2.zero; text.font = Theme.BodyFont; text.fontSize = Theme.Size(size); text.fontStyle = style; text.color = Theme.Text; text.raycastTarget = false; text.enableWordWrapping = true; return text;
         }
     }
 }
