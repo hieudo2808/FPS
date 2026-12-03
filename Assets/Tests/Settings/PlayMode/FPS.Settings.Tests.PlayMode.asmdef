@@ -1,0 +1,6 @@
+{
+    "name": "FPS.Settings.Tests.PlayMode",
+    "references": ["FPS", "Unity.Netcode.Runtime", "Unity.InputSystem", "Unity.TextMeshPro"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

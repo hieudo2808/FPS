@@ -5,7 +5,9 @@ namespace FPS
 {
     public sealed class SettingsManager : Singleton<SettingsManager>
     {
-        private const string MouseSensitivityKey = "MouseSensitivity";
+        private const string LegacySensitivityKey = "MouseSensitivity";
+        private const string MouseSensitivityKey = "MouseSensitivity.v2";
+        internal const float LegacyDefaultMouseSensitivity = 2f;
         private const string GraphicsQualityKey = "GraphicsQuality";
         private const string ResolutionWidthKey = "ResolutionWidth";
         private const string ResolutionHeightKey = "ResolutionHeight";
@@ -13,8 +15,9 @@ namespace FPS
         private const string ResolutionConfiguredKey = "ResolutionConfigured";
 
         public const float MinMouseSensitivity = 0.1f;
-        public const float MaxMouseSensitivity = 10f;
-        public const float DefaultMouseSensitivity = 2f;
+        public const float MaxMouseSensitivity = 2f;
+        public const float DefaultMouseSensitivity = 0.35f;
+        public const float MouseSensitivityStep = 0.01f;
 
         public static int DefaultGraphicsQuality { get; private set; }
 
@@ -98,8 +101,7 @@ namespace FPS
 
         private void LoadSettings()
         {
-            float storedSensitivity = PlayerPrefs.GetFloat(MouseSensitivityKey, DefaultMouseSensitivity);
-            mouseSensitivity = NormalizeSensitivity(storedSensitivity);
+            mouseSensitivity = ReadMouseSensitivity();
 
             int qualityCount = QualitySettings.names != null ? QualitySettings.names.Length : 0;
             int defaultQuality = qualityCount > 0 ? QualitySettings.GetQualityLevel() : 0;
@@ -123,7 +125,6 @@ namespace FPS
                 : Screen.fullScreen;
             settingsLoaded = true;
 
-            PlayerPrefs.SetFloat(MouseSensitivityKey, mouseSensitivity);
             PlayerPrefs.SetInt(ResolutionWidthKey, resolutionWidth);
             PlayerPrefs.SetInt(ResolutionHeightKey, resolutionHeight);
             PlayerPrefs.SetInt(FullscreenKey, fullscreen ? 1 : 0);
@@ -141,8 +142,7 @@ namespace FPS
                 return;
 
             mouseSensitivity = normalized;
-            PlayerPrefs.SetFloat(MouseSensitivityKey, mouseSensitivity);
-            PlayerPrefs.Save();
+            WriteMouseSensitivity(mouseSensitivity);
             OnSensitivityChanged?.Invoke(mouseSensitivity);
         }
 
@@ -184,17 +184,29 @@ namespace FPS
 
         public static float NormalizeSensitivity(float value)
         {
-            if (value >= MinMouseSensitivity && value <= MaxMouseSensitivity)
-                return value;
+            if (!float.IsFinite(value))
+                return DefaultMouseSensitivity;
+            float clamped = Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+            return Mathf.Round(clamped / MouseSensitivityStep) * MouseSensitivityStep;
+        }
 
-            // Convert values saved by the previous 10..500 runtime scale.
-            if (value > MaxMouseSensitivity)
-            {
-                float normalized = Mathf.InverseLerp(10f, 500f, value);
-                return Mathf.Lerp(MinMouseSensitivity, MaxMouseSensitivity, normalized);
-            }
+        internal static float ReadMouseSensitivity()
+        {
+            if (PlayerPrefs.HasKey(MouseSensitivityKey))
+                return NormalizeSensitivity(PlayerPrefs.GetFloat(MouseSensitivityKey));
 
-            return Mathf.Clamp(value, MinMouseSensitivity, MaxMouseSensitivity);
+            float legacy = PlayerPrefs.GetFloat(LegacySensitivityKey, LegacyDefaultMouseSensitivity);
+            if (legacy > 10f)
+                legacy = Mathf.Lerp(0.1f, 10f, Mathf.InverseLerp(10f, 500f, legacy));
+            return WriteMouseSensitivity(legacy * (DefaultMouseSensitivity / LegacyDefaultMouseSensitivity));
+        }
+
+        internal static float WriteMouseSensitivity(float value)
+        {
+            float calibrated = NormalizeSensitivity(value);
+            PlayerPrefs.SetFloat(MouseSensitivityKey, calibrated);
+            PlayerPrefs.Save();
+            return calibrated;
         }
 
         private void ApplyGraphicsQuality()

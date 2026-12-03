@@ -252,11 +252,17 @@ namespace FPS
                 : GetAction("Move")?.ReadValue<Vector2>() ?? Vector2.zero;
         }
 
-        public Vector2 GetLookDelta()
+        public Vector2 GetLookDelta() => GetLookDelta(out _);
+
+        public Vector2 GetLookDelta(out bool fromStick)
         {
-            return GameplayInputBlocked
-                ? Vector2.zero
-                : GetAction("Look")?.ReadValue<Vector2>() ?? Vector2.zero;
+            fromStick = false;
+            if (GameplayInputBlocked)
+                return Vector2.zero;
+
+            InputAction look = GetAction("Look");
+            fromStick = look?.activeControl?.device is Gamepad or Joystick;
+            return look?.ReadValue<Vector2>() ?? Vector2.zero;
         }
 
         internal bool GetGrenadeConfirmDown() => !GameplayInputBlocked && WasPressedThisFrame("Fire");

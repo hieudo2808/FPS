@@ -9,7 +9,6 @@ namespace FPS
 {
     public class SettingsUI : MonoBehaviour
     {
-        private const string MouseSensitivityKey = "MouseSensitivity";
         private const string GraphicsQualityKey = "GraphicsQuality";
         private static Color ActiveTabTextColor => MenuTheme.Text;
         private static Color InactiveTabTextColor => MenuTheme.Muted;
@@ -210,34 +209,28 @@ namespace FPS
             sfxVolumeValueText = sfxVolumeValueText != null ? sfxVolumeValueText : FindSliderValueText(sfxVolumeSlider);
 
             InitializeAudioSlider(masterVolumeSlider, masterVolumeValueText,
-                AudioManager.Instance != null ? AudioManager.Instance.GetMasterVolume() : PlayerPrefs.GetFloat("master", GetSliderValue(masterVolumeSlider, 1f)),
-                val => ApplyAudioValue("master", val, audio => audio.SetMasterVolume(val)));
+                AudioManager.ReadVolume(AudioManager.MasterVolumeKey),
+                val => ApplyAudioValue(AudioManager.MasterVolumeKey, val, audio => audio.SetMasterVolume(val)));
 
             InitializeAudioSlider(musicVolumeSlider, musicVolumeValueText,
-                AudioManager.Instance != null ? AudioManager.Instance.GetMusicVolume() : PlayerPrefs.GetFloat("music", GetSliderValue(musicVolumeSlider, 1f)),
-                val => ApplyAudioValue("music", val, audio => audio.SetMusicVolume(val)));
+                AudioManager.ReadVolume(AudioManager.MusicVolumeKey),
+                val => ApplyAudioValue(AudioManager.MusicVolumeKey, val, audio => audio.SetMusicVolume(val)));
 
             InitializeAudioSlider(sfxVolumeSlider, sfxVolumeValueText,
-                AudioManager.Instance != null ? AudioManager.Instance.GetSFXVolume() : PlayerPrefs.GetFloat("sfx", GetSliderValue(sfxVolumeSlider, 1f)),
-                val => ApplyAudioValue("sfx", val, audio => audio.SetSFXVolume(val)));
+                AudioManager.ReadVolume(AudioManager.SfxVolumeKey),
+                val => ApplyAudioValue(AudioManager.SfxVolumeKey, val, audio => audio.SetSFXVolume(val)));
         }
 
         private void ApplyAudioValue(string key, float value, Action<AudioManager> apply)
         {
-            value = Mathf.Clamp01(value);
             if (AudioManager.Instance != null)
             {
                 apply(AudioManager.Instance);
                 return;
             }
 
-            PlayerPrefs.SetFloat(key, value);
+            AudioManager.WriteVolume(key, value);
             PlayerPrefs.Save();
-        }
-
-        private float GetSliderValue(Slider slider, float fallback)
-        {
-            return slider != null ? slider.value : fallback;
         }
 
         private void InitializeAudioSlider(Slider slider, TextMeshProUGUI valueText, float initialValue, Action<float> onChanged)
@@ -306,35 +299,37 @@ namespace FPS
             {
                 sensitivityValueText = sensitivityValueText != null ? sensitivityValueText : FindSliderValueText(sensitivitySlider);
 
+                sensitivitySlider.minValue = SettingsManager.MinMouseSensitivity;
+                sensitivitySlider.maxValue = SettingsManager.MaxMouseSensitivity;
+                sensitivitySlider.wholeNumbers = false;
                 float sensitivity = SettingsManager.Instance != null
                     ? SettingsManager.Instance.MouseSensitivity
-                    : PlayerPrefs.GetFloat(MouseSensitivityKey, sensitivitySlider.value);
+                    : SettingsManager.ReadMouseSensitivity();
 
                 sensitivitySlider.SetValueWithoutNotify(sensitivity);
                 UpdateSensitivityText(sensitivity);
 
-                sensitivitySlider.onValueChanged.AddListener((val) =>
-                {
-                    if (SettingsManager.Instance != null)
-                    {
-                        SettingsManager.Instance.SetMouseSensitivity(val);
-                    }
-                    else
-                    {
-                        PlayerPrefs.SetFloat(MouseSensitivityKey, val);
-                        PlayerPrefs.Save();
-                    }
-
-                    UpdateSensitivityText(val);
-                });
+                sensitivitySlider.onValueChanged.AddListener(ApplyMouseSensitivity);
             }
+        }
+
+        private void ApplyMouseSensitivity(float value)
+        {
+            float calibrated = SettingsManager.NormalizeSensitivity(value);
+            if (SettingsManager.Instance != null)
+                SettingsManager.Instance.SetMouseSensitivity(calibrated);
+            else
+                SettingsManager.WriteMouseSensitivity(calibrated);
+
+            sensitivitySlider?.SetValueWithoutNotify(calibrated);
+            UpdateSensitivityText(calibrated);
         }
 
         private void UpdateSensitivityText(float val)
         {
             if (sensitivityValueText != null)
             {
-                sensitivityValueText.text = val.ToString("F1");
+                sensitivityValueText.text = val.ToString("F2");
             }
         }
 
@@ -375,7 +370,14 @@ namespace FPS
 
         private void ResetDefaults()
         {
-            AudioManager.Instance?.ResetToDefault();
+            if (AudioManager.Instance != null)
+                AudioManager.Instance.ResetToDefault();
+            else
+            {
+                AudioManager.WriteVolume(AudioManager.MasterVolumeKey, AudioManager.DefaultVolume);
+                AudioManager.WriteVolume(AudioManager.MusicVolumeKey, AudioManager.DefaultVolume);
+                AudioManager.WriteVolume(AudioManager.SfxVolumeKey, AudioManager.DefaultVolume);
+            }
 
             int defaultQuality = Mathf.Clamp(SettingsManager.DefaultGraphicsQuality,
                 0, Mathf.Max(0, QualitySettings.names.Length - 1));
@@ -395,24 +397,11 @@ namespace FPS
                 qualityDropdown.RefreshShownValue();
             }
 
-            if (SettingsManager.Instance != null)
-            {
-                SettingsManager.Instance.SetMouseSensitivity(2.0f);
-            }
-            else
-            {
-                PlayerPrefs.SetFloat(MouseSensitivityKey, 2.0f);
-            }
+            ApplyMouseSensitivity(SettingsManager.DefaultMouseSensitivity);
 
-            if (sensitivitySlider != null)
-            {
-                sensitivitySlider.SetValueWithoutNotify(2.0f);
-                UpdateSensitivityText(2.0f);
-            }
-
-            SetSliderWithoutNotify(masterVolumeSlider, masterVolumeValueText, 0.5f);
-            SetSliderWithoutNotify(musicVolumeSlider, musicVolumeValueText, 0.5f);
-            SetSliderWithoutNotify(sfxVolumeSlider, sfxVolumeValueText, 0.5f);
+            SetSliderWithoutNotify(masterVolumeSlider, masterVolumeValueText, AudioManager.DefaultVolume);
+            SetSliderWithoutNotify(musicVolumeSlider, musicVolumeValueText, AudioManager.DefaultVolume);
+            SetSliderWithoutNotify(sfxVolumeSlider, sfxVolumeValueText, AudioManager.DefaultVolume);
             HudSkin.SetPanelOpacity(1f);
             SetSliderWithoutNotify(hudOpacitySlider, hudOpacityValueText, 1f);
 

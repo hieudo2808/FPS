@@ -7,12 +7,7 @@ namespace FPS
     [DefaultExecutionOrder(-200)]
     public class MouseMovement : NetworkBehaviour
     {
-        private const string MouseSensitivityKey = "MouseSensitivity";
-
-        [Header("Sensitivity")]
-        [SerializeField] private float mouseSensitivity = 2f;
-        [SerializeField] private float minSensitivity = 0.1f;
-        [SerializeField] private float maxSensitivity = 10f;
+        private const float MouseDegreesPerUnit = 0.07f;
 
         [Header("Rotation Limits")]
         [SerializeField] private float minRotationX = -90f;
@@ -28,6 +23,7 @@ namespace FPS
 
         private float xRotation = 0f;
         private float yRotation = 0f;
+        private float mouseSensitivity = SettingsManager.DefaultMouseSensitivity;
         private float lookSensitivityMultiplier = 1f;
         private bool subscribedToSettings;
         private RecoilController recoilController;
@@ -51,8 +47,8 @@ namespace FPS
         public static MouseMovement LocalInstance { get; private set; }
 
         public float Sensitivity => mouseSensitivity;
-        public float MinSensitivity => minSensitivity;
-        public float MaxSensitivity => maxSensitivity;
+        public float MinSensitivity => SettingsManager.MinMouseSensitivity;
+        public float MaxSensitivity => SettingsManager.MaxMouseSensitivity;
         public float YRotation => yRotation;
         public float XRotation => xRotation;
         public float LookSensitivityMultiplier => lookSensitivityMultiplier;
@@ -114,11 +110,6 @@ namespace FPS
                 bodyCamRestLocalPosition = bodyCam.transform.localPosition;
                 bodyCamRestCached = true;
             }
-            // Older player prefabs serialized the retired 10..500 range. Keep
-            // runtime behavior canonical even if an un-upgraded prefab is loaded.
-            minSensitivity = SettingsManager.MinMouseSensitivity;
-            maxSensitivity = SettingsManager.MaxMouseSensitivity;
-            mouseSensitivity = SettingsManager.NormalizeSensitivity(mouseSensitivity);
         }
 
         private void OnEnable()
@@ -136,13 +127,6 @@ namespace FPS
         }
 
         private void ResetDamageKick() => damageKick = Vector2.zero;
-
-        private void OnValidate()
-        {
-            minSensitivity = SettingsManager.MinMouseSensitivity;
-            maxSensitivity = SettingsManager.MaxMouseSensitivity;
-            mouseSensitivity = SettingsManager.NormalizeSensitivity(mouseSensitivity);
-        }
 
         public override void OnNetworkSpawn()
         {
@@ -273,12 +257,20 @@ namespace FPS
             }
             else Cursor.lockState = CursorLockMode.Locked;
 
-            // Input System reports raw mouse delta. Deliberately do not multiply by
-            // Time.deltaTime: sensitivity is a device-space multiplier, not a speed.
+            UpdateLook();
+        }
+
+        private void UpdateLook()
+        {
+            bool fromStick = false;
             Vector2 lookDelta = InputManager.Instance != null
-                ? InputManager.Instance.GetLookDelta()
+                ? InputManager.Instance.GetLookDelta(out fromStick)
                 : Vector2.zero;
-            float effectiveSensitivity = mouseSensitivity * lookSensitivityMultiplier;
+            // Mouse motion is a per-update delta. Keep the existing stick turn rate
+            // independent of the new mouse scale.
+            float baseSensitivity = fromStick ? SettingsManager.LegacyDefaultMouseSensitivity
+                : mouseSensitivity * MouseDegreesPerUnit;
+            float effectiveSensitivity = baseSensitivity * lookSensitivityMultiplier;
             float mouseX = lookDelta.x * effectiveSensitivity;
             float mouseY = lookDelta.y * effectiveSensitivity;
 
@@ -416,9 +408,7 @@ namespace FPS
                 return;
             }
 
-            mouseSensitivity = Mathf.Clamp(canonical, minSensitivity, maxSensitivity);
-            PlayerPrefs.SetFloat(MouseSensitivityKey, mouseSensitivity);
-            PlayerPrefs.Save();
+            mouseSensitivity = SettingsManager.WriteMouseSensitivity(canonical);
         }
 
         public void SetLookSensitivityMultiplier(float multiplier)
@@ -428,21 +418,18 @@ namespace FPS
 
         private void ApplySettingsSensitivity(float newSensitivity)
         {
-            mouseSensitivity = Mathf.Clamp(
-                SettingsManager.NormalizeSensitivity(newSensitivity),
-                SettingsManager.MinMouseSensitivity,
-                SettingsManager.MaxMouseSensitivity);
+            mouseSensitivity = SettingsManager.NormalizeSensitivity(newSensitivity);
         }
 
         public void SetSensitivityNormalized(float normalized01)
         {
-            float newSens = Mathf.Lerp(minSensitivity, maxSensitivity, normalized01);
+            float newSens = Mathf.Lerp(MinSensitivity, MaxSensitivity, normalized01);
             SetSensitivity(newSens);
         }
 
         public float GetSensitivityNormalized()
         {
-            return Mathf.InverseLerp(minSensitivity, maxSensitivity, mouseSensitivity);
+            return Mathf.InverseLerp(MinSensitivity, MaxSensitivity, mouseSensitivity);
         }
 
         private void SubscribeToSettings()
@@ -456,9 +443,9 @@ namespace FPS
                 SettingsManager.Instance.OnSensitivityChanged += ApplySettingsSensitivity;
                 subscribedToSettings = true;
             }
-            else if (PlayerPrefs.HasKey(MouseSensitivityKey))
+            else
             {
-                ApplySettingsSensitivity(PlayerPrefs.GetFloat(MouseSensitivityKey));
+                ApplySettingsSensitivity(SettingsManager.ReadMouseSensitivity());
             }
         }
 

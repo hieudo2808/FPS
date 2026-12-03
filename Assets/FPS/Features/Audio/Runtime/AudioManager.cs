@@ -11,18 +11,16 @@ namespace FPS
         [SerializeField] private AudioSource musicSource;
         [SerializeField] private AudioClip menuMusic;
 
-        private const string SFX_VOLUME_PARAM = "sfx";
-        private const string MUSIC_VOLUME_PARAM = "music";
-        private const string MASTER_VOLUME_PARAM = "master";
+        internal const string SfxVolumeKey = "sfx";
+        internal const string MusicVolumeKey = "music";
+        internal const string MasterVolumeKey = "master";
+        private const string VolumePreferenceVersion = ".v2";
         private const float MIN_VOLUME_DB = -80f;
         private const float VOLUME_STEP = 0.1f;
-        private const float DEFAULT_VOLUME = 0.5f;
+        internal static readonly float DefaultVolume = Mathf.Sqrt(0.5f);
         private const float VOLUME_ADJUST_DELAY = 0.1f;
         private float lastVolumeAdjustTime = 0f;
-        private float masterVolume = DEFAULT_VOLUME;
-        private float musicVolume = DEFAULT_VOLUME;
-        private float sfxVolume = DEFAULT_VOLUME;
-        private bool musicMixed;
+        private bool masterMuted;
 
         [Tooltip("Authored child with a disabled Camera; keeps audio audible when no player camera listens.")]
         [SerializeField] private AudioListener fallbackAudioListener;
@@ -57,9 +55,9 @@ namespace FPS
                 sfxSource.outputAudioMixerGroup = GameAudio.Group(AudioBus.UI);
             GameAudio.EnsureRunning();
 
-            SetMasterVolume(PlayerPrefs.GetFloat(MASTER_VOLUME_PARAM, DEFAULT_VOLUME));
-            SetMusicVolume(PlayerPrefs.GetFloat(MUSIC_VOLUME_PARAM, DEFAULT_VOLUME));
-            SetSFXVolume(PlayerPrefs.GetFloat(SFX_VOLUME_PARAM, DEFAULT_VOLUME));
+            SetMasterVolume(GetMasterVolume());
+            SetMusicVolume(GetMusicVolume());
+            SetSFXVolume(GetSFXVolume());
 
             SceneManager.sceneLoaded += HandleSceneLoaded;
             UpdateMusicForScene(SceneManager.GetActiveScene().name);
@@ -94,7 +92,6 @@ namespace FPS
                 if (musicSource.clip != menuMusic || !musicSource.isPlaying)
                 {
                     musicSource.clip = menuMusic;
-                    musicSource.volume = musicMixed ? 1f : musicVolume;
                     musicSource.Play();
                 }
             }
@@ -112,84 +109,77 @@ namespace FPS
                 return;
             }
 
-            sfxSource.PlayOneShot(clip, Mathf.Clamp01(volume) * sfxVolume);
-        }
-
-        private bool ValidateAudioMixer()
-        {
-            return audioMixer != null;
+            sfxSource.PlayOneShot(clip, Mathf.Clamp01(volume));
         }
 
         private bool TrySetMixerParameter(string parameter, float value)
         {
-            if (!ValidateAudioMixer())
-                return false;
-
-            // AudioMixer.SetFloat logs an error when a parameter is not exposed.
-            // Projects may intentionally omit master/music parameters because those
-            // channels are controlled by AudioListener/source volume instead.
-            if (!audioMixer.GetFloat(parameter, out _))
-                return false;
-            audioMixer.SetFloat(parameter, value);
-            return true;
+            // AudioMixer.SetFloat logs an error when the parameter is not exposed.
+            return audioMixer != null && audioMixer.GetFloat(parameter, out _)
+                && audioMixer.SetFloat(parameter, value);
         }
 
-        public void SetSFXVolume(float volume)
+        private void SetCategoryVolume(string key, string groupPath, AudioSource source, float volume)
         {
-            volume = Mathf.Clamp01(volume);
-            sfxVolume = volume;
-            if (sfxSource != null)
-            {
-                sfxSource.volume = 1f;
-            }
+            float gain = VolumeGain(WriteVolume(key, volume));
+            bool mixed = TrySetMixerParameter(key, GainToDecibels(gain));
+            if (source == null)
+                return;
 
-            float dB = ConvertVolumeToDecibels(volume);
-            TrySetMixerParameter(SFX_VOLUME_PARAM, dB);
-            PlayerPrefs.SetFloat(SFX_VOLUME_PARAM, volume);
+            AudioMixerGroup route = source.outputAudioMixerGroup;
+            bool gainAlreadyApplied = mixed && route != null && route.audioMixer == audioMixer
+                && System.Array.IndexOf(audioMixer.FindMatchingGroups(groupPath), route) >= 0;
+            source.volume = gainAlreadyApplied ? 1f : gain;
         }
 
-        public void SetMusicVolume(float volume)
-        {
-            volume = Mathf.Clamp01(volume);
-            musicVolume = volume;
+        public void SetSFXVolume(float volume) => SetCategoryVolume(SfxVolumeKey, "SFX", sfxSource, volume);
 
-            // The Music group (menu and gameplay music) follows the slider through the mixer; without the
-            // exposed parameter only the menu source can be turned down.
-            musicMixed = TrySetMixerParameter(MUSIC_VOLUME_PARAM, ConvertVolumeToDecibels(volume));
-            if (musicSource != null)
-                musicSource.volume = musicMixed ? 1f : volume;
-            PlayerPrefs.SetFloat(MUSIC_VOLUME_PARAM, volume);
-        }
+        public void SetMusicVolume(float volume) => SetCategoryVolume(MusicVolumeKey, "Music", musicSource, volume);
 
         public void SetMasterVolume(float volume)
         {
-            volume = Mathf.Clamp01(volume);
-            masterVolume = volume;
-            AudioListener.volume = volume;
-            float dB = ConvertVolumeToDecibels(volume);
-            // Master volume is controlled through AudioListener.volume in this setup.
-            PlayerPrefs.SetFloat(MASTER_VOLUME_PARAM, volume);
+            float gain = VolumeGain(WriteVolume(MasterVolumeKey, volume));
+            AudioListener.volume = masterMuted ? 0f : gain;
         }
 
-        private float ConvertVolumeToDecibels(float volume)
+        private static float NormalizeVolume(float value) => float.IsFinite(value)
+            ? Mathf.Clamp01(value)
+            : DefaultVolume;
+
+        internal static float VolumeGain(float volume)
         {
-            return (volume <= 0.01f) ? MIN_VOLUME_DB : Mathf.Log10(volume) * 20f;
+            float position = NormalizeVolume(volume);
+            return position * position;
         }
 
-        public float GetSFXVolume()
+        internal static float GainToDecibels(float gain) => gain <= 0f
+            ? MIN_VOLUME_DB
+            : Mathf.Max(MIN_VOLUME_DB, 20f * Mathf.Log10(gain));
+
+        internal static float ReadVolume(string key)
         {
-            return PlayerPrefs.GetFloat(SFX_VOLUME_PARAM, sfxVolume);
+            string calibratedKey = key + VolumePreferenceVersion;
+            if (PlayerPrefs.HasKey(calibratedKey))
+                return NormalizeVolume(PlayerPrefs.GetFloat(calibratedKey));
+
+            float oldGain = PlayerPrefs.GetFloat(key, 0.5f);
+            if (key != MasterVolumeKey && oldGain <= 0.01f)
+                oldGain = 0f;
+            float migrated = WriteVolume(key, Mathf.Sqrt(Mathf.Clamp01(oldGain)));
+            PlayerPrefs.Save();
+            return migrated;
         }
 
-        public float GetMusicVolume()
+        internal static float WriteVolume(string key, float value)
         {
-            return PlayerPrefs.GetFloat(MUSIC_VOLUME_PARAM, musicVolume);
+            float position = NormalizeVolume(value);
+            PlayerPrefs.SetFloat(key + VolumePreferenceVersion, position);
+            return position;
         }
 
-        public float GetMasterVolume()
-        {
-            return PlayerPrefs.GetFloat(MASTER_VOLUME_PARAM, masterVolume);
-        }
+        public float GetSFXVolume() => ReadVolume(SfxVolumeKey);
+        public float GetMusicVolume() => ReadVolume(MusicVolumeKey);
+        public float GetMasterVolume() => ReadVolume(MasterVolumeKey);
 
         private void AdjustVolume(System.Action<float> setVolumeAction, System.Func<float> getVolumeFunc, float adjustment)
         {
@@ -233,19 +223,22 @@ namespace FPS
 
         public void MuteAll()
         {
-            SetMasterVolume(0f);
+            masterMuted = true;
+            AudioListener.volume = 0f;
         }
 
         public void UnmuteAll()
         {
-            SetMasterVolume(PlayerPrefs.GetFloat(MASTER_VOLUME_PARAM, DEFAULT_VOLUME));
+            masterMuted = false;
+            AudioListener.volume = VolumeGain(GetMasterVolume());
         }
 
         public void ResetToDefault()
         {
-            SetSFXVolume(DEFAULT_VOLUME);
-            SetMusicVolume(DEFAULT_VOLUME);
-            SetMasterVolume(DEFAULT_VOLUME);
+            masterMuted = false;
+            SetSFXVolume(DefaultVolume);
+            SetMusicVolume(DefaultVolume);
+            SetMasterVolume(DefaultVolume);
         }
 
         public void SaveSettings()
