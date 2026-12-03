@@ -72,4 +72,4 @@ Unity crash 3 lần, đúng ở lần render Game view 3840x2160 đầu tiên c�
 - Test journal co-op cần Game view hiển thị và Unity ở foreground (đã làm như đợt 2, có sự cho phép của chủ dự án).
 - Chưa có ảnh journal 4K "sau", và phần cuối của test journal co-op (client đóng journal, bỏ ghim, peer rời phiên) chưa chạy lại sau đợt này, do Unity crash (mục trên).
 - `TacticalUiWorkshop` (tool Editor cũ) vẫn có thể dựng lại HUD theo tên; không đụng tới các canvas của đợt này.
-- Ảnh review trong `Reports/SceneAuthoring-P3/` sẽ xoá sau khi chủ dự án xem xong.
+- Ảnh review trong `Reports/SceneAuthoring-P3/` (135 file) đã xoá sau khi chủ dự án xem xong và xác nhận 5 check thủ công.
