@@ -15,5 +15,5 @@
 ## 3. Verification
 
 - [x] 3.1 Add the scoped UDK test runner using the existing Unity test path. Run the focused Unity Edit Mode suite and fail on compile errors, no tests collected or test failures. Use the existing editor or an isolated checkout and apply the Save Gate before and after.
-- [ ] 3.2 Test an updated host and two clients through the regular Relay flow with separate Unity identities. Confirm the accented and punctuation callsigns reach Host and Join, reverse the two clients in a new room, verify health, ammo and inventory, and cover in-room reconnect. Verify that a peer cannot update the other account's MPS player property.
-- [ ] 3.3 In an isolated save location, confirm primary and backup behavior, Retry after failed Resume, and legacy Resume. Capture Unity logs and write the Vietnamese verification report under Reports.
+- [x] 3.2 Test an updated host and two clients through the regular Relay flow with separate Unity identities. Confirm the accented and punctuation callsigns reach Host and Join, reverse the two clients in a new room, verify health, ammo and inventory, and cover in-room reconnect. Verify that a peer cannot update the other account's MPS player property.
+- [x] 3.3 In an isolated save location, confirm primary and backup behavior, Retry after failed Resume, and legacy Resume. Capture Unity logs and write the Vietnamese verification report under Reports.
