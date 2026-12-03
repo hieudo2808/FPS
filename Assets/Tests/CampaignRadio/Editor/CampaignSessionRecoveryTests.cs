@@ -136,6 +136,16 @@ namespace FPS.Tests.CampaignRadio.Editor
             Assert.Throws<InvalidDataException>(() => checkpoint.Validate());
         }
 
+        [TestCase(PlayerLifeState.Alive, null, true)]
+        [TestCase(PlayerLifeState.Alive, "owner", false)]
+        [TestCase(PlayerLifeState.Spectating, null, false)]
+        public void ResumeWaitsForUnverifiedParticipantsButAllowsSpectators(
+            PlayerLifeState lifeState, string verifiedOwner, bool expected)
+        {
+            var isPending = typeof(CampaignMissionController).GetMethod("IsCampaignOwnerPending", NonPublicStatic);
+            Assert.That(isPending.Invoke(null, new object[] { lifeState, verifiedOwner }), Is.EqualTo(expected));
+        }
+
         private static CampaignCheckpoint CreateCheckpoint(params CampaignPlayerSave[] players)
             => new() { state = new CampaignState { phase = CampaignPhase.Exploring }, players = new(players) };
 

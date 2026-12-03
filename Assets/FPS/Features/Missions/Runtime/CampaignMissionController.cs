@@ -881,8 +881,11 @@ namespace FPS
         {
             var network = NetworkGameManager.Instance;
             return network != null && network.HasCampaignOwnerVerification
-                && Players.Any(player => string.IsNullOrEmpty(network.GetVerifiedCampaignOwner(player.StablePlayerId)));
+                && Players.Any(player => IsCampaignOwnerPending(player.LifeState, network.GetVerifiedCampaignOwner(player.StablePlayerId)));
         }
+
+        private static bool IsCampaignOwnerPending(PlayerLifeState lifeState, string verifiedOwner)
+            => lifeState != PlayerLifeState.Spectating && string.IsNullOrEmpty(verifiedOwner);
 
         private IEnumerator WaitForCampaignOwners(CampaignCheckpoint loaded)
         {
