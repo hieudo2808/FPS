@@ -34,6 +34,8 @@
 
 Lượt input đầu tiên nhận delta bằng 0 với sự kiện chuột được xếp hàng trong Editor chạy nền. Đổi sang bơm trực tiếp trạng thái thiết bị ảo giúp kiểm tra cùng action `Look` mà không phụ thuộc focus cửa sổ. Đo chuột vật lý, nghe cân âm trong trận và ảnh Game View 1080p/4K vẫn chưa thực hiện. Các chỉ số gameplay trong bảng là dữ liệu cấu hình và phép tính để lên bài đo.
 
+Lượt verify đầu chạy qua cả 16 bài nhưng bị chặn vì Test Runner làm TextMesh Pro lưu hai glyph mũi tên vào font fallback. Font đã được khôi phục từ bản chụp ngay trước lượt chạy. Fixture tắt nhãn điều hướng trang trí trên instance kiểm thử và tiếp tục dùng thanh chỉnh, nhãn số và nút Reset của prefab thật.
+
 ## Skill áp dụng
 
 - `grilling` chốt số hiển thị và phạm vi cân chỉnh trước khi triển khai.

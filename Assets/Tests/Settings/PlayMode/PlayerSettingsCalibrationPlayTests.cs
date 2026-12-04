@@ -105,9 +105,18 @@ namespace FPS.Tests
             if (SettingsManager.HasInstance) created.Add(SettingsManager.Instance.gameObject);
             if (InputManager.Instance != null) created.Add(InputManager.Instance.gameObject);
             if (AudioManager.HasInstance) created.Add(AudioManager.Instance.gameObject);
-            var settings = InstantiatePrefab(SettingsPath).GetComponentInChildren<SettingsUI>(true);
+            var settingsRoot = new GameObject("Settings test root");
+            created.Add(settingsRoot);
+            settingsRoot.SetActive(false);
+            var settings = InstantiatePrefab(SettingsPath, settingsRoot.transform)
+                .GetComponentInChildren<SettingsUI>(true);
             Assert.That(settings, Is.Not.Null);
+            // This navigation hint populates a persistent TMP font atlas when rendered.
+            // The sliders, numeric labels and Reset button are exercised normally.
+            foreach (var label in settings.GetComponentsInChildren<TMP_Text>(true))
+                if (label.text == "\u2190 \u2192") label.enabled = false;
             settings.gameObject.SetActive(true);
+            settingsRoot.SetActive(true);
             yield return null;
 
             var sensitivity = Field<Slider>(settings, "sensitivitySlider");
@@ -209,11 +218,11 @@ namespace FPS.Tests
             Debug.Log("[SettingsCalibration] 100 mouse units turned 2.45 degrees hip-fire and 1.5925 degrees ADS. Stick rotation stayed at 1.3 degrees with either mouse setting.");
         }
 
-        private GameObject InstantiatePrefab(string path)
+        private GameObject InstantiatePrefab(string path, Transform parent = null)
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(path);
             Assert.That(prefab, Is.Not.Null, path);
-            var obj = Object.Instantiate(prefab);
+            var obj = Object.Instantiate(prefab, parent);
             created.Add(obj);
             return obj;
         }
