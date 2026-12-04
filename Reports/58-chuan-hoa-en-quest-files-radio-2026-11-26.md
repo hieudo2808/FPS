@@ -61,7 +61,7 @@ Toàn bộ phần tô màu bám chặt 4 token màu đã chuẩn hóa của dự
 | `Theme.Danger` | `#D84B4B` *(Đỏ)* | Chỉ dùng cho cảnh báo nguy hiểm, trạng thái khóa, hoặc yếu tố cần loại trừ (`Tank`, `Screamer`, `Infector`, `down!`, `DECEASED`, `03:05`, `TEST RIG OFF`, `LOCKED`). |
 | `Theme.Muted` | `#AEB2B2` *(Xám)* | Nhãn phụ, tên tác giả, thời gian phụ, dữ liệu nhiễu/chú thích nền. |
 
-> **Lưu ý linh hoạt theo Precedence:** Nếu ở bước hoàn thiện UI bạn muốn đổi màu nhấn manh mối từ Cam hổ phách sang Vàng hoặc Xanh dương sáng (theo đề xuất tại [57-feedback-playtest-2026-11-22.md](../Documents/Feedback/57-feedback-playtest-2026-11-22.md#L97)), chỉ cần đổi giá trị token trong `SelectedUiTheme` mà **không phải sửa lại text trong `CampaignContentCatalog`**.
+> **Lưu ý linh hoạt theo Precedence:** Nếu ở bước hoàn thiện UI bạn muốn đổi màu nhấn manh mối từ Cam hổ phách sang Vàng hoặc Xanh dương sáng (theo đề xuất tại [mục D của phản hồi playtest](../Documents/Feedback/57-feedback-playtest-2026-11-22.md#d-gợi-ý-nhanh-hơn--phím-quét-lại-vị-trí-nhặt-đồ)), chỉ cần đổi giá trị token trong `SelectedUiTheme` mà **không phải sửa lại text trong `CampaignContentCatalog`**.
 
 #### B. Từ điển cụm từ được tô màu (Keyword Color Map)
 
