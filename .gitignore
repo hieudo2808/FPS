@@ -77,7 +77,7 @@ mono_crash.*
 crashlytics-build.properties
 
 # TestRunner generated files
-InitTestScene*.unity*
+[Ii]nit[Tt]est[Ss]cene*.unity*
 
 # Addressables default ignores, before user customizations
 /ServerData
@@ -95,8 +95,7 @@ InitTestScene*.unity*
 /[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers
 /[Aa]ssets/Unity.VisualScripting.Generated/VisualScripting.Core/Property Providers.meta
 
-# Auto-generated scenes by play mode tests
-/[Aa]ssets/[Ii]nit[Tt]est[Ss]cene*.unity*
+# Local agent configuration
 .mcp.json
 .claude/
 /.codex/
@@ -109,6 +108,33 @@ Assets/.agent
 ProjectSettings/GertySettings.asset
 test_results.xml
 unity_test_log.txt
+
+# Windows Explorer metadata inside Unity assets
+/Assets/**/desktop.ini
+/Assets/**/desktop.ini.meta
+
+# Generated thesis intermediates (keep source, bibliography, figures and PDFs).
+/GameThesisDoc/DoAn-blx.bib
+/GameThesisDoc/DoAn.acn
+/GameThesisDoc/DoAn.acr
+/GameThesisDoc/DoAn.alg
+/GameThesisDoc/DoAn.aux
+/GameThesisDoc/DoAn.bbl
+/GameThesisDoc/DoAn.bbl-SAVE-ERROR
+/GameThesisDoc/DoAn.bcf
+/GameThesisDoc/DoAn.bcf-SAVE-ERROR
+/GameThesisDoc/DoAn.blg
+/GameThesisDoc/DoAn.fdb_latexmk
+/GameThesisDoc/DoAn.fls
+/GameThesisDoc/DoAn.glg
+/GameThesisDoc/DoAn.glo
+/GameThesisDoc/DoAn.gls
+/GameThesisDoc/DoAn.ist
+/GameThesisDoc/DoAn.lof
+/GameThesisDoc/DoAn.lot
+/GameThesisDoc/DoAn.out
+/GameThesisDoc/DoAn.run.xml
+/GameThesisDoc/DoAn.toc
 
 # Generated verification output (keep test sources, runners and authored content).
 /Assets/Screenshots/

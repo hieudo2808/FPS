@@ -1,5 +1,4 @@
 using System;
-using System.IO;
 using System.Linq;
 using TMPro;
 using UnityEditor;
@@ -258,14 +257,6 @@ namespace FPS.UI.Editor
             Fill(label.rectTransform, 43, 6, 8, 6);
         }
 
-        static Image HudPlate(RectTransform r, bool mirror = false)
-        {
-            var image = Plate(r, Color.white);
-            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Sprites/Survival/HudShade.png");
-            r.localScale = new Vector3(mirror ? -1 : 1, 1, 1);
-            return image;
-        }
-
         static void StyleCommon(Transform root)
         {
             foreach (var t in root.GetComponentsInChildren<TMP_Text>(true))
@@ -300,14 +291,6 @@ namespace FPS.UI.Editor
                 }
             }
             DropdownTemplateUtility.Normalize(d);
-        }
-        static void ConfigureSurfaceImports()
-        {
-            foreach (string path in new[] { "SurfaceWear", "WornRule", "NavigationShade", "SolidFill", "HudShade" })
-            {
-                var importer = AssetImporter.GetAtPath(UiPath + "Sprites/Survival/" + path + ".png") as TextureImporter;
-                if (importer != null && (importer.textureType != TextureImporterType.Sprite || importer.spriteImportMode != SpriteImportMode.Single)) { importer.textureType = TextureImporterType.Sprite; importer.spriteImportMode = SpriteImportMode.Single; importer.mipmapEnabled = false; importer.alphaIsTransparency = true; importer.SaveAndReimport(); }
-            }
         }
         static void ConfigureCanvas(Canvas c)
         {
@@ -597,159 +580,6 @@ namespace FPS.UI.Editor
             Bind(menu, "confirmLeaveButton", ok.GetComponent<Button>()); Bind(menu, "confirmLeaveLabel", okLabel);
             Bind(menu, "cancelLeaveButton", cancel.GetComponent<Button>()); Bind(menu, "leaveMatchHint", leave.GetComponent<MenuHint>());
         }
-        public static void Gameplay(Canvas c, bool includeMenus = true)
-        {
-            ConfigureCanvas(c);
-            var hud = Find(c.transform, "MinimalHUDRoot"); StyleCommon(hud);
-            var health = Find(hud, "HealthPanel"); At(health, BL, 56, 44, 290, 88);
-            foreach (var name in new[] { "HealthBackground", "HealthReadabilityPlate" }) { var r = Find(health, name); if (r != null) { Fill(r); if(name == "HealthBackground") HudPlate(r); else Plate(r, Color.clear); } }
-            var healthText = Find(health, "HealthText"); At(healthText, TL, 18, -2, 250, 58); Text(healthText, "100 / 100", 42, true);
-            var track = Node(health,"HealthTrack"); At(track, BL, 18, 17, 240, 5); Plate(track,TacticalUiTheme.Border); track.SetSiblingIndex(2);
-            var bar = Node(health, "HealthBar"); At(bar, BL, 18, 17, 240, 5); var fill = Plate(bar, TacticalUiTheme.Text);
-            ConfigureFill(fill);
-            var manager = c.gameObject.scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<HUDManager>(true)).First(); Bind(manager, "healthFill", fill);
-            var infection = Find(hud, "InfectionPanel"); At(infection, BL, 56, 142, 290, 78); Plate(infection, Color.clear);
-            At(Find(infection, "InfectionStageText"), TL, 18, -4, 252, 30); Text(Find(infection, "InfectionStageText"), "INFECTION 0%", 18, false, TacticalUiTheme.Muted);
-            At(Find(infection, "InfectionIcon"), TL, 16, -16, 24, 24);
-            At(Find(infection, "InfectionFill"), BL, 18, 32, 240, 4);
-            var legacyTreatment = Find(infection, "TreatmentProgressFill");
-            if (legacyTreatment != null) Object.DestroyImmediate(legacyTreatment.gameObject);
-            Find(infection, "InfectionFill").GetComponent<Image>().color = TacticalUiTheme.Accent;
-            Find(infection, "InfectionFill").GetComponent<Image>().fillAmount = 0;
-            ConfigureFill(Find(infection, "InfectionFill").GetComponent<Image>());
-            Find(infection, "InfectionIcon").GetComponent<Image>().enabled = false;
-            At(Find(infection, "SepsisWarning"), BL, 16, 3, 268, 22); Text(Find(infection, "SepsisWarning"), "SEPSIS - TREAT NOW", 17, false, TacticalUiTheme.Danger);
-            var weapon = Find(hud, "WeaponPanel"); At(weapon, BR, -56, 44, 420, 148);
-            foreach (var name in new[] { "WeaponFrame", "WeaponReadabilityPlate" }) { var r = Find(weapon, name); if (r != null) { Fill(r); if(name == "WeaponFrame") HudPlate(r,true); else Plate(r,Color.clear); } }
-            At(Find(weapon,"CurrentAmmoText"),TR,-82,-12,104,86); Text(Find(weapon, "CurrentAmmoText"), "24", 70, true).alignment = TextAlignmentOptions.MidlineRight;
-            At(Find(weapon,"ReserveAmmoText"),TR,-8,-42,64,42); Text(Find(weapon, "ReserveAmmoText"), "120", 30, true, TacticalUiTheme.Muted).alignment = TextAlignmentOptions.MidlineRight;
-            At(Find(weapon,"AmmoSeparator"),TR,-76,-35,1,40); Plate(Find(weapon,"AmmoSeparator"),TacticalUiTheme.Muted);
-            At(Find(weapon,"WeaponNameText"),TL,20,-65,205,32); Text(Find(weapon, "WeaponNameText"), "AKM", 25, true);
-            At(Find(weapon,"WeaponIcon"),TL,44,-22,150,44);
-            At(Find(weapon,"PrimaryWeaponKeyText"),TL,18,-22,24,28);
-            var ammoIcon = Find(weapon, "AmmoIconImg");
-            if (ammoIcon != null) ammoIcon.gameObject.SetActive(true);
-            foreach (var name in new[] { "WeaponIconPlate", "SecondaryWeaponSlot", "FragSlot" }) { var r = Find(weapon, name); if (r != null) Plate(r, Color.clear); }
-            foreach (var name in new[] { "UnusedWeaponNameText", "FragLabel", "GrenadeKeyText", "SlotKey", "PrimaryWeaponKeyText" }) { var r = Find(weapon, name); if (r != null) Text(r, r.GetComponent<TMP_Text>().text, 16); }
-            foreach (var slotName in new[] { "SecondaryWeaponSlot", "FragSlot" })
-            {
-                var slot = Find(weapon, slotName);
-                foreach (var background in slot.GetComponentsInChildren<Image>(true))
-                    if (background.name.Contains("Frame") || background.name.Contains("Background")) Plate((RectTransform)background.transform, Color.clear);
-            }
-            var secondary = Find(weapon,"SecondaryWeaponSlot"); At(secondary,BL,18,4,172,36);
-            At(Find(secondary,"SlotKey"),TL,0,-4,24,24);
-            At(Find(secondary,"UnusedWeaponIcon"),TL,26,-4,58,28);
-            var secondaryLabel=Find(secondary,"UnusedWeaponNameText"); At(secondaryLabel,TL,88,-4,84,24); Text(secondaryLabel,"EMPTY",16,false,TacticalUiTheme.Muted);
-            var frag = Find(weapon, "FragSlot");
-            At(frag,BR,-4,4,148,36);
-            At(Find(frag,"GrenadeKeyText"),TL,0,-4,20,24);
-            At(Find(frag,"FragIcon"),TL,27,-4,13,22); Plate(Find(frag,"FragIcon"),TacticalUiTheme.Muted);
-            At(Find(frag,"FragCap"),TL,29,0,9,4); Plate(Find(frag,"FragCap"),TacticalUiTheme.Muted);
-            At(Find(frag,"FragLabel"),TL,52,-4,52,24);
-            At(Find(frag, "GrenadeCountText"), TR, -4, -2, 32, 28);
-            Text(Find(frag, "GrenadeCountText"), "2", 22).alignment = TextAlignmentOptions.MidlineRight;
-            var crosshair = Find(hud, "Crosshair");
-            foreach (var line in crosshair.GetComponentsInChildren<Image>())
-                line.color = line.name.Contains("Shadow") ? Color.black : TacticalUiTheme.Text;
-            var match = Find(hud, "MatchStateText"); At(match, new Vector2(.5f, 1), 0, -40, 580, 64); Text(match, "", 40, true).alignment = TextAlignmentOptions.Center;
-            match.gameObject.SetActive(false);
-            var prompt = Find(hud, "InteractionPrompt"); At(prompt, Center, 0, -116, 640, 48); Text(prompt, "[F] Interact", 23).alignment = TextAlignmentOptions.Center;
-            var respawn = Find(hud, "RespawnCountdownText"); At(respawn, Center, 0, 70, 640, 64); Text(respawn, "", 36, true).alignment = TextAlignmentOptions.Center;
-            ApplyHudArt(hud, manager);
-            ArrangeGameplayHud(c, hud);
-            foreach (var graphic in hud.GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
-            foreach (var graphic in HudLayout.PeripheralRoot(c).GetComponentsInChildren<Graphic>(true)) graphic.raycastTarget = false;
-            if (!includeMenus) return;
-            PauseMenu(c); Settings(Find(c.transform, "SettingsPanel"));
-        }
-
-        static void ConfigureFill(Image image)
-        {
-            // UGUI bypasses filled geometry when no sprite is assigned.
-            image.sprite = AssetDatabase.LoadAssetAtPath<Sprite>(UiPath + "Sprites/Survival/SolidFill.png");
-            image.type = Image.Type.Filled; image.fillMethod = Image.FillMethod.Horizontal;
-            image.fillOrigin = 0; image.raycastTarget = false;
-        }
-
-        static void ArrangeGameplayHud(Canvas canvas, RectTransform hud)
-        {
-            HudLayout.ConfigureCanvas(canvas);
-            var safe = HudLayout.PeripheralRoot(canvas);
-            var health = Find(hud, "HealthPanel");
-            var infection = Find(hud, "InfectionPanel");
-            var weapon = Find(hud, "WeaponPanel");
-            health.SetParent(safe, false); infection.SetParent(safe, false); weapon.SetParent(safe, false);
-            At(health, BL, 28, 28, 350, 106);
-            At(infection, BL, 28, 146, 350, 114);
-            At(weapon, BR, -28, 28, 420, 176);
-            At(Find(health, "HealthText"), TL, 64, -16, 262, 54);
-            At(Find(health, "HealthIcon"), TL, 24, -30, 24, 24);
-            At(Find(health, "HealthFrame"), BL, 24, 18, 302, 19);
-            At(Find(health, "HealthTrack"), BL, 30, 22, 287, 10);
-            At(Find(health, "HealthBar"), BL, 30, 22, 287, 10);
-            At(Find(infection, "InfectionIcon"), TL, 24, -19, 24, 24);
-            At(Find(infection, "InfectionStageText"), TL, 64, -16, 262, 30);
-            Text(Find(infection, "InfectionStageText"), "INFECTION 0%", 24, false, TacticalUiTheme.Text);
-            Text(Find(infection, "SepsisWarning"), "SEPSIS - TREAT NOW", 24, false, TacticalUiTheme.Danger);
-            At(Find(weapon, "WeaponNameText"), TL, 24, -62, 168, 32);
-            At(Find(weapon, "PrimaryWeaponKeyText"), TL, 24, -20, 60, 30);
-            At(Find(weapon, "WeaponIcon"), TL, 92, -20, 112, 38);
-            At(Find(weapon, "CurrentAmmoText"), TR, -124, -16, 104, 76);
-            At(Find(weapon, "ReserveAmmoText"), TR, -24, -34, 92, 40);
-            Text(Find(weapon, "ReserveAmmoText"), "/ 120", 24, true, TacticalUiTheme.Muted).alignment = TextAlignmentOptions.MidlineRight;
-            Text(Find(weapon, "WeaponNameText"), "AKM", 24, false, TacticalUiTheme.Text);
-            foreach (var name in new[] { "PrimaryWeaponKeyText", "SlotKey" })
-            {
-                var key = Find(weapon, name);
-                key.sizeDelta = new Vector2(60, 30);
-                Text(key, key.GetComponent<TMP_Text>().text, 24);
-            }
-            At(Find(infection, "SepsisWarning"), BL, 24, 16, 302, 30);
-            At(Find(infection, "InfectionFill"), BL, 24, 60, 302, 4);
-            var infectionShade = Node(infection, "VitalsShade"); Fill(infectionShade);
-            HudSkin.Apply(Plate(infectionShade, Color.white), "Panel"); infectionShade.SetAsFirstSibling();
-            Plate(Find(health, "HealthBackground"), Color.clear);
-            HudSkin.Apply(Plate(Find(health, "HealthReadabilityPlate"), Color.white), "Panel");
-            HudSkin.Apply(Plate(Find(weapon, "WeaponFrame"), Color.white), "Panel");
-            Plate(Find(weapon, "WeaponReadabilityPlate"), Color.clear);
-            var healthLabel = Text(Find(health, "HealthText"), "100<size=65%> / 100</size>", 40);
-            healthLabel.fontStyle = FontStyles.Bold;
-            var ammoLabel = Text(Find(weapon, "CurrentAmmoText"), "24", 64);
-            ammoLabel.fontStyle = FontStyles.Bold; ammoLabel.alignment = TextAlignmentOptions.MidlineRight;
-            var secondary = Find(weapon, "SecondaryWeaponSlot");
-            At(secondary, BL, 24, 16, 372, 32);
-            At(Find(secondary, "SlotKey"), TL, 0, 0, 60, 30);
-            At(Find(secondary, "UnusedWeaponIcon"), TL, 68, -2, 50, 28);
-            At(Find(secondary, "UnusedWeaponNameText"), TL, 130, 0, 242, 30);
-            Text(Find(secondary, "UnusedWeaponNameText"), "EMPTY", 24, false, TacticalUiTheme.Text);
-            var manager = canvas.gameObject.scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<HUDManager>(true)).First();
-            var ammo = Node(weapon, "AmmoIconImg"); At(ammo, TR, -24, -8, 24, 24);
-            var ammoImage = Plate(ammo, TacticalUiTheme.Text);
-            HudSkin.Apply(ammoImage, "FPSSample/UI_Hud_Bullets", TacticalUiTheme.Text);
-            ammoImage.preserveAspect = true; ammoImage.enabled = false;
-            Bind(manager, "ammoTypeUI", ammoImage);
-            foreach (var action in new[] { "Fire", "Aim" })
-            {
-                var group = Node(weapon, action + "Prompt"); At(group, TL, action == "Fire" ? 24 : 210, -98, 176, 24);
-                var icon = Node(group, "Icon"); At(icon, TL, 0, 0, 24, 24);
-                var image = Plate(icon, TacticalUiTheme.Text);
-                HudSkin.Apply(image, action == "Fire" ? "FPSSample/UI_HUD_LMB" : "FPSSample/UI_HUD_RMB", TacticalUiTheme.Text);
-                image.preserveAspect = true;
-                var text = Node(group, "Label"); At(text, TL, 28, 0, 148, 24);
-                var label = Text(text, action.ToUpperInvariant(), 16);
-                label.textWrappingMode = TextWrappingModes.NoWrap;
-                Bind(manager, action.ToLowerInvariant() + "PromptIcon", image);
-                Bind(manager, action.ToLowerInvariant() + "PromptText", label);
-            }
-            var frag = Find(weapon, "FragSlot"); if (frag != null) frag.gameObject.SetActive(false);
-            var prompt = Find(hud, "InteractionPrompt"); prompt.SetParent(safe, false);
-            HudLayout.CentralBand(prompt, canvas, HudLayout.InteractionBottom, 52);
-            Text(prompt, "[F] Interact", 26);
-            var outline = Ensure<Outline>(prompt.gameObject); outline.effectColor = Color.black;
-            outline.effectDistance = new Vector2(1.5f, -1.5f);
-        }
-
         [MenuItem("Tools/FPS/UI/Configure HUD Fonts")]
         public static void ConfigureHudFonts()
         {
@@ -810,44 +640,6 @@ namespace FPS.UI.Editor
             SaveAuthoredScenes();
         }
 
-        public static void ApplyGameplayLayout(Canvas canvas)
-        {
-                // Move peripheral children back before reapplying the existing idempotent authoring routine.
-                var hud = Find(canvas.transform, "MinimalHUDRoot");
-                var safe = canvas.transform.Find("HudSafeArea");
-                if (safe != null)
-                    foreach (var name in new[] { "HealthPanel", "InfectionPanel", "WeaponPanel", "InteractionPrompt" })
-                    { var item = safe.Find(name); if (item != null) item.SetParent(hud, false); }
-                Gameplay(canvas, false);
-        }
-
-        [MenuItem("Tools/FPS/UI/Apply Gameplay HUD Only")]
-        public static void ApplyGameplayHud()
-        {
-            if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play Mode before authoring HUD.");
-            SaveAuthoredScenes();
-            SurvivalUiArt.ConfigureHudSkinImports();
-            ConfigureSurfaceImports();
-            var previous = SceneManager.GetActiveScene();
-            const string path = "Assets/FPS/Scenes/GameScene.unity";
-            var scene = SceneManager.GetSceneByPath(path); bool opened = !scene.isLoaded;
-            if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
-            try
-            {
-                var canvas = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Canvas>(true)).First(c => c.isRootCanvas);
-                Undo.RegisterFullObjectHierarchyUndo(canvas.gameObject, "Apply gameplay HUD");
-                ApplyGameplayLayout(canvas);
-                EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
-            }
-            finally
-            {
-                SaveAuthoredScenes();
-                if (opened) EditorSceneManager.CloseScene(scene, true);
-                if (previous.IsValid() && previous.isLoaded) SceneManager.SetActiveScene(previous);
-            }
-            Debug.Log("Gameplay HUD applied to GameScene only.");
-        }
-
         [MenuItem("Tools/FPS/UI/Save Authored Scenes")]
         public static void SaveAuthoredScenes()
         {
@@ -863,75 +655,6 @@ namespace FPS.UI.Editor
                     throw new InvalidOperationException("Could not save authored scene: " + scene.path);
             }
             AssetDatabase.SaveAssets();
-        }
-
-        static void ApplyHudArt(RectTransform hud, HUDManager manager)
-        {
-            var health = Find(hud, "HealthPanel"); At(health, BL, 56, 48, 326, 106);
-            var label = Find(health, "HealthText"); At(label, TL, 55, -8, 250, 58);
-            var icon = Node(health, "HealthIcon"); At(icon, TL, 18, -25, 27, 24);
-            SurvivalUiArt.Assign(Plate(icon, TacticalUiTheme.Text), "Icons/Health", TacticalUiTheme.Text);
-            var frame = Node(health, "HealthFrame"); At(frame, BL, 18, 18, 280, 19);
-            SurvivalUiArt.Assign(Plate(frame, TacticalUiTheme.Text), "Bars/HealthFrame", new Color(.7f,.68f,.64f));
-            var track = Find(health, "HealthTrack"); At(track, BL, 24, 22, 265, 10);
-            SurvivalUiArt.Assign(Plate(track, TacticalUiTheme.Control), "Bars/HealthTrack", TacticalUiTheme.Control, true);
-            var bar = Find(health, "HealthBar"); At(bar, BL, 24, 22, 265, 10);
-            var fill = bar.GetComponent<Image>(); SurvivalUiArt.Assign(fill, "Bars/HealthFill", TacticalUiTheme.Text);
-            fill.type = Image.Type.Filled; fill.fillMethod = Image.FillMethod.Horizontal; fill.fillOrigin = 0; fill.fillAmount = 1;
-            // The separate track/fill crops remove transparent gutters before fillAmount clips geometry.
-            track.SetAsLastSibling(); bar.SetAsLastSibling(); frame.SetAsLastSibling();
-
-            var infection = Find(hud, "InfectionPanel"); At(infection, BL, 56, 165, 326, 72);
-            At(Find(infection, "InfectionIcon"), TL, 18, -7, 22, 22);
-            var infectionIcon = Find(infection, "InfectionIcon").GetComponent<Image>();
-            SurvivalUiArt.Assign(infectionIcon, "Icons/Biohazard", TacticalUiTheme.Accent);
-            At(Find(infection, "InfectionStageText"), TL, 52, -4, 250, 30);
-            foreach (string name in new[] { "InfectionFill" })
-            {
-                var image = Find(infection, name).GetComponent<Image>();
-                image.sprite = SurvivalUiArt.Get("Bars/HealthFill");
-            }
-
-            var weapon = Find(hud, "WeaponPanel");
-            var frag = Find(weapon, "FragSlot");
-            var grenade = Find(frag, "FragIcon"); At(grenade, TL, 26, -5, 36, 24);
-            var grenadeImage = Plate(grenade, TacticalUiTheme.Text);
-            SurvivalUiArt.Assign(grenadeImage, "Icons/Grenade", TacticalUiTheme.Text); grenadeImage.preserveAspect = true;
-            Find(frag, "FragCap").gameObject.SetActive(false);
-            Find(frag, "FragLabel").gameObject.SetActive(false);
-            var reserve = Find(weapon, "ReserveAmmoText"); At(reserve, TR, -8, -42, 82, 42);
-            Text(reserve, "/ 120", 28, true, TacticalUiTheme.Muted).alignment = TextAlignmentOptions.MidlineRight;
-            At(Find(weapon, "CurrentAmmoText"), TR, -100, -12, 104, 86);
-            Find(weapon, "AmmoSeparator").gameObject.SetActive(false);
-
-            var blood = Node(hud, "LowHealthBlood");
-            Fill(blood); blood.SetAsFirstSibling();
-            var bloodImage = Plate(blood, Color.clear);
-            HudSkin.Apply(bloodImage, "FPSSample/DamageVignette", Color.clear); bloodImage.enabled = false;
-            Bind(manager, "healthDangerBackground", bloodImage);
-
-            var oldMarker = Find(hud, "HitMarkerText");
-            if (oldMarker != null) Object.DestroyImmediate(oldMarker.gameObject);
-            var feedback = Node(hud, "CombatFeedback"); Fill(feedback);
-            // Scope artwork is on the root canvas; feedback must remain visible above it.
-            var feedbackCanvas = Ensure<Canvas>(feedback.gameObject);
-            feedbackCanvas.overrideSorting = true; feedbackCanvas.sortingOrder = 10;
-            var marker = Node(feedback, "HitMarker"); At(marker, Center, 0, 0, 48, 48);
-            var markerImage = Plate(marker, TacticalUiTheme.Text);
-            HudSkin.Apply(markerImage, "FPSSample/HitMarker", TacticalUiTheme.Text); markerImage.enabled = false;
-            Bind(manager, "hitMarker", markerImage);
-            var indicators = new Image[4];
-            for (int i = 0; i < indicators.Length; i++)
-            {
-                var cue = Node(feedback, "DirectionalDamage" + i); At(cue, Center, 0, 128, 192, 48);
-                indicators[i] = Plate(cue, TacticalUiTheme.Danger);
-                HudSkin.Apply(indicators[i], "FPSSample/DamageIndicator", TacticalUiTheme.Danger);
-                indicators[i].enabled = false;
-            }
-            var serialized = new SerializedObject(manager);
-            var field = serialized.FindProperty("directionalDamageIndicators"); field.arraySize = indicators.Length;
-            for (int i = 0; i < indicators.Length; i++) field.GetArrayElementAtIndex(i).objectReferenceValue = indicators[i];
-            serialized.ApplyModifiedPropertiesWithoutUndo();
         }
 
         static void RosterPrefab()
@@ -962,7 +685,7 @@ namespace FPS.UI.Editor
 
         /// <summary>
         /// Re-authors only the front-end menus: MainMenu, LobbyScene, the shared Settings prefab and the pause
-        /// screens in GameScene. The gameplay HUD is deliberately untouched (use Apply Gameplay HUD Only for it).
+        /// screens in GameScene. Gameplay HUD layouts are authored in their scenes and prefabs.
         /// </summary>
         [MenuItem("Tools/FPS/UI/Apply Menu Design")]
         public static void ApplyMenuDesign()
@@ -999,42 +722,6 @@ namespace FPS.UI.Editor
                 SaveAuthoredScenes();
             }
             Debug.Log("Menu design applied to MainMenu, LobbyScene, Settings prefab and GameScene pause screens.");
-        }
-        [MenuItem("Tools/FPS/UI/Apply Survival Horror Design")]
-        public static void ApplyAll()
-        {
-            if (EditorApplication.isPlaying) throw new InvalidOperationException("Exit Play mode before authoring UI.");
-            TacticalUiWorkshop.SaveAuthoredScenes();
-            AssetDatabase.Refresh();
-            SurvivalUiArt.ConfigureImports();
-            var active = SceneManager.GetActiveScene();
-            try
-            {
-                RosterPrefab();
-                var prefab = PrefabUtility.LoadPrefabContents(UiPath + "Prefabs/SettingsPanel.prefab");
-                try { Settings((RectTransform)prefab.transform); PrefabUtility.SaveAsPrefabAsset(prefab, UiPath + "Prefabs/SettingsPanel.prefab"); }
-                finally { PrefabUtility.UnloadPrefabContents(prefab); }
-                foreach (var name in new[] { "MainMenu", "LobbyScene", "GameScene" })
-                {
-                    string path = "Assets/FPS/Scenes/" + name + ".unity";
-                    var scene = SceneManager.GetSceneByPath(path); bool opened = !scene.isLoaded;
-                    if (opened) scene = EditorSceneManager.OpenScene(path, OpenSceneMode.Additive);
-                    try
-                    {
-                        var canvas = scene.GetRootGameObjects().SelectMany(g => g.GetComponentsInChildren<Canvas>(true)).First(c => c.isRootCanvas);
-                        Undo.RegisterFullObjectHierarchyUndo(canvas.gameObject, "Apply tactical UI");
-                        if (name == "MainMenu") MainMenu(canvas); else if (name == "LobbyScene") Lobby(canvas); else Gameplay(canvas);
-                        EditorSceneManager.MarkSceneDirty(scene); EditorSceneManager.SaveScene(scene);
-                    }
-                    finally { if (opened) EditorSceneManager.CloseScene(scene, true); }
-                }
-            }
-            finally
-            {
-                if (active.IsValid() && active.isLoaded) SceneManager.SetActiveScene(active);
-                TacticalUiWorkshop.SaveAuthoredScenes();
-            }
-            Debug.Log("Tactical UI applied to MainMenu, LobbyScene, GameScene and shared prefabs.");
         }
     }
 }

@@ -5,7 +5,7 @@
 - **Nguồn đối chiếu:**
   - Canon cốt truyện & ID ổn định: [Outbreak-Protocol-Master-Canon.md](file:///d:/du%20an/FPSGAME-HIEU/FPS/Documents/Outbreak-Protocol-Master-Canon.md)
   - Kịch bản Radio bản 48: [48-radio-kich-ban-cho-duyet.md](file:///d:/du%20an/FPSGAME-HIEU/FPS/Reports/48-radio-kich-ban-cho-duyet.md)
-  - Feedback playtest & đề xuất UX: [57-feedback-playtest-2026-11-22.md](file:///d:/du%20an/FPSGAME-HIEU/FPS/Reports/57-feedback-playtest-2026-11-22.md)
+  - Feedback playtest & đề xuất UX: [57-feedback-playtest-2026-11-22.md](../Documents/Feedback/57-feedback-playtest-2026-11-22.md)
   - Luật & cấu trúc dữ liệu hiện hành: [CampaignTypes.cs](file:///d:/du%20an/FPSGAME-HIEU/FPS/Assets/FPS/Features/Missions/Runtime/CampaignTypes.cs), [CampaignContentCatalog.cs](file:///d:/du%20an/FPSGAME-HIEU/FPS/Assets/FPS/Features/Missions/Runtime/CampaignContentCatalog.cs), [CampaignDialogue.cs](file:///d:/du%20an/FPSGAME-HIEU/FPS/Assets/FPS/Features/Missions/Runtime/CampaignDialogue.cs)
 - **Nguyên tắc bảo toàn hệ thống:**
   1. Giữ nguyên 100% ID ổn định: `CampaignObjectiveId` (`1–20`), `CampaignFileId` (`1–21`), `CampaignKeyItemId` (`1–4`), `CampaignDialogueId` (`D01–D28`).
@@ -61,7 +61,7 @@ Toàn bộ phần tô màu bám chặt 4 token màu đã chuẩn hóa của dự
 | `Theme.Danger` | `#D84B4B` *(Đỏ)* | Chỉ dùng cho cảnh báo nguy hiểm, trạng thái khóa, hoặc yếu tố cần loại trừ (`Tank`, `Screamer`, `Infector`, `down!`, `DECEASED`, `03:05`, `TEST RIG OFF`, `LOCKED`). |
 | `Theme.Muted` | `#AEB2B2` *(Xám)* | Nhãn phụ, tên tác giả, thời gian phụ, dữ liệu nhiễu/chú thích nền. |
 
-> **Lưu ý linh hoạt theo Precedence:** Nếu ở bước hoàn thiện UI bạn muốn đổi màu nhấn manh mối từ Cam hổ phách sang Vàng hoặc Xanh dương sáng (theo đề xuất tại [57-feedback-playtest-2026-11-22.md](file:///d:/du%20an/FPSGAME-HIEU/FPS/Reports/57-feedback-playtest-2026-11-22.md#L97)), chỉ cần đổi giá trị token trong `SelectedUiTheme` mà **không phải sửa lại text trong `CampaignContentCatalog`**.
+> **Lưu ý linh hoạt theo Precedence:** Nếu ở bước hoàn thiện UI bạn muốn đổi màu nhấn manh mối từ Cam hổ phách sang Vàng hoặc Xanh dương sáng (theo đề xuất tại [57-feedback-playtest-2026-11-22.md](../Documents/Feedback/57-feedback-playtest-2026-11-22.md#L97)), chỉ cần đổi giá trị token trong `SelectedUiTheme` mà **không phải sửa lại text trong `CampaignContentCatalog`**.
 
 #### B. Từ điển cụm từ được tô màu (Keyword Color Map)
 

@@ -5,7 +5,7 @@
 ## Asset và authoring
 
 - Bộ 10 PNG cùng LICENSE.md, SOURCE.md và source-assets.json nằm tại `Assets/FPS/Features/UI/Content/Resources/HudSkin/FPSSample`. Folder được chuyển bằng AssetDatabase.MoveAsset; cả 10 GUID và nội dung PNG được giữ nguyên. Manifest dùng đường dẫn đích mới. Evidence: `.codex/fpssample-hud-review/content-verification.json`, `move-verification.json`, `original-guids.json`.
-- Scene và UI runtime dùng chung asset qua `HudSkin.Get("FPSSample/…")`. `Tools/FPS/UI/Apply Gameplay HUD Only` cập nhật GameScene, chạy lại không sinh object trùng.
+- Scene và UI runtime dùng chung asset qua `HudSkin.Get("FPSSample/…")`. Bố cục HUD hiện được quản lý trực tiếp trong `GameScene` và các prefab liên quan.
 - HitMarker là Image 48×48 giữa màn hình, tách Crosshair, không có TMP/số damage. Body dùng màu chữ HUD, headshot dùng WarningColor; tồn tại 0,18 giây unscaled. CombatFeedback có Canvas riêng để render trên scope.
 - LowHealthBlood dùng DamageVignette, stretch toàn Canvas dưới chữ/reticle. Alpha mục tiêu tăng tuyến tính dưới 45% HP, tối đa 0,35; chuyển mềm bằng SmoothDamp với smoothTime 0,15 giây.
 - GoalMarkerCentre/GoalMarker thay ảnh nhiệm vụ cũ; giữ route, khoảng cách, mục tiêu ngoài màn hình và tránh HUD. Mũi tên dùng hướng sprite mới, không giữ offset của Arrow cũ.
