@@ -1,0 +1,28 @@
+{
+  "commands": [
+    {
+      "id": "retention-and-ignore",
+      "argv": [
+        "python",
+        "-c",
+        "from pathlib import Path\nfrom subprocess import run\n\nkept = [\n    'Documents/Feedback/57-feedback-playtest-2026-11-22.md',\n    'GameThesisDoc/DoAn.tex',\n    'GameThesisDoc/DoAn.pdf',\n    'GameThesisDoc/Danh_sach_tai_lieu_tham_khao.bib',\n]\nfor path in kept + ['AGENTS.md', 'Library', 'Builds/CampaignPeer/FPS.exe']:\n    assert Path(path).exists(), path\nfor path in ['Builds/DirectorBenchmark', 'Reports/57-feedback-playtest-2026-11-22.md']:\n    assert not Path(path).exists(), path\nassert '@AGENTS.md' in Path('CLAUDE.md').read_text(encoding='utf-8-sig').splitlines()\nignored = ['GameThesisDoc/DoAn.aux', 'GameThesisDoc/DoAn.bcf-SAVE-ERROR', 'Builds/CampaignPeer/FPS.exe']\nfor expected, paths in [(0, ignored), (1, kept)]:\n    for path in paths:\n        assert run(['git', 'check-ignore', '-q', '--no-index', '--', path], check=False).returncode == expected, path\nprint('Retention, project rules, and ignore probes passed.')\n"
+      ],
+      "timeout_seconds": 60
+    },
+    {
+      "id": "editor-compile-and-save",
+      "argv": [
+        "python",
+        "-c",
+        "from pathlib import Path\nfrom runpy import run_path\nfrom urllib.error import HTTPError\n\nunity = run_path('Tools/verify_campaign_session_recovery.py')\nrequest, skill = unity['request'], unity['skill']\nrequest('/health')\nrequest('/skills/meta')\nroot = Path.cwd().resolve()\nproject = Path(skill('project_get_info')['projectPath']).resolve()\nassert project in (root, root / 'Assets'), project\nsource = Path('Assets/FPS/Features/UI/Editor/TacticalUiWorkshop.cs')\nassembly = Path('Library/ScriptAssemblies/FPS.UI.Editor.dll')\ncode = source.read_text(encoding='utf-8-sig')\nfor name in ('Tools/FPS/UI/Save Authored Scenes', 'Tools/FPS/UI/Apply Menu Design'):\n    assert name in code, name\nfor name in ('Apply Gameplay HUD Only', 'Apply Survival Horror Design', 'ApplyGameplayLayout('):\n    assert name not in code, name\nwait, save = unity['wait_for_import'], unity['save_authored_scenes']\nwait()\nsave('before cleanup compile check')\ntry:\n    if not assembly.exists() or assembly.stat().st_mtime_ns < source.stat().st_mtime_ns:\n        try:\n            skill('asset_refresh')\n        except HTTPError as error:\n            if error.code != 503:\n                raise\n    wait()\n    assert assembly.is_file() and assembly.stat().st_mtime_ns >= source.stat().st_mtime_ns, 'No current FPS.UI.Editor assembly.'\n    print('Current FPS.UI.Editor assembly and retained menu bindings verified.')\nfinally:\n    wait()\n    save('after cleanup compile check')\n"
+      ],
+      "timeout_seconds": 480
+    }
+  ],
+  "required": [
+    "retention-and-ignore",
+    "editor-compile-and-save"
+  ],
+  "manual": [],
+  "review": false
+}
