@@ -1,0 +1,18 @@
+{
+  "commands": [
+    {
+      "id": "settings-calibration-unity",
+      "argv": [
+        "python",
+        "-c",
+        "import json\nfrom pathlib import Path\nfrom time import monotonic, sleep\nfrom urllib.error import URLError\nfrom urllib.request import Request, urlopen\n\nproject = Path.cwd().resolve()\nregistry = Path.home() / '.unity_skills' / 'registry.json'\ntemporary_scenes = ('InitTestScene', 'TestRunner')\n\ndef unity(name, args=None):\n    try:\n        instances = json.loads(registry.read_text(encoding='utf-8-sig'))\n    except (OSError, ValueError) as error:\n        raise URLError('Unity Skills registry is temporarily unavailable') from error\n    entry = next((value for value in instances.values() if Path(value['path']).resolve() == project), None)\n    if not entry:\n        raise URLError(f'Unity Skills is temporarily unavailable for {project}')\n    request = Request(f\"http://127.0.0.1:{entry['port']}/skill/{name}\", json.dumps(args or {}).encode(), {'Content-Type':'application/json'})\n    with urlopen(request, timeout=30) as response:\n        payload = json.load(response)\n    if payload['status'] != 'success' or payload['result'].get('success') is False:\n        raise RuntimeError(payload)\n    return payload['result']\n\ndef save_gate():\n    deadline = monotonic() + 90\n    while True:\n        try:\n            save_gate_once()\n            return\n        except (OSError, ValueError):\n            if monotonic() >= deadline:\n                raise\n            sleep(2)\n\ndef save_gate_once():\n    state = unity('editor_get_state')\n    if state['isPlaying'] or state['isCompiling']:\n        raise URLError('Unity Editor is still busy before the Save Gate')\n    scenes = unity('scene_get_loaded')['scenes']\n    authored = [scene for scene in scenes if scene['path'].startswith('Assets/') and not scene['name'].startswith(temporary_scenes)]\n    for scene in authored:\n        if not scene['isActive']:\n            unity('scene_set_active', {'sceneName': scene['name']})\n        unity('scene_save')\n    previous = next((scene for scene in authored if scene['isActive']), None)\n    if previous is not None and len(authored) > 1:\n        unity('scene_set_active', {'sceneName': previous['name']})\n    unity('editor_execute_menu', {'menuPath':'File/Save Project'})\n    paths = {scene['path'] for scene in authored}\n    remaining = [scene for scene in unity('scene_get_loaded')['scenes'] if scene['path'] in paths and scene['isDirty']]\n    if remaining:\n        raise RuntimeError(f'Scenes remain dirty: {remaining}')\n\ndef test(name, mode, timeout):\n    save_gate()\n    job = unity('test_run_by_name', {'testName': name, 'testMode': mode})\n    deadline = monotonic() + timeout\n    try:\n        while monotonic() < deadline:\n            sleep(2)\n            try:\n                result = unity('test_get_result', {'jobId': job['jobId']})\n            except (OSError, URLError, ValueError):\n                continue\n            if result['status'] in {'completed', 'failed', 'error', 'cancelled'}:\n                print(json.dumps(result), flush=True)\n                if result['status'] != 'completed' or result['totalTests'] < 1 or result['totalTests'] != result['passedTests']:\n                    raise RuntimeError(f'{name} did not pass')\n                return\n        raise RuntimeError(f'{name} timed out')\n    finally:\n        save_gate()\n\ntest('FPS.Tests.PlayerSettingsCalibrationTests', 'EditMode', 150)\ntest('FPS.Tests.PlayerSettingsCalibrationPlayTests', 'PlayMode', 360)"
+      ],
+      "timeout_seconds": 900
+    }
+  ],
+  "required": [
+    "settings-calibration-unity"
+  ],
+  "manual": [],
+  "review": false
+}
