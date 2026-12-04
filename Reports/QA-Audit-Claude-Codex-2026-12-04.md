@@ -1,5 +1,7 @@
 # Audit QA toàn diện — Outbreak Protocol (Claude × Codex, 2026-12-04)
 
+> Vòng 2 đã mở rộng và thay thế báo cáo này: [QA-Audit-Toan-Dien-2026-12-04.md](QA-Audit-Toan-Dien-2026-12-04.md). Đáng chú ý nhất: mục #6 bên dưới nay là cơ chế gây softlock P0 ở Factory, và điểm cộng "radio có phụ đề" ở mục #9 không có giọng đọc đi kèm.
+
 ## 1. Phương pháp
 
 - **Người audit:** Claude (Opus 5.5) và Codex (gpt-6.2-sol, reasoning xhigh, sandbox read-only). Hai bên audit độc lập theo *Game Design & Quality Audit Checklist* của người dùng, sau đó phản biện nhau thêm 3 vòng (tổng cộng 4 lượt trao đổi). Codex đã ký duyệt danh sách cuối.
