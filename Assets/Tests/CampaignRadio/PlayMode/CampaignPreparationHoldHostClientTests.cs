@@ -134,24 +134,37 @@ namespace FPS.Tests
             // Host: refused with the reason, and the hold does not start over while F stays down.
             yield return Place(mason, outside[0], lift);
             Assert.That(campaign.Current.Contains(area, mason.transform.position), Is.False);
+            // The Game view is sized before each press: resizing stalls frames past the 0.7 s hold lease.
+            yield return Resize(1920, 1080);
             CampaignHUD.Instance.ShowMessage("");
             // F stays down for the whole hold time plus margin, like the probe does: a heartbeat every 0.2 s.
             double until = Time.realtimeSinceStartupAsDouble + lift.holdSeconds + 1.5;
             CampaignHUD.Instance.StartCoroutine(HostHeartbeat(until));
-            double asked = Time.realtimeSinceStartupAsDouble;
-            while (string.IsNullOrEmpty(CampaignHUD.Instance.MessageText) && Time.realtimeSinceStartupAsDouble < asked + 2) yield return null;
-            Debug.Log($"[PrepHold] host message after {Time.realtimeSinceStartupAsDouble - asked:0.00}s: '{CampaignHUD.Instance.MessageText}'");
-            // Captured while the toast is up (4 s lifetime); before the fix nothing appears here.
-            yield return CaptureLayout(1920, 1080, "host");
-            yield return CaptureLayout(3840, 2160, "host");
+            yield return AwaitHostMessage("1080p press");
+            yield return new WaitForEndOfFrame();
+            Shot("host-1080p.png"); // before the fix nothing appears here
             string hostMessage = CampaignTextHighlight.StripRichText(CampaignHUD.Instance.MessageText);
             while (Time.realtimeSinceStartupAsDouble < until + .3) yield return null;
             bool hostHolding = ((IDictionary)typeof(CampaignMissionController).GetField("holds", Private).GetValue(campaign))
                 .Contains(NetworkManager.ServerClientId);
             Debug.Log($"[PrepHold] host after {lift.holdSeconds + 1.5:0.0}s held outside: message='{hostMessage}', server hold open={hostHolding}, completed={state.Has(Lift)}");
             campaign.RequestHold(Lift, 0, 0, false);
+
+            // 4K: a second, short press from the same spot after letting go.
+            yield return Resize(3840, 2160);
+            yield return new WaitForSecondsRealtime(.5f);
+            CampaignHUD.Instance.ShowMessage("");
+            double second = Time.realtimeSinceStartupAsDouble + 1;
+            CampaignHUD.Instance.StartCoroutine(HostHeartbeat(second));
+            yield return AwaitHostMessage("4K press");
+            yield return new WaitForEndOfFrame();
+            Shot("host-2160p.png");
+            string hostMessage4K = CampaignTextHighlight.StripRichText(CampaignHUD.Instance.MessageText);
+            while (Time.realtimeSinceStartupAsDouble < second + .3) yield return null;
+            campaign.RequestHold(Lift, 0, 0, false);
             Assert.That(state.Has(Lift), Is.False, "the lift must not complete from outside the area");
             Assert.That(hostMessage, Is.EqualTo(Expected), "host HUD message");
+            Assert.That(hostMessage4K, Is.EqualTo(Expected), "host HUD message on the second press");
             Assert.That(hostHolding, Is.False, "the server must not reopen the hold while the key stays down");
 
             // Client: the built player holds through the probe from its own spot outside the area.
@@ -251,7 +264,14 @@ namespace FPS.Tests
             }
         }
 
-        private IEnumerator CaptureLayout(int width, int height, string peerName)
+        private IEnumerator AwaitHostMessage(string what)
+        {
+            double asked = Time.realtimeSinceStartupAsDouble;
+            while (string.IsNullOrEmpty(CampaignHUD.Instance.MessageText) && Time.realtimeSinceStartupAsDouble < asked + 2) yield return null;
+            Debug.Log($"[PrepHold] host {what}: message after {Time.realtimeSinceStartupAsDouble - asked:0.00}s = '{CampaignHUD.Instance.MessageText}'");
+        }
+
+        private IEnumerator Resize(int width, int height)
         {
             const BindingFlags all = BindingFlags.Instance | BindingFlags.Static | BindingFlags.NonPublic | BindingFlags.Public;
             var assembly = typeof(EditorWindow).Assembly;
@@ -283,10 +303,14 @@ namespace FPS.Tests
             sizeProperty.SetValue(gameView, index);
             gameView.Show(); gameView.Repaint();
             yield return Wait(() => Screen.width == width && Screen.height == height, 15, $"Game view at {width}x{height}");
-            yield return null;
-            yield return new WaitForEndOfFrame();
+            for (int i = 0; i < 3; i++) yield return null;
+        }
+
+        private void Shot(string name)
+        {
             var texture = ScreenCapture.CaptureScreenshotAsTexture();
-            File.WriteAllBytes(Path.Combine(exchange, $"{peerName}-{height}p.png"), texture.EncodeToPNG());
+            Assert.That((texture.width, texture.height), Is.EqualTo((Screen.width, Screen.height)));
+            File.WriteAllBytes(Path.Combine(exchange, name), texture.EncodeToPNG());
             Object.Destroy(texture);
         }
 
