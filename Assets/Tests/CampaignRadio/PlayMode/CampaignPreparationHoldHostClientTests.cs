@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -179,23 +180,20 @@ namespace FPS.Tests
             yield return Place(doc, clientSpot, lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, clientSpot) < 1f, 15, "client at its outside spot");
             float press = lift.holdSeconds + 2.5f;
+            // Facing the lift, F would also reach the lift door (CampaignDoor shows its own toast); look at the floor instead.
+            Vector3 floorAim = clientSpot + (clientSpot - lift.TargetPosition).normalized * 1.5f;
+            Command(string.Format(CultureInfo.InvariantCulture, "look {0} {1} {2}", floorAim.x, clientSpot.y, floorAim.z));
+            yield return Wait(() => Peer() != null && string.IsNullOrEmpty(Peer().prompt), 5, "client not aiming at any interactable");
+            int commandsBefore = Peer().commandsDone; // key, shot and the hold (counted when it ends) follow
             Command("key F 1");
             Command($"hold {(int)Lift} 0 0 {press:0.0}");
-            // Trace both sides for the first seconds of the press.
-            for (double traceUntil = Time.realtimeSinceStartupAsDouble + 3; Time.realtimeSinceStartupAsDouble < traceUntil;)
-            {
-                var p = Peer();
-                Debug.Log($"[PrepHold] trace: server canUseCombat={doc.CanUseCombat} inputReady={doc.IsInputReady} life={doc.LifeState} blocksInput={campaign.BlocksInput} " +
-                    $"inReach={lift.InReach(doc, range)} hold={holds.Contains(remote)} release={releaseRequired.Contains(remote)} | client prompt='{p?.prompt}' reader={p?.readerSkin} msg='{p?.hudMessage}' done={p?.commandsDone}");
-                yield return new WaitForSecondsRealtime(.3f);
-            }
             yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, 4, "client HUD reason while F is held");
             double shown = Time.realtimeSinceStartupAsDouble, cleared = -1;
             Debug.Log($"[PrepHold] client message='{CampaignTextHighlight.StripRichText(Peer().hudMessage)}', completed={campaign.State.Has(Lift)}");
             Command("shot client-refused");
             // Past the hold time and the 4 s toast: no hold may open, and no fresh refusal may refresh the toast.
             int samples = 0, blocked = 0, reopened = 0;
-            while ((Peer()?.commandsDone ?? 0) < 3 && Time.realtimeSinceStartupAsDouble < shown + press + 2)
+            while ((Peer()?.commandsDone ?? 0) < commandsBefore + 3 && Time.realtimeSinceStartupAsDouble < shown + press + 2)
             {
                 samples++;
                 if (releaseRequired.Contains(remote)) blocked++;
@@ -204,6 +202,7 @@ namespace FPS.Tests
                 yield return new WaitForSecondsRealtime(.1f);
             }
             Command("key F 0");
+            Command("unlook");
             Debug.Log($"[PrepHold] client held F {press:0.0}s outside: release required in {blocked}/{samples} samples, server hold open in {reopened}; toast cleared after {cleared:0.0}s with F still down; completed={campaign.State.Has(Lift)}");
             File.Copy(Path.Combine(exchange, "status.json"), Path.Combine(exchange, "client-status-refused.json"), true);
             Assert.That(campaign.State.Has(Lift), Is.False, "the lift must not complete from the client's outside spot");
