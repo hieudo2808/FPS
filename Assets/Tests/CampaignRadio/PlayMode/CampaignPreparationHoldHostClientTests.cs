@@ -251,7 +251,8 @@ namespace FPS.Tests
                 string path = Path.Combine(exchange, "status.json");
                 return File.Exists(path) ? JsonUtility.FromJson<CampaignPeerProbe.Status>(File.ReadAllText(path)) : null;
             }
-            catch (IOException) { return null; }
+            // The probe replaces the file while it writes; a read in that moment is simply retried next frame.
+            catch (Exception e) when (e is IOException or UnauthorizedAccessException) { return null; }
         }
 
         private IEnumerator Wait(Func<bool> condition, float seconds, string expected)
