@@ -181,7 +181,15 @@ namespace FPS.Tests
             float press = lift.holdSeconds + 2.5f;
             Command("key F 1");
             Command($"hold {(int)Lift} 0 0 {press:0.0}");
-            yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, 6, "client HUD reason while F is held");
+            // Trace both sides for the first seconds of the press.
+            for (double traceUntil = Time.realtimeSinceStartupAsDouble + 3; Time.realtimeSinceStartupAsDouble < traceUntil;)
+            {
+                var p = Peer();
+                Debug.Log($"[PrepHold] trace: server canUseCombat={doc.CanUseCombat} inputReady={doc.IsInputReady} life={doc.LifeState} blocksInput={campaign.BlocksInput} " +
+                    $"inReach={lift.InReach(doc, range)} hold={holds.Contains(remote)} release={releaseRequired.Contains(remote)} | client prompt='{p?.prompt}' reader={p?.readerSkin} msg='{p?.hudMessage}' done={p?.commandsDone}");
+                yield return new WaitForSecondsRealtime(.3f);
+            }
+            yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, 4, "client HUD reason while F is held");
             double shown = Time.realtimeSinceStartupAsDouble, cleared = -1;
             Debug.Log($"[PrepHold] client message='{CampaignTextHighlight.StripRichText(Peer().hudMessage)}', completed={campaign.State.Has(Lift)}");
             Command("shot client-refused");
