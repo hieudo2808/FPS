@@ -25,7 +25,7 @@ namespace FPS
         AsylumPatient, AsylumTransfer, AsylumLift, LabTrace, LabIndex, LabPower,
         LabArchive, LabCase, LabTransmit
     }
-    public enum CampaignResult : byte { Accepted, AlreadyDone, WrongChapter, WrongPhase, Prerequisite, WrongAnswer, InvalidActor, Busy, OutOfRange, Obstructed, Interrupted, AmmoUnavailable, MissingSelection }
+    public enum CampaignResult : byte { Accepted, AlreadyDone, WrongChapter, WrongPhase, Prerequisite, WrongAnswer, InvalidActor, Busy, OutOfRange, Obstructed, Interrupted, AmmoUnavailable, MissingSelection, OutsidePreparation }
     [Flags] public enum CampaignShippingGroup : byte { None = 0, ShipmentSeal = 1, DestinationReceivingTime = 2 }
 
     public readonly struct CampaignAvailability
@@ -283,6 +283,9 @@ namespace FPS
             };
         }
         public static bool IsEncounter(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryRoute or CampaignObjectiveId.AsylumLift or CampaignObjectiveId.LabTransmit;
+        // An encounter starts the squad gate, so its trigger is only accepted from inside the preparation area (QA round 1 #6).
+        public static CampaignResult CheckPreparationPosition(CampaignObjectiveId id, bool insidePreparation) =>
+            IsEncounter(id) && !insidePreparation ? CampaignResult.OutsidePreparation : CampaignResult.Accepted;
         public static CampaignChapter ChapterOf(CampaignObjectiveId id) => id <= CampaignObjectiveId.FactoryRoute ? CampaignChapter.Factory
             : id <= CampaignObjectiveId.AsylumLift ? CampaignChapter.Asylum : CampaignChapter.Laboratory;
         public static bool UtilitiesReady(CampaignState s) => s.Has(CampaignObjectiveId.FactoryGenerator);

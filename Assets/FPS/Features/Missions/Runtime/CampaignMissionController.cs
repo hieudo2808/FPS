@@ -678,10 +678,19 @@ namespace FPS
             if (id == CampaignObjectiveId.FactoryShipping && CampaignRules.ShippingMissing(first, second) != CampaignShippingGroup.None)
             { ObjectiveFeedback(client, id, CampaignResult.MissingSelection, first, second); return; }
             if (!item.InReach(actor, settings.interactionRange)) { Feedback(client, CampaignResult.OutOfRange); return; }
+            // Refused on the first heartbeat, not after the whole hold, so the player learns why at once.
+            if (CampaignRules.CheckPreparationPosition(id, InPreparationArea(actor)) != CampaignResult.Accepted) { RefusePreparation(client, id); return; }
             if (holds.TryGetValue(client, out var existing) && existing.action == 0 && existing.objective == id && existing.first == first && existing.second == second)
             { existing.lease = InteractionNow + .7; return; }
             if (holds.Any(h => h.Key != client && h.Value.action == 0 && h.Value.objective == id)) { Feedback(client, CampaignResult.Busy); return; }
             holds[client] = NewHold(actor, id, first, second);
+        }
+        private bool InPreparationArea(PlayerHealth actor) => Current != null && Current.Contains(Current.preparationArea, actor.transform.position);
+        // The key must be let go before the next hold, so a refused hold cannot silently start over.
+        private void RefusePreparation(ulong client, CampaignObjectiveId id)
+        {
+            holds.Remove(client); releaseRequired.Add(client);
+            ObjectiveFeedback(client, id, CampaignResult.OutsidePreparation, 0, 0);
         }
         private Hold NewHold(PlayerHealth p, CampaignObjectiveId id = CampaignObjectiveId.None, int first = 0, int second = 0)
         {
@@ -705,7 +714,7 @@ namespace FPS
                 if (item == null || !item.InReach(actor, settings.interactionRange)) { holds.Remove(pair.Key); releaseRequired.Add(pair.Key); Feedback(pair.Key, CampaignResult.Interrupted); continue; }
                 if (holdNow - h.started < item.holdSeconds) continue;
                 bool preparation = CampaignRules.IsEncounter(h.objective);
-                if (preparation && !Current.Contains(Current.preparationArea, actor.transform.position)) { holds.Remove(pair.Key); continue; }
+                if (CampaignRules.CheckPreparationPosition(h.objective, InPreparationArea(actor)) != CampaignResult.Accepted) { RefusePreparation(pair.Key, h.objective); continue; }
                 var result = CampaignRules.TryComplete(state, h.objective, h.first, h.second);
                 holds.Remove(pair.Key);
                 releaseRequired.Add(pair.Key); // the answer is in: heartbeats still arriving from this press are stale

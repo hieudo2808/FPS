@@ -341,10 +341,13 @@ namespace FPS
             if(result==CampaignResult.Accepted){ResolveTracking(Owner);Close();return;}
             if(result==CampaignResult.Interrupted){releaseBeforeHold=true;holding=false;mouseHeld=false;}
             // A hold that got its answer ends there; the key must be let go before the next hold, so it does not start over.
-            else if(result==CampaignResult.WrongAnswer){releaseBeforeHold=true;CancelHold();if(IsReaderOpen)RenderDocument();}
+            else if(result is CampaignResult.WrongAnswer or CampaignResult.OutsidePreparation){releaseBeforeHold=true;CancelHold();if(IsReaderOpen)RenderDocument();}
             string wrong = "The evidence does not match. Check the fields again.";
-            ShowMessage(result switch{CampaignResult.WrongAnswer=>wrong,CampaignResult.Prerequisite=>"Prerequisites are incomplete. Check the team objective.",CampaignResult.Busy=>"Another operator is using this.",CampaignResult.OutOfRange=>"Move closer and keep the interaction point visible.",CampaignResult.AlreadyDone=>"The squad already completed this step.",_=>"Interaction interrupted; completed steps are preserved."});
+            ShowMessage(result switch{CampaignResult.WrongAnswer=>wrong,CampaignResult.Prerequisite=>"Prerequisites are incomplete. Check the team objective.",CampaignResult.Busy=>"Another operator is using this.",CampaignResult.OutOfRange=>"Move closer and keep the interaction point visible.",CampaignResult.AlreadyDone=>"The squad already completed this step.",CampaignResult.OutsidePreparation=>OutsidePreparationMessage(Theme.Accent),_=>"Interaction interrupted; completed steps are preserved."});
         }
+        /// <summary>The reason for a refused encounter hold; the action sentence takes the theme accent.</summary>
+        public static string OutsidePreparationMessage(Color accent) =>
+            "Not in the preparation area. <color=#" + ColorUtility.ToHtmlStringRGB(accent) + ">Step in, then hold again.</color>";
         /// <summary>The message currently shown (acceptance fixtures read this).</summary>
         public string MessageText => feedback != null ? feedback.text : null;
         public void ShowMessage(string text){if(IsReaderOpen&&text=="New file added")return;message=text;feedback.text=text;RefreshPresentation();messageUntil=Time.unscaledTime+4;}
