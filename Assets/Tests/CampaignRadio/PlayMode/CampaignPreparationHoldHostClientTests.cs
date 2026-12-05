@@ -195,8 +195,8 @@ namespace FPS.Tests
             int samples = 0, blocked = 0, reopened = 0;
             while ((Peer()?.commandsDone ?? 0) < commandsBefore + 3 && Time.realtimeSinceStartupAsDouble < shown + press + 2)
             {
-                samples++;
-                if (releaseRequired.Contains(remote)) blocked++;
+                // The probe's own release at the end of the press clears it legitimately: sample only before that.
+                if (Time.realtimeSinceStartupAsDouble < shown + press - 1) { samples++; if (releaseRequired.Contains(remote)) blocked++; }
                 if (holds.Contains(remote)) reopened++;
                 if (cleared < 0 && string.IsNullOrEmpty(Peer()?.hudMessage)) cleared = Time.realtimeSinceStartupAsDouble - shown;
                 yield return new WaitForSecondsRealtime(.1f);
