@@ -111,7 +111,8 @@ namespace FPS.Tests
                 if (id != CampaignObjectiveId.None && id < Lift) state.completed |= CampaignState.Bit(id);
             SetPrivate(campaign, "readingUntil", campaign.Now + 600);
             typeof(CampaignMissionController).GetMethod("Publish", Private).Invoke(campaign, null);
-            Assert.That(CampaignRules.CanUse(state, Lift), Is.EqualTo(CampaignResult.Accepted));
+            // Publish replicates the state and the host decodes it into a new object: always read campaign.State from here.
+            Assert.That(CampaignRules.CanUse(campaign.State, Lift), Is.EqualTo(CampaignResult.Accepted));
             yield return Wait(() => Peer()?.chapter == (int)CampaignChapter.Asylum, 20, "client sees the Asylum chapter");
 
             var mason = network.LocalClient.PlayerObject.GetComponent<PlayerHealth>();
@@ -147,7 +148,7 @@ namespace FPS.Tests
             while (Time.realtimeSinceStartupAsDouble < until + .3) yield return null;
             bool hostHolding = ((IDictionary)typeof(CampaignMissionController).GetField("holds", Private).GetValue(campaign))
                 .Contains(NetworkManager.ServerClientId);
-            Debug.Log($"[PrepHold] host after {lift.holdSeconds + 1.5:0.0}s held outside: message='{hostMessage}', server hold open={hostHolding}, completed={state.Has(Lift)}");
+            Debug.Log($"[PrepHold] host after {lift.holdSeconds + 1.5:0.0}s held outside: message='{hostMessage}', server hold open={hostHolding}, completed={campaign.State.Has(Lift)}");
             campaign.RequestHold(Lift, 0, 0, false);
 
             // 4K: a second, short press from the same spot after letting go.
@@ -163,7 +164,7 @@ namespace FPS.Tests
             string hostMessage4K = CampaignTextHighlight.StripRichText(CampaignHUD.Instance.MessageText);
             while (Time.realtimeSinceStartupAsDouble < second + .3) yield return null;
             campaign.RequestHold(Lift, 0, 0, false);
-            Assert.That(state.Has(Lift), Is.False, "the lift must not complete from outside the area");
+            Assert.That(campaign.State.Has(Lift), Is.False, "the lift must not complete from outside the area");
             Assert.That(hostMessage, Is.EqualTo(Expected), "host HUD message");
             Assert.That(hostMessage4K, Is.EqualTo(Expected), "host HUD message on the second press");
             Assert.That(hostHolding, Is.False, "the server must not reopen the hold while the key stays down");
@@ -174,9 +175,10 @@ namespace FPS.Tests
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, clientSpot) < 1f, 15, "client at its outside spot");
             Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 1.5f:0.0}");
             yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, lift.holdSeconds + 6, "client HUD reason");
-            Debug.Log($"[PrepHold] client message='{CampaignTextHighlight.StripRichText(Peer().hudMessage)}', completed={state.Has(Lift)}");
+            Debug.Log($"[PrepHold] client message='{CampaignTextHighlight.StripRichText(Peer().hudMessage)}', completed={campaign.State.Has(Lift)}");
             yield return new WaitForSecondsRealtime(lift.holdSeconds + 2f);
-            Assert.That(state.Has(Lift), Is.False, "the lift must not complete from the client's outside spot");
+            Assert.That(campaign.State.Has(Lift), Is.False, "the lift must not complete from the client's outside spot");
+            Assert.That(Peer().completed & CampaignState.Bit(Lift), Is.EqualTo(0UL), "client view: lift still incomplete");
             File.Copy(Path.Combine(exchange, "status.json"), Path.Combine(exchange, "client-status-refused.json"), true);
 
             // Inside the area the same hold still completes the encounter trigger.
@@ -184,8 +186,8 @@ namespace FPS.Tests
             yield return Place(doc, inside[0], lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, inside[0]) < 1f, 15, "client inside the area");
             Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 2f:0.0}");
-            yield return Wait(() => state.Has(Lift) && Peer()?.phase == (int)CampaignPhase.Preparing, lift.holdSeconds + 8, "lift completed from inside the area");
-            Debug.Log($"[PrepHold] client inside: completed={state.Has(Lift)}, phase={state.phase}");
+            yield return Wait(() => campaign.State.Has(Lift) && Peer()?.phase == (int)CampaignPhase.Preparing, lift.holdSeconds + 8, "lift completed from inside the area");
+            Debug.Log($"[PrepHold] client inside: completed={campaign.State.Has(Lift)}, phase={campaign.State.phase}");
         }
 
         // Walkable floor spots whose eye reaches the lift target with a clear line, inside or outside the area.
