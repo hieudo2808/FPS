@@ -198,7 +198,8 @@ namespace FPS.Tests
                 // The probe's own release at the end of the press clears it legitimately: sample only before that.
                 if (Time.realtimeSinceStartupAsDouble < shown + press - 1) { samples++; if (releaseRequired.Contains(remote)) blocked++; }
                 if (holds.Contains(remote)) reopened++;
-                if (cleared < 0 && string.IsNullOrEmpty(Peer()?.hudMessage)) cleared = Time.realtimeSinceStartupAsDouble - shown;
+                var seen = Peer(); // null while the probe replaces the file: not a reading
+                if (cleared < 0 && seen != null && string.IsNullOrEmpty(seen.hudMessage)) cleared = Time.realtimeSinceStartupAsDouble - shown;
                 yield return new WaitForSecondsRealtime(.1f);
             }
             Command("key F 0");
