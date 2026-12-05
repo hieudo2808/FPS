@@ -42,6 +42,7 @@ namespace FPS.Tests
         private EditorWindow gameView;
         private PropertyInfo sizeProperty;
         private int previousSize;
+        private float feetOffset;
 
         [UnityTest, Timeout(900000)]
         public IEnumerator HostAndClientAreToldToStepIntoThePreparationArea()
@@ -118,11 +119,17 @@ namespace FPS.Tests
             var lift = campaign.Objective(Lift);
             var area = campaign.Current.preparationArea;
             float range = campaign.settings.interactionRange;
+            // The server tests the player's transform (feet), which rests a little above the floor collider.
+            Assert.That(Physics.Raycast(mason.transform.position + Vector3.up * .5f, Vector3.down, out var ground, 3f,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore), Is.True, "ground under the host");
+            feetOffset = mason.transform.position.y - ground.point.y;
+            Vector3 bottom = area.transform.TransformPoint(area.center - Vector3.up * area.size.y * .5f);
+            Debug.Log($"[PrepHold] feet rest {feetOffset:0.000} m above the floor collider; {area.name} bottom y={bottom.y:0.000}");
             var outside = Spots(lift, area, range, false);
             var inside = Spots(lift, area, range, true);
-            Debug.Log($"[PrepHold] {outside.Count} outside and {inside.Count} inside spots in reach of {lift.name}");
+            Debug.Log($"[PrepHold] {outside.Count} outside and {inside.Count} inside spots in reach of {lift.name}"
+                + (inside.Count > 0 ? $"; inside feet y={inside[0].y:0.000}" : "") + (outside.Count > 0 ? $"; outside feet y={outside[0].y:0.000}" : ""));
             Assert.That(outside, Is.Not.Empty, "no floor spot is in reach of the lift but outside AsylumPreparation");
-            Assert.That(inside, Is.Not.Empty, "no floor spot is in reach of the lift inside AsylumPreparation");
 
             // Host: refused with the reason, and the hold does not start over while F stays down.
             yield return Place(mason, outside[0], lift);
@@ -159,6 +166,7 @@ namespace FPS.Tests
             File.Copy(Path.Combine(exchange, "status.json"), Path.Combine(exchange, "client-status-refused.json"), true);
 
             // Inside the area the same hold still completes the encounter trigger.
+            Assert.That(inside, Is.Not.Empty, "no floor spot is in reach of the lift inside AsylumPreparation");
             yield return Place(doc, inside[0], lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, inside[0]) < 1f, 15, "client inside the area");
             Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 2f:0.0}");
@@ -166,7 +174,8 @@ namespace FPS.Tests
             Debug.Log($"[PrepHold] client inside: completed={state.Has(Lift)}, phase={state.phase}");
         }
 
-        // Floor spots (NavMesh) whose eye reaches the lift target with a clear line, inside or outside the area.
+        // Walkable floor spots whose eye reaches the lift target with a clear line, inside or outside the area.
+        // Feet are the floor collider point plus the measured rest offset, which is what the server will test.
         private List<Vector3> Spots(CampaignInteractable item, BoxCollider area, float range, bool wantInside)
         {
             var root = campaign.Current;
@@ -175,8 +184,10 @@ namespace FPS.Tests
             for (float x = -3f; x <= 3f; x += .25f)
             for (float z = -3f; z <= 3f; z += .25f)
             {
-                if (!NavMesh.SamplePosition(target + new Vector3(x, -1.5f, z), out var hit, 1.2f, NavMesh.AllAreas)) continue;
-                Vector3 feet = hit.position;
+                if (!Physics.Raycast(target + new Vector3(x, .5f, z), Vector3.down, out var floor, 4f, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore) || floor.normal.y < .8f
+                    || !NavMesh.SamplePosition(floor.point, out var walk, .3f, NavMesh.AllAreas)) continue;
+                Vector3 feet = floor.point + Vector3.up * feetOffset;
                 if (root.Contains(area, feet) != wantInside || spots.Any(s => Vector3.Distance(s, feet) < .2f)) continue;
                 Vector3 eye = feet + Vector3.up * 1.55f;
                 if (Vector3.Distance(eye, target) > range - .3f) continue;
