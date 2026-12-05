@@ -3,7 +3,6 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -172,44 +171,47 @@ namespace FPS.Tests
             Assert.That(hostMessage4K, Is.EqualTo(Expected), "host HUD message on the second press");
             Assert.That(hostHolding, Is.False, "the server must not reopen the hold while the key stays down");
 
-            // Client: the built player aims at the lift and holds the real F key, so its own HUD sends the heartbeats.
+            // Client: the built player keeps F down (so its HUD never sends the release signal) while the probe sends
+            // the hold heartbeats a focused HUD would send every 0.25 s.
             var holds = (IDictionary)typeof(CampaignMissionController).GetField("holds", Private).GetValue(campaign);
-            Vector3 aim = lift.TargetPosition;
+            var releaseRequired = (ICollection<ulong>)typeof(CampaignMissionController).GetField("releaseRequired", Private).GetValue(campaign);
             var clientSpot = outside.OrderByDescending(s => Vector3.Distance(s, outside[0])).First();
             yield return Place(doc, clientSpot, lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, clientSpot) < 1f, 15, "client at its outside spot");
-            Command(string.Format(CultureInfo.InvariantCulture, "look {0} {1} {2}", aim.x, aim.y, aim.z));
-            yield return new WaitForSecondsRealtime(1f);
+            float press = lift.holdSeconds + 2.5f;
             Command("key F 1");
+            Command($"hold {(int)Lift} 0 0 {press:0.0}");
             yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, 6, "client HUD reason while F is held");
-            double shown = Time.realtimeSinceStartupAsDouble, cleared = -1, keyUntil = shown + lift.holdSeconds + 2.5f;
+            double shown = Time.realtimeSinceStartupAsDouble, cleared = -1;
             Debug.Log($"[PrepHold] client message='{CampaignTextHighlight.StripRichText(Peer().hudMessage)}', completed={campaign.State.Has(Lift)}");
             Command("shot client-refused");
-            // F stays down past the hold time and the 4 s toast: no hold may open, and no fresh refusal may refresh the toast.
-            int reopened = 0;
-            while (Time.realtimeSinceStartupAsDouble < keyUntil)
+            // Past the hold time and the 4 s toast: no hold may open, and no fresh refusal may refresh the toast.
+            int samples = 0, blocked = 0, reopened = 0;
+            while ((Peer()?.commandsDone ?? 0) < 3 && Time.realtimeSinceStartupAsDouble < shown + press + 2)
             {
+                samples++;
+                if (releaseRequired.Contains(remote)) blocked++;
                 if (holds.Contains(remote)) reopened++;
                 if (cleared < 0 && string.IsNullOrEmpty(Peer()?.hudMessage)) cleared = Time.realtimeSinceStartupAsDouble - shown;
                 yield return new WaitForSecondsRealtime(.1f);
             }
             Command("key F 0");
-            Debug.Log($"[PrepHold] client held F {lift.holdSeconds + 2.5f:0.0}s outside: server hold open in {reopened} samples; toast cleared after {cleared:0.0}s with F still down; completed={campaign.State.Has(Lift)}");
+            Debug.Log($"[PrepHold] client held F {press:0.0}s outside: release required in {blocked}/{samples} samples, server hold open in {reopened}; toast cleared after {cleared:0.0}s with F still down; completed={campaign.State.Has(Lift)}");
             File.Copy(Path.Combine(exchange, "status.json"), Path.Combine(exchange, "client-status-refused.json"), true);
             Assert.That(campaign.State.Has(Lift), Is.False, "the lift must not complete from the client's outside spot");
             Assert.That(Peer().completed & CampaignState.Bit(Lift), Is.EqualTo(0UL), "client view: lift still incomplete");
+            Assert.That(samples, Is.GreaterThan(10));
+            Assert.That(blocked, Is.EqualTo(samples), "the server keeps ignoring heartbeats until F is released");
             Assert.That(reopened, Is.Zero, "the server must not open a hold from outside the area");
-            Assert.That(cleared, Is.InRange(3.5, lift.holdSeconds + 2.5), "one refusal: the toast expires on its own while F stays down");
+            Assert.That(cleared, Is.InRange(3.5, press), "one refusal: the toast expires on its own while F stays down");
 
-            // Inside the area the same real hold completes the encounter trigger.
+            // Inside the area the same hold completes the encounter trigger.
             Assert.That(inside, Is.Not.Empty, "no floor spot is in reach of the lift inside AsylumPreparation");
             yield return new WaitForSecondsRealtime(.5f);
             yield return Place(doc, inside[0], lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, inside[0]) < 1f, 15, "client inside the area");
             Debug.Log($"[PrepHold] server sees the client at {doc.transform.position}, inside={campaign.Current.Contains(area, doc.transform.position)}, in reach={lift.InReach(doc, range)}");
-            Command(string.Format(CultureInfo.InvariantCulture, "look {0} {1} {2}", aim.x, aim.y, aim.z));
-            yield return new WaitForSecondsRealtime(1f);
-            Command("key F 1");
+            Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 2f:0.0}");
             var heard = new List<string>();
             yield return Wait(() =>
             {
@@ -217,8 +219,6 @@ namespace FPS.Tests
                 if (!string.IsNullOrEmpty(seen) && !heard.Contains(seen)) { heard.Add(seen); Debug.Log("[PrepHold] client inside hold message: " + seen); }
                 return campaign.State.Has(Lift) && Peer()?.phase == (int)CampaignPhase.Preparing;
             }, lift.holdSeconds + 8, "lift completed from inside the area");
-            Command("key F 0");
-            Command("unlook");
             Debug.Log($"[PrepHold] client inside: completed={campaign.State.Has(Lift)}, phase={campaign.State.phase}");
         }
 
