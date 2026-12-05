@@ -178,7 +178,24 @@ namespace FPS.Tests
             Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 1.5f:0.0}");
             yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, lift.holdSeconds + 6, "client HUD reason");
             Debug.Log($"[PrepHold] client message='{CampaignTextHighlight.StripRichText(Peer().hudMessage)}', completed={campaign.State.Has(Lift)}");
-            yield return new WaitForSecondsRealtime(lift.holdSeconds + 2f);
+            // While the probe keeps F down, the server must keep ignoring it (release required, no hold), and the
+            // client toast must expire on its own 4 s timer rather than being refreshed by repeated refusals.
+            var releaseRequired = (ICollection<ulong>)typeof(CampaignMissionController).GetField("releaseRequired", Private).GetValue(campaign);
+            var holds = (IDictionary)typeof(CampaignMissionController).GetField("holds", Private).GetValue(campaign);
+            double shown = Time.realtimeSinceStartupAsDouble, cleared = -1, watchUntil = shown + lift.holdSeconds + 2f;
+            int samples = 0, blocked = 0, reopened = 0;
+            bool probeHolding = true;
+            while (Time.realtimeSinceStartupAsDouble < watchUntil)
+            {
+                if (probeHolding && Peer()?.commandsDone >= 1) probeHolding = false; // the probe let go
+                if (probeHolding) { samples++; if (releaseRequired.Contains(remote)) blocked++; if (holds.Contains(remote)) reopened++; }
+                if (cleared < 0 && string.IsNullOrEmpty(Peer()?.hudMessage)) cleared = Time.realtimeSinceStartupAsDouble - shown;
+                yield return new WaitForSecondsRealtime(.1f);
+            }
+            Debug.Log($"[PrepHold] client held outside: release required in {blocked}/{samples} samples, server hold open in {reopened}; client toast cleared after {cleared:0.0}s");
+            Assert.That(samples, Is.GreaterThan(0));
+            Assert.That(blocked, Is.EqualTo(samples), "the server must keep requiring a release while the probe holds");
+            Assert.That(reopened, Is.Zero, "the server must not reopen the client's hold");
             Assert.That(campaign.State.Has(Lift), Is.False, "the lift must not complete from the client's outside spot");
             Assert.That(Peer().completed & CampaignState.Bit(Lift), Is.EqualTo(0UL), "client view: lift still incomplete");
             File.Copy(Path.Combine(exchange, "status.json"), Path.Combine(exchange, "client-status-refused.json"), true);
