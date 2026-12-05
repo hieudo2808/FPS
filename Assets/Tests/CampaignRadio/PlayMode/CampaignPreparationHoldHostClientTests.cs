@@ -279,7 +279,12 @@ namespace FPS.Tests
 
         private void Command(string line)
         {
-            File.AppendAllText(Path.Combine(exchange, "commands.txt"), line + "\n");
+            // The peer reads the file every frame; a write that collides with that read is retried.
+            for (int attempt = 0; ; attempt++)
+            {
+                try { File.AppendAllText(Path.Combine(exchange, "commands.txt"), line + "\n"); break; }
+                catch (IOException) when (attempt < 50) { System.Threading.Thread.Sleep(20); }
+            }
             Debug.Log("[PrepHold] client command: " + line);
         }
 
