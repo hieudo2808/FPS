@@ -140,7 +140,7 @@ namespace FPS.Tests
             // F stays down for the whole hold time plus margin, like the probe does: a heartbeat every 0.2 s.
             double until = Time.realtimeSinceStartupAsDouble + lift.holdSeconds + 1.5;
             CampaignHUD.Instance.StartCoroutine(HostHeartbeat(until));
-            yield return AwaitHostMessage("1080p press");
+            yield return AwaitHostMessage("1080p press", 2);
             yield return new WaitForEndOfFrame();
             Shot("host-1080p.png"); // before the fix nothing appears here
             string hostMessage = CampaignTextHighlight.StripRichText(CampaignHUD.Instance.MessageText);
@@ -156,7 +156,8 @@ namespace FPS.Tests
             CampaignHUD.Instance.ShowMessage("");
             double second = Time.realtimeSinceStartupAsDouble + 1;
             CampaignHUD.Instance.StartCoroutine(HostHeartbeat(second));
-            yield return AwaitHostMessage("4K press");
+            // A 4K Editor frame can outlast the hold lease, so the shot is taken within a second of the press.
+            yield return AwaitHostMessage("4K press", 1);
             yield return new WaitForEndOfFrame();
             Shot("host-2160p.png");
             string hostMessage4K = CampaignTextHighlight.StripRichText(CampaignHUD.Instance.MessageText);
@@ -264,10 +265,10 @@ namespace FPS.Tests
             }
         }
 
-        private IEnumerator AwaitHostMessage(string what)
+        private IEnumerator AwaitHostMessage(string what, float seconds)
         {
             double asked = Time.realtimeSinceStartupAsDouble;
-            while (string.IsNullOrEmpty(CampaignHUD.Instance.MessageText) && Time.realtimeSinceStartupAsDouble < asked + 2) yield return null;
+            while (string.IsNullOrEmpty(CampaignHUD.Instance.MessageText) && Time.realtimeSinceStartupAsDouble < asked + seconds) yield return null;
             Debug.Log($"[PrepHold] host {what}: message after {Time.realtimeSinceStartupAsDouble - asked:0.00}s = '{CampaignHUD.Instance.MessageText}'");
         }
 
