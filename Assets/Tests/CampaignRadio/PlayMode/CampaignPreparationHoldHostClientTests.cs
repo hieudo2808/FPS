@@ -161,6 +161,8 @@ namespace FPS.Tests
             yield return AwaitHostMessage("4K press", 1);
             yield return new WaitForEndOfFrame();
             Shot("host-2160p.png");
+            // Back to the user's Game view size: 4K Editor frames can outlast the 0.7 s hold lease of later holds.
+            sizeProperty.SetValue(gameView, previousSize);
             string hostMessage4K = CampaignTextHighlight.StripRichText(CampaignHUD.Instance.MessageText);
             while (Time.realtimeSinceStartupAsDouble < second + .3) yield return null;
             campaign.RequestHold(Lift, 0, 0, false);
@@ -185,8 +187,15 @@ namespace FPS.Tests
             Assert.That(inside, Is.Not.Empty, "no floor spot is in reach of the lift inside AsylumPreparation");
             yield return Place(doc, inside[0], lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, inside[0]) < 1f, 15, "client inside the area");
+            Debug.Log($"[PrepHold] server sees the client at {doc.transform.position}, inside={campaign.Current.Contains(area, doc.transform.position)}, in reach={lift.InReach(doc, range)}");
             Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 2f:0.0}");
-            yield return Wait(() => campaign.State.Has(Lift) && Peer()?.phase == (int)CampaignPhase.Preparing, lift.holdSeconds + 8, "lift completed from inside the area");
+            var heard = new List<string>();
+            yield return Wait(() =>
+            {
+                string seen = Peer()?.hudMessage;
+                if (!string.IsNullOrEmpty(seen) && !heard.Contains(seen)) { heard.Add(seen); Debug.Log("[PrepHold] client inside hold message: " + seen); }
+                return campaign.State.Has(Lift) && Peer()?.phase == (int)CampaignPhase.Preparing;
+            }, lift.holdSeconds + 8, "lift completed from inside the area");
             Debug.Log($"[PrepHold] client inside: completed={campaign.State.Has(Lift)}, phase={campaign.State.phase}");
         }
 
