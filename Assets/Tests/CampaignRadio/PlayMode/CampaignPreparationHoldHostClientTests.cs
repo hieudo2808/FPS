@@ -3,6 +3,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
+using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Net;
@@ -171,41 +172,44 @@ namespace FPS.Tests
             Assert.That(hostMessage4K, Is.EqualTo(Expected), "host HUD message on the second press");
             Assert.That(hostHolding, Is.False, "the server must not reopen the hold while the key stays down");
 
-            // Client: the built player holds through the probe from its own spot outside the area.
+            // Client: the built player aims at the lift and holds the real F key, so its own HUD sends the heartbeats.
+            var holds = (IDictionary)typeof(CampaignMissionController).GetField("holds", Private).GetValue(campaign);
+            Vector3 aim = lift.TargetPosition;
             var clientSpot = outside.OrderByDescending(s => Vector3.Distance(s, outside[0])).First();
             yield return Place(doc, clientSpot, lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, clientSpot) < 1f, 15, "client at its outside spot");
-            Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 1.5f:0.0}");
-            yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, lift.holdSeconds + 6, "client HUD reason");
+            Command(string.Format(CultureInfo.InvariantCulture, "look {0} {1} {2}", aim.x, aim.y, aim.z));
+            yield return new WaitForSecondsRealtime(1f);
+            Command("key F 1");
+            yield return Wait(() => CampaignTextHighlight.StripRichText(Peer()?.hudMessage) == Expected, 6, "client HUD reason while F is held");
+            double shown = Time.realtimeSinceStartupAsDouble, cleared = -1, keyUntil = shown + lift.holdSeconds + 2.5f;
             Debug.Log($"[PrepHold] client message='{CampaignTextHighlight.StripRichText(Peer().hudMessage)}', completed={campaign.State.Has(Lift)}");
-            // While the probe keeps F down, the server must keep ignoring it (release required, no hold), and the
-            // client toast must expire on its own 4 s timer rather than being refreshed by repeated refusals.
-            var releaseRequired = (ICollection<ulong>)typeof(CampaignMissionController).GetField("releaseRequired", Private).GetValue(campaign);
-            var holds = (IDictionary)typeof(CampaignMissionController).GetField("holds", Private).GetValue(campaign);
-            double shown = Time.realtimeSinceStartupAsDouble, cleared = -1, watchUntil = shown + lift.holdSeconds + 2f;
-            int samples = 0, blocked = 0, reopened = 0;
-            bool probeHolding = true;
-            while (Time.realtimeSinceStartupAsDouble < watchUntil)
+            Command("shot client-refused");
+            // F stays down past the hold time and the 4 s toast: no hold may open, and no fresh refusal may refresh the toast.
+            int reopened = 0;
+            while (Time.realtimeSinceStartupAsDouble < keyUntil)
             {
-                if (probeHolding && Peer()?.commandsDone >= 1) probeHolding = false; // the probe let go
-                if (probeHolding) { samples++; if (releaseRequired.Contains(remote)) blocked++; if (holds.Contains(remote)) reopened++; }
+                if (holds.Contains(remote)) reopened++;
                 if (cleared < 0 && string.IsNullOrEmpty(Peer()?.hudMessage)) cleared = Time.realtimeSinceStartupAsDouble - shown;
                 yield return new WaitForSecondsRealtime(.1f);
             }
-            Debug.Log($"[PrepHold] client held outside: release required in {blocked}/{samples} samples, server hold open in {reopened}; client toast cleared after {cleared:0.0}s");
-            Assert.That(samples, Is.GreaterThan(0));
-            Assert.That(blocked, Is.EqualTo(samples), "the server must keep requiring a release while the probe holds");
-            Assert.That(reopened, Is.Zero, "the server must not reopen the client's hold");
+            Command("key F 0");
+            Debug.Log($"[PrepHold] client held F {lift.holdSeconds + 2.5f:0.0}s outside: server hold open in {reopened} samples; toast cleared after {cleared:0.0}s with F still down; completed={campaign.State.Has(Lift)}");
+            File.Copy(Path.Combine(exchange, "status.json"), Path.Combine(exchange, "client-status-refused.json"), true);
             Assert.That(campaign.State.Has(Lift), Is.False, "the lift must not complete from the client's outside spot");
             Assert.That(Peer().completed & CampaignState.Bit(Lift), Is.EqualTo(0UL), "client view: lift still incomplete");
-            File.Copy(Path.Combine(exchange, "status.json"), Path.Combine(exchange, "client-status-refused.json"), true);
+            Assert.That(reopened, Is.Zero, "the server must not open a hold from outside the area");
+            Assert.That(cleared, Is.InRange(3.5, lift.holdSeconds + 2.5), "one refusal: the toast expires on its own while F stays down");
 
-            // Inside the area the same hold still completes the encounter trigger.
+            // Inside the area the same real hold completes the encounter trigger.
             Assert.That(inside, Is.Not.Empty, "no floor spot is in reach of the lift inside AsylumPreparation");
+            yield return new WaitForSecondsRealtime(.5f);
             yield return Place(doc, inside[0], lift);
             yield return Wait(() => Peer() != null && Vector3.Distance(Peer().position, inside[0]) < 1f, 15, "client inside the area");
             Debug.Log($"[PrepHold] server sees the client at {doc.transform.position}, inside={campaign.Current.Contains(area, doc.transform.position)}, in reach={lift.InReach(doc, range)}");
-            Command($"hold {(int)Lift} 0 0 {lift.holdSeconds + 2f:0.0}");
+            Command(string.Format(CultureInfo.InvariantCulture, "look {0} {1} {2}", aim.x, aim.y, aim.z));
+            yield return new WaitForSecondsRealtime(1f);
+            Command("key F 1");
             var heard = new List<string>();
             yield return Wait(() =>
             {
@@ -213,6 +217,8 @@ namespace FPS.Tests
                 if (!string.IsNullOrEmpty(seen) && !heard.Contains(seen)) { heard.Add(seen); Debug.Log("[PrepHold] client inside hold message: " + seen); }
                 return campaign.State.Has(Lift) && Peer()?.phase == (int)CampaignPhase.Preparing;
             }, lift.holdSeconds + 8, "lift completed from inside the area");
+            Command("key F 0");
+            Command("unlook");
             Debug.Log($"[PrepHold] client inside: completed={campaign.State.Has(Lift)}, phase={campaign.State.phase}");
         }
 
