@@ -166,7 +166,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D3-05 | P2 | Màu và cỡ chữ lệch quy tắc dự án | Gợi ý dùng trắng/xám trên plate 9-slice; gom về 3 bậc cỡ chữ | Mở | Cần mockup |
 | D3-06 | P2 | Gamepad chỉ có Move, Look, Fire; focus mất sau khi đóng popup | Bổ sung binding nếu cam kết tay cầm; khôi phục focus | Mở | Cần chốt có hỗ trợ tay cầm hay không. 07/12: người dùng chốt chỉ hỗ trợ bàn phím và chuột. Còn phần khôi phục focus sau khi đóng popup |
 | D3-07 | P3 | Độ nhạy hiện 0,1 do migration nhân sai | Chỉ migrate khi key cũ do build cũ ghi | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): migrate theo hai đoạn (0,1–2 → 0,1–0,35; 2–10 → 0,35–2), xóa key cũ. Nguyên nhân khác audit: build hiện tại không ghi key cũ |
-| D3-08 | P3 | Tiêu đề cửa sổ "FPS"; màu cũ còn serialized; Enter click hai lần; host rời lobby không hỏi | productName "Outbreak Protocol" kèm migrate đường dẫn save; dọn token màu; hỏi xác nhận khi host rời | Mở | |
+| D3-08 | P3 | Tiêu đề cửa sổ "FPS"; màu cũ còn serialized; Enter click hai lần; host rời lobby không hỏi | productName "Outbreak Protocol" kèm migrate đường dẫn save; dọn token màu; hỏi xác nhận khi host rời | Đang làm | Phần lobby xong (`7763f60d`): host có đồng đội phải xác nhận khi rời (ConfirmDialog.prefab). Còn productName kèm migrate save, dọn token màu, Enter click hai lần (lô E). Chưa playtest |
 
 ## 8. D4 — Hoạt ảnh, camera, âm thanh
 
@@ -202,9 +202,9 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| D6-01 | P2 | Ghi checkpoint lỗi chỉ hiện trong log | Hiện mốc đã lưu, cho thử lại | Đang làm | Phần server xong (`0f624f62`): bắt lỗi validate để không kẹt chuyển pha. Còn thông báo kèm Retry (lô UI, cần mockup) |
+| D6-01 | P2 | Ghi checkpoint lỗi chỉ hiện trong log | Hiện mốc đã lưu, cho thử lại | Đang làm | Phần server xong (`0f624f62`): bắt lỗi validate để không kẹt chuyển pha. Phần UI xong (`7763f60d`): toast mốc đã lưu khi lỗi, nút Retry save trong menu Pause. Chờ qa-content gọi `CampaignSaveNotice` từ server, rồi playtest |
 | D6-02 | P2 | Build QA không có định danh commit | Ghi build ID và protocol vào log | Tranh chấp | Chưa thống nhất có gây Overflow hay không; làm cùng G3 |
-| D6-03 | P2 | Host thoát thì client chờ reconnect 30 giây không có UI | Thống nhất một đường thoát chủ động | Mở | Khảo sát 07/12: thời gian chờ thực tế 60 s, không phải 30; "Leave match" đã báo client đúng, chỉ đóng cửa sổ host mới bị chờ. Làm ở lô UI |
+| D6-03 | P2 | Host thoát thì client chờ reconnect 30 giây không có UI | Thống nhất một đường thoát chủ động | Mở | Khảo sát 07/12: thời gian chờ thực tế 60 s, không phải 30; "Leave match" đã báo client đúng, chỉ đóng cửa sổ host mới bị chờ. Mã xong (`7763f60d`): overlay đếm ngược reconnect kèm Esc về menu, popup menu ghi lý do, host đóng cửa sổ báo HostEndedSession rồi mới thoát. Còn Play Mode và build standalone |
 | D6-04 | P2 | Thiếu test parser kết nối, pickup ledger, party gate, quyền RPC | Bổ sung ca biên; lưu XML | Xong | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): thêm test Edit Mode cho parser kết nối (15), party gate (12), pickup ledger (8), quyền RPC (5) |
 | D6-05 | P3 | Hai RPC để quyền gọi Everyone; ba RPC lobby không kiểm pha | `InvokePermission.Server`; thêm guard pha | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): hai RPC feedback chỉ server gọi; ba RPC lobby bỏ qua ngoài trạng thái Lobby |
 | D6-06 | P3 | Hai fixture đã xóa vẫn trong danh sách prefab mạng | Gỡ các mục treo | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): gỡ hai mục treo; 19 mục còn lại đều hợp lệ |
@@ -218,7 +218,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | --- | --- | --- | --- | --- | --- |
 | D7-01 | G1 | Xem G1 | Xem G1 | Chờ người dùng | Trùng G1 |
 | D7-02 | P1 | Không hiện credit bắt buộc; một số model giấy phép NC hoặc không có file nguồn | Màn Credits sinh từ các file SOURCE; bổ sung hồ sơ quyền | Mở | Một phiên khác đang xóa vài file SOURCE.md trong `Assets/FPS/Features/Audio` (chưa commit); cần đối chiếu trước khi làm |
-| D7-03 | P1 | Màn thua của host là ngõ cụt, Esc bị chặn | Thêm End session có xác nhận | Mở | |
+| D7-03 | P1 | Màn thua của host là ngõ cụt, Esc bị chặn | Thêm End session có xác nhận | Đang làm | Mã xong (`7763f60d`): host thua có Retry và End session (đỏ, Esc), luôn hỏi lại; host thắng End session, hỏi khi còn đồng đội; client chỉ Return to menu. Edit Mode pass. Còn Play Mode host+client và ảnh 1080p/4K. Báo cáo `QA-UI-LoA-2026-12-08.md` |
 | D7-04 | P1 | Không có lớp dạy điều khiển | Thẻ phím theo binding thật trong 60 giây đầu Factory; xem lại trong Journal | Mở | Cần mockup |
 | D7-05 | P2 | Menu không có premise, không nói "1–4 người, solo được" | Thêm một dòng premise và "1–4 players" | Tranh chấp | Nâng P1 nếu người mới không tự Deploy solo được |
 | D7-06 | P2 | Bốn operator chỉ có codename; độ khó không mô tả | Thêm ảnh và một dòng mô tả; sửa GDD cho khớp | Mở | |
@@ -248,7 +248,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
 | R1-1 | P1 | Người vào muộn bị Spectating, rồi không được ghi hồ sơ; có thể chặn Northbridge ở P046 | Dùng roster đang tham chiến cho quyền ghi hồ sơ và thống kê, giữ kiểm tầm với phía server | Xong | `0f624f62`; Play Mode host và client pass; [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
-| R1-2 | P1 | Xác minh danh tính hết hạn trước khi lưu thì checkpoint ghi owner rỗng | Xác minh lại trước khi lưu; báo slot nào chưa khôi phục được | Đang làm | Phần server xong (`0f624f62`): giữ owner đã xác minh, log slot không khớp. Còn thông báo HUD (lô UI). Audit sai ở chỗ "hết hạn": xác minh chỉ chạy một lần |
+| R1-2 | P1 | Xác minh danh tính hết hạn trước khi lưu thì checkpoint ghi owner rỗng | Xác minh lại trước khi lưu; báo slot nào chưa khôi phục được | Đang làm | Phần server xong (`0f624f62`): giữ owner đã xác minh, log slot không khớp. Phần UI xong (`7763f60d`): toast số slot chưa khôi phục; chờ qa-content gọi từ server. Audit sai ở chỗ "hết hạn": xác minh chỉ chạy một lần |
 | R1-3 | P1 | Cao trào Factory và B2 chỉ là đồng hồ đếm giờ; mốc 55 giây ghi cứng | Cho vị trí và việc chia vai tạo lợi thế thật; đưa mốc 55 giây vào settings | Đang làm | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): mốc 55 s thành `CampaignSettings.labEvidenceTransmitSeconds`. Còn thiết kế cao trào, cần người dùng duyệt |
 | R1-4 | P1 | Một client chậm xác nhận relocate quá 26 giây làm cả đội Failed | Báo peer nào đang được chờ; cho peer chậm spectate hoặc vào sau | Xong | `0f624f62`; Play Mode host và client pass (client được miễn sau 26,8 s, đội không Failed); [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
 | R1-5 | P1 | Hết giờ boarding, người sống ngoài vùng không được dịch chuyển | Luôn có lối đi bộ để nhập đội, hoặc relocate người ở lại kèm chỉ đường | Xong | `0f624f62`; Play Mode host và client pass; [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
