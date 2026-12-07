@@ -31,6 +31,12 @@ namespace FPS
         private readonly HashSet<ulong> releaseRequired = new();
         private readonly HashSet<ulong> ready = new();
         private readonly HashSet<ulong> knownPlayers = new();
+        // Players who were in the fight at some point this session, late joiners included (R1-1).
+        private readonly HashSet<ulong> tookPart = new();
+        // Players excused from the current chapter transfer after timing out (R1-4).
+        private readonly HashSet<ulong> excusedTransfer = new();
+        // Last verified checkpoint owner per player, kept when the live value is lost (R1-2).
+        private readonly Dictionary<ulong, string> verifiedOwners = new();
         private readonly Dictionary<ulong, ulong> clientPlayers = new();
         private readonly Dictionary<ulong, double> disconnected = new();
         private readonly Dictionary<ulong, PlayerRuntimeSnapshot> rosterSnapshots = new();
@@ -280,8 +286,8 @@ namespace FPS
             {
                 result = state.phase,
                 durationSeconds = Mathf.Max(0f, (float)(Now - campaignStartedAt)),
-                rosterSize = InsertionPartySize,
-                survivors = Players.Count(p => p != null && IsInsertionParticipant(p.StablePlayerId.Value) && p.LifeState == PlayerLifeState.Alive),
+                rosterSize = CampaignSessionRules.DebriefRosterSize(InsertionPartyIds(), tookPart),
+                survivors = Players.Count(p => p != null && TookPart(p.StablePlayerId.Value) && p.LifeState == PlayerLifeState.Alive),
                 teamDowns = state.teamDownedCount,
                 zombieKills = Mathf.Max(0, (AIDirector.Instance != null ? AIDirector.Instance.TotalKills : 0) - attemptKillBaseline),
                 filesRecorded = CountBits(state.discoveredFiles),
@@ -405,6 +411,8 @@ namespace FPS
                         p.SetCampaignSpectating();
                 }
                 ReconnectInsertionParticipant(p);
+                if (CombatRoster.IsParticipating(p)) tookPart.Add(id);
+                RememberVerifiedOwner(p.StablePlayerId);
                 disconnected.Remove(id);
                 RememberPlayerSnapshot(p.CaptureRuntimeSnapshot());
             }
@@ -510,18 +518,33 @@ namespace FPS
                 {
                     Transform target = next.arrivals[slot++ % next.arrivals.Length];
                     // The factory connection is traversed on foot. The B2 cabin relocates the same network objects.
-                    bool relocate = state.chapter == CampaignChapter.Asylum || p.IsDead;
+                    // Players left outside the boarding area would be shut out behind the closed door (R1-5).
+                    bool relocate = CampaignSessionRules.RelocateOnTransfer(state.chapter == CampaignChapter.Asylum, p.IsDead,
+                        Current.Contains(Current.boardingArea, p.transform.position));
                     p.RelocateCampaign(relocate ? target.position : p.transform.position, relocate ? target.rotation : p.transform.rotation);
                     if (p.IsDead) p.ReviveCampaign(settings.reviveHealth);
                 }
                 return;
             }
             if (HasDisconnectGrace()) return;
-            if (Players.Any(p => p.CampaignTransferPending || !p.IsInputReady))
+            var everyone = Players.ToArray();
+            var slow = everyone.Where(p => !excusedTransfer.Contains(p.StablePlayerId.Value)
+                && (p.CampaignTransferPending || !p.IsInputReady)).ToArray();
+            switch (CampaignSessionRules.EvaluateTransferWait(slow.Length, everyone.Length, Now - closingSince > settings.transferSeconds + 20))
             {
-                if (Now - closingSince > settings.transferSeconds + 20) SetPhase(CampaignPhase.Failed);
-                return;
+                case CampaignTransferWait.Wait: return;
+                case CampaignTransferWait.Fail: SetPhase(CampaignPhase.Failed); return;
+                case CampaignTransferWait.ExcuseSlow:
+                    // One slow peer no longer fails the squad; it spectates until the next chapter change (R1-4).
+                    foreach (var p in slow)
+                    {
+                        excusedTransfer.Add(p.StablePlayerId.Value);
+                        p.SetCampaignSpectating();
+                        Debug.LogWarning($"Campaign transfer: player {p.StablePlayerId.Value} (client {p.OwnerClientId}) did not finish the transfer and now spectates.");
+                    }
+                    break;
             }
+            excusedTransfer.Clear();
             state.chapter++;
             state.tankStage = CampaignTankStage.Dormant;
             state.tankWaitReason = CampaignTankWaitReason.None; state.tankSpawnRemaining = 0; state.tankFallback = false;
@@ -601,9 +624,29 @@ namespace FPS
                 if (item != null) item.SetRecorded(state.HasFile(item.fileId));
         }
 
+        private bool TookPart(ulong id) => IsInsertionParticipant(id) || tookPart.Contains(id);
+
+        private IEnumerable<ulong> InsertionPartyIds()
+        {
+            for (int i = 0; i < InsertionPartySize; i++) yield return insertionRoster[i].playerId;
+        }
+
+        private void RememberVerifiedOwner(SessionPlayerId id)
+        {
+            string owner = NetworkGameManager.Instance?.GetVerifiedCampaignOwner(id);
+            if (!string.IsNullOrEmpty(owner)) verifiedOwners[id.Value] = owner;
+        }
+
+        private string SaveOwner(NetworkGameManager network, SessionPlayerId id, CampaignCheckpoint previous)
+        {
+            verifiedOwners.TryGetValue(id.Value, out string cached);
+            string earlier = previous?.players?.FirstOrDefault(p => p.playerId == id.Value)?.unityPlayerId;
+            return CampaignSessionRules.ResolveSaveOwner(network?.GetVerifiedCampaignOwner(id), cached, earlier);
+        }
+
         public void RegisterTeamDowned(PlayerHealth player)
         {
-            if (!IsServer || player == null || !IsInsertionParticipant(player.StablePlayerId.Value)) return;
+            if (!IsServer || player == null || !TookPart(player.StablePlayerId.Value)) return;
             if (state.teamDownedCount < ushort.MaxValue) state.teamDownedCount++;
             Publish();
             EmitDialogue(CampaignDialogueId.OperatorDowned, player);
@@ -632,7 +675,7 @@ namespace FPS
             // optional lore never receives the objective/console fallback.
             CampaignInteractable document = ReachableFileSource(definition, actor);
             CampaignResult result = CampaignRules.CanDiscover(state, definition, actor.LifeState == PlayerLifeState.Alive,
-                document != null && IsInsertionParticipant(actor.StablePlayerId.Value), document != null);
+                document != null && CombatRoster.IsParticipating(actor), document != null);
             if (result == CampaignResult.Accepted)
             {
                 CampaignRules.RecordFile(state, id);
@@ -839,18 +882,19 @@ namespace FPS
             var connected = Players.Where(p => p.LifeState != PlayerLifeState.Spectating)
                 .OrderBy(p => p.OwnerClientId == Unity.Netcode.NetworkManager.ServerClientId ? 0 : 1).ToArray();
             var network = NetworkGameManager.Instance;
+            var previousCheckpoint = checkpoint;
             checkpoint = new CampaignCheckpoint { state = saved };
             foreach (var player in connected)
             {
                 var snapshot = player.CaptureRuntimeSnapshot();
                 RememberPlayerSnapshot(snapshot);
-                checkpoint.players.Add(CampaignPlayerSave.Capture(snapshot, network?.GetVerifiedCampaignOwner(snapshot.sessionPlayerId)));
+                checkpoint.players.Add(CampaignPlayerSave.Capture(snapshot, SaveOwner(network, snapshot.sessionPlayerId, previousCheckpoint)));
             }
             foreach (var retained in rosterSnapshots.Values.OrderBy(s => s.sessionPlayerId.Value))
             {
                 if (checkpoint.players.Count >= 4) break;
                 if (checkpoint.players.Any(p => p.playerId == retained.sessionPlayerId.Value)) continue;
-                var absent = CampaignPlayerSave.Capture(retained, network?.GetVerifiedCampaignOwner(retained.sessionPlayerId));
+                var absent = CampaignPlayerSave.Capture(retained, SaveOwner(network, retained.sessionPlayerId, previousCheckpoint));
                 checkpoint.players.Add(absent);
             }
             foreach (var id in claimedSupplies) checkpoint.claimedSupplies.Add(id.ToString());
@@ -861,7 +905,9 @@ namespace FPS
                 if (index != 0 || (!System.IO.File.Exists(path) && !System.IO.File.Exists(path + ".previous")))
                     checkpoint.Save(path);
             }
-            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException) { Debug.LogError("Campaign save failed: " + e.Message); }
+            // A validation error must not skip the phase change that follows the save (D6-01).
+            catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException)
+            { Debug.LogError("Campaign save failed: " + e.Message); }
             Publish();
         }
         public void RequestRetry(bool fromDisk = false) => RetryRpc(fromDisk);
@@ -959,6 +1005,11 @@ namespace FPS
                 }
                 prepared.Add(id.Value, restored);
                 rebased.players.Add(CampaignPlayerSave.Capture(restored, owner));
+            }
+            if (!loaded.needsLegacyPlayerDefaults)
+            {
+                int unmatched = loaded.players.Count(saved => !rebased.players.Any(r => !string.IsNullOrEmpty(r.unityPlayerId) && r.unityPlayerId == saved.unityPlayerId));
+                if (unmatched > 0) Debug.LogWarning($"Campaign Resume: {unmatched} saved slot(s) matched no connected player and were not restored.");
             }
             if (prepared.Count == 0)
             {
