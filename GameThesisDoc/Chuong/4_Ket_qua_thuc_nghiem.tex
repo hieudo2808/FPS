@@ -1,0 +1,205 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Kiến trúc triển khai}
+\label{sec:implementation-architecture}
+
+\subsection{Phân chia thành phần}
+
+\textit{Outbreak Protocol} dùng mô hình host--client. Máy tạo phòng vừa chạy bản chơi tại chỗ vừa giữ vai trò server. Các máy còn lại gửi yêu cầu và kết xuất trạng thái đã đồng bộ. Cách tổ chức này cho phép nhóm 1--4 người mở phiên bằng bản Windows mà không cần vận hành máy chủ riêng. Đổi lại, tiến độ phiên đang chạy phụ thuộc vào host. Checkpoint trên đĩa của host phục vụ khôi phục tiến độ, còn phiên mạng đang chạy có vòng đời riêng.
+
+Mã ở revision \texttt{9228608f} tổ chức theo tính năng dưới \texttt{Assets/FPS/Features}. Trong nhóm \texttt{Networking}, lớp điều phối phiên giữ sổ kết nối và nạp trận. Nhóm \texttt{Missions} kiểm mục tiêu và giữ tiến độ chiến dịch. Nhóm \texttt{AI} lấy dữ liệu từ nhân vật và chiến dịch để quyết định nhịp sinh. Các thành phần trong \texttt{UI} đọc trạng thái phiên và tình trạng nhân vật để hiển thị. Hình~\ref{fig:implementation-components} biểu diễn hướng truyền dữ liệu giữa các nhóm. Netcode for GameObjects (NGO) chuyển yêu cầu RPC và đồng bộ dữ liệu, còn Unity Transport truyền gói giữa các đầu kết nối \cite{UnityNetcode,UnityTransport}.
+
+\begin{figure}[htbp]
+  \centering
+  \small
+  \begin{tabular}{c}
+    \fbox{\parbox{0.84\linewidth}{\centering\textbf{Máy người chơi}\\[1pt] Input và tương tác $\rightarrow$ yêu cầu hành động. HUD và Journal $\leftarrow$ trạng thái đã đồng bộ.}}\\[3pt]
+    $\updownarrow$ NGO và Unity Transport (kết nối qua Relay trong phiên trực tuyến)\\[3pt]
+    \fbox{\parbox{0.84\linewidth}{\centering\textbf{Host xử lý phiên và mô phỏng}\\[1pt] Kết nối $\rightarrow$ sổ phiên $\rightarrow$ xác định người gửi và quyền thực hiện.\\ Nhiệm vụ $\rightarrow$ trạng thái chiến dịch, cửa, pha và checkpoint.\\ Sự kiện chiến đấu $\rightarrow$ Director $\rightarrow$ sinh địch và tham số cho lần sinh mới.}}\\[3pt]
+    $\updownarrow$ Quy tắc và cấu hình (nhiệm vụ, độ khó, điểm sinh)\\[3pt]
+    \fbox{\parbox{0.84\linewidth}{\centering\textbf{Dữ liệu cục bộ}\\[1pt] Scene và tài sản cấu hình Unity. Tệp checkpoint JSON trên máy host.}}
+  \end{tabular}
+  \caption{Thành phần triển khai và hướng trao đổi dữ liệu chính.}
+  \label{fig:implementation-components}
+\end{figure}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.16}
+  \caption{Vai trò của các lớp chính trong triển khai.}
+  \label{tab:implementation-classes}
+  \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.30\linewidth}>{\RaggedRight\arraybackslash}p{0.64\linewidth}@{}}
+    \hline
+    \textbf{Lớp} & \textbf{Phạm vi trách nhiệm và liên kết chính}\\
+    \hline
+    \texttt{NetworkGameManager} & Mở và tham gia phiên trực tuyến, điều phối quá trình kết nối và nạp trận. Dùng \texttt{PlayerSessionRegistry} để tra thông tin phiên của từng người chơi.\\
+    \texttt{CampaignMission\allowbreak Controller} & Giữ \texttt{CampaignState}, kiểm điều kiện tương tác, điều phối chuyển pha và cập nhật bản trạng thái gửi đến các máy chơi. Tạo và áp dụng \texttt{CampaignCheckpoint} tại mốc lưu.\\
+    \texttt{AIDirector} & Nhận ngữ cảnh chiến dịch và sự kiện chiến đấu từ server, gọi các lớp tính áp lực, chuyển pha và đánh giá độ khó. Chuyển quyết định sang hệ thống sinh địch.\\
+    \texttt{CampaignCheckpoint} & Chứa trạng thái chiến dịch, bản ghi người chơi, danh sách tiếp tế đã nhận và phiên bản định dạng. Kiểm tra dữ liệu, ghi tệp thay thế và thử bản dự phòng khi đọc.\\
+    \hline
+  \end{tabular}
+\end{table}
+
+Bảng~\ref{tab:implementation-classes} làm rõ quyền sở hữu trạng thái ở các điểm giao nhau. Ví dụ, nhiệm vụ quyết định thời điểm bắt đầu cao trào. Director nhận tín hiệu đó để chọn nhịp sinh địch trong khoảng thời gian còn lại. Các lớp tính pha và đánh giá độ khó có đầu vào, đầu ra riêng, nên bài kiểm thử có thể tiến đồng hồ và cấp mẫu cố định mà không cần nạp bản đồ. Chương~\ref{chapter:SolutionAndContribution} trình bày chính sách và cách tích hợp hai lớp quyết định này.
+
+\subsection{Trình tự hoàn thành mục tiêu}
+
+Tại Factory, người chơi phải kích hoạt đúng thiết bị và ở trong tầm tương tác. Khi client giữ thao tác, hệ thống gọi \texttt{RequestHold} và chuyển yêu cầu tới server qua \texttt{HoldRpc}. Server dùng mã người gửi do RPC cung cấp để tìm nhân vật, sau đó kiểm tra mục tiêu, điều kiện tiên quyết và tầm với. Trong lúc giữ, mất tầm tương tác hoặc nhận sát thương sẽ làm thao tác gián đoạn. Khi mục tiêu hoàn thành, server thay đổi tiến độ và công bố bản trạng thái mới. Client nhận cập nhật qua \texttt{NetworkVariable} rồi cập nhật phần trình bày. Hình~\ref{fig:mission-server-sequence} mô tả trình tự xử lý.
+
+\begin{figure}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.18}
+  \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.24\linewidth}>{\centering\arraybackslash}p{0.40\linewidth}>{\RaggedRight\arraybackslash}p{0.28\linewidth}@{}}
+    \hline
+    \textbf{Client} & \textbf{Thông điệp hoặc kiểm tra} & \textbf{Server}\\
+    \hline
+    Bắt đầu giữ & \texttt{HoldRpc} $\longrightarrow$ & Lấy người gửi từ RPC.\\
+    Chờ phản hồi & Kiểm điều kiện, tầm và thời gian giữ & Bỏ yêu cầu sai hoặc theo dõi thao tác hợp lệ.\\
+    Cập nhật HUD & $\longleftarrow$ Trạng thái đã công bố & Ghi nhận mục tiêu và tăng revision khi hoàn tất.\\
+    Tiếp tục nhiệm vụ & $\longleftarrow$ Pha và trạng thái cửa & Mở bước kế tiếp khi đủ điều kiện.\\
+    \hline
+  \end{tabular}
+  \caption{Trình tự xử lý một yêu cầu giữ tương tác từ máy khách.}
+  \label{fig:mission-server-sequence}
+\end{figure}
+
+Ca Factory trong mục~\ref{sec:functional-evaluation} kiểm tra cả hai nhánh. Client gửi cùng loại yêu cầu tới một công tắc nhưng phải đứng đúng vị trí và hoàn thành điều kiện do server kiểm. Cách kiểm này cũng áp dụng cho việc đọc hồ sơ. Khi nhận yêu cầu tìm hồ sơ, server kiểm tầm và tình trạng tham chiến của người gọi trước khi cập nhật tập chứng cứ của cả đội.
+
+\subsection{Mô hình checkpoint và khôi phục}
+
+Một checkpoint chứa trạng thái nhiệm vụ, mốc trong chiến dịch, các tiếp tế đã nhận và danh sách bản lưu người chơi. Mỗi phần tử trong danh sách giữ danh tính chủ sở hữu đã xác minh, vị trí, tình trạng sức khỏe, mức lây nhiễm và vật tư. Dữ liệu về vũ khí được lưu theo ô cùng mã định nghĩa và số đạn. Danh tính tài khoản dùng để ghép bản lưu qua nhiều phòng vì mã thành viên trong phiên có thể được cấp lại theo thứ tự vào. Tệp JSON dùng schema có phiên bản để đọc được checkpoint từ các bản trước trong phạm vi hỗ trợ.
+
+Tại mốc lưu, server kiểm dữ liệu, ghi tệp tạm rồi thay tệp chính và giữ một bản trước đó. Khi tiếp tục từ đĩa, server đọc và kiểm tệp chính trước. Nếu đọc thất bại, server thử bản dự phòng. Tệp hợp lệ được chuyển về schema hiện tại và ghép với người chơi theo danh tính đã xác minh. Khi cả hai tệp đều hỏng, bản tiến độ còn trong bộ nhớ được giữ để hành động \textit{Retry} vẫn có thể sử dụng trong phiên đó \cite{ProjectCampaignRecovery}. Đây là hai đường khôi phục có đầu vào khác nhau. \textit{Resume} đọc tệp trên đĩa, còn \textit{Retry} dùng mốc trong bộ nhớ của host.
+
+\section{Xây dựng và triển khai sản phẩm}
+\label{sec:game-build}
+
+\subsection{Công cụ và phiên bản}
+
+Bảng~\ref{tab:implementation-tools} dùng thông tin phiên bản tại revision đang mô tả. Phiên bản Editor lấy từ \path{ProjectSettings/ProjectVersion.txt}. Phiên bản các gói lấy từ \path{Packages/packages-lock.json} hoặc manifest của gói nhúng tương ứng.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.13}
+  \caption{Công cụ và gói sử dụng trong sản phẩm.}
+  \label{tab:implementation-tools}
+  \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.33\linewidth}>{\RaggedRight\arraybackslash}p{0.18\linewidth}>{\RaggedRight\arraybackslash}p{0.43\linewidth}@{}}
+    \hline
+    \textbf{Công cụ hoặc gói} & \textbf{Phiên bản} & \textbf{Mục đích}\\
+    \hline
+    Unity Editor và C\# & 6000.5.6f1 & Mô phỏng, xây dựng scene và đóng gói Windows.\\
+    Netcode for GameObjects & 2.13.1 & Vòng đời đối tượng mạng, RPC và bản trạng thái đồng bộ.\\
+    Unity Transport & 6.5.0 & Vận chuyển gói theo phiên bản được khóa trong dự án.\\
+    Multiplayer Services & 2.2.4 & Phiên trực tuyến, mã vào phòng và Relay.\\
+    Input System & 1.20.0 & Bản đồ thao tác người chơi và dữ liệu đầu vào.\\
+    AI Navigation & 2.0.14 & Dữ liệu NavMesh và điều hướng tác tử.\\
+    Unity UI, Post Processing & 2.5.0, 3.5.4 & HUD, màn hình giao diện và hậu xử lý hình ảnh.\\
+    Unity Test Framework & 1.7.0 & Chạy các nhóm Edit Mode và Play Mode.\\
+    \hline
+  \end{tabular}
+\end{table}
+
+\subsection{Bản Windows và cấu hình phiên}
+
+Bản chạy thử được đóng gói cho Windows 64 bit. Menu Editor \textit{Tools / FPS / Campaign / Build Peer Client} gọi \texttt{CampaignPeerBuild}, chọn lần lượt \texttt{MainMenu}, \texttt{LobbyScene} và \texttt{GameScene}, sau đó tạo \texttt{Builds/CampaignPeer/FPS.exe} cùng dữ liệu Player và báo cáo build. Báo cáo lịch sử ngày 11/11 ghi build Development thành công, có 0 lỗi, 19 cảnh báo và dung lượng xấp xỉ 2 GB \cite{ProjectBuild,ProjectTank}. Các số này mô tả bản dùng trong lượt kiểm đó. Phần dữ liệu cạnh tệp thực thi cần đi cùng khi chuyển bản chạy sang máy khác.
+
+Để chạy phiên trực tuyến, project cần có cấu hình Unity Gaming Services phù hợp cho Authentication và Multiplayer Services. Chủ phòng dùng chức năng Host trong menu, gửi mã phòng cho những người còn lại, rồi Deploy khi các máy đã Ready. Phiên chơi được tạo qua \texttt{WithRelayNetwork}; người tham gia gọi đường vào phiên bằng mã. Tiến trình tạo phòng tiếp tục giữ quyền server trong trận. Hình thức kiểm thử qua kết nối loopback trong mục~\ref{sec:functional-evaluation} bỏ qua đường khám phá phòng và Relay. Một lượt khôi phục riêng ngày 03/12 dùng Relay thật với ba tiến trình Windows và các profile xác thực tách biệt trên cùng máy \cite{ProjectCampaignRecovery}. Chưa có dữ liệu đo tốc độ mạng, tải, hoặc yêu cầu cấu hình tối thiểu trên nhiều máy Windows.
+
+\section{Minh họa sản phẩm}
+
+Ba ảnh dưới đây lấy từ các lượt kiểm tra lưu ngày 28/11/2026. Chúng cho thấy màn chuyển cảnh, tương tác chiến đấu và tra cứu nhiệm vụ. Phiên bản giao diện trong từng hình gắn với thời điểm chụp. Bảng~\ref{tab:appendix-capture-sources} lưu đường dẫn ảnh và bối cảnh tại thời điểm ghi nhận.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.83\linewidth]{\subfix{../Hinhve/thesis-waiting-for-squad.png}}
+  \caption[Màn chờ đồng đội trong giai đoạn tải cảnh]{Màn chờ đồng đội trong giai đoạn tải cảnh, ảnh ghi nhận ngày 28/11/2026 \cite{ProjectCaptureGameplay}.}
+  \label{fig:product-waiting}
+\end{figure}
+
+Ở Hình~\ref{fig:product-waiting}, thông báo ở góc trái phân biệt giai đoạn chờ các máy trong đội với lúc đã vào màn chơi. Sau khi chuyển cảnh, HUD trong Hình~\ref{fig:product-throw} hiển thị nhiệm vụ, tình trạng nhân vật và vật tư. Quỹ đạo màu cam biểu diễn hướng của thao tác ném đang được kiểm. Hình~\ref{fig:product-journal} cho thấy hồ sơ nhiệm vụ được xem lại trong Journal. Nhãn \textit{CO-OP · GAME CONTINUES} nhắc rằng người khác vẫn có thể hành động khi một thành viên mở hồ sơ.
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{\subfix{../Hinhve/thesis-factory-frag-release.png}}
+  \caption[HUD tại Factory và phản hồi quỹ đạo ném Frag]{HUD tại Factory và phản hồi quỹ đạo trong ca thử ném Frag, ngày 28/11/2026 \cite{ProjectCaptureGameplay}.}
+  \label{fig:product-throw}
+\end{figure}
+
+\begin{figure}[htbp]
+  \centering
+  \includegraphics[width=0.92\linewidth]{\subfix{../Hinhve/thesis-coop-journal.png}}
+  \caption[Tra cứu quy trình cấp điện trong Journal co-op]{Tra cứu quy trình cấp điện của Factory trong Journal co-op, ngày 28/11/2026 \cite{ProjectCaptureJournal}.}
+  \label{fig:product-journal}
+\end{figure}
+
+\section{Thực nghiệm và đánh giá}
+\label{sec:evaluation}
+
+\subsection{Kiểm thử chức năng}
+\label{sec:functional-evaluation}
+
+Các yêu cầu ở Bảng~\ref{tab:ch2-functional-requirements} và Bảng~\ref{tab:ch2-nonfunctional-requirements} được đối chiếu với ba luồng dễ phát hiện sai lệch. Director phải áp dụng được pha bảo vệ và duy trì cao trào trong điều kiện đã đặt. Campaign phải từ chối thao tác không hợp lệ trên client và chuyển chương khi đủ điều kiện. Checkpoint phải khôi phục đúng tiến độ và đúng chủ sở hữu. Bảng~\ref{tab:functional-evidence} ghi kết quả những lần đã chạy. Phụ lục~\ref{sec:appendix-test-cases} nêu thao tác và tiêu chí của từng ca.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \caption{Đối chiếu nhóm ca kiểm thử với yêu cầu và kết quả ghi nhận.}
+  \label{tab:functional-evidence}
+  \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.15\linewidth}>{\RaggedRight\arraybackslash}p{0.28\linewidth}>{\RaggedRight\arraybackslash}p{0.51\linewidth}@{}}
+    \hline
+    \textbf{Yêu cầu} & \textbf{Ca và phương thức} & \textbf{Kết quả trong phạm vi đã kiểm}\\
+    \hline
+    \hyperlink{req:F04}{F04}, \hyperlink{req:NF03}{NF03} & \texttt{D-01}, Director Edit Mode và Factory host/client. & Báo cáo ghi 16/16 ca Edit Mode đạt, gồm bảo vệ, dữ liệu đầu vào ít, CSV và loại điểm sinh. Lượt Factory ghi Relax 45,0 giây giờ game rồi vào BuildUp \cite{ProjectDirectorBatch}.\\
+    \hyperlink{req:F04}{F04} & \texttt{D-02}, cao trào Edit Mode và Factory host/client. & 10/10 ca Edit Mode đạt. Tại Factory, Peak chuyển Combat ở 15,1 giây giờ game. Ca đã bật bảo vệ để tránh mất máu và ghi nhận lượt chạy không có Relax \cite{ProjectFinale}.\\
+    \hyperlink{req:F01}{F01}, \hyperlink{req:F02}{F02}, \hyperlink{req:NF01}{NF01} & \texttt{C-01}, hai tiến trình với Factory. & Server bác tương tác ngoài tầm hoặc chưa mở, nhận tương tác hợp lệ và đồng bộ revision tới client \cite{ProjectTank}.\\
+    \hyperlink{req:F02}{F02} & \texttt{C-02}, Play Mode solo theo kịch bản. & Tới Completed sau ba chương. Fixture đặt người chơi tại điểm nhiệm vụ, rút ngắn encounter và bật bảo vệ nhân vật \cite{ProjectTank}.\\
+    \hyperlink{req:F01}{F01}, \hyperlink{req:F02}{F02} & \texttt{C-03}, host/client theo kịch bản. & Người vào muộn gửi được yêu cầu ghi hồ sơ hợp lệ. Ca xác nhận tải bị trì hoãn vẫn đưa host vào Lab, còn client chuyển sang Spectating \cite{ProjectSessionFlow}.\\
+    \hyperlink{req:F01}{F01}, \hyperlink{req:NF01}{NF01}, \hyperlink{req:NF03}{NF03} & \texttt{S-01}, Edit Mode và Windows qua Relay. & 17/17 ca Edit Mode. Lượt Relay kiểm bản dự phòng, Retry từ bộ nhớ và ghép bản lưu khi hai client đổi thứ tự vào phòng \cite{ProjectCampaignRecovery}.\\
+    \hline
+  \end{tabular}
+\end{table}
+
+Kiểm thử vật tư sinh tồn đối chiếu \hyperlink{req:F03}{F03} với dùng thuốc cá nhân, chữa cho đồng đội, gián đoạn thao tác và đồng bộ số vật phẩm. Hồ sơ ghi 6/6 ca Edit Mode và 4/4 ca Play Mode đạt, với host và client localhost trong cùng tiến trình Unity \cite{ProjectSurvival}. Với \hyperlink{req:F05}{F05}, lượt chụp Factory có host và client cung cấp hình ảnh Journal đang mở trên nền trận co-op (Hình~\ref{fig:product-journal}) \cite{ProjectCaptureJournal}.
+
+Tại điểm xuất phát Factory trong lượt Director ngày 07/12, cả sáu điểm có cờ Special đều bị bộ lọc vị trí loại, nên 40/40 truy vấn dùng đường dự phòng. Cùng lần kiểm, 40/40 vị trí common nằm trên điểm Common. Kết quả xác nhận quy tắc chọn và đường dự phòng tại vị trí đã thử. Phân bố special trong cả chương còn phụ thuộc vị trí người chơi và các điểm sinh trong scene \cite{ProjectDirectorBatch}.
+
+\subsection{Benchmark chi phí CPU và thời gian phản ứng}
+\label{sec:benchmark-evaluation}
+
+Benchmark V2 ngày 20/11/2026 đối chiếu các chỉ số của yêu cầu \hyperlink{req:NF02}{NF02}. Một host và ba client Windows Development Player cùng chạy trên một laptop. Ba mức tải có 10, 30 hoặc 70 kẻ địch thường đang hoạt động. Ở mỗi mức tải, mỗi cấu hình có ba cửa sổ đo 60 giây, sau 30 giây làm nóng. Hai bản cùng bật hệ thống thích ứng và chỉ khác cách duyệt danh sách client trong sampler. Phụ lục~\ref{sec:appendix-benchmark} mô tả cấu hình và cách tính kết quả \cite{ProjectDirectorBenchmark}.
+
+Kết quả ở Bảng~\ref{tab:benchmark-main} lấy trung vị của ba p95 theo lượt. Cách tổng hợp này giữ mỗi lượt chạy là một lần lặp. Đơn vị của cột Director và toàn khung hình đều là mili giây trên khung hình. Ngưỡng quan sát cho mức tăng của p95 toàn khung hình là giá trị lớn hơn giữa \(0{,}5\) ms và \(5\%\) p95 trước tối ưu \cite{ProjectDirectorBenchmark}.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.16}
+  \caption{Thời gian Director và toàn khung hình trong benchmark V2.}
+  \label{tab:benchmark-main}
+  \begin{tabular}{@{}rcccc@{}}
+    \hline
+    \textbf{Số địch} & \textbf{Director (ms)} & \textbf{Khung hình (ms)} & \textbf{Mức tăng} & \textbf{Ngưỡng (ms)}\\
+    \hline
+    10 & \(0{,}0831\to0{,}0887\) & \(16{,}8341\to17{,}0480\) & \(1{,}27\%\) & \(0{,}8417\)\\
+    30 & \(0{,}1545\to0{,}1642\) & \(22{,}3800\to23{,}4122\) & \(4{,}61\%\) & \(1{,}1190\)\\
+    70 & \(0{,}2111\to0{,}1969\) & \(44{,}4756\to44{,}7383\) & \(0{,}59\%\) & \(2{,}2238\)\\
+    \hline
+  \end{tabular}
+\end{table}
+
+P95 Director cao nhất trong chín cửa sổ sau tối ưu là \(0{,}2076\) ms/frame, dưới ngân sách \(0{,}5\) ms/frame. Khung hình Director chậm nhất vẫn mất \(8{,}196\) ms. Tại 70 địch, trung vị p95 của phép lấy mẫu áp lực giảm từ \(0{,}4286\) xuống \(0{,}3153\) ms mỗi khung hình có lấy mẫu. Chỉ số lấy mẫu nằm trong thời gian Director. P95 toàn khung hình lại tăng nhẹ, nên các kết quả trên chỉ đủ để mô tả chi phí thành phần và ngưỡng chấp nhận của phép đo. Với 30 địch, biên còn \(0{,}0868\) ms. Tần suất lấy mẫu sau tối ưu quan sát được từ \(8{,}67\) đến \(9{,}65\) Hz, thấp hơn mục tiêu danh nghĩa 10 Hz \cite{ProjectDirectorBenchmark}.
+
+Trong phép đo phản ứng Protection, 60 lần thử trên bản sau tối ưu có p95 \(51{,}4438\) ms và giá trị lớn nhất \(59{,}6062\) ms theo đồng hồ thực của bộ quan sát. Hai ngưỡng đặt ra là p95 không quá 200 ms và cực đại không quá 300 ms. Mỗi lần thử gây một lượng mất máu có kiểm soát và đo đến lúc quan sát Director ở Relax với lý do Protection. Tải thử cố định 70 địch đang sống và ngừng yêu cầu sinh mới sau lúc thiết lập. Do đó số đo chỉ mô tả độ trễ đến quyết định. Phụ lục~\ref{sec:appendix-benchmark} lưu quy tắc tính và kết quả trước tối ưu để đối chiếu \cite{ProjectDirectorBenchmark}.
+
+\subsection{Giới hạn suy rộng}
+
+Các lượt chạy co-op theo kịch bản xác nhận hành vi tại đầu vào đã dựng. Chẳng hạn, bài thử cao trào Factory tránh để người chơi mất máu, nên chưa đo một cao trào có Protection phát sinh tự nhiên. Cao trào của Northbridge và Laboratory có kiểm thử Edit Mode theo thời gian mô phỏng. Kiểm chứng Play Mode được báo cáo ở Factory \cite{ProjectFinale}. Cơ chế ghép lại bản lưu đã có một kiểm thử Relay với ba tiến trình trên cùng máy, còn tác động của máy ở xa, độ trễ và mất gói chưa được đo \cite{ProjectCampaignRecovery}.
+
+Benchmark Director ghi nhận chi phí trong cấu hình cố định. Các ảnh sản phẩm mô tả giao diện và phản hồi nhìn thấy tại thời điểm chụp. Đánh giá chất lượng nhịp độ cần dữ liệu chơi thực tế, chẳng hạn độ dài khoảng nghỉ, số lần gục và mức áp lực do người chơi tự đánh giá. Với bằng chứng hiện có, có thể xác lập hành vi chuyển pha, thời gian quan sát quyết định và chi phí CPU trong kịch bản đo. Hiệu quả trải nghiệm khi bật DDA vẫn là câu hỏi cần kiểm chứng.
+
+\end{document}

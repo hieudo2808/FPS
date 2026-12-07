@@ -1,0 +1,20 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Kết luận}
+
+Đồ án đã xây dựng \textit{Outbreak Protocol}, một nguyên mẫu FPS PvE hợp tác trên PC với chiến dịch qua Factory, Northbridge và Laboratory B2. Trò chơi kết hợp giao tranh góc nhìn thứ nhất, tương tác nhiệm vụ và hỗ trợ đồng đội trong một phiên có máy chủ quyết định tiến độ. Các lượt chạy theo kịch bản đã kiểm tra luồng chuyển chương, sự tham gia của client và xử lý yêu cầu tương tác tại máy chủ. Việc qua đủ ba chương được quan sát ở kịch bản solo có rút ngắn thời lượng encounter và bảo vệ người chơi. Các lượt co-op cung cấp bằng chứng bổ sung tại những luồng và tình huống được báo cáo.
+
+Đóng góp kỹ thuật chính là cách bộ điều phối kết hợp hai nhịp phản hồi. Máy trạng thái điều chỉnh thời điểm và tần suất sinh địch theo áp lực hiện tại và ngữ cảnh chiến dịch. Bộ DDA xem lại dữ liệu ở ranh giới giao tranh, rồi chọn một thay đổi có giới hạn cho các lần sinh sau. Cách tổ chức này cho phép giữ đoạn phòng thủ theo nhiệm vụ, cho đội một khoảng hồi phục khi chịu áp lực cao và quan sát được lý do hệ thống giữ hoặc đổi hệ số. So với nguồn tham khảo của Booth, đồ án áp dụng ý tưởng luân phiên cao trào và nghỉ vào chiến dịch có mục tiêu điều tra, đồng thời thêm đường đánh giá hiệu suất theo từng cửa sổ \cite{Booth2009Left4Dead}. Phần khảo sát cung cấp cơ sở so sánh thiết kế. Chất lượng trải nghiệm giữa các trò chơi chưa được đo bằng cùng phương pháp.
+
+Bộ đo V2 cho thấy Director nằm trong ngân sách p95 ở ba cấu hình tải đã thử. Các bài kiểm thử mới ở Factory xác nhận giới hạn Relax, chuyển tiếp của đoạn cuối và khả năng ghi vết khi mẫu đánh giá chưa đủ. Những kết quả này trả lời các câu hỏi kỹ thuật về thời điểm chuyển pha, khả năng truy vết và chi phí CPU trong điều kiện đã ghi, như tổng hợp ở Mục~\ref{sec:evaluation}. Vẫn còn khoảng trống về nhịp độ mà người chơi cảm nhận, hành vi của điểm sinh ở ngoài vùng đã thử và hiệu năng mạng trong nhóm bốn người trên nhiều máy \cite{ProjectDirectorBenchmark,ProjectDirectorBatch,ProjectFinale}.
+
+\section{Hướng phát triển}
+
+Trước hết, cần kiểm tra các đường còn thiếu bằng chứng ở phạm vi triển khai hiện tại. Một lượt chạy có người gục trong 20 giây sau khi Relax chạm giới hạn sẽ làm rõ cách tín hiệu gục đi qua cầu nối. Cần kiểm tra điểm sinh Special tại nhiều vị trí trong cả ba chương, ghi rõ lý do điểm bị loại và tỉ lệ phải dùng cơ chế dự phòng. Đường phục hồi và chuyển chương cần được thử với nhiều máy, có điều kiện trễ và mất gói được ghi lại.
+
+Tiếp theo, có thể tổ chức phép so sánh giữa DDA áp dụng hệ số và chế độ chỉ quan sát, giữ cùng nội dung nhiệm vụ, mức khó ban đầu và quy tắc pha. Nên đổi thứ tự hai cấu hình giữa các nhóm để giảm tác động của việc học đường đi. Với mỗi lượt, cần thu các dấu mốc chuyển pha, thời điểm đọc hồ sơ, số lần gục, số lần dùng vật phẩm và tỷ lệ hoàn thành. Người chơi có thể đánh giá riêng áp lực, độ công bằng và mức gián đoạn khi làm nhiệm vụ. Kết quả đó mới cho phép xem xét hiệu quả trải nghiệm và chỉnh lại ngưỡng dựa trên dữ liệu.
+
+Cuối cùng, cần hoàn thiện hồ sơ nguồn tài sản, lặp lại benchmark trên nhiều cấu hình máy và đo ở các màn có mật độ địch khác nhau. Khi phát triển thêm chương, các nhóm mục tiêu, điểm sinh và đoạn cao trào mới có thể dùng chung bộ điều phối đã tách khỏi nội dung từng màn. Việc chỉnh cấu hình nên đi cùng bản ghi quyết định và ca thử có điều kiện tái lập.
+
+\end{document}

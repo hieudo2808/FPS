@@ -1,0 +1,49 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Đặt vấn đề}
+\label{section:1.1}
+
+Trong một màn chơi bắn súng góc nhìn thứ nhất (FPS) hợp tác, đội vừa vượt qua một đợt tấn công có thể cần dừng lại để cứu đồng đội, tìm vật tư hoặc đọc chỉ dẫn nhiệm vụ. Một đội khác hoàn thành chính đợt tấn công đó với đủ sức khỏe và đạn dược để đi tiếp. Nếu lịch xuất hiện kẻ địch giống nhau cho hai đội, khoảng nghỉ có thể quá ngắn với đội thứ nhất và quá dài với đội thứ hai. Sự khác biệt còn xuất hiện giữa hai lượt chơi của cùng một đội khi người chơi đổi đường đi, tách nhóm hoặc mất nhiều thời gian ở một mục tiêu.
+
+Lịch giao tranh theo kịch bản giúp người thiết kế kiểm soát thời điểm xảy ra các biến cố quan trọng. Mặt khác, lịch này khó dự đoán chính xác đội đang làm gì tại những đoạn người chơi tự quyết định tốc độ tiến lên. Áp lực kéo dài có thể thu hẹp thời gian để người chơi trao đổi và hồi phục. Khoảng trống kéo dài có thể khiến cả đội chờ đợi trong khi đã sẵn sàng cho thử thách tiếp theo. Vấn đề của đồ án là phân bố áp lực theo diễn biến của phiên chơi mà vẫn giữ được thứ tự mục tiêu và thời điểm giao tranh có chủ đích.
+
+Việc xác định lúc đội cần nghỉ cũng có những giới hạn riêng. Số lượng kẻ địch còn sống biểu thị một phần áp lực, nhưng cùng một số lượng đó có thể tương ứng với hai tình huống rất khác nếu một thành viên vừa gục hoặc cả đội đang đứng cách xa nhau. Số lần hạ địch có thể phản ánh hiệu quả giao tranh của một người, song người dành thời gian cứu đồng đội hoặc xử lý mục tiêu có ít cơ hội hạ địch hơn. Các đại lượng trong trò chơi là tín hiệu quan sát được để hệ thống ra quyết định. Muốn biết chúng có dự báo được cảm giác áp lực của con người hay không cần một phép đánh giá khác.
+
+Yếu tố hợp tác đặt thêm một ràng buộc về trạng thái dùng chung. Nếu hai máy diễn giải khác nhau việc một mục tiêu đã hoàn thành hay một người chơi đã gục, chúng có thể hiển thị chỉ dẫn khác nhau hoặc cho phép thao tác trái với tiến độ của đội. Khi một đợt sinh địch phụ thuộc vào tiến độ nhiệm vụ, sai khác đó có thể ảnh hưởng tới cả luật chơi và nhịp độ. Bài toán vì vậy bao gồm hai câu hỏi. Trò chơi dựa vào thông tin nào để thay đổi áp lực lên đội, và các máy tham gia phiên chơi dựa vào đâu để thống nhất về kết quả của một hành động?
+
+\section{Mục tiêu đề tài}
+\label{section:1.2}
+
+Đồ án xây dựng \textit{Outbreak Protocol}, một nguyên mẫu FPS hợp tác với kẻ địch do máy điều khiển, có thể chơi trên PC. Người chơi tham gia cùng một phiên, phối hợp thực hiện mục tiêu, chia sẻ thông tin về nhiệm vụ và hỗ trợ nhau khi bị thương hoặc gục. Sản phẩm cần duy trì tiến độ chung qua ba chương của chiến dịch, đồng thời cho phép mỗi người nhận thông tin cần thiết để quyết định hành động tiếp theo.
+
+Mục tiêu kỹ thuật chính là xây dựng bộ điều phối có thể thay đổi thời điểm và mức áp lực của các đợt sinh địch dựa trên tình trạng của đội. Khi điều kiện giao tranh thay đổi, bộ điều phối cần đưa ra quyết định phù hợp với pha hiện tại, luật của khu vực và điều kiện của nhiệm vụ. Đồ án tách vấn đề chuyển pha khỏi việc điều chỉnh mức thử thách dựa trên dữ liệu giao tranh. Cách tách này cho phép quan sát đội được dành khoảng nghỉ vì lý do gì và phân biệt quyết định đó với một lần cập nhật hệ số độ khó.
+
+Mục tiêu đánh giá là kiểm tra các quy tắc có thể quan sát trực tiếp. Một ví dụ là khi kịch bản đưa đội vào tình huống cần bảo vệ, cần xác định bộ điều phối có giảm áp lực và quay lại giao tranh theo điều kiện đã định hay không. Với các hành động dùng chung, cần đối chiếu trạng thái do host quyết định và thông tin hiển thị trên client. Đồ án dùng kết quả kiểm thử hiện có và phép đo chi phí xử lý, độ trễ ra quyết định để đánh giá các mục tiêu kỹ thuật này. Các thông số và điều kiện cụ thể được trình bày ở Chương~\ref{chapter:Experiment}.
+
+\section{Phạm vi và đối tượng người chơi}
+\label{section:1.3}
+
+Chiến dịch gồm Factory, Northbridge Asylum và Lab. Ba chương dùng các không gian do người thiết kế bố trí. Đội tiến qua các khu vực bằng cách thực hiện mục tiêu, đối chiếu thông tin trong màn và sống sót qua những cuộc chạm trán. Khác biệt giữa các lượt chơi đến từ hành động của đội và cách hệ thống điều phối sinh địch trong các giới hạn của từng khu vực.
+
+Sản phẩm hướng tới nhóm nhỏ đã quen thao tác chuột và bàn phím trong trò chơi FPS, muốn chơi cùng nhau để hoàn thành nhiệm vụ. Người chơi mới có thể dựa vào chỉ dẫn nhiệm vụ và lời nhắc tương tác để theo kịp tiến độ. Người đã quen thể loại có thể lựa chọn cách di chuyển, phân công xử lý mục tiêu và hỗ trợ đồng đội. Đây là định hướng thiết kế. Đồ án chưa thu thập dữ liệu để so sánh mức độ tiếp cận giữa các nhóm người chơi.
+
+Phạm vi nền tảng là PC với mô hình phiên host--client. Người lập phiên vừa tham gia với vai trò người chơi, vừa chạy máy chủ của phiên. Các nội dung như chế độ đối kháng, hạ tầng máy chủ chuyên dụng và xếp hạng trực tuyến nằm ngoài phạm vi sản phẩm. Phép đo trên một máy và các lượt kiểm tra host--client cục bộ mô tả các điều kiện đã thử. Chất lượng kết nối diện rộng và cảm nhận của người chơi về độ khó cần được kiểm chứng trong các nghiên cứu tiếp theo.
+
+\section{Định hướng giải pháp}
+\label{section:1.4}
+
+Trò chơi dùng tiến trình nhiệm vụ để xác định những lúc cần giao tranh, những đoạn cần trao đổi thông tin và điều kiện chuyển chương. Trong phần giao tranh có thể thích nghi, bộ điều phối dùng một máy trạng thái hữu hạn để chuyển giữa các pha như tích lũy áp lực, giao tranh cao điểm và hồi phục. Cách tổ chức theo pha cho phép người thiết kế quy định thời gian và ngưỡng chuyển, đồng thời giúp nhóm phát triển phân tích một quyết định từ trạng thái và tín hiệu đã ghi nhận.
+
+Trong mỗi pha, các điều kiện của chiến dịch và dữ liệu khu vực giới hạn việc sinh địch. Bộ điều chỉnh độ khó dùng thông tin giao tranh trong một khoảng quan sát để cập nhật mức thử thách khi có đủ dữ liệu. Trường hợp dữ liệu thưa cần được xử lý riêng, vì người chơi vừa tham gia giao tranh hoặc chủ yếu hỗ trợ đồng đội có thể chưa tạo ra đủ mẫu đại diện. Chương~\ref{chapter:SolutionAndContribution} trình bày các quy tắc cụ thể, thứ tự ưu tiên và những trường hợp chúng được kiểm tra.
+
+Máy chủ giữ quyền quyết định tiến độ nhiệm vụ, kết quả các tương tác dùng chung và các hành động của bộ điều phối. Client gửi yêu cầu và hiển thị trạng thái nhận được. Cách tổ chức này phù hợp với phiên chơi hợp tác có một chủ phòng, nơi mọi thành viên cần nhận cùng một kết quả dù thao tác từ các máy khác nhau. Nền tảng và các lựa chọn công nghệ được trình bày ở Chương~\ref{chapter:Methodology}.
+
+\section{Bố cục đồ án}
+\label{section:1.5}
+
+Chương~\ref{chapter:Related_works} khảo sát các trò chơi và cách tạo biến thiên giữa các lượt chơi, từ đó xác định yêu cầu cho sản phẩm và kiểm thử. Chương~\ref{chapter:Methodology} trình bày cơ sở kỹ thuật của điều phối nhịp độ, thẩm quyền máy chủ và điều hướng kẻ địch. Chương~\ref{chapter:GameDesign} mô tả chiến dịch, lối chơi và thông tin người chơi nhận được trong phiên.
+
+Chương~\ref{chapter:Experiment} trình bày kiến trúc, triển khai và kết quả kiểm thử theo từng điều kiện đo. Chương~\ref{chapter:SolutionAndContribution} đi sâu vào bộ điều phối cùng các giới hạn bảo vệ và điều chỉnh. Chương~\ref{chapter:conclusion} đối chiếu kết quả với mục tiêu ban đầu và xác định những hướng cần kiểm chứng hoặc phát triển thêm.
+
+\end{document}

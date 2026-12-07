@@ -1,0 +1,104 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Tổng quan trò chơi}
+\label{sec:game-overview}
+
+\textit{Outbreak Protocol} là trò chơi bắn súng góc nhìn thứ nhất trên PC, thiết kế cho từ một đến bốn người trong cùng một phiên PvE. Người chơi thuộc đội Vanguard, được cử vào vùng cách ly để thu giữ một kiện hàng và truy tìm hồ sơ liên quan tới sự cố T-9. Ba chương nối tiếp nhau theo chuỗi chứng cứ: mã lô T9-17 tại Factory dẫn tới hồ sơ P046 ở Northbridge, rồi tới kho lưu trữ E-02 ở tầng B2. Mỗi chặng kết hợp một mục tiêu điều tra với một tình huống sinh tồn. Tên chương, hồ sơ và trình tự mục tiêu lấy theo nội dung dự án tại phiên bản đã chọn \cite{ProjectCanon,ProjectBaseline}.
+
+Thiết kế dựa trên ba yêu cầu đối với người chơi. Đội phải đọc được việc cần làm ngay cả khi có địch, có lý do để hỗ trợ nhau khi một người gặp nguy hiểm, và có khoảng thời gian xử lý thông tin giữa các đợt giao tranh. Yêu cầu thứ nhất chi phối cách đặt mục tiêu và tổ chức HUD. Yêu cầu thứ hai dẫn tới hồi sức, vật phẩm hỗ trợ và tiến độ nhiệm vụ dùng chung. Yêu cầu thứ ba dẫn tới cách kết hợp các sự kiện cố định của màn chơi với bộ điều phối nhịp độ. Chương~\ref{chapter:SolutionAndContribution} giải thích cơ chế lựa chọn nhịp và mức khó.
+
+\section{Trải nghiệm đầu phiên và vòng lặp chơi}
+\label{sec:game-core-loop}
+
+Người tạo phòng chọn chế độ chiến dịch và thiết lập phiên. Đồng đội tham gia bằng mã phiên khi dùng luồng trực tuyến. Thành viên chọn nhân vật trong phòng chờ rồi vào màn chơi khi chủ phòng bắt đầu. Nếu một máy tải chậm hơn, giao diện chờ cho biết phiên đang đợi đội hình. Hình~\ref{fig:game-screen-flow} nối các màn hình theo hành động của người chơi. Tiến trình qua ba chương diễn ra bên trong cùng phiên chiến dịch. Khi quay lại từ một điểm lưu hợp lệ, đội bắt đầu ở mốc đã ghi nhận theo cơ chế phục hồi trình bày tại Chương~\ref{chapter:Experiment} \cite{ProjectSessionFlow,ProjectCampaignRecovery}.
+
+\begin{figure}[htbp]
+    \centering
+    \newcommand{\flowcell}[1]{\fbox{\parbox[c][1.35cm][c]{0.21\linewidth}{\centering\small #1}}}
+    \setlength{\tabcolsep}{2pt}
+    \begin{tabular}{c@{\hspace{0.4em}$\rightarrow$\hspace{0.4em}}c@{\hspace{0.4em}$\rightarrow$\hspace{0.4em}}c}
+        \flowcell{Menu chính} & \flowcell{Tạo hoặc vào phòng} & \flowcell{Phòng chờ và chọn nhân vật} \\
+        \multicolumn{3}{r}{\hspace{0pt}$\downarrow$\hspace{0.10\linewidth}} \\[1pt]
+        \multicolumn{3}{c}{\flowcell{Hoàn thành hoặc thất bại}\hspace{0.4em}$\leftarrow$\hspace{0.4em}
+        \flowcell{Tiến trình Factory, Northbridge, B2}\hspace{0.4em}$\leftarrow$\hspace{0.4em}
+        \flowcell{Tải màn và đợi đội}}
+    \end{tabular}
+    \caption{Các màn hình từ lúc tạo phiên đến lúc kết thúc chiến dịch}
+    \label{fig:game-screen-flow}
+\end{figure}
+
+Khi vào Factory, đội nhận mục tiêu mở đầu và lần theo biển chỉ dẫn tới các điểm thao tác. Mục tiêu cập nhật khi máy chủ ghi nhận điều kiện đã hoàn thành. Người đến công tắc trước có thể thực hiện thao tác trong lúc đồng đội quan sát hai hướng tiếp cận. Khi một người đọc hồ sơ, những người còn lại có thể tiếp tục di chuyển hoặc tự bảo vệ. Tình huống này cho người chơi thấy cách chia việc ngay trong màn đầu, trước khi gặp trận đánh bắt buộc ở kho lạnh \cite{ProjectCanon,ProjectCaptureJournal}.
+
+Một vòng chơi thường bắt đầu bằng việc xem mục tiêu, tìm đường đến đối tượng tương tác và đọc dấu hiệu tại chỗ. Đội thực hiện nhiệm vụ trong khi xử lý địch, sử dụng tài nguyên hoặc hỗ trợ người bị gục khi cần. Khi máy chủ xác nhận mục tiêu, mục tiêu tiếp theo và đường đi liên quan được mở. Vòng lặp này áp dụng cả cho người chơi một mình. Khi chơi theo nhóm, quyết định ai tương tác, ai quan sát và khi nào dừng lại tập hợp ảnh hưởng đến khả năng hoàn thành công việc.
+
+\section{Luật chơi và phối hợp}
+\label{sec:game-cooperation}
+
+\subsection{Điều khiển, tài nguyên và trạng thái của nhân vật}
+
+Người chơi quan sát qua camera góc nhìn thứ nhất, di chuyển trong không gian 3D, chọn vũ khí, bắn và nạp đạn. Tâm ngắm còn dùng để hướng vào đối tượng tương tác. Bảng~\ref{tab:controls-game} liệt kê các thao tác phổ biến trong phiên bản mô tả. Mục điều khiển hiển thị cấu hình phím đã lưu, nên người chơi có thể đối chiếu phím tại chỗ nếu đã đổi thiết lập \cite{ProjectBaseline,ProjectCaptureGameplay}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Các thao tác bằng bàn phím và chuột trong chiến dịch}
+    \label{tab:controls-game}
+    \begin{tabularx}{\linewidth}{@{}p{0.20\linewidth}X@{}}
+        \toprule
+        \textbf{Thao tác} & \textbf{Tác dụng}\\
+        \midrule
+        W, A, S, D và chuột & Di chuyển và đổi hướng nhìn.\\
+        Shift trái và Space & Chạy nhanh và nhảy.\\
+        Chuột trái, chuột phải và R & Bắn, ngắm và nạp đạn.\\
+        1 và 2 & Chọn vũ khí theo ô.\\
+        F & Tương tác với đối tượng trong tầm hoặc hỗ trợ đồng đội đủ điều kiện.\\
+        I và J & Mở kho đồ đội và nhật ký nhiệm vụ tương ứng.\\
+        G và 3 & Rút hoặc cất lựu đạn, và đổi loại lựu đạn. Khi đã rút, bấm chuột trái để ném.\\
+        4 và 5 & Dùng túi cứu thương và thuốc giảm nhiễm cho bản thân.\\
+        Esc & Mở hoặc đóng menu trong phiên.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Máu và mức nhiễm biểu thị hai tình trạng khác nhau trong trò chơi. Túi cứu thương phục hồi máu, còn thuốc giảm nhiễm xử lý chỉ số nhiễm. Một thao tác hỗ trợ cần đủ tài nguyên, khoảng cách và điều kiện tương tác. Khi bị gục, người chơi có một khoảng thời gian để đồng đội cứu. Nếu không được cứu kịp, họ chuyển sang trạng thái khỏi lượt giao tranh và có thể quan sát đồng đội. Đội cần quyết định có an toàn để hỗ trợ ngay hay nên xử lý địch trước. Các chỉ số và hiệu ứng này là quy ước của trò chơi hư cấu \cite{ProjectSurvival,ProjectBaseline}.
+
+\subsection{Nhiệm vụ dùng chung và điều kiện chuyển chương}
+
+Máy chủ lưu mục tiêu hiện hành, các bước đã hoàn thành và tình trạng những đối tượng liên quan. Người chơi gửi yêu cầu tương tác, còn việc đóng một mục tiêu chỉ xảy ra khi điều kiện của bước đó hợp lệ. Ví dụ, đội mở tuyến dịch vụ sau khi hoàn tất chuỗi nhiệm vụ ở Factory. Việc một client tải xong hoặc nhìn thấy hoạt ảnh cánh cửa tự nó chưa làm thay đổi tiến độ. Khi cần chuyển chương, máy chủ giải quyết trạng thái của các thành viên theo quy tắc phiên và đồng bộ tiến độ mới. Mục tiêu, trạng thái đồng đội và báo cáo cuối lượt dùng cùng tiến độ phiên. Cách xử lý cho client tham gia muộn hoặc sang chương chậm được kiểm tra riêng ở Chương~\ref{chapter:Experiment} \cite{ProjectSessionFlow,ProjectTank}.
+
+\subsection{Vai trò của kẻ địch}
+
+Địch thường tạo áp lực lặp lại khi người chơi di chuyển hoặc đứng lâu ở một chỗ. Chúng chọn mục tiêu, tìm đường tiếp cận và tấn công trong tầm. Địch đặc biệt buộc đội đổi ưu tiên. Chẳng hạn, Screamer gây sức ép bằng việc gọi thêm địch, còn Tank chiếm không gian và buộc người chơi đổi vị trí. Mục tiêu xử lý Tank thay đổi theo chương. Trận tại kho lạnh gắn với việc mở đường đi tiếp. Ở Northbridge, đội có thể tránh Tank để tới thang B2. Trong đoạn truyền hồ sơ tại Lab, đường thắng dựa trên điều kiện nhiệm vụ trong khi Tank gây áp lực \cite{ProjectCanon,ProjectTank}.
+
+Đợt sinh địch thường chịu tác động của pha điều phối, số lượng địch đang sống và điểm sinh hợp lệ. Sự kiện nhiệm vụ có quyền quy định thời điểm tạo cao trào, trong khi quy tắc bảo vệ của Director có thể xen vào khi đội bị dồn. Cách ghép hai nguồn quyết định này duy trì tính nhận diện của từng đoạn cao trào qua các lần chơi, đồng thời cho phép điều chỉnh mức áp lực ở phần giao tranh giữa các mốc.
+
+\section{Bố trí chiến dịch}
+\label{sec:game-levels}
+
+Ba môi trường sử dụng cùng tập thao tác nhưng đổi trọng tâm nhiệm vụ. Factory đặt người chơi trước các thiết bị cấp điện, hồ sơ vận chuyển và một trận bắt buộc. Northbridge đưa nhóm qua khu tiếp nhận, kho bệnh án và nhà xác để ghép hai bản ghi mâu thuẫn. Laboratory B2 buộc đội chuẩn bị nguồn cho thiết bị, tìm bản lưu gốc và giữ vị trí đủ lâu để truyền dữ liệu. Bảng~\ref{tab:campaign-progression} đặt cạnh nhau việc người chơi cần làm và phần áp lực được thiết kế trong từng chương \cite{ProjectCanon,ProjectFinale}.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Tiến trình nhiệm vụ và áp lực trong ba chương}
+    \label{tab:campaign-progression}
+    \begin{tabularx}{\linewidth}{@{}p{0.20\linewidth}XX@{}}
+        \toprule
+        \textbf{Khu vực} & \textbf{Tiến triển nhiệm vụ} & \textbf{Áp lực chính}\\
+        \midrule
+        Factory & Khôi phục nguồn kho lạnh, đối chiếu AL-04 và dấu niêm phong K6, thu kiện T9-17. & Đội chia việc ở các điểm thao tác, sau đó đối đầu Tank trước khi đi tiếp.\\
+        Northbridge & Khôi phục điện, nhận diện hồ sơ P046, đối chiếu nhà xác và gọi thang B2. & Nhóm phải tổ chức đường di chuyển và có thể tránh Tank.\\
+        Laboratory B2 & Chọn đường cấp điện, lấy bản gốc E-02, truyền hồ sơ và rời đi. & Tank gây áp lực trong lúc chờ truyền; thời điểm thoát gắn với tiến độ nhiệm vụ.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Hồ sơ bắt buộc đặt dọc tuyến chính và đưa ra thông tin cần cho bước kế tiếp. Hồ sơ tùy chọn thưởng cho việc khám phá, bổ sung góc nhìn của nhân sự trong khu cách ly. Chẳng hạn, mã lô ở Factory mở đầu mối đối chiếu với P046. Tại Northbridge, hai dấu thời gian của cùng một hồ sơ cho thấy dữ liệu công khai không khớp bản ghi vận chuyển. B2 dùng chính chuỗi đó để phân biệt bản lưu gốc với bản trích lược. Cấu trúc này giúp nhiệm vụ điều tra có tác dụng lên đường đi và lựa chọn của nhóm, thay vì dồn toàn bộ lời giải thích vào lời dẫn đầu màn \cite{ProjectCanon}.
+
+\section{Giao diện và phản hồi}
+\label{sec:game-ui}
+
+Trong giao tranh, HUD ưu tiên máu, mức nhiễm, đạn, vật phẩm, trạng thái đồng đội và chỉ dẫn mục tiêu đang theo dõi. Chỉ báo tương tác xuất hiện theo ngữ cảnh khi người chơi nhìn vào đối tượng phù hợp. Thông tin nhiệm vụ dùng tên mục tiêu ngắn, còn nhật ký giữ mô tả và hồ sơ đầy đủ. Người chơi có thể mở nhật ký để xem lại đường dây chứng cứ. Việc mở nhật ký trong co-op không dừng máy chủ hoặc trò chơi của đồng đội \cite{ProjectCaptureJournal}.
+
+Phản hồi xảy ra tại cả đối tượng và giao diện. Ví dụ, máy chủ ghi nhận điều kiện tương tác trước khi cập nhật bước nhiệm vụ, client phản ánh bước mới trên HUD, còn âm thanh hoặc thay đổi ở đối tượng giúp người chơi nhận ra thao tác đã có tác dụng. Khi đang tải, chỉ báo chờ đội cho biết lý do người chơi chưa thể điều khiển. Ảnh chụp có ngày và ngữ cảnh được trình bày trong Chương~\ref{chapter:Experiment}, cùng phạm vi kiểm thử của các luồng này.
+
+\end{document}

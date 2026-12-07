@@ -1,0 +1,41 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Mô hình máy chủ có thẩm quyền}
+\label{section:3.1}
+
+Trong mô hình host--client, host chạy máy chủ của phiên đồng thời tham gia như một người chơi. Máy chủ giữ trạng thái có thẩm quyền đối với những kết quả cả đội phải dùng chung, chẳng hạn mục tiêu hiện tại, điều kiện mở đường và việc chuyển chương. Khi một client gửi yêu cầu tương tác, máy chủ đánh giá yêu cầu trên trạng thái hiện tại rồi mới cập nhật kết quả. Vì tất cả máy nhận kết quả từ cùng một nơi, một thao tác đang hiển thị cục bộ không thể tự thay đổi tiến độ chung.
+
+Một mô hình ngang hàng, trong đó nhiều máy cùng quyết định kết quả, cần thêm quy tắc để xử lý các thao tác đồng thời và các trạng thái xung đột. Máy chủ chuyên dụng có thể tách trách nhiệm duy trì phiên khỏi một người chơi cụ thể, nhưng cần hạ tầng triển khai và quản lý riêng. Đồ án chọn host--client vì mỗi phiên có một người lập phòng và quy mô đội nhỏ. Phương án hỗ trợ trực tiếp các yêu cầu \hyperlink{req:F01}{F01}, \hyperlink{req:F02}{F02} và \hyperlink{req:NF01}{NF01}. Chất lượng hoạt động của phiên vẫn phụ thuộc vào máy và kết nối của host. Các kiểm tra được báo cáo ở Chương~\ref{chapter:Experiment} có phạm vi cục bộ.
+
+\section{Truyền yêu cầu và đồng bộ trạng thái}
+\label{section:3.2}
+
+Hai loại dữ liệu cần được phân biệt theo vai trò. Yêu cầu phát hiện tài liệu hoặc bắt đầu thao tác là sự kiện tại một thời điểm. Tiến độ nhiệm vụ sau khi xử lý yêu cầu là trạng thái mà nhiều máy cần biết trong một khoảng thời gian. Netcode for GameObjects cung cấp lời gọi thủ tục từ xa (RPC) để chuyển các yêu cầu và thông báo sự kiện. Các biến mạng có thể đồng bộ giá trị trạng thái hiện tại giữa máy chủ và client \cite{UnityNetcode,UnityRPC}. Trong \textit{Outbreak Protocol}, bộ điều khiển chiến dịch sử dụng RPC cho yêu cầu tương tác và đồng bộ bản tóm tắt tiến độ bằng biến mạng. Khi xem lại một sự kiện, giá trị hiện tại của tiến độ có ý nghĩa hơn việc gửi lại mọi thao tác đã từng xảy ra.
+
+Tầng truyền tải chuyển các gói dữ liệu giữa đầu kết nối. Unity Transport cung cấp tầng này cho Netcode for GameObjects \cite{UnityTransport}. Phân nhiệm vụ theo hai lớp cho phép phần xử lý chiến dịch làm việc với yêu cầu và trạng thái, còn việc chuyển dữ liệu qua kết nối thuộc về hệ thống mạng. Một phương án khác là tự mã hóa và trao đổi từng thông điệp trên kết nối mức thấp. Đồ án dùng tầng mạng có sẵn để tập trung vào điều kiện hợp lệ của hành động, cấu trúc trạng thái cần đồng bộ và cách giao diện thể hiện kết quả. Đây là cơ sở cho yêu cầu \hyperlink{req:F05}{F05} khi HUD cần hiển thị tiến độ đã được máy chủ xác nhận.
+
+\section{Điều phối nhịp độ bằng máy trạng thái}
+\label{section:3.3}
+
+Trong đồ án, nhịp độ là cách phân bố các giai đoạn tăng áp lực, giao tranh và nghỉ trong tiến trình của phiên. Booth mô tả AI Director như một cơ chế tạo các đỉnh và khoảng lắng xen kẽ bằng cách thay đổi thời điểm và quần thể địch \cite{Booth2009Left4Dead}. Với một lịch cố định, thời gian nghỉ và thời gian giao tranh được quyết định trước. Lịch đó phù hợp cho các biến cố có chủ đích, nhưng hạn chế khả năng phản hồi trước tình trạng của đội ở các đoạn người chơi tự điều khiển tiến độ.
+
+Một máy trạng thái hữu hạn biểu diễn nhịp độ bằng một số pha có tên, đầu ra riêng và điều kiện chuyển rõ ràng. Trong \textit{Outbreak Protocol}, đầu vào gồm sức khỏe thấp nhất, tình trạng người chơi vừa gục, cường độ giao tranh và ngữ cảnh chiến dịch. Tín hiệu phòng vệ có thể ưu tiên một pha hồi phục. Các giới hạn về thời gian và ngữ cảnh vẫn được áp dụng để kiểm soát lúc quay lại giao tranh. So với việc biến đổi liên tục mức sinh địch theo một chỉ số tổng duy nhất, việc chuyển giữa các pha tạo các thời điểm có thể quan sát và viết ca kiểm thử riêng. Ngưỡng và thời lượng cần được chỉnh định dựa trên dữ liệu chơi. Với cùng pha và cùng đầu vào hợp lệ, người kiểm thử có thể đối chiếu kết quả với luật chuyển pha.
+
+Việc biểu diễn pha giúp đáp ứng \hyperlink{req:F04}{F04} và tách tham số khỏi luật theo \hyperlink{req:NF03}{NF03}. Chiến dịch có thể giới hạn lúc bộ điều phối được phép hoạt động. Trong khoảng được phép, mỗi pha quy định mức sinh địch, còn cổng sinh địch đặc biệt và các điều kiện chọn vị trí giới hạn những yêu cầu được thực thi. Chương~\ref{chapter:SolutionAndContribution} trình bày thứ tự áp dụng và các trường hợp biên.
+
+\section{Điều chỉnh độ khó động theo dữ liệu giao tranh}
+\label{section:3.4}
+
+Điều chỉnh độ khó động (DDA) dùng thông tin thu được trong lúc chơi để điều chỉnh mức thử thách \cite{Hunicke2005DDA}. Một cấu hình độ khó cố định cho cả lượt cung cấp mốc so sánh dễ tái lập. Một mô hình học từ lịch sử người chơi có thể tìm các quan hệ phức tạp hơn, nhưng đòi hỏi dữ liệu đại diện và một cách đánh giá phù hợp \cite{Yannakakis2011EDPCG}. Đồ án dùng các quy tắc có thể kiểm tra được với dữ liệu máy chủ thu trong từng phiên.
+
+Tín hiệu bảo vệ tức thời và bằng chứng để cập nhật độ khó phục vụ hai mục đích. Một thành viên vừa gục là lý do để xem xét giảm áp lực ngay trong pha hiện tại. Việc thay đổi hệ số điều chỉnh độ khó cần xét dữ liệu trong khoảng quan sát và điều kiện đủ mẫu. Tại lần đánh giá hợp lệ, hệ số bị giới hạn trong khoảng chính sách cho phép và có giới hạn mức thay đổi. Nhờ đó, một lần đánh giá không thể tạo ra bước thay đổi lớn hơn chính sách đã định. Cơ chế này cho phép xem lại lý do cập nhật trong nhật ký. Mức độ phù hợp của các ngưỡng với những nhóm người chơi khác nhau vẫn là vấn đề thực nghiệm.
+
+\section{Điều hướng kẻ địch trên lưới di chuyển}
+\label{section:3.5}
+
+Kẻ địch phải tới được mục tiêu trong công trình có hành lang, cửa và các tầng. NavMesh mô tả phần bề mặt có thể đi lại và hỗ trợ tính tuyến đường qua môi trường \cite{UnityAINavigation,UnityNavMeshAgent}. Đồ án dùng dữ liệu điều hướng đã chuẩn bị cho các khu vực trong chiến dịch. Mã hành vi của từng kẻ địch xác định khi nào tìm mục tiêu, truy đuổi hay tấn công. Bộ điều phối quyết định áp lực ở cấp độ nhóm và chuyển yêu cầu sinh địch xuống hệ thống sinh. Hai trách nhiệm này cần được kiểm tra riêng, vì một quyết định sinh hợp lệ không tự bảo đảm rằng kẻ địch đã tìm được đường tới người chơi.
+
+Đường đi theo các điểm cố định phù hợp cho một đoạn trình diễn có tuyến xác định. Trong giao tranh, người chơi có thể rẽ qua một cửa khác hoặc tách khỏi đội. Biểu diễn bề mặt bằng NavMesh hỗ trợ tìm đường trong các trường hợp đó mà không cần đặt sẵn một tuyến cho mỗi tình huống. Phương án vẫn cần dữ liệu điều hướng khớp với địa hình và điểm sinh hợp lệ. Đây là ràng buộc chung của \hyperlink{req:F03}{F03} và \hyperlink{req:F04}{F04}. Cách bố trí khu vực và các loại cuộc chạm trán được mô tả trong Chương~\ref{chapter:GameDesign}.
+
+\end{document}

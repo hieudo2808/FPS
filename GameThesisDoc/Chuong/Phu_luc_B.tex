@@ -1,0 +1,117 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Ca kiểm thử và hồ sơ đối chiếu}
+\label{sec:appendix-test-cases}
+
+Các mã dưới đây dùng chung với Bảng~\ref{tab:functional-evidence}. Mô tả ghi điều kiện cần dựng, thao tác và tín hiệu quan sát để có thể tái lập ca thử. Các kết quả được trích từ hồ sơ lịch sử theo từng lớp kiểm thử hoặc từng lượt. Chúng chưa đại diện cho toàn bộ kiểm thử của revision \texttt{9228608f}.
+
+\subsection{Director và điều kiện biên}
+
+\paragraph{D-01. Bảo vệ ở Relax và quyết định khi thiếu dữ liệu.}
+Nạp Factory với host và một client, đợi hai người được đăng ký trong sổ phiên, rồi giữ máu host ở \(15\%\) bằng các đợt sát thương nhỏ cách nhau \(0{,}5\) giây. Đo thời lượng Relax bằng đồng hồ game. Ca đạt khi Director đi vào Relax theo lý do Protection, rời pha sau 45 giây theo cấu hình và không quay lại vì lượng máu thấp trong khoảng quan sát ngay sau đó. Lượt cuối ghi Relax \(45{,}0\) giây, chuyển BuildUp với hệ số sinh \(0{,}5\), sau đó lên Combat. Trong 15 giây tiếp theo không có lần trở về Relax \cite{ProjectDirectorBatch}.
+
+CSV phía server ghi pha Relax tại nhịp máy chủ 5217 với lý do Protection. Hàng này ghi 0 phát bắn, 0 lần hạ địch và hệ số độ khó bằng \(1\) cả trước lẫn sau đánh giá. Trường lý do giữ hệ số có giá trị \texttt{insufficient-\allowbreak evidence}. Client chưa phát sinh sự kiện bắn hoặc nhận sát thương trong cửa sổ đó \cite{ProjectDirectorBatch}.
+
+\paragraph{D-02. Giữ áp lực trong cao trào.}
+Đưa hai người chơi đã đăng ký vào vùng chuẩn bị Factory, hoàn tất các điều kiện nhiệm vụ và đánh dấu Tank đã xử lý. Khi cả hai Ready, để server tự mở Encounter. Bật bảo vệ người chơi trong fixture để quan sát nhánh không có Protection. Ca đạt khi pha đầu tiên là Peak, hết khoảng Peak thì chuyển Combat, không có Relax trong đoạn kiểm và client nhận được pha Encounter. Lượt cuối ghi Peak tại \(0{,}0\) giây, Combat từ \(15{,}1\) giây, tối đa 30 zombie sống cùng lúc. Mốc chuyển được đọc theo đồng hồ game. Báo cáo đồng thời ghi chênh lệch giữa đồng hồ game và giờ thực khi FPS thấp \cite{ProjectFinale}.
+
+\subsection{Tiến độ nhiệm vụ và chuyển chương}
+
+\paragraph{C-01. Quyền quyết định nằm ở server.}
+Kết nối một Windows Development Player với Editor host qua loopback và nạp Factory. Gửi yêu cầu giữ Generator khi mục tiêu còn khóa. Sau đó gửi yêu cầu giữ Isolate khi đã mở nhưng đứng ngoài tầm. Server phải từ chối cả hai. Đưa nhân vật của client tới vị trí hợp lệ rồi gửi lại Isolate. Ca đạt khi server nhận thao tác, client nhận tiến độ mới và revision khớp host. Lượt thử ghi revision \(5/5\) sau tương tác hợp lệ. Kịch bản tắt connection approval và dùng fixture tự sinh hai nhân vật, nên kết quả chỉ kiểm đường yêu cầu và đồng bộ trong trận \cite{ProjectTank}.
+
+\paragraph{C-02. Mở tuần tự ba chương.}
+Chạy solo trên host trong GameScene. Fixture đặt người chơi ở từng mục tiêu, dùng đường yêu cầu tương tác của game và kiểm các đoạn đường bằng truy vấn đường đi. Các encounter dùng thời lượng rút ngắn và nhân vật được bảo vệ. Ca đạt khi thu hai kiện chứng cứ, qua trình tự Factory, Northbridge và Laboratory, rồi đạt Completed. Lượt ghi nhận hoàn thành với chín hồ sơ. Điều kiện thử chỉ xác nhận đường tiến độ và khả năng đi qua các chặng đã kiểm. Kỹ năng định hướng và cân bằng chiến đấu thuộc phạm vi chơi thử khác \cite{ProjectTank}.
+
+\paragraph{C-03. Thành viên vào muộn và máy xác nhận chậm.}
+Giả lập người vào muộn bằng cách loại client khỏi danh sách tại thời điểm đổ bộ. Khi chỉ client còn sống, đưa người này tới hồ sơ Factory và gửi yêu cầu qua RPC. Server phải ghi nhận hồ sơ hợp lệ. Sau đó giữ client ngoài vùng lên xe của Factory, cho host lên trước và chờ chuyển chương. Tại Northbridge, làm mất hiệu lực xác nhận chuyển cảnh của client trong fixture. Kết quả ghi hồ sơ thành công, client được đưa tới điểm đích ở Northbridge, và host tiếp tục tới Lab trong khi client quan sát sau \(26{,}8\) giây. Đây là tạo lỗi xác nhận có kiểm soát để kiểm nhánh xử lý, chưa phải phép đo độ trễ mạng \cite{ProjectSessionFlow}.
+
+\paragraph{S-01. Khôi phục đúng chủ sở hữu.}
+Trong phòng Windows dùng Relay với ba tiến trình và các profile tách riêng, ghi bản lưu khi client A và B có sức khỏe, đạn và vật tư khác nhau. Tạo phòng mới để hai client nhận mã thành viên theo thứ tự ngược lại. Ca đạt khi dữ liệu vẫn ghép theo danh tính tài khoản đã xác minh. Trường hợp tệp chính hỏng phải đọc được bản dự phòng hợp lệ. Khi cả tệp chính và dự phòng hỏng, Resume báo lỗi và giữ bản lưu trong bộ nhớ, sau đó Retry vẫn khôi phục được trận. Lượt đã ghi nhận cả các kết quả trên trên một máy. Báo cáo nêu thông tin bản build, trường hợp dữ liệu cũ và kết quả nhóm Edit Mode \cite{ProjectCampaignRecovery}.
+
+\section{Thiết lập và bảng số liệu benchmark V2}
+\label{sec:appendix-benchmark}
+
+\subsection{Cấu hình lặp lại phép đo}
+
+Bộ hồ sơ V2 được ghi ngày 20/11/2026 và tham chiếu revision \texttt{1b1e347f} cùng các thay đổi chưa commit tại thời điểm đo. Để tái lập so sánh, dùng bản nguồn Before và After đã lưu cùng benchmark. Hai bản có cùng fixture, cùng cấu hình thích ứng và khác đoạn duyệt client trong sampler. Trong lượt đã thực hiện, hai bản Windows Development Player dùng Unity 6000.5.6f1, Mono2x và Direct3D11. Máy Dell G15 5511 có i5-11400H, khoảng 16 GB RAM và RTX 3050 Laptop khoảng 4 GB VRAM \cite{ProjectDirectorBenchmark}.
+
+\begin{enumerate}
+  \item Mở một host và ba client ở bốn tiến trình trên cùng máy. Dùng các profile riêng, độ khó Medium, đồ họa Very Low ở \(960\times540\), giới hạn 60 FPS và tắt vSync. Bật Director thích ứng và tắt chế độ chỉ quan sát.
+  \item Đặt bốn nhân vật vào vị trí đã định trong scene và đợi các tiến trình xác nhận. Tắt bộ điều khiển di chuyển của nhân vật trong fixture, giữ vòng cập nhật mạng, tình trạng nhân vật, mô phỏng AI, điều hướng và hoạt ảnh kẻ địch.
+  \item Với mỗi mức 10, 30, 70 địch, làm nóng trong 30 giây rồi ghi trong 60 giây. Lặp ba lần trên mỗi bản theo thứ tự Before--After, After--Before, Before--After. Fixture giữ số lượng địch cố định bằng cách chặn sinh thêm sau lúc thiết lập.
+  \item Mỗi cửa sổ phải có đúng bốn nhân vật, đúng số địch, Director ở Active và độ trôi ngang không vượt \(0{,}05\) m. Cả 53\,862 bản ghi khung hình chính thức có độ trôi ngang bằng 0. Các lượt V1 và pilot được giữ ngoài mẫu chính thức.
+  \item Chuẩn bị các lần thử với 70 địch đang sống. Mỗi lần, đặt lại máu rồi gây 40 điểm sát thương qua \texttt{PlayerHealth}. Đo từ lúc nhân vật nhận sát thương đến khi quan sát thấy Relax do Protection. Thực hiện 20 lần cho mỗi phiên, tổng cộng 60 lần trên mỗi bản.
+\end{enumerate}
+
+\subsection{Tệp dữ liệu và phép tính}
+
+Gói lưu trữ nội bộ ở thư mục \path{Reports/FINAL/AI-Director-DDA/}. Trong thư mục \path{bang-chung/benchmark-v2/}, mỗi thư mục \path{before-1} đến \path{before-3} và \path{after-1} đến \path{after-3} có \path{population-10.csv}, \path{population-30.csv}, \path{population-70.csv} và \path{protection.csv}. Các tệp nguồn fixture và hai phiên bản sampler, tập lệnh phân tích \path{analyze_bench.py}, cấu hình scene, tóm tắt \path{summary.json} và hồ sơ kiểm tra cung cấp đầu vào để đối chiếu phép đo. Gói số liệu này lưu bên ngoài Git của dự án \cite{ProjectDirectorBenchmark}.
+
+Với \(n\) quan sát đã sắp theo thứ tự tăng, p95 là mẫu ở vị trí \(\lceil 0{,}95 n\rceil\), tính từ 1. \texttt{frameMs} dùng trực tiếp, \texttt{directorNs} và \texttt{pressureNs} chia \(10^6\) để đổi sang ms. Với Pressure, chỉ lấy khung hình có bộ lấy mẫu hoạt động. Trước tiên tính p95 riêng từng lượt. Bảng~\ref{tab:benchmark-main} lấy trung vị của ba p95 của mỗi bản tại mỗi tải. Với độ trễ, đọc cột \texttt{observedLatencyMs} từ 60 hàng của mỗi bản. Đồng hồ thực của bộ quan sát và đồng hồ server có điểm quan sát riêng, vì vậy số đo không đủ để tính độ trễ truyền gói.
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \caption{P95 thời gian toàn khung hình theo từng lượt V2, đơn vị ms.}
+  \label{tab:appendix-benchmark-runs}
+  \begin{tabular}{@{}lrrr@{}}
+    \hline
+    \textbf{Phiên} & \textbf{10 địch} & \textbf{30 địch} & \textbf{70 địch}\\
+    \hline
+    Before 1 & \(16{,}8052\) & \(22{,}3800\) & \(44{,}4756\)\\
+    Before 2 & \(16{,}9981\) & \(24{,}2966\) & \(44{,}5021\)\\
+    Before 3 & \(16{,}8341\) & \(20{,}7135\) & \(41{,}9746\)\\
+    After 1  & \(17{,}0314\) & \(30{,}1203\) & \(44{,}4122\)\\
+    After 2  & \(17{,}0480\) & \(21{,}0945\) & \(44{,}7383\)\\
+    After 3  & \(17{,}0556\) & \(23{,}4122\) & \(45{,}3031\)\\
+    \hline
+  \end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \caption{Độ trễ từ sát thương đến lúc quan sát Protection/Relax, đơn vị ms.}
+  \label{tab:appendix-latency}
+  \begin{tabular}{@{}lrrrr@{}}
+    \hline
+    \textbf{Bản} & \textbf{Số lần} & \textbf{P50} & \textbf{P95} & \textbf{Lớn nhất}\\
+    \hline
+    Before & 60 & \(30{,}9049\) & \(51{,}3227\) & \(61{,}5784\)\\
+    After  & 60 & \(31{,}9379\) & \(51{,}4438\) & \(59{,}6062\)\\
+    \hline
+  \end{tabular}
+\end{table}
+
+Dữ liệu từng phiên trong Bảng~\ref{tab:appendix-benchmark-runs} cho thấy việc dùng trung vị che bớt dao động giữa các lượt. P95 ở tải 30 địch lên tới \(30{,}1203\) ms trong After 1, trong khi After 2 ghi \(21{,}0945\) ms. Bảng~\ref{tab:appendix-latency} dùng phép gộp khác vì mỗi hàng là một lần kích hoạt Protection độc lập của fixture. Tất cả 120 lần đều nhận sát thương, vào Relax vì Protection và giữ đủ 70 địch. Thiết lập giữ tải chỉ kiểm quyết định chặn sinh và độ trễ tới quyết định trong fixture đó \cite{ProjectDirectorBenchmark}.
+
+Một phép kiểm cấp phát bổ sung chạy riêng trước cửa sổ đo khung hình. Sau khi hiệu chuẩn bộ đếm và làm nóng 256 lời gọi, đo thêm 256 lời gọi sampler. Mười hai phép kiểm Before đều có 256 sự kiện cấp phát. Mười hai phép kiểm After đều có 0 sự kiện trong phần mã được đo. Đơn vị của chỉ số này là sự kiện cấp phát. Những hệ thống khác vẫn tạo cấp phát bộ nhớ trong khung hình \cite{ProjectDirectorBenchmark}.
+
+\clearpage
+\section{Nguồn ảnh minh họa sản phẩm}
+\label{sec:appendix-capture-sources}
+
+Ba ảnh được sao từ PNG đã kết xuất ở \(1920\times1080\) trong các lượt kiểm ngày 28/11/2026. Tên bản sao dưới \path{Hinhve/} cố định đường dẫn khi biên dịch LaTeX. Các đường dẫn ở Bảng~\ref{tab:appendix-capture-sources} tính từ thư mục gốc của dự án.
+
+\begin{table}[H]
+  \centering
+  \small
+  \renewcommand{\arraystretch}{1.15}
+  \caption{Đường dẫn nguồn và bối cảnh của các ảnh sản phẩm.}
+  \label{tab:appendix-capture-sources}
+  \begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.10\linewidth}>{\RaggedRight\arraybackslash}p{0.48\linewidth}>{\RaggedRight\arraybackslash}p{0.32\linewidth}@{}}
+    \hline
+    \textbf{Hình} & \textbf{Nguồn PNG} & \textbf{Bối cảnh}\\
+    \hline
+    \ref{fig:product-waiting} & \path{Reports/Review-Loading-Grenade/waiting-for-squad-1080p.png} & Chụp lớp Canvas tải cảnh với trạng thái chờ đội \cite{ProjectCaptureGameplay}.\\
+    \ref{fig:product-throw} & \path{Reports/Review-Loading-Grenade/grenade-release-arc-1080p.png} & Ca Frag trong Factory, chụp sau LateUpdate \cite{ProjectCaptureGameplay}.\\
+    \ref{fig:product-journal} & \path{Reports/JournalGuidance-2026-11-28/coop-journal-1920x1080.png} & Journal co-op tại Factory Exploring, đã có host và peer \cite{ProjectCaptureJournal}.\\
+    \hline
+  \end{tabular}
+\end{table}
+
+\end{document}

@@ -1,0 +1,11 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\begin{center}
+    \Large\textbf{ABSTRACT}
+\end{center}
+\vspace{1cm}
+
+In a cooperative first-person shooter, the same enemy spawn schedule can create manageable pressure for one team and leave another little time to recover. This project uses bounded adaptive pacing to preserve mission order while responding to the team's need for recovery. The resulting prototype, \textit{Outbreak Protocol}, is a three-chapter cooperative PC game in which the server determines shared game state. The director separates the choice of when to raise or ease pressure from the adjustment of challenge based on evidence from the team's combat activity. Its inputs include the team's lowest health ratio, player incapacitation events, and combat intensity. The server computes those decisions for the whole team within the constraints of campaign rules and spawn limits. A single-machine V2 benchmark compared two versions of the sampler. In the revised version, the highest observed p95 director processing time across loads of 10, 30, and 70 enemies was \(0.2076\,\mathrm{ms}\). The p95 latency from triggering damage to observing a protection response was \(51.4438\,\mathrm{ms}\) across 60 trials of that version. Scripted tests also exercised selected host--client flows. These results describe system behavior and processing cost under the tested conditions. A study with human participants is still needed to assess the effect on player experience.
+
+\end{document}

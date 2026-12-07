@@ -1,0 +1,165 @@
+% !TEX program = xelatex
+% Biên dịch từ GameThesisDoc: xelatex DoAn.tex, biber DoAn, xelatex DoAn.tex (hai lần).
+\documentclass[a4paper,twoside]{report}
+\usepackage{iftex}
+\ifPDFTeX
+    \usepackage[utf8]{vietnam}
+    \usepackage{times}
+\else
+    \usepackage{fontspec}
+    \IfFontExistsTF{Times New Roman}
+        {\setmainfont{Times New Roman}}
+        {\setmainfont{TeX Gyre Termes}}
+    \usepackage[shorthands=off,english,vietnamese]{babel}
+\fi
+\usepackage{scrextend}
+\changefontsizes{13pt}
+\usepackage[top=2cm,bottom=2cm,left=3.5cm,right=2.5cm]{geometry}
+\usepackage{graphicx}
+\usepackage{amsmath,amssymb}
+\usepackage{array,booktabs,longtable,tabularx,ragged2e}
+\usepackage{enumitem}
+\usepackage{subfiles}
+\usepackage{titlesec,titletoc}
+\usepackage{fancyhdr}
+\usepackage[font=small,labelfont=bf]{caption}
+\usepackage{listings,float}
+\usepackage{setspace,indentfirst}
+\usepackage{xurl}
+\usepackage[autostyle=false,style=american]{csquotes}
+\usepackage[backend=biber,style=ieee,language=english,sorting=none,isbn=false]{biblatex}
+\DeclareLanguageMapping{vietnamese}{english}
+\DeclareFieldFormat{url}{[Online]\adddot\space Available\addcolon\space\url{#1}}
+\setcounter{biburlnumpenalty}{100}
+\setcounter{biburlucpenalty}{100}
+\setcounter{biburllcpenalty}{100}
+\AtBeginBibliography{\raggedright}
+\addbibresource{Danh_sach_tai_lieu_tham_khao.bib}
+\usepackage[hidelinks,hypertexnames=false]{hyperref}
+\usepackage[all]{hypcap}
+\input{lstlisting}
+
+\newcommand{\ThesisTitle}{Trò chơi bắn súng góc nhìn thứ nhất Outbreak Protocol với cơ chế điều phối nhịp độ}
+\newcommand{\ThesisAuthor}{Đỗ Hoàng Minh Hiếu}
+\hypersetup{pdftitle={\ThesisTitle},pdfauthor={\ThesisAuthor}}
+
+\graphicspath{{Hinhve/}{../Hinhve/}}
+\setcounter{secnumdepth}{2}
+\setcounter{tocdepth}{2}
+\onehalfspacing
+\raggedbottom
+\setlength{\parskip}{6pt}
+\setlength{\parindent}{15pt}
+\setlength{\headheight}{18pt}
+\setlength{\emergencystretch}{1em}
+
+\titleformat{\chapter}[hang]{\centering\bfseries}{CHƯƠNG \thechapter.\ }{0pt}{}
+\titlespacing*{\chapter}{0pt}{0pt}{20pt}
+\titleformat{\section}{\bfseries}{\thesection}{1em}{}
+\titlespacing*{\section}{0pt}{1.1em}{0.35em}
+\titleformat{\subsection}{\bfseries}{\thesubsection}{1em}{}
+\titlespacing*{\subsection}{0pt}{0.85em}{0.25em}
+\newcommand{\ThesisTocPrefix}{CHƯƠNG}
+\titlecontents{chapter}[0pt]{\bfseries\addvspace{0.45em}}
+    {\ThesisTocPrefix{} \thecontentslabel.\ }{}{\titlerule*[0.3pc]{.}\contentspage}
+\titlecontents{section}[0pt]{\addvspace{0.18em}}
+    {\thecontentslabel\enspace}{}{\titlerule*[0.3pc]{.}\contentspage}
+\titlecontents{subsection}[1em]{}
+    {\thecontentslabel\enspace}{}{\titlerule*[0.3pc]{.}\contentspage}
+
+\fancypagestyle{plain}{%
+    \fancyhf{}%
+    \fancyfoot[LE,RO]{\thepage}%
+    \renewcommand{\headrulewidth}{0pt}%
+}
+\pagestyle{plain}
+
+\AtBeginDocument{%
+    \renewcommand*{\contentsname}{MỤC LỤC}%
+    \renewcommand*{\listfigurename}{DANH MỤC HÌNH VẼ}%
+    \renewcommand*{\listtablename}{DANH MỤC BẢNG BIỂU}%
+    \renewcommand*{\figurename}{Hình}%
+    \renewcommand*{\tablename}{Bảng}%
+}
+
+\begin{document}
+\hypersetup{pageanchor=false}
+\pagenumbering{gobble}
+\subfile{Bia}
+\clearpage
+\subfile{Chuong/0_2_Loi_cam_on}
+\clearpage
+\subfile{Chuong/0_3_Tom_tat_noi_dung}
+\clearpage
+\subfile{Chuong/0_4_Tom_tat_noi_dung_English}
+\clearpage
+
+\pagenumbering{roman}
+\hypersetup{pageanchor=true}
+\tableofcontents
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{DANH MỤC HÌNH VẼ}
+{\let\oldnumberline\numberline
+ \renewcommand{\numberline}{Hình~\oldnumberline}
+ \listoffigures}
+\clearpage
+\phantomsection
+\addcontentsline{toc}{chapter}{DANH MỤC BẢNG BIỂU}
+{\let\oldnumberline\numberline
+ \renewcommand{\numberline}{Bảng~\oldnumberline}
+ \listoftables}
+\clearpage
+\input{Tu_viet_tat}
+\clearpage
+
+\pagenumbering{arabic}
+\pagestyle{fancy}
+\fancyhf{}
+\fancyhead[RE,LO]{\small\nouppercase{\leftmark}}
+\fancyfoot[LE,RO]{\thepage}
+
+\chapter{GIỚI THIỆU ĐỀ TÀI}
+\label{chapter:Introduction}
+\subfile{Chuong/1_Gioi_thieu}
+
+\chapter{KHẢO SÁT VÀ PHÂN TÍCH YÊU CẦU}
+\label{chapter:Related_works}
+\subfile{Chuong/2_Khao_sat}
+
+\chapter{CƠ SỞ KỸ THUẬT}
+\label{chapter:Methodology}
+\subfile{Chuong/3_Cong_nghe}
+
+\chapter{THIẾT KẾ TRÒ CHƠI}
+\label{chapter:GameDesign}
+\subfile{Chuong/3_Thiet_ke_tro_choi}
+
+\chapter{THỰC NGHIỆM VÀ ĐÁNH GIÁ}
+\label{chapter:Experiment}
+\subfile{Chuong/4_Ket_qua_thuc_nghiem}
+
+\chapter{CÁC GIẢI PHÁP VÀ ĐÓNG GÓP NỔI BẬT}
+\label{chapter:SolutionAndContribution}
+\subfile{Chuong/5_Giai_phap_dong_gop}
+
+\chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
+\label{chapter:conclusion}
+\subfile{Chuong/6_Ket_luan}
+
+\begin{otherlanguage}{english}
+\printbibliography[heading=bibintoc,title={TÀI LIỆU THAM KHẢO}]
+\end{otherlanguage}
+
+\appendix
+\titleformat{\chapter}[hang]{\centering\bfseries}{PHỤ LỤC \thechapter.\ }{0pt}{}
+\addtocontents{toc}{\protect\renewcommand{\protect\ThesisTocPrefix}{PHỤ LỤC}}
+
+\chapter{NGUỒN TÀI SẢN VÀ MINH HỌA}
+\label{app:assets}
+\subfile{Chuong/Phu_luc_A}
+
+\chapter{KỊCH BẢN KIỂM THỬ VÀ DỮ LIỆU ĐO}
+\label{app:evidence}
+\subfile{Chuong/Phu_luc_B}
+\end{document}

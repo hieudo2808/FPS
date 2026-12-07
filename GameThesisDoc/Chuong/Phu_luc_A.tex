@@ -1,0 +1,44 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Hình minh họa và ảnh chụp}
+
+Các sơ đồ tiến trình và cơ chế trong quyển được vẽ từ cấu trúc và dữ liệu của dự án tại mốc \texttt{9228608f} \cite{ProjectBaseline}. Ảnh màn hình sử dụng bản ghi sẵn có từ các báo cáo kiểm thử. Phụ lục~\ref{app:evidence} ghi nguồn từng ảnh và ngữ cảnh chụp. Ngày chụp phản ánh hiện trạng của lượt kiểm thử tương ứng.
+
+\section{Ghi nhận một số tài sản bên thứ ba}
+
+Bảng~\ref{tab:asset-attribution} ghi các mục có hồ sơ nguồn và thông tin giấy phép được đối chiếu tại mốc mã nguồn của đồ án. Liên kết dẫn đến tác phẩm hoặc kho gốc. Các điều kiện của từng giấy phép áp dụng cho tài sản tương ứng.
+
+\begin{table}[htbp]
+    \centering
+    \caption{Ghi nhận các tài sản có hồ sơ nguồn trong dự án}
+    \label{tab:asset-attribution}
+    \small
+    \begin{tabularx}{\linewidth}{@{}p{0.27\linewidth}p{0.21\linewidth}X@{}}
+        \toprule
+        \textbf{Tác phẩm và tác giả} & \textbf{Giấy phép ghi trong dự án} & \textbf{Ứng dụng và thay đổi theo hồ sơ}\\
+        \midrule
+        \href{https://github.com/Unity-Technologies/FPSSample}{FPSSample}, Unity Technologies ApS &
+        Unity Companion License &
+        Dùng một số sprite HUD. Một số tệp TIFF được chuyển sang PNG giữ nguyên điểm ảnh.\\
+        \href{https://sketchfab.com/3d-models/helipad-c76632cbfbbc4b4fa236e1a0155ed89a}{Helipad}, srockzv &
+        CC BY 4.0 &
+        Sân đáp ở Factory. Điều chỉnh tỉ lệ, độ dày và vùng hiển thị của kết cấu.\\
+        \href{https://sketchfab.com/3d-models/industrial-stairs-mini-scene-3d24438638fb4e6483375813d4ea6142}{Industrial Stairs mini scene}, lpfeffer &
+        CC BY 4.0 &
+        Chuyển đổi từ GLB sang FBX, bỏ hai lưới ống và điều chỉnh kết cấu cho vật liệu Unity.\\
+        \href{https://sketchfab.com/3d-models/fume-cupboards-c709d5d4ecea4f92bdfb51a0a18ec16f}{Fume Cupboards}, NightCandle &
+        CC BY-NC 4.0 &
+        Nhóm tủ hút dùng cho Lab. Chuyển đổi định dạng nếu cần và gắn lại vật liệu.\\
+        \href{https://sketchfab.com/3d-models/lab-7e0ccf8b9a2f4f08a7f69c26a4781ed1}{Lab}, NightCandle &
+        CC BY-NC 4.0 &
+        Dùng nhóm lưới mặt bàn và tủ. Giữ các phần đã chọn từ mô hình nguồn.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Hồ sơ chi tiết nằm ở \path{Assets/FPS/Features/UI/Content/Resources/HudSkin/FPSSample/SOURCE.md}, các tệp \path{CREDITS.md} dưới \path{Assets/ThirdParty/Helipad_srockzv} và \path{Assets/ThirdParty/IndustrialStairs}, cùng \path{SOURCE.md} của \path{LAB_C2} và \path{LAB_C3} \cite{ProjectBaseline}. \href{https://creativecommons.org/licenses/by/4.0/}{CC BY 4.0} yêu cầu ghi công theo điều kiện giấy phép. \href{https://creativecommons.org/licenses/by-nc/4.0/}{CC BY-NC 4.0} giới hạn quyền sử dụng ở mục đích phi thương mại.
+
+Báo cáo rà soát còn ghi các mục phải bổ sung hồ sơ, gồm gói giao diện SunGraphica, các mô hình cần ghi công và quyền sử dụng của tài sản Tank, Screamer và Copzombie \cite{ProjectQAAudit}. Bảng trên chỉ ghi những mục đã đối chiếu. Hồ sơ cấp phép của bản phát hành cần được hoàn thiện theo từng tệp sử dụng.
+
+\end{document}

@@ -1,0 +1,135 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Khảo sát hiện trạng}
+\label{section:2.1}
+
+Khảo sát xem xét cách một số trò chơi hợp tác tạo thay đổi giữa các lượt chơi. Ba tiêu chí được dùng xuyên suốt là phần tiến trình do người thiết kế ấn định, nguồn tạo biến thiên trong một lượt chơi và quyết định người chơi cần phối hợp thực hiện. Các tiêu chí này giúp xác định hệ thống nào cần được điều chỉnh trong \textit{Outbreak Protocol} và phần nào cần giữ ổn định để người chơi có thể theo dõi nhiệm vụ.
+
+\subsection{Điều phối áp lực trong Left 4 Dead}
+
+Trong \textit{Left 4 Dead}, nhóm người sống sót vượt qua một tuyến chơi được thiết kế trước. Booth trình bày cách AI Director thay đổi phân bố kẻ địch và điều tiết nhịp giao tranh theo diễn biến của nhóm. Thời điểm tạo các đợt áp lực cao có thể thay đổi dù đội đi qua cùng một tuyến. Tài liệu của Valve về \textit{Left 4 Dead 2} mô tả thêm khả năng thay đổi đường đi, thời tiết và một số yếu tố trong màn cùng với quần thể kẻ địch \cite{Booth2009Left4Dead,ValveLeft4Dead2}.
+
+Điểm có thể áp dụng cho đồ án là tách trình tự mục tiêu khỏi lịch xuất hiện kẻ địch. Một mục tiêu vẫn có thể mở sau khi cả đội đáp ứng điều kiện, trong khi đợt tấn công trước mục tiêu có thể đến vào thời điểm khác giữa các lượt chơi. \textit{Outbreak Protocol} giữ cấu trúc ba chương và dùng cách tách này để điều phối áp lực trong các khu vực đã bố trí. Đồ án không cần thay đổi hình dạng màn chơi để kiểm tra giả thuyết kỹ thuật đó.
+
+\subsection{Biến thiên từ môi trường trong Deep Rock Galactic}
+
+\textit{Deep Rock Galactic} là trò chơi FPS hợp tác cho tối đa bốn người. Ghost Ship Games mô tả hang động được sinh theo thủ tục và có thể phá hủy. Vì hình học môi trường thay đổi, đội phải đánh giá lại cách tiếp cận mục tiêu, vị trí di chuyển và lối rút lui giữa các nhiệm vụ \cite{GhostShipDeepRockGalactic}.
+
+Cách tạo biến thiên này có ý nghĩa khi khám phá địa hình là một phần quan trọng của trải nghiệm. Trong \textit{Outbreak Protocol}, các thiết bị, tài liệu và đường chuyển khu vực gắn với tiến trình điều tra cụ thể. Giữ môi trường do người thiết kế bố trí cho phép đặt và kiểm tra các điều kiện nhiệm vụ ở những vị trí xác định. Đổi lại, trò chơi cần tạo khác biệt trong phạm vi hẹp hơn, chẳng hạn từ cách đội xử lý mục tiêu và thời điểm sinh địch tại các vùng hợp lệ.
+
+\subsection{Phối hợp vai trò trong Warhammer 40,000: Darktide}
+
+\textit{Warhammer 40,000: Darktide} cho người chơi chọn lớp nhân vật có đặc điểm và kỹ năng riêng để cùng đối phó với các đợt tấn công. Fatshark nhấn mạnh lựa chọn giữa chiến đấu tầm gần và tầm xa, cũng như vai trò của đội hình khi đối đầu với đông kẻ địch \cite{FatsharkDarktide}. Phân vai bằng lớp nhân vật tạo khác biệt rõ giữa những người cùng làm một nhiệm vụ. Cách đó cũng đòi hỏi thiết kế và kiểm thử riêng cho từng bộ kỹ năng.
+
+Trong phạm vi đồ án, người chơi \textit{Outbreak Protocol} dùng chung bộ thao tác cơ bản. Sự phân công xuất hiện trong phiên, ví dụ một người xử lý thiết bị, một người che chắn và người khác hỗ trợ thành viên vừa gục. Do các vai trò phát sinh từ tình huống, người chơi thực hiện công việc hỗ trợ có thể tạo ít dữ liệu bắn và hạ địch hơn. Bộ điều chỉnh vì vậy cần xem xét phạm vi bằng chứng trước khi dùng chỉ số chiến đấu để đánh giá cả đội.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.24\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.32\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.36\linewidth}@{}}
+\hline
+\textbf{Trò chơi} & \textbf{Nguồn tạo biến thiên} & \textbf{Hàm ý cho đồ án} \\
+\hline
+\textit{Left 4 Dead} và \textit{Left 4 Dead 2} &
+Bộ điều phối thay đổi nhịp giao tranh và quần thể địch. Phần hai mở rộng sang một số đặc điểm của màn chơi. &
+Giữ điều kiện nhiệm vụ, cho phép bộ điều phối thay đổi thời điểm và mức áp lực trong vùng hợp lệ. \\
+\textit{Deep Rock Galactic} &
+Hang được sinh theo thủ tục và người chơi có thể phá vỡ địa hình. &
+Duy trì địa hình thiết kế trước để gắn tài liệu, thiết bị và đường đi với từng nhiệm vụ. \\
+\textit{Darktide} &
+Lớp nhân vật có đặc điểm và kỹ năng khác nhau trong giao tranh hợp tác. &
+Thiết kế tình huống để người chơi tự phân công, đồng thời xử lý trường hợp người hỗ trợ có ít mẫu chiến đấu. \\
+\hline
+\end{tabular}
+\caption{Đối chiếu cách tổ chức biến thiên và phối hợp trong các trò chơi khảo sát}
+\label{table:game_comparison}
+\end{table}
+
+Bảng~\ref{table:game_comparison} tổng hợp ba hướng khai thác. Điều phối tập trung vào nhịp giao tranh, sinh theo thủ tục tập trung vào không gian, còn lớp nhân vật tạo khác biệt trong khả năng của mỗi thành viên. Với chiến dịch tuyến tính có mục tiêu cụ thể của đồ án, thay đổi áp lực trong cùng một không gian phù hợp nhất với bài toán cần kiểm tra. So sánh trên căn cứ vào mô tả công khai và tài liệu thiết kế được trích dẫn. Các tựa game không được dùng làm đối chứng định lượng.
+
+\section{Mục đích của trò chơi}
+\label{section:2.2}
+
+Trò chơi đặt người chơi trong một chiến dịch điều tra có các đoạn tìm đường, thu thập thông tin, thao tác với thiết bị và đối phó với kẻ địch. Những người cùng đội cần biết mục tiêu hiện tại, nhận ra lúc phải hỗ trợ đồng đội và thống nhất khi nào nên chuyển khu vực. Sức ép từ kẻ địch tạo lý do để họ phân công. Các đoạn đọc chỉ dẫn và hồi phục cần đủ rõ để đội có cơ hội thay đổi kế hoạch cùng nhau.
+
+Về mặt kỹ thuật, nguyên mẫu phục vụ việc kiểm tra một cơ chế điều phối trong chiến dịch có tiến trình xác định. Thiết kế cần cho phép truy ngược một tình huống đến quyết định pha, bối cảnh nhiệm vụ và dữ liệu mà máy chủ có tại thời điểm đó. Nhờ vậy, khi trò chơi sinh địch trong lúc đội đang xử lý một mục tiêu, nhóm phát triển có thể xem xét đây là sự kiện theo kịch bản hay kết quả từ luật điều phối.
+
+\section{Định hướng sử dụng}
+\label{section:2.3}
+
+Một người lập phiên và cung cấp mã tham gia. Những người còn lại tham gia cùng phiên, theo dõi mục tiêu chung và dùng các lời nhắc tại chỗ để tiếp cận đối tượng tương tác. Việc chiến đấu và hỗ trợ diễn ra trong cùng một môi trường. Mỗi máy cần hiển thị phản hồi cho người đang điều khiển, đồng thời cập nhật tiến độ và tình trạng đội theo dữ liệu từ máy chủ khi chúng thay đổi.
+
+Nhịp độ được đặt trong phạm vi chiến dịch. Ở những đoạn nhiệm vụ cần tạm dừng điều phối, luật của chương quyết định thời điểm hệ thống có thể hoạt động lại. Khi điều phối được phép hoạt động, hệ thống phải tuân theo vùng và giới hạn sinh địch. Hai điều kiện đó giúp giữ khoảng thời gian cho thao tác nhiệm vụ mà vẫn cho phép nhịp giao tranh khác nhau giữa hai lượt chơi.
+
+\section{Cơ sở của định hướng sử dụng}
+\label{section:2.4}
+
+Hunicke mô tả điều chỉnh độ khó động như một cách phản hồi trước chênh lệch giữa khả năng của người chơi và thử thách họ gặp phải \cite{Hunicke2005DDA}. Yannakakis và Togelius phân tích cách dùng mô hình trải nghiệm để dẫn dắt quá trình tạo nội dung, trong đó dữ liệu hành vi và đánh giá chủ quan là các nguồn bằng chứng có vai trò khác nhau \cite{Yannakakis2011EDPCG}. Với đội nhiều người, một chỉ số chiến đấu trung bình có thể che mất thành viên đang gặp khó khăn. Dữ liệu từ một khoảng giao tranh ngắn cũng có thể không đại diện cho năng lực của đội. Hai vấn đề này dẫn đến việc dùng tín hiệu tức thời cho pha bảo vệ và dùng điều kiện đủ mẫu khi cập nhật độ khó.
+
+Đồ án chọn hai loại quan sát. Loại thứ nhất dùng trạng thái máy chủ, nhật ký và ca kiểm thử để đối chiếu một quyết định với quy tắc đã định. Loại thứ hai cần đánh giá trực tiếp từ người chơi để trả lời đội có thấy khoảng nghỉ hợp lý hoặc thử thách phù hợp hay không. Trong phạm vi đồ án, phép đo định lượng thuộc loại thứ nhất. Thiết kế đánh giá cảm nhận được nêu trong hướng phát triển.
+
+\section{Yêu cầu của nguyên mẫu}
+\label{section:2.5}
+
+Bảng~\ref{tab:ch2-functional-requirements} mô tả các hành vi cần quan sát được trong phiên. Chương~\ref{chapter:GameDesign} trình bày chúng theo góc nhìn người chơi. Chương~\ref{chapter:Experiment} đối chiếu các luồng được kiểm thử với yêu cầu tương ứng.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.09\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.53\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.30\linewidth}@{}}
+\hline
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Dấu hiệu kiểm chứng} \\
+\hline
+\hypertarget{req:F01}{\textbf{F01}} &
+Tạo phiên hợp tác và tham gia bằng mã đã được host tạo. &
+Host và client tham gia cùng một phiên. \\
+\hypertarget{req:F02}{\textbf{F02}} &
+Thực hiện các mục tiêu bắt buộc và chuyển qua Factory, Northbridge Asylum, Lab theo điều kiện của máy chủ. &
+Yêu cầu thiếu điều kiện bị từ chối. Tiến độ và kết quả chuyển chương được cập nhật. \\
+\hypertarget{req:F03}{\textbf{F03}} &
+Cho phép người chơi di chuyển, chiến đấu, tương tác với vật tư và hỗ trợ đồng đội bị gục. &
+Người chơi thực hiện được các thao tác thiết yếu của một cuộc chạm trán. \\
+\hypertarget{req:F04}{\textbf{F04}} &
+Điều phối việc sinh địch theo tình trạng đội, pha điều phối, điều kiện chiến dịch và vùng sinh hợp lệ. &
+Bộ điều phối chuyển pha thích hợp và tôn trọng giới hạn khi kiểm tra các tình huống đại diện. \\
+\hypertarget{req:F05}{\textbf{F05}} &
+Hiển thị mục tiêu, lời nhắc tương tác và thông tin cần thiết về người chơi trong phiên. &
+Thông tin thay đổi khi trạng thái tương ứng thay đổi. \\
+\hline
+\end{tabular}
+\caption{Yêu cầu chức năng của nguyên mẫu}
+\label{tab:ch2-functional-requirements}
+\end{table}
+
+Bảng~\ref{tab:ch2-nonfunctional-requirements} nêu những yêu cầu chi phối cách triển khai và đánh giá. Chúng liên hệ yêu cầu nhất quán phiên chơi với kiến trúc mạng, và liên hệ yêu cầu truy vết bộ điều phối với cách tạo và lưu bằng chứng.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.09\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.53\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.30\linewidth}@{}}
+\hline
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Dấu hiệu kiểm chứng} \\
+\hline
+\hypertarget{req:NF01}{\textbf{NF01}} &
+Máy chủ quyết định kết quả các hành động dùng chung. Client nhận trạng thái có thẩm quyền. &
+Đối chiếu trạng thái host và client trong ca kiểm thử có thao tác dùng chung. \\
+\hypertarget{req:NF02}{\textbf{NF02}} &
+Chi phí xử lý và độ trễ của quyết định bảo vệ phải đo được trong điều kiện ghi rõ phiên bản và tải. &
+Có tập mẫu và thống kê phân vị cho từng cấu hình đã đo. \\
+\hypertarget{req:NF03}{\textbf{NF03}} &
+Tách tham số điều phối khỏi luật chuyển pha và tách điều kiện chiến dịch khỏi cách chọn điểm sinh. &
+Có thể đối chiếu tập tham số, dữ liệu khu vực và quyết định trong một tình huống kiểm thử. \\
+\hline
+\end{tabular}
+\caption{Yêu cầu phi chức năng của nguyên mẫu}
+\label{tab:ch2-nonfunctional-requirements}
+\end{table}
+
+\end{document}
