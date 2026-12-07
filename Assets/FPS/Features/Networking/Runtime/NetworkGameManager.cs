@@ -604,7 +604,7 @@ namespace FPS
             manager.NetworkConfig.ConnectionData = ConnectionPayload.Encode(new ConnectionPayload
             {
                 protocolVersion = NetworkProtocol.Version,
-                buildVersion = Application.version,
+                buildVersion = BuildIdentity.PayloadVersion(Application.version, BuildIdentity.Id),
                 unityPlayerId = GetLocalUnityPlayerId(),
                 intent = intent,
                 sessionPlayerId = localStablePlayerId.Value,
@@ -620,17 +620,46 @@ namespace FPS
             response.CreatePlayerObject = false;
             response.Approved = false;
 
-            if (!ConnectionPayload.TryDecode(request.Payload, out ConnectionPayload payload))
-            {
+            bool decoded = ConnectionPayload.TryDecode(request.Payload, out ConnectionPayload payload);
+            if (decoded)
+                DecideConnection(request, response, payload);
+            else
                 Reject(response, SessionFailureReason.ProtocolMismatch);
-                return;
+
+            string buildVersion = string.IsNullOrEmpty(payload.buildVersion)
+                ? "?"
+                : payload.buildVersion.Replace("\r", "\\r").Replace("\n", "\\n");
+            string protocol = payload.protocolVersion != 0 ? payload.protocolVersion.ToString() : "?";
+            string decision = response.Approved ? "Approved" : response.Reason;
+            Debug.Log($"[Session] join client={request.ClientNetworkId} build={buildVersion} protocol={protocol} -> {decision}");
+
+            if (response.Approved)
+            {
+                int separator = buildVersion.IndexOf('+');
+                string peerId = separator >= 0 ? buildVersion.Substring(separator + 1) : string.Empty;
+                if (!string.Equals(peerId, BuildIdentity.Id, StringComparison.Ordinal))
+                {
+                    string message = $"[Session] build ID mismatch: host={BuildIdentity.Id} client={(peerId.Length == 0 ? "?" : peerId)}";
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+                    GameLog.Warning(message);
+#else
+                    Debug.LogWarning(message);
+#endif
+                }
             }
+        }
+
+        private void DecideConnection(
+            NetworkManager.ConnectionApprovalRequest request,
+            NetworkManager.ConnectionApprovalResponse response,
+            ConnectionPayload payload)
+        {
             if (payload.protocolVersion != NetworkProtocol.Version)
             {
                 Reject(response, SessionFailureReason.ProtocolMismatch);
                 return;
             }
-            if (!string.Equals(payload.buildVersion, Application.version, StringComparison.Ordinal))
+            if (!string.Equals(BuildIdentity.VersionPart(payload.buildVersion), Application.version, StringComparison.Ordinal))
             {
                 Reject(response, SessionFailureReason.BuildMismatch);
                 return;

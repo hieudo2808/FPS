@@ -111,13 +111,6 @@ namespace FPS
             {
                 if (CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsFinale)
                     return DirectorSpawnAnchorType.Common | DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale;
-                if (FactoryMissionController.Instance != null
-                    && FactoryMissionController.Instance.State == FactoryMissionState.ExtractionActive)
-                {
-                    return DirectorSpawnAnchorType.Common
-                        | DirectorSpawnAnchorType.Horde
-                        | DirectorSpawnAnchorType.Finale;
-                }
 
                 if (GetDirectorTime() < forcedCrescendoUntil || CurrentPhase == GamePhase.PEAK)
                     return DirectorSpawnAnchorType.Common | DirectorSpawnAnchorType.Horde;

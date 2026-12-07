@@ -1,0 +1,127 @@
+{
+  "agent": "Humanoid",
+  "sampleRadius": 1.5,
+  "pairs": [
+    {
+      "id": "workshop-annex-stairs",
+      "chapter": "Factory",
+      "from": null,
+      "fromObject": "IndustrialStairs_WorkshopAnnex",
+      "to": null,
+      "toObject": "BuildingWingPad_2",
+      "source": "Reports/FactoryStairs-2026-11-17/BaoCao-CauThangFactory.md:28,48; Reports/FactoryStairs-2026-11-17/run.txt:36",
+      "expect": "partial"
+    },
+    {
+      "id": "static-hangar-v1-half",
+      "chapter": "Factory",
+      "from": [46.55, 2.09, -69.26],
+      "fromObject": "Static/Hangar_v1_half",
+      "to": [44.14, 2.10, -69.26],
+      "source": "Reports/NavMesh-2026-11-23/measure_after.txt:3; Reports/NavMesh-2026-11-23/static_shed.txt:2",
+      "expect": "partial"
+    },
+    {
+      "id": "cold-loading-dock",
+      "chapter": "Factory",
+      "from": [15.00, 0.10, 6.50],
+      "to": [-49.00, 0.19, 139.00],
+      "toObject": "ServiceShed_ColdLoadingDock",
+      "source": "Reports/NavMesh-2026-11-23/measure_after.txt:2,4",
+      "expect": "complete"
+    },
+    {
+      "id": "east-service-shed",
+      "chapter": "Factory",
+      "from": [15.00, 0.10, 6.50],
+      "to": [193.00, 0.19, -43.00],
+      "toObject": "ServiceShed_EastServiceShed",
+      "source": "Reports/NavMesh-2026-11-23/measure_after.txt:2,5",
+      "expect": "complete"
+    },
+    {
+      "id": "entry-gatehouse",
+      "chapter": "Factory",
+      "from": [15.00, 0.10, 6.50],
+      "to": [-167.00, 0.18, -164.00],
+      "toObject": "ServiceShed_EntryGatehouse",
+      "source": "Reports/NavMesh-2026-11-23/measure_after.txt:2,6",
+      "expect": "complete"
+    },
+    {
+      "id": "packing-dispatch-shed",
+      "chapter": "Factory",
+      "from": [15.00, 0.10, 6.50],
+      "to": [12.50, 0.19, 130.00],
+      "toObject": "ServiceShed_PackingDispatchShed",
+      "source": "Reports/NavMesh-2026-11-23/measure_after.txt:2,7",
+      "expect": "complete"
+    },
+    {
+      "id": "transfer-pump-shed",
+      "chapter": "Factory",
+      "from": [15.00, 0.10, 6.50],
+      "to": [56.00, 0.19, 132.00],
+      "toObject": "ServiceShed_TransferPumpShed",
+      "source": "Reports/NavMesh-2026-11-23/measure_after.txt:2,8",
+      "expect": "complete"
+    },
+    {
+      "id": "west-factory-loading-canopy",
+      "chapter": "Factory",
+      "from": [15.00, 0.10, 6.50],
+      "to": [-64.00, 0.19, -158.00],
+      "toObject": "ServiceShed_WestFactoryLoadingCanopy",
+      "source": "Reports/NavMesh-2026-11-23/measure_after.txt:2,9",
+      "expect": "complete"
+    },
+    {
+      "id": "day-room-door",
+      "chapter": "Northbridge",
+      "from": null,
+      "fromObject": "DoorLink_1stFloor_DayRoom",
+      "to": null,
+      "toObject": "DoorLink_1stFloor_DayRoom",
+      "source": "Reports/35-link-cua-phong-asylum-2026-11-17.md:15-21,42",
+      "expect": "complete"
+    },
+    {
+      "id": "classroom-door",
+      "chapter": "Northbridge",
+      "from": null,
+      "fromObject": "DoorLink_2ndFloor_Classroom",
+      "to": null,
+      "toObject": "DoorLink_2ndFloor_Classroom",
+      "source": "Reports/35-link-cua-phong-asylum-2026-11-17.md:15-22,42",
+      "expect": "complete"
+    },
+    {
+      "id": "seclusion-room-b-door",
+      "chapter": "Northbridge",
+      "from": null,
+      "fromObject": "DoorLink_Basement_SeclusionRoomB",
+      "to": null,
+      "toObject": "DoorLink_Basement_SeclusionRoomB",
+      "source": "Reports/35-link-cua-phong-asylum-2026-11-17.md:15-23,42",
+      "expect": "complete"
+    },
+    {
+      "id": "lobby-to-floor-2",
+      "chapter": "Northbridge",
+      "from": [124.35, 0.09, 230.49],
+      "to": null,
+      "toObject": "Finale_Upper_1",
+      "source": "Reports/34-bake-lai-navmesh-2026-11-17.md:64-66; Reports/35-link-cua-phong-asylum-2026-11-17.md:40,47",
+      "expect": "complete"
+    },
+    {
+      "id": "lift-door-to-basement",
+      "chapter": "Northbridge",
+      "from": [144.8, -3.82, 240.49],
+      "to": null,
+      "toObject": "Common_Basement_1",
+      "source": "Reports/35-link-cua-phong-asylum-2026-11-17.md:41,47",
+      "expect": "complete"
+    }
+  ]
+}

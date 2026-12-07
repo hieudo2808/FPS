@@ -264,9 +264,7 @@ namespace FPS
 
         private bool IsTankEncounterAllowed()
         {
-            return allowAuthoredMiniBossEncounter
-                || FactoryMissionController.Instance != null
-                && FactoryMissionController.Instance.State == FactoryMissionState.ExtractionActive;
+            return allowAuthoredMiniBossEncounter;
         }
 
         public static bool CalculateAverageTeamHealth(

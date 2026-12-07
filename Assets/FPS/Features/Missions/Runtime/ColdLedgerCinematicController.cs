@@ -1,28 +1,16 @@
 using UnityEngine;
 using UnityEngine.Playables;
-using UnityEngine.Serialization;
 
 namespace FPS
 {
     [DisallowMultipleComponent]
     public sealed class ColdLedgerCinematicController : MonoBehaviour
     {
-        [SerializeField] private FactoryMissionController missionController;
         [SerializeField] private PlayableDirector insertionDirector;
-        [FormerlySerializedAs("extractionDirector")]
-        [SerializeField] private PlayableDirector extractionOutroDirector;
-        [SerializeField] private PlayableDirector extractionApproachDirector;
         [SerializeField] private GameObject cinematicSquadDoubles;
         [SerializeField] private HelicopterInsertionRappel campaignInsertionPresentation;
 
-        private FactoryMissionState lastState = (FactoryMissionState)byte.MaxValue;
         private bool campaignInsertion;
-
-        private void OnEnable()
-        {
-            if (missionController == null)
-                missionController = FactoryMissionController.Instance;
-        }
 
         private void OnDisable()
         {
@@ -45,53 +33,6 @@ namespace FPS
                 campaignInsertion = insertion;
                 return;
             }
-            if (missionController == null)
-            {
-                missionController = FactoryMissionController.Instance;
-                if (missionController == null)
-                    return;
-            }
-
-            FactoryMissionState state = missionController.State;
-            bool insertionActive = state == FactoryMissionState.Insertion;
-            bool extractionApproachActive = state == FactoryMissionState.ExtractionActive;
-            bool extractionOutroActive = state == FactoryMissionState.Completed;
-            InputManager.CinematicInputBlocked = insertionActive || extractionOutroActive;
-
-            if (cinematicSquadDoubles != null)
-                cinematicSquadDoubles.SetActive(insertionActive);
-
-            if (insertionActive)
-                SynchronizeDirector(insertionDirector, missionController.StateStartedServerTime);
-            else if (extractionApproachActive)
-                SynchronizeDirector(extractionApproachDirector, missionController.StateStartedServerTime);
-            else if (extractionOutroActive)
-                SynchronizeDirector(extractionOutroDirector, missionController.StateStartedServerTime);
-
-            if (lastState != state)
-            {
-                if (!insertionActive)
-                    StopDirector(insertionDirector);
-                if (!extractionApproachActive)
-                    StopDirector(extractionApproachDirector);
-                if (!extractionOutroActive)
-                    StopDirector(extractionOutroDirector);
-                lastState = state;
-            }
-        }
-
-        public void Configure(
-            FactoryMissionController controller,
-            PlayableDirector insertion,
-            PlayableDirector extractionApproach,
-            PlayableDirector extractionOutro,
-            GameObject squadDoubles)
-        {
-            missionController = controller;
-            insertionDirector = insertion;
-            extractionApproachDirector = extractionApproach;
-            extractionOutroDirector = extractionOutro;
-            cinematicSquadDoubles = squadDoubles;
         }
 
         private static void SynchronizeDirector(PlayableDirector director, double stateStartedServerTime)

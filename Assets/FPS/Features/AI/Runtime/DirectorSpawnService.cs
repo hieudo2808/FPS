@@ -418,12 +418,6 @@ namespace FPS
             if (CampaignMissionController.Instance != null)
                 return CampaignMissionController.Instance.IsFinale ? requested | DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale
                     : requested | DirectorSpawnAnchorType.Common;
-            FactoryMissionState state = FactoryMissionController.Instance != null
-                ? FactoryMissionController.Instance.State
-                : FactoryMissionState.BranchesActive;
-
-            if (state == FactoryMissionState.ExtractionActive)
-                return requested | DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale;
 
             if (AIDirector.Instance != null)
                 return requested | AIDirector.Instance.CurrentSpawnAnchorTypes;
@@ -434,13 +428,7 @@ namespace FPS
         private static bool IsDirectorSuppressed()
         {
             if (CampaignMissionController.Instance != null) return CampaignMissionController.Instance.SuppressSpawns;
-            if (FactoryMissionController.Instance == null)
-                return false;
-
-            FactoryMissionState state = FactoryMissionController.Instance.State;
-            return state is FactoryMissionState.Insertion
-                or FactoryMissionState.Completed
-                or FactoryMissionState.Failed;
+            return false;
         }
 
         private bool Reject(DirectorSpawnAnchor anchor, string reason)

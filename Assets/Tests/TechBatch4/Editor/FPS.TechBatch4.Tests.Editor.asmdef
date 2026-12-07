@@ -1,0 +1,16 @@
+{
+    "name": "FPS.TechBatch4.Tests.Editor",
+    "rootNamespace": "FPS.Tests",
+    "references": [
+        "FPS",
+        "Unity.Netcode.Runtime",
+        "FPS.Missions.Editor"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false,
+    "includePlatforms": [
+        "Editor"
+    ]
+}

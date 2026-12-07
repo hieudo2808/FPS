@@ -22,9 +22,13 @@ namespace FPS.EditorTools
                 target = BuildTarget.StandaloneWindows64,
                 options = BuildOptions.Development
             });
+            string[] identity = report.summary.result == BuildResult.Succeeded
+                ? File.ReadAllLines(BuildIdentityWriter.IdentityPath(path))
+                : new[] { "unknown", string.Empty };
             File.WriteAllText(Path.Combine(Path.GetDirectoryName(path), "build-result.txt"),
                 report.summary.result + "\nerrors=" + report.summary.totalErrors + "\nwarnings=" + report.summary.totalWarnings
-                + "\nseconds=" + report.summary.totalTime.TotalSeconds.ToString("0") + "\nbytes=" + report.summary.totalSize);
+                + "\nseconds=" + report.summary.totalTime.TotalSeconds.ToString("0") + "\nbytes=" + report.summary.totalSize
+                + "\nbuildId=" + identity[0] + "\nbuiltUtc=" + identity[1]);
             Debug.Log("[Campaign peer build] " + report.summary.result + " -> " + path);
         }
     }
