@@ -135,6 +135,7 @@ namespace FPS
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
         private WeaponManager weaponManager;
+        private PlayerVisibilityController visibilityController;
         private PlayerInfectionController infectionController;
         private PlayerHealth playerHealth;
         private bool restoredServerSnapshot;
@@ -150,6 +151,7 @@ namespace FPS
         {
             ownerWeaponState.OnValueChanged += HandleOwnerWeaponStateChanged;
             presentationState.OnValueChanged += HandlePresentationStateChanged;
+            visibilityController = GetComponent<PlayerVisibilityController>();
             playerHealth = GetComponent<PlayerHealth>();
             if (playerHealth != null)
                 playerHealth.CombatAvailabilityChanged += HandleCombatAvailabilityChanged;
@@ -701,15 +703,20 @@ namespace FPS
             Weapon weapon = weaponManager != null ? weaponManager.GetWeapon(weaponSlot) : null;
             if (weapon == null) return;
 
+            Transform muzzle = null;
+            if (visibilityController != null
+                && visibilityController.TryGetThirdPersonMuzzle(weaponSlot, out Transform socket))
+                muzzle = socket;
+
             weapon.SpawnVisualProjectiles(
                 aimOrigin,
                 aimDirection,
                 shotSequence,
                 OwnerClientId,
                 weaponSlot,
-                aimed, spreadAngle);
-            weapon.PlayMuzzleEffect();
-            weaponManager?.CompleteActionsForAcceptedShot();
+                aimed, spreadAngle, muzzle);
+            weapon.PlayMuzzleEffect(muzzle);
+            weaponManager?.PlayThirdPersonFireAnimation();
             weapon.PlayShootSound();
         }
 

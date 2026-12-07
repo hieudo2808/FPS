@@ -17,6 +17,7 @@ MonoBehaviour:
   factoryEncounterSeconds: 60
   asylumEncounterSeconds: 35
   labEncounterSeconds: 90
+  labEvidenceTransmitSeconds: 55
   preparationSeconds: 5
   boardingSeconds: 5
   transferSeconds: 6

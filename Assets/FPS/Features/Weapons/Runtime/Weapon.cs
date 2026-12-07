@@ -28,6 +28,7 @@ namespace FPS
         [Header("Weapon Data")]
         [SerializeField] private WeaponData weaponData;
 
+        private GameObject thirdPersonMuzzleEffect;
         private RecoilController recoilController;
         private readonly WeaponStabilityPrediction stabilityPrediction = new();
         public WeaponStability PredictedStability => stabilityPrediction.State;
@@ -752,20 +753,29 @@ namespace FPS
             ulong ownerClientId,
             byte weaponSlot,
             bool aimed, float resolvedSpread = -1f)
+            => SpawnVisualProjectiles(aimOrigin, aimDirection, shotSequence, ownerClientId,
+                weaponSlot, aimed, resolvedSpread, null);
+
+        internal void SpawnVisualProjectiles(
+            Vector3 aimOrigin,
+            Vector3 aimDirection,
+            ushort shotSequence,
+            ulong ownerClientId,
+            byte weaponSlot,
+            bool aimed, float resolvedSpread, Transform muzzle)
             => SpawnVisualProjectiles(aimOrigin, aimDirection,
-                WeaponBallistics.BuildShotSeed(ownerClientId, shotSequence, weaponSlot), aimed, resolvedSpread);
+                WeaponBallistics.BuildShotSeed(ownerClientId, shotSequence, weaponSlot), aimed, resolvedSpread, muzzle);
 
         private void SpawnVisualProjectiles(Vector3 aimOrigin, Vector3 aimDirection,
-            uint shotSeed, bool aimed, float resolvedSpread)
+            uint shotSeed, bool aimed, float resolvedSpread, Transform muzzle = null)
         {
             if (weaponData == null || weaponData.bulletPrefab == null)
                 return;
             if (aimDirection.sqrMagnitude <= 0.0001f)
                 return;
 
-            Vector3 muzzlePosition = bulletSpawnPoint != null
-                ? bulletSpawnPoint.position
-                : transform.position;
+            Transform visualOrigin = muzzle != null ? muzzle : bulletSpawnPoint;
+            Vector3 muzzlePosition = visualOrigin != null ? visualOrigin.position : transform.position;
             float maximumTravelDistance = weaponData.MaximumTravelDistance;
             if (cachedInfection == null)
                 cachedInfection = GetComponentInParent<PlayerInfectionController>();
@@ -838,9 +848,11 @@ namespace FPS
             }
         }
 
-        public void PlayMuzzleEffect()
+        public void PlayMuzzleEffect() => PlayMuzzleEffect(null);
+
+        internal void PlayMuzzleEffect(Transform muzzle)
         {
-            GameObject effect = EnsureMuzzleEffect();
+            GameObject effect = muzzle != null ? EnsureThirdPersonMuzzleEffect(muzzle) : EnsureMuzzleEffect();
             if (effect == null)
                 return;
 
@@ -854,19 +866,37 @@ namespace FPS
 
         private GameObject EnsureMuzzleEffect()
         {
-            if (muzzleEffect != null)
-                return muzzleEffect;
-            if (weaponData == null || weaponData.muzzleFlashPrefab == null || bulletSpawnPoint == null)
+            if (muzzleEffect == null)
+                muzzleEffect = CreateMuzzleEffect(bulletSpawnPoint);
+            return muzzleEffect;
+        }
+
+        private GameObject EnsureThirdPersonMuzzleEffect(Transform muzzle)
+        {
+            if (thirdPersonMuzzleEffect != null)
+            {
+                if (thirdPersonMuzzleEffect.transform.parent == muzzle)
+                    return thirdPersonMuzzleEffect;
+                Destroy(thirdPersonMuzzleEffect);
+            }
+
+            thirdPersonMuzzleEffect = CreateMuzzleEffect(muzzle);
+            return thirdPersonMuzzleEffect;
+        }
+
+        private GameObject CreateMuzzleEffect(Transform muzzle)
+        {
+            if (weaponData == null || weaponData.muzzleFlashPrefab == null || muzzle == null)
                 return null;
 
-            muzzleEffect = Instantiate(weaponData.muzzleFlashPrefab, bulletSpawnPoint, false);
-            muzzleEffect.name = $"{weaponData.weaponName}_MuzzleFlash";
-            muzzleEffect.transform.localPosition = Vector3.zero;
-            muzzleEffect.transform.localRotation = Quaternion.Euler(
+            GameObject effect = Instantiate(weaponData.muzzleFlashPrefab, muzzle, false);
+            effect.name = $"{weaponData.weaponName}_MuzzleFlash";
+            effect.transform.localPosition = Vector3.zero;
+            effect.transform.localRotation = Quaternion.Euler(
                 weaponData.muzzleFlashLocalEulerAngles);
-            muzzleEffect.transform.localScale = Vector3.one * weaponData.muzzleFlashScale;
-            SetLayerRecursively(muzzleEffect.transform, bulletSpawnPoint.gameObject.layer);
-            return muzzleEffect;
+            effect.transform.localScale = Vector3.one * weaponData.muzzleFlashScale;
+            SetLayerRecursively(effect.transform, muzzle.gameObject.layer);
+            return effect;
         }
 
         private static void SetLayerRecursively(Transform root, int layer)

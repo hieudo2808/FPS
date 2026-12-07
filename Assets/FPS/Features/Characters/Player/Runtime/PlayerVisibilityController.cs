@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -64,6 +65,7 @@ namespace FPS
         private bool thirdPersonAiming;
         private bool hasThirdPersonAimState;
         private WeaponManager weaponManager;
+        private readonly Dictionary<GameObject, Transform> thirdPersonMuzzles = new();
 
         public GameObject FirstPersonArms => firstPersonArms;
         public GameObject[] FirstPersonWeaponSlots => firstPersonWeaponSlots;
@@ -186,6 +188,7 @@ namespace FPS
                 weaponManager.WeaponIndexChanged -= HandleWeaponIndexChanged;
 
             weaponManager = null;
+            thirdPersonMuzzles.Clear();
         }
 
         public void SetupVisibility(bool isLocal)
@@ -251,6 +254,39 @@ namespace FPS
         private int GetCurrentWeaponIndex()
         {
             return weaponManager != null ? weaponManager.CurrentWeaponIndex : 0;
+        }
+
+        internal bool TryGetThirdPersonMuzzle(int index, out Transform muzzle)
+        {
+            muzzle = null;
+            if (isLocalPlayer || index != GetCurrentWeaponIndex())
+                return false;
+
+            GameObject weaponObject = HasWeaponSlotRepresentations
+                ? GetThirdPersonWeapon(index)
+                : thirdPersonWeapon;
+            if (weaponObject == null || !weaponObject.activeInHierarchy)
+                return false;
+
+            if (!thirdPersonMuzzles.TryGetValue(weaponObject, out muzzle))
+            {
+                foreach (Transform child in weaponObject.GetComponentsInChildren<Transform>(true))
+                {
+                    if (child == weaponObject.transform)
+                        continue;
+                    if (child.name == "MuzzlePoint")
+                    {
+                        muzzle = child;
+                        break;
+                    }
+                    if (muzzle == null && child.name == "Muzzle")
+                        muzzle = child;
+                }
+
+                thirdPersonMuzzles.Add(weaponObject, muzzle);
+            }
+
+            return muzzle != null && muzzle.gameObject.activeInHierarchy;
         }
 
         private GameObject GetThirdPersonWeapon(int index)

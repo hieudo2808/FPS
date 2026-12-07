@@ -54,6 +54,7 @@ namespace FPS
 
         private static readonly int AnimAttack = Animator.StringToHash("Attack");
         private static readonly int AnimSlam = Animator.StringToHash("Slam");
+        private static readonly int SlamStateHash = Animator.StringToHash("Base Layer.Slam");
         private static readonly int AnimStagger = Animator.StringToHash("Stagger");
 
         private readonly List<DamageEntry> recentDamageList = new();
@@ -787,6 +788,14 @@ namespace FPS
             health.OnDamageApplied += OnTankDamageApplied;
         }
 
+        public static (float normalizedStart, bool playWindup) SlamPresentation(
+            float elapsedSeconds,
+            float slamDuration,
+            float windupSeconds)
+        {
+            return (Mathf.Clamp01(elapsedSeconds / slamDuration), elapsedSeconds < windupSeconds);
+        }
+
         protected override void OnReplicatedSpecialActionStarted(
             EnemySpecialActionKind actionKind,
             int elapsedTicks)
@@ -800,9 +809,18 @@ namespace FPS
                     PlayAttackWindup(heavySwingSound);
                     break;
                 case EnemySpecialActionKind.Secondary:
-                    TrySetAnimatorTrigger(AnimSlam);
-                    PlayAttackWindup(slamSound);
+                {
+                    float elapsedSeconds = elapsedTicks / (float)NetworkManager.NetworkConfig.TickRate;
+                    var (normalizedStart, playWindup) = SlamPresentation(elapsedSeconds, SlamDuration, slamWindup);
+                    if (elapsedSeconds > 0f && animator != null && animator.HasState(0, SlamStateHash))
+                        animator.Play(SlamStateHash, 0, normalizedStart);
+                    else
+                        TrySetAnimatorTrigger(AnimSlam);
+
+                    if (playWindup)
+                        PlayAttackWindup(slamSound);
                     break;
+                }
                 case EnemySpecialActionKind.Stagger:
                     TrySetAnimatorTrigger(AnimStagger);
                     PlayStaggerVoice();

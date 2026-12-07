@@ -269,8 +269,11 @@ namespace FPS
 
         public void TakeDamage(float damage) => ApplyDamage(damage, interruptTreatment: true);
 
-        public void TakeDamage(DamageInfo damageInfo) =>
+        public void TakeDamage(DamageInfo damageInfo)
+        {
+            if (!PlayerDamageRules.AllowsAttributedDamage(in damageInfo)) return;
             ApplyDamage(damageInfo.amount, true, damageInfo.sourcePosition, damageInfo.hitZone, damageInfo.damageType);
+        }
 
         // Sepsis drains health but must not make the five-second antidote impossible to finish.
         public void TakeInfectionDamage(float damage) =>

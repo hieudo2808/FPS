@@ -105,9 +105,7 @@ namespace FPS
         // ==========================================
         // REMOTE INTERPOLATION
         // ==========================================
-        private readonly List<PlayerStatePayload> stateSnapshots = new();
-        private float interpolationTimer;
-        private bool remoteInterpolationStarted;
+        private readonly RemoteSnapshotBuffer remoteSnapshots = new();
 
         // ==========================================
         // GAMEPLAY STATE
@@ -195,6 +193,7 @@ namespace FPS
 
             if (!IsOwner && !IsServer)
             {
+                remoteSnapshots.Reset();
                 if (controller != null)
                     controller.enabled = false;
             }
@@ -672,7 +671,7 @@ namespace FPS
 
             if (!IsOwner && !IsServer)
             {
-                AddRemoteSnapshot(state);
+                remoteSnapshots.TryAdd(state);
             }
         }
 
@@ -816,9 +815,7 @@ namespace FPS
             previousTickPosition = position;
             currentTickPosition = position;
             ownerVisualCorrectionOffset = Vector3.zero;
-            stateSnapshots.Clear();
-            interpolationTimer = 0f;
-            remoteInterpolationStarted = false;
+            remoteSnapshots.Reset();
 
             ApplyVisualPose(position, rotation, Vector3.zero);
         }
@@ -846,82 +843,11 @@ namespace FPS
         // REMOTE INTERPOLATION
         // ==========================================
 
-        private void AddRemoteSnapshot(PlayerStatePayload state)
-        {
-            // Bỏ qua snapshot cũ hơn snapshot cuối (out-of-order packet)
-            if (stateSnapshots.Count > 0)
-            {
-                var last = stateSnapshots[stateSnapshots.Count - 1];
-                if (state.tick <= last.tick)
-                    return;
-            }
-
-            stateSnapshots.Add(state);
-
-            // Giữ buffer có giới hạn
-            while (stateSnapshots.Count > 32)
-                stateSnapshots.RemoveAt(0);
-        }
-
         private void InterpolateRemote()
         {
-            if (stateSnapshots.Count < 2)
+            if (!remoteSnapshots.TrySample(Time.deltaTime, remoteStartBufferSnapshots, remoteTeleportDistance,
+                    out var a, out var b, out float t))
                 return;
-
-            // FIX 3: Chờ đủ buffer snapshot trước khi bắt đầu interpolate
-            // Tránh hết snapshot giữa chừng → player remote đứng khựng
-            if (!remoteInterpolationStarted)
-            {
-                if (stateSnapshots.Count < remoteStartBufferSnapshots)
-                    return;
-
-                remoteInterpolationStarted = true;
-                interpolationTimer = 0f;
-            }
-
-            interpolationTimer += Time.deltaTime;
-
-            // Tiêu thụ các snapshot đã qua theo tick delta thực tế
-            // Không dùng sendInterval cố định vì packet không đến đều
-            while (stateSnapshots.Count >= 2)
-            {
-                var from = stateSnapshots[0];
-                var to = stateSnapshots[1];
-                float duration = Mathf.Max((to.tick - from.tick) * TICK_DT, TICK_DT);
-
-                if (interpolationTimer <= duration)
-                    break;
-
-                interpolationTimer -= duration;
-                stateSnapshots.RemoveAt(0);
-            }
-
-            if (stateSnapshots.Count < 2)
-            {
-                // Hết snapshot — reset, chờ buffer lại
-                remoteInterpolationStarted = false;
-                return;
-            }
-
-            var a = stateSnapshots[0];
-            var b = stateSnapshots[1];
-
-            float snapshotDuration = Mathf.Max((b.tick - a.tick) * TICK_DT, TICK_DT);
-            float t = Mathf.Clamp01(interpolationTimer / snapshotDuration);
-
-            // Teleport nếu lệch quá xa (lag spike, respawn) thay vì lerp xuyên map
-            if (Vector3.Distance(a.position, b.position) > remoteTeleportDistance)
-            {
-                transform.position = b.position;
-                transform.rotation = Quaternion.Euler(0f, b.yaw, 0f);
-                verticalVelocity = b.verticalVelocity;
-                planarSpeed = b.planarSpeed;
-                isGrounded = b.grounded;
-                aimHeld = b.aiming;
-                stateSnapshots.RemoveAt(0);
-                interpolationTimer = 0f;
-                return;
-            }
 
             transform.position = Vector3.Lerp(a.position, b.position, t);
             transform.rotation = Quaternion.Slerp(

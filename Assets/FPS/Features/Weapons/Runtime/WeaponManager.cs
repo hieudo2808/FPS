@@ -634,6 +634,12 @@ namespace FPS
             if (thirdPersonEquipCompletionPending) TriggerAnimation("EquipComplete");
         }
 
+        internal void PlayThirdPersonFireAnimation()
+        {
+            CompleteActionsForAcceptedShot();
+            TriggerIfPresent(characterAnimation, "Fire");
+        }
+
         private void ApplyThirdPersonActionTiming(
             bool isReloading,
             double reloadCompleteTime,
