@@ -138,7 +138,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D1-06 | P2 | Giữ một người ở HP thấp có zombie nhắm sẽ giữ Relax vô thời hạn | Đặt thời gian Relax tối đa rồi spawn lại ở mức nhẹ | Xong | `3826b2b9`; Relax tối đa 45 s rồi BuildUp, cooldown bảo vệ 20 s; Play Mode: Relax 45,0 s; [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
 | D1-07 | P2 | Rubber-banding trên Medium luôn ×1,5; warp không biết chương | Tắt ở Medium hoặc tăng dần có giới hạn; warp qua anchor của chương hiện tại | Xong | `3826b2b9`; Medium tắt rubber-banding; warp trong campaign qua anchor của chương; [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
 | D1-08 | P2 | Bộ lọc OR cho common dùng anchor Finale ngoài Encounter, special dùng anchor Common | Tách điều kiện theo pha và loại địch | Xong | `3826b2b9`; tách loại anchor theo pha và loại địch, có fallback. Play Mode: ở khu xuất phát Factory, 6 anchor Special đều không hợp lệ nên special vẫn dùng fallback; cần thêm anchor Special (level design); [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
-| D1-09 | P3 | Magic number ngoài policy; field legacy; telemetry cấp phát mỗi tick | Đưa hằng số vào policy asset; dùng pool | Đang làm | Phần pool xong (`3826b2b9`): telemetry 0 byte mỗi tick sau warm-up. Còn magic number và field legacy |
+| D1-09 | P3 | Magic number ngoài policy; field legacy; telemetry cấp phát mỗi tick | Đưa hằng số vào policy asset; dùng pool | Xong | `3826b2b9` (pool), `ee36b16e` (policy, gỡ field UI cũ, sắp xếp chèn thay `List.Sort`), [báo cáo](TechBatch3-2026-12-07.md). Phép đo "0 byte" của `3826b2b9` sai vì bộ đếm GC luôn trả 0 trong Editor; đo lại bằng `AllocatingGCMemory` mới thấy `List.Sort` cấp phát |
 ## 6. D2 — Quest flow, lời thoại, text, hỗ trợ
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
@@ -161,7 +161,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | --- | --- | --- | --- | --- | --- |
 | D3-01 | P0 | Radio cuối Factory nằm ngoài vùng chuẩn bị nên Factory bị kẹt | Dời box vùng chuẩn bị tới radio; test cấu hình cho cả ba encounter | Xong | `d183ac89`; test 3/3; Play Mode host và client pass (mục 3) |
 | D3-02 | P1/P2 | Bản standalone mặc định Very Low; Settings thiếu độ phân giải, cửa sổ, FOV, độ sáng | Đặt mặc định Medium/High; thêm các control còn thiếu | Tranh chấp | Đổi UI Settings cần mockup và duyệt |
-| D3-03 | P2 | Cầu chì và hộp chứng cứ vẫn nằm trên map sau khi nhặt | Ẩn/hiện theo trạng thái key item do server phát | Mở | |
+| D3-03 | P2 | Cầu chì và hộp chứng cứ vẫn nằm trên map sau khi nhặt | Ẩn/hiện theo trạng thái key item do server phát | Đang làm | Phần ẩn xong (`ee36b16e`, [báo cáo](TechBatch3-2026-12-07.md)): vali Factory, cầu chì, vali Lab ẩn trên mọi peer, hiện lại khi khôi phục checkpoint; Play Mode host+client pass. Còn hiện cầu chì trong tủ Northbridge (qa-content, chờ chọn asset) |
 | D3-04 | P2 | Cụm vũ khí/túi đồ chiếm khoảng 1/3 bề ngang màn hình | Thu gọn; chỉ hiện đạn dự trữ khi cần | Mở | Cần mockup |
 | D3-05 | P2 | Màu và cỡ chữ lệch quy tắc dự án | Gợi ý dùng trắng/xám trên plate 9-slice; gom về 3 bậc cỡ chữ | Mở | Cần mockup |
 | D3-06 | P2 | Gamepad chỉ có Move, Look, Fire; focus mất sau khi đóng popup | Bổ sung binding nếu cam kết tay cầm; khôi phục focus | Mở | Cần chốt có hỗ trợ tay cầm hay không. 07/12: người dùng chốt chỉ hỗ trợ bàn phím và chuột. Còn phần khôi phục focus sau khi đóng popup |
@@ -238,7 +238,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D8-04 | P1 | Chưa có thí nghiệm DDA với người chơi | So m thích nghi với m cố định = 1, đảo thứ tự giữa các đội, báo cáo mô tả kèm khoảng tin cậy | Tranh chấp | Cần D1-04 trước |
 | D8-05 | P1 | Chương 3 khai sai camera, rig và post-processing | Sửa thành camera tự viết, PP chỉ ở menu, bỏ Animation Rigging | Mở | Ngày 07/12, `3_Cong_nghe.tex` vẫn mô tả Cinemachine |
 | D8-06 | P2 | Không tái lập được benchmark | Gắn số đo với build và fixture | Mở | |
-| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Mở | Đã có `DirectorFinaleCrescendoTests` (10), `CombatRosterTests` (13) và `DirectorBatchTests` (16: DDA hỗ trợ, cap Relax, CSV, anchor, pool telemetry). Còn thiếu ca Pressure đầy đủ |
+| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Xong | `ee36b16e`, [báo cáo](TechBatch3-2026-12-07.md): khôi phục `DirectorPressureTests` (26), `AdaptivePacingTests` (21), `AdaptiveEvidenceTests` (18), `AdaptiveTelemetryTests` (8), thêm `DirectorPolicyAssetTests` (18); cùng `DirectorFinaleCrescendoTests`, `CombatRosterTests`, `DirectorBatchTests` |
 | D8-08 | P2 | Thiếu kiến trúc mạng thật | Thêm sơ đồ server-authoritative, UGS, tối đa 4 người | Mở | |
 | D8-09 | P2 | Thư mục khóa luận và `Reports/FINAL` không nằm trong Git | Sao lưu bản nộp và gói bằng chứng có manifest | Chờ người dùng | Người dùng quyết nơi sao lưu |
 | D8-10 | P3 | Viết tắt và tham khảo còn mẫu; L4D2 chưa cite Booth 2009 | Dọn bib | Mở | |
@@ -269,7 +269,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | R1-B5 | P2 | Chấm waypoint Factory sát tracker biến mất ở ca host (test fail) | Tái hiện bằng test host, sửa điều kiện hiển thị, chạy lại cả ca host lẫn client | Mở | Đề xuất mới |
 | R1-B6 | P2 | Zombie Factory chuyển sang Chase xuyên vách ở 19 m | Thêm kiểm tầm nhìn hoặc đường đi khi chuyển Idle sang Chase | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): Idle chỉ chuyển Chase khi trong tầm và nhìn thấy; Play Mode: có tường vẫn Idle ở 12 m, gỡ tường thì Chase |
 | R1-B7 | P2 | Clip ho ở mức nhiễm Critical/Sepsis để trống trên 4 prefab | Xem D4-05 | Mở | Trùng D4-05 |
-| R1-B8 | P3 | Fallback chống softlock Tank đặt `factoryTankDefeated` như đã hạ | Thêm trạng thái hoặc telemetry riêng cho "bỏ qua" | Mở | Đề xuất mới; giữ hành vi fallback |
+| R1-B8 | P3 | Fallback chống softlock Tank đặt `factoryTankDefeated` như đã hạ | Thêm trạng thái hoặc telemetry riêng cho "bỏ qua" | Xong | `ee36b16e`, [báo cáo](TechBatch3-2026-12-07.md): `factoryTankSkipped` tách khỏi `factoryTankDefeated`, tiến độ dùng `FactoryTankResolved`; Play Mode host+client pass |
 
 ## 15. Cách cập nhật
 
