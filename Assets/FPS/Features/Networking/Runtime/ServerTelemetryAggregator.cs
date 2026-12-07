@@ -180,7 +180,14 @@ namespace FPS
                 playersToSeal.Clear();
                 foreach (ulong playerId in byPlayer.Keys)
                     playersToSeal.Add(playerId);
-                playersToSeal.Sort();
+                // Insertion sort: List<T>.Sort allocates on Unity's Mono, and a tick holds at most a few players.
+                for (int i = 1; i < playersToSeal.Count; i++)
+                {
+                    ulong key = playersToSeal[i];
+                    int j = i - 1;
+                    for (; j >= 0 && playersToSeal[j] > key; j--) playersToSeal[j + 1] = playersToSeal[j];
+                    playersToSeal[j + 1] = key;
+                }
 
                 for (int playerIndex = 0; playerIndex < playersToSeal.Count; playerIndex++)
                 {

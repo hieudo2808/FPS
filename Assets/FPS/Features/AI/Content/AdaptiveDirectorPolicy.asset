@@ -23,3 +23,25 @@ MonoBehaviour:
   specialCooldownSeconds: 5
   idleBuildUpDelay: 0.25
   separationBuildUpDelay: 0.25
+  calmSpawnRateMultiplier: 0.05
+  buildUpSpawnRateMultiplier: 0.5
+  combatSpawnRateMultiplier: 1
+  peakSpawnRateMultiplier: 1.5
+  idleSecondsForMaxBuildUpDelay: 20
+  relaxRecoveryIntensityMax: 35
+  relaxRecoveryHoldSeconds: 3
+  relaxRecoveryDamageMax01: 0.05
+  pressureDamageWindowSeconds: 3
+  pressureShotWindowSeconds: 3
+  pressureMaxExposureSampleGapSeconds: 0.3
+  pressureSampleIntervalSeconds: 0.1
+  pressureThreatRadiusMetres: 12
+  pressureMaxThreats: 4
+  pressureDamageWeight: 100
+  pressureDamageCap01: 1
+  pressureThreatWeight: 10
+  pressureMissingHealthWeight: 30
+  pressureIntensityMax: 100
+  pressureDecayPerSecond: 10
+  pressureBurstHealthCeiling01: 0.6
+  pressureBurstDamageMin01: 0.3

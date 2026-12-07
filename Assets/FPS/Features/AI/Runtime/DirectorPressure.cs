@@ -11,15 +11,24 @@ namespace FPS
         public readonly bool Protect, RecoverySafe;
         public ActorPressureSnapshot(ulong playerId, float health01, float damage3Seconds, int threatCount,
             float intensity, float exposureSeconds, bool protect)
+            : this(playerId, health01, damage3Seconds, threatCount, intensity, exposureSeconds, protect,
+                DirectorPolicy.Default)
+        {
+        }
+
+        internal ActorPressureSnapshot(ulong playerId, float health01, float damage3Seconds, int threatCount,
+            float intensity, float exposureSeconds, bool protect, DirectorPolicy policy)
         {
             PlayerId = playerId; Health01 = health01; Damage3Seconds = damage3Seconds;
             ThreatCount = threatCount; Intensity = intensity; ExposureSeconds = exposureSeconds;
-            Protect = protect; RecoverySafe = !protect && intensity <= 35 && damage3Seconds <= .05f;
+            Protect = protect;
+            RecoverySafe = !protect && intensity <= policy.RelaxRecoveryIntensityMax
+                && damage3Seconds <= policy.RelaxRecoveryDamageMax01;
         }
     }
 
     /// <summary>Server-time pressure proxy, independent of Unity. Damage entries allocate
-    /// only on damage; regular 10 Hz sampling reuses each actor's existing buffers.</summary>
+    /// only on damage; regular sampling reuses each actor's existing buffers.</summary>
     public sealed class DirectorPressure
     {
         private readonly struct Damage
@@ -36,6 +45,17 @@ namespace FPS
             public float Intensity, Exposure;
         }
         private readonly Dictionary<ulong, Actor> actors = new Dictionary<ulong, Actor>();
+        private readonly DirectorPolicy policy;
+
+        public DirectorPressure() : this(DirectorPolicy.Default)
+        {
+        }
+
+        public DirectorPressure(DirectorPolicy policy)
+        {
+            this.policy = policy;
+        }
+
         private Actor Get(ulong id)
         {
             if (!actors.TryGetValue(id, out Actor actor)) actors.Add(id, actor = new Actor());
@@ -56,22 +76,25 @@ namespace FPS
             Actor actor = Get(id);
             float dt = double.IsNaN(actor.LastSample) ? 0 : (float)Math.Max(0, time - actor.LastSample);
             actor.LastSample = time;
-            while (actor.RecentDamage.Count > 0 && time - actor.RecentDamage.Peek().Time > 3)
+            while (actor.RecentDamage.Count > 0 && time - actor.RecentDamage.Peek().Time > policy.PressureDamageWindowSeconds)
                 actor.RecentDamage.Dequeue();
             float d3 = 0;
             foreach (Damage damage in actor.RecentDamage) d3 += damage.Normalized;
             float h = float.IsFinite(health01) ? Math.Clamp(health01, 0, 1) : 0;
-            int n = Math.Clamp(threats, 0, 4);
-            bool combat = n > 0 || d3 > 0 || time - actor.LastShot <= 3;
+            int n = Math.Clamp(threats, 0, policy.PressureMaxThreats);
+            bool combat = n > 0 || d3 > 0 || time - actor.LastShot <= policy.PressureShotWindowSeconds;
             // A pause/disconnect cannot be credited as combat exposure on resumption.
-            float exposureDelta = participating && countExposure && combat && dt <= .3f ? dt : 0;
+            float exposureDelta = participating && countExposure && combat
+                && dt <= policy.PressureMaxExposureSampleGapSeconds ? dt : 0;
             actor.Exposure += exposureDelta;
-            float raw = Math.Clamp(100 * Math.Min(d3, 1) + 10 * n + 30 * (1 - h), 0, 100);
-            actor.Intensity = participating ? Math.Max(raw, actor.Intensity - 10 * dt) : 0;
-            bool protect = participating && ((h <= .20f && (n > 0 || d3 > 0))
-                || (h <= .60f && d3 >= .30f) || downed
-                || time - actor.LastDown <= 20 || actor.Intensity >= 80);
-            return new ActorPressureSnapshot(id, h, d3, n, actor.Intensity, exposureDelta, protect);
+            float raw = Math.Clamp(policy.PressureDamageWeight * Math.Min(d3, policy.PressureDamageCap01)
+                + policy.PressureThreatWeight * n + policy.PressureMissingHealthWeight * (1 - h),
+                0, policy.PressureIntensityMax);
+            actor.Intensity = participating ? Math.Max(raw, actor.Intensity - policy.PressureDecayPerSecond * dt) : 0;
+            bool protect = participating && ((h <= policy.WeakestHealthFloor01 && (n > 0 || d3 > 0))
+                || (h <= policy.PressureBurstHealthCeiling01 && d3 >= policy.PressureBurstDamageMin01) || downed
+                || time - actor.LastDown <= policy.RecentDownedGraceSeconds || actor.Intensity >= policy.PeakIntensityThreshold);
+            return new ActorPressureSnapshot(id, h, d3, n, actor.Intensity, exposureDelta, protect, policy);
         }
         public void Reset() => actors.Clear();
     }

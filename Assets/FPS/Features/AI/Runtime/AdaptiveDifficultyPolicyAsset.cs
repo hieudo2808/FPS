@@ -20,6 +20,17 @@ namespace FPS
         [SerializeField, Range(0f, 1f)] private float medianPlayerWeight = 0.60f;
         [SerializeField] private float weakestPlayerCeilingOffset = 0.25f;
         [SerializeField, Min(0f)] private float minimumExposureSeconds = 20f;
+        [SerializeField, Min(0f)] private float distressMinExposureSeconds = 5f;
+        [SerializeField, Min(0f)] private float distressMinDamageMaxHealth = 0.30f;
+        [SerializeField, Min(0f)] private float distressTargetDrop = 0.05f;
+        [SerializeField, Min(0f)] private float easyMinMultiplier = 0.6f;
+        [SerializeField, Min(0f)] private float easyMaxMultiplier = 1f;
+        [SerializeField, Min(0f)] private float mediumMinMultiplier = 0.85f;
+        [SerializeField, Min(0f)] private float mediumMaxMultiplier = 1.15f;
+        [SerializeField, Min(0f)] private float hardMinMultiplier = 0.9f;
+        [SerializeField, Min(0f)] private float hardMaxMultiplier = 1.25f;
+        [SerializeField, Min(0f)] private float pandemoniumMinMultiplier = 1f;
+        [SerializeField, Min(0f)] private float pandemoniumMaxMultiplier = 1.5f;
 
         public DynamicDifficultyPolicy ToPolicy()
         {
@@ -38,7 +49,18 @@ namespace FPS
                 weakestPlayerWeight,
                 medianPlayerWeight,
                 weakestPlayerCeilingOffset,
-                minimumExposureSeconds);
+                minimumExposureSeconds,
+                distressMinExposureSeconds,
+                distressMinDamageMaxHealth,
+                distressTargetDrop,
+                easyMinMultiplier,
+                easyMaxMultiplier,
+                mediumMinMultiplier,
+                mediumMaxMultiplier,
+                hardMinMultiplier,
+                hardMaxMultiplier,
+                pandemoniumMinMultiplier,
+                pandemoniumMaxMultiplier);
         }
     }
 }

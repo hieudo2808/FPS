@@ -157,6 +157,7 @@ namespace FPS
             Changed?.Invoke();
             ConfigureChapterServices();
             RefreshDocuments();
+            RefreshKeyPickups();
         }
         private void Publish()
         {
@@ -168,6 +169,7 @@ namespace FPS
             Changed?.Invoke();
             ConfigureChapterServices();
             RefreshDocuments();
+            RefreshKeyPickups();
         }
 
         private static CampaignRadioVoice RadioVoice(PlayerCharacterId? character) => character switch
@@ -665,6 +667,17 @@ namespace FPS
         {
             foreach (var item in fileSources ?? Array.Empty<CampaignInteractable>())
                 if (item != null) item.SetRecorded(state.HasFile(item.fileId));
+        }
+
+        private void RefreshKeyPickups()
+        {
+            if (chapters == null) return;
+            foreach (var chapter in chapters)
+            {
+                if (chapter == null || chapter.objectives == null) continue;
+                foreach (var item in chapter.objectives)
+                    if (item != null) item.RefreshKeyPickup(state);
+            }
         }
 
         private bool TookPart(ulong id) => IsInsertionParticipant(id) || tookPart.Contains(id);

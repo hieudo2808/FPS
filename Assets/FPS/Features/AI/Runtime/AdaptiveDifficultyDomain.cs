@@ -77,6 +77,28 @@ namespace FPS
         /// <summary>After a capped Relax, how long protection from low health or intensity is ignored.
         /// A player going down still protects.</summary>
         public readonly float ProtectionCooldownSeconds;
+        public readonly float CalmSpawnRateMultiplier;
+        public readonly float BuildUpSpawnRateMultiplier;
+        public readonly float CombatSpawnRateMultiplier;
+        public readonly float PeakSpawnRateMultiplier;
+        public readonly float IdleSecondsForMaxBuildUpDelay;
+        public readonly float RelaxRecoveryIntensityMax;
+        public readonly float RelaxRecoveryHoldSeconds;
+        public readonly float RelaxRecoveryDamageMax01;
+        public readonly float PressureDamageWindowSeconds;
+        public readonly float PressureShotWindowSeconds;
+        public readonly float PressureMaxExposureSampleGapSeconds;
+        public readonly double PressureSampleIntervalSeconds;
+        public readonly float PressureThreatRadiusMetres;
+        public readonly int PressureMaxThreats;
+        public readonly float PressureDamageWeight;
+        public readonly float PressureDamageCap01;
+        public readonly float PressureThreatWeight;
+        public readonly float PressureMissingHealthWeight;
+        public readonly float PressureIntensityMax;
+        public readonly float PressureDecayPerSecond;
+        public readonly float PressureBurstHealthCeiling01;
+        public readonly float PressureBurstDamageMin01;
 
         public DirectorPolicy(
             float calmDurationSeconds,
@@ -91,7 +113,29 @@ namespace FPS
             float idleBuildUpDelay,
             float separationBuildUpDelay,
             float maxRelaxSeconds = 45f,
-            float protectionCooldownSeconds = 20f)
+            float protectionCooldownSeconds = 20f,
+            float calmSpawnRateMultiplier = 0.05f,
+            float buildUpSpawnRateMultiplier = 0.5f,
+            float combatSpawnRateMultiplier = 1f,
+            float peakSpawnRateMultiplier = 1.5f,
+            float idleSecondsForMaxBuildUpDelay = 20f,
+            float relaxRecoveryIntensityMax = 35f,
+            float relaxRecoveryHoldSeconds = 3f,
+            float relaxRecoveryDamageMax01 = 0.05f,
+            float pressureDamageWindowSeconds = 3f,
+            float pressureShotWindowSeconds = 3f,
+            float pressureMaxExposureSampleGapSeconds = 0.30f,
+            double pressureSampleIntervalSeconds = 0.10d,
+            float pressureThreatRadiusMetres = 12f,
+            int pressureMaxThreats = 4,
+            float pressureDamageWeight = 100f,
+            float pressureDamageCap01 = 1f,
+            float pressureThreatWeight = 10f,
+            float pressureMissingHealthWeight = 30f,
+            float pressureIntensityMax = 100f,
+            float pressureDecayPerSecond = 10f,
+            float pressureBurstHealthCeiling01 = 0.60f,
+            float pressureBurstDamageMin01 = 0.30f)
         {
             CalmDurationSeconds = Math.Max(0f, calmDurationSeconds);
             BuildUpDurationSeconds = Math.Max(0f, buildUpDurationSeconds);
@@ -106,6 +150,28 @@ namespace FPS
             SeparationBuildUpDelay = Math.Max(0f, separationBuildUpDelay);
             MaxRelaxSeconds = Math.Max(0f, maxRelaxSeconds);
             ProtectionCooldownSeconds = Math.Max(0f, protectionCooldownSeconds);
+            CalmSpawnRateMultiplier = Math.Max(0f, calmSpawnRateMultiplier);
+            BuildUpSpawnRateMultiplier = Math.Max(0f, buildUpSpawnRateMultiplier);
+            CombatSpawnRateMultiplier = Math.Max(0f, combatSpawnRateMultiplier);
+            PeakSpawnRateMultiplier = Math.Max(0f, peakSpawnRateMultiplier);
+            IdleSecondsForMaxBuildUpDelay = Math.Max(0f, idleSecondsForMaxBuildUpDelay);
+            RelaxRecoveryIntensityMax = Math.Max(0f, relaxRecoveryIntensityMax);
+            RelaxRecoveryHoldSeconds = Math.Max(0f, relaxRecoveryHoldSeconds);
+            RelaxRecoveryDamageMax01 = Clamp01(relaxRecoveryDamageMax01);
+            PressureDamageWindowSeconds = Math.Max(0f, pressureDamageWindowSeconds);
+            PressureShotWindowSeconds = Math.Max(0f, pressureShotWindowSeconds);
+            PressureMaxExposureSampleGapSeconds = Math.Max(0f, pressureMaxExposureSampleGapSeconds);
+            PressureSampleIntervalSeconds = Math.Max(0d, pressureSampleIntervalSeconds);
+            PressureThreatRadiusMetres = Math.Max(0f, pressureThreatRadiusMetres);
+            PressureMaxThreats = Math.Max(0, pressureMaxThreats);
+            PressureDamageWeight = Math.Max(0f, pressureDamageWeight);
+            PressureDamageCap01 = Clamp01(pressureDamageCap01);
+            PressureThreatWeight = Math.Max(0f, pressureThreatWeight);
+            PressureMissingHealthWeight = Math.Max(0f, pressureMissingHealthWeight);
+            PressureIntensityMax = Math.Max(0f, pressureIntensityMax);
+            PressureDecayPerSecond = Math.Max(0f, pressureDecayPerSecond);
+            PressureBurstHealthCeiling01 = Clamp01(pressureBurstHealthCeiling01);
+            PressureBurstDamageMin01 = Clamp01(pressureBurstDamageMin01);
         }
 
         public static DirectorPolicy Default => new DirectorPolicy(
@@ -330,7 +396,7 @@ namespace FPS
 
                     case DirectorPhase.Relax:
                         Reason = protect ? DirectorDecisionReason.Protection : DirectorDecisionReason.Recovery;
-                        recoveryElapsed = !protect && input.RecoverySafe && input.Intensity <= 35f
+                        recoveryElapsed = !protect && input.RecoverySafe && input.Intensity <= policy.RelaxRecoveryIntensityMax
                             ? recoveryElapsed + elapsed : 0;
                         if (policy.MaxRelaxSeconds > 0f && phaseElapsed >= policy.MaxRelaxSeconds)
                         {
@@ -340,7 +406,7 @@ namespace FPS
                             TransitionTo(FinaleWindowOpen ? DirectorPhase.Combat : DirectorPhase.BuildUp);
                             Reason = DirectorDecisionReason.Pacing;
                         }
-                        else if (phaseElapsed >= policy.RelaxDurationSeconds && recoveryElapsed >= 3f)
+                        else if (phaseElapsed >= policy.RelaxDurationSeconds && recoveryElapsed >= policy.RelaxRecoveryHoldSeconds)
                         {
                             phaseChanged = true;
                             bool pendingCrescendo = crescendoExpiresAt >= now;
@@ -369,19 +435,19 @@ namespace FPS
             switch (phase)
             {
                 case DirectorPhase.Calm:
-                    spawnRateMultiplier = 0.05f;
+                    spawnRateMultiplier = policy.CalmSpawnRateMultiplier;
                     break;
                 case DirectorPhase.BuildUp:
-                    spawnRateMultiplier = 0.5f;
+                    spawnRateMultiplier = policy.BuildUpSpawnRateMultiplier;
                     break;
                 case DirectorPhase.Peak:
-                    spawnRateMultiplier = 1.5f;
+                    spawnRateMultiplier = policy.PeakSpawnRateMultiplier;
                     break;
                 case DirectorPhase.Relax:
                     spawnRateMultiplier = 0f;
                     break;
                 default:
-                    spawnRateMultiplier = 1f;
+                    spawnRateMultiplier = policy.CombatSpawnRateMultiplier;
                     break;
             }
 
@@ -406,7 +472,8 @@ namespace FPS
 
         private float GetBuildUpDuration(DirectorInput input)
         {
-            float idle01 = Math.Min(1f, input.IdleSeconds / 20f);
+            float idle01 = policy.IdleSecondsForMaxBuildUpDelay > 0f
+                ? Math.Min(1f, input.IdleSeconds / policy.IdleSecondsForMaxBuildUpDelay) : 0f;
             return policy.BuildUpDurationSeconds
                 * (1f + idle01 * policy.IdleBuildUpDelay + input.TeamSeparation01 * policy.SeparationBuildUpDelay);
         }
@@ -487,12 +554,15 @@ namespace FPS
                 && Kills >= policy.MinimumKills;
         }
 
-        public bool HasDistress => IsFinite && (DownedCount > 0
-            || CombatExposureSeconds >= 5f && CumulativeDamageMaxHealth >= .30f);
+        public bool HasDistress => MeetsDistressThreshold(DynamicDifficultyPolicy.Default);
+
+        internal bool MeetsDistressThreshold(DynamicDifficultyPolicy policy)
+            => IsFinite && (DownedCount > 0 || CombatExposureSeconds >= policy.DistressMinExposureSeconds
+                && CumulativeDamageMaxHealth >= policy.DistressMinDamageMaxHealth);
 
         public PerformanceEvidence Classify(DynamicDifficultyPolicy policy)
             => HasEvidence(policy) ? PerformanceEvidence.Performance
-                : HasDistress ? PerformanceEvidence.Distress : PerformanceEvidence.Insufficient;
+                : MeetsDistressThreshold(policy) ? PerformanceEvidence.Distress : PerformanceEvidence.Insufficient;
 
         private static float Clamp01(float value)
         {
@@ -519,6 +589,17 @@ namespace FPS
         /// <summary>Combat exposure after which a participant without kill evidence counts as
         /// <see cref="NeutralScore"/> instead of being left out (QA D1-03). 0 disables it.</summary>
         public readonly float MinimumExposureSeconds;
+        public readonly float DistressMinExposureSeconds;
+        public readonly float DistressMinDamageMaxHealth;
+        public readonly float DistressTargetDrop;
+        public readonly float EasyMinMultiplier;
+        public readonly float EasyMaxMultiplier;
+        public readonly float MediumMinMultiplier;
+        public readonly float MediumMaxMultiplier;
+        public readonly float HardMinMultiplier;
+        public readonly float HardMaxMultiplier;
+        public readonly float PandemoniumMinMultiplier;
+        public readonly float PandemoniumMaxMultiplier;
 
         public DynamicDifficultyPolicy(
             float headshotWeight,
@@ -535,7 +616,18 @@ namespace FPS
             float weakestPlayerWeight,
             float medianPlayerWeight,
             float weakestPlayerCeilingOffset = 0.25f,
-            float minimumExposureSeconds = 20f)
+            float minimumExposureSeconds = 20f,
+            float distressMinExposureSeconds = 5f,
+            float distressMinDamageMaxHealth = 0.30f,
+            float distressTargetDrop = 0.05f,
+            float easyMinMultiplier = 0.6f,
+            float easyMaxMultiplier = 1f,
+            float mediumMinMultiplier = 0.85f,
+            float mediumMaxMultiplier = 1.15f,
+            float hardMinMultiplier = 0.9f,
+            float hardMaxMultiplier = 1.25f,
+            float pandemoniumMinMultiplier = 1f,
+            float pandemoniumMaxMultiplier = 1.5f)
         {
             HeadshotWeight = Math.Max(0f, headshotWeight);
             DamageTakenWeight = Math.Max(0f, damageTakenWeight);
@@ -552,6 +644,17 @@ namespace FPS
             MedianPlayerWeight = Clamp01(medianPlayerWeight);
             WeakestPlayerCeilingOffset = Math.Max(0f, weakestPlayerCeilingOffset);
             MinimumExposureSeconds = Math.Max(0f, minimumExposureSeconds);
+            DistressMinExposureSeconds = Math.Max(0f, distressMinExposureSeconds);
+            DistressMinDamageMaxHealth = Math.Max(0f, distressMinDamageMaxHealth);
+            DistressTargetDrop = Math.Max(0f, distressTargetDrop);
+            EasyMinMultiplier = Math.Min(easyMinMultiplier, easyMaxMultiplier);
+            EasyMaxMultiplier = Math.Max(easyMinMultiplier, easyMaxMultiplier);
+            MediumMinMultiplier = Math.Min(mediumMinMultiplier, mediumMaxMultiplier);
+            MediumMaxMultiplier = Math.Max(mediumMinMultiplier, mediumMaxMultiplier);
+            HardMinMultiplier = Math.Min(hardMinMultiplier, hardMaxMultiplier);
+            HardMaxMultiplier = Math.Max(hardMinMultiplier, hardMaxMultiplier);
+            PandemoniumMinMultiplier = Math.Min(pandemoniumMinMultiplier, pandemoniumMaxMultiplier);
+            PandemoniumMaxMultiplier = Math.Max(pandemoniumMinMultiplier, pandemoniumMaxMultiplier);
         }
 
         public static DynamicDifficultyPolicy Default => new DynamicDifficultyPolicy(
@@ -620,7 +723,7 @@ namespace FPS
             bool relaxBoundary)
         {
             if (!relaxBoundary)
-                return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, 0.5f, false, false);
+                return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, policy.NeutralScore, false, false);
 
             List<float> playerScores = new List<float>();
             bool hasDistress = false;
@@ -630,7 +733,7 @@ namespace FPS
                 for (int i = 0; i < samples.Count; i++)
                 {
                     PlayerPerformanceSample sample = samples[i];
-                    hasDistress |= sample.HasDistress;
+                    hasDistress |= sample.MeetsDistressThreshold(policy);
                     if (sample.HasEvidence(policy))
                         playerScores.Add(GetPlayerScore(sample));
                     else if (sample.IsFinite && policy.MinimumExposureSeconds > 0f
@@ -644,7 +747,7 @@ namespace FPS
                 for (int i = 0; i < supportPlayers; i++) playerScores.Add(policy.NeutralScore);
 
             if (playerScores.Count == 0 && !hasDistress)
-                return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, 0.5f, false, false);
+                return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, policy.NeutralScore, false, false);
 
             playerScores.Sort();
             float weakest = playerScores.Count > 0 ? playerScores[0] : policy.NeutralScore;
@@ -664,7 +767,7 @@ namespace FPS
 
             if (hasDistress)
                 target = Math.Min(playerScores.Count > 0 ? target : float.MaxValue,
-                    Math.Max(Math.Max(policy.GlobalMinMultiplier, tierMin), currentMultiplier - .05f));
+                    Math.Max(Math.Max(policy.GlobalMinMultiplier, tierMin), currentMultiplier - policy.DistressTargetDrop));
 
             currentMultiplier = Clamp(currentMultiplier,
                 Math.Max(policy.GlobalMinMultiplier, tierMin),
@@ -709,25 +812,25 @@ namespace FPS
             return (sortedValues[middle - 1] + sortedValues[middle]) * 0.5f;
         }
 
-        private static void GetTierEnvelope(DifficultyLevel level, out float min, out float max)
+        private void GetTierEnvelope(DifficultyLevel level, out float min, out float max)
         {
             switch (level)
             {
                 case DifficultyLevel.Easy:
-                    min = 0.6f;
-                    max = 1f;
+                    min = policy.EasyMinMultiplier;
+                    max = policy.EasyMaxMultiplier;
                     break;
                 case DifficultyLevel.Hard:
-                    min = 0.9f;
-                    max = 1.25f;
+                    min = policy.HardMinMultiplier;
+                    max = policy.HardMaxMultiplier;
                     break;
                 case DifficultyLevel.Pandemonium:
-                    min = 1f;
-                    max = 1.5f;
+                    min = policy.PandemoniumMinMultiplier;
+                    max = policy.PandemoniumMaxMultiplier;
                     break;
                 default:
-                    min = 0.85f;
-                    max = 1.15f;
+                    min = policy.MediumMinMultiplier;
+                    max = policy.MediumMaxMultiplier;
                     break;
             }
         }

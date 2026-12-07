@@ -1,7 +1,6 @@
 using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
-using TMPro;
 
 namespace FPS
 {
@@ -28,12 +27,6 @@ namespace FPS
         [SerializeField] private float maxHPModifier = 2f;
         [SerializeField] private float maxSpeedModifier = 1.5f;
         [SerializeField] private float maxDamageModifier = 1.5f;
-
-        [Header("UI References (Optional)")]
-        [SerializeField] private TextMeshProUGUI phaseText;
-        [SerializeField] private TextMeshProUGUI zombieCountText;
-        [SerializeField] private GameObject waveAnnouncementPanel;
-        [SerializeField] private TextMeshProUGUI announcementText;
 
         [Header("Special Infected")]
         [SerializeField] private bool enableSpecialInfected = true;
@@ -87,6 +80,8 @@ namespace FPS
         private int localZombiesAlive;
         private int localTotalKills;
         private DirectorPhase localAdaptivePhase = DirectorPhase.Calm;
+        private DirectorPolicy resolvedDirectorPolicy;
+        private DynamicDifficultyPolicy resolvedDifficultyPolicy;
         private DirectorStateMachine adaptiveStateMachine;
         private DynamicDifficultyEvaluator adaptiveDifficultyEvaluator;
         private readonly SpawnController adaptiveSpawnController = new SpawnController();
@@ -164,14 +159,12 @@ namespace FPS
 
         public override void OnNetworkSpawn()
         {
-            networkPhase.OnValueChanged += OnPhaseChanged;
-            networkZombiesAlive.OnValueChanged += UpdateZombieCountUI;
-            networkTotalKills.OnValueChanged += UpdateZombieCountUI;
+            networkZombiesAlive.OnValueChanged += OnCountersChanged;
+            networkTotalKills.OnValueChanged += OnCountersChanged;
             EnsureSpawnEventSubscriptions();
             SubscribeTrace();
 
-            UpdatePhaseUI(CurrentPhase);
-            UpdateZombieCountUI(0, 0);
+            CountersChanged?.Invoke();
 
             if (CanRunServerLogic() && NetworkMatchStateManager.IsGameplayActive && (!enableAdaptiveDirector || adaptiveObserveOnly))
                 StartCoroutine(StartFirstWave());
@@ -179,9 +172,8 @@ namespace FPS
 
         public override void OnNetworkDespawn()
         {
-            networkPhase.OnValueChanged -= OnPhaseChanged;
-            networkZombiesAlive.OnValueChanged -= UpdateZombieCountUI;
-            networkTotalKills.OnValueChanged -= UpdateZombieCountUI;
+            networkZombiesAlive.OnValueChanged -= OnCountersChanged;
+            networkTotalKills.OnValueChanged -= OnCountersChanged;
             UnsubscribeTrace();
         }
 
@@ -493,19 +485,20 @@ namespace FPS
         {
             if (adaptiveStateMachine == null)
             {
-                adaptiveStateMachine = new DirectorStateMachine(
-                    adaptiveDirectorPolicy != null
-                        ? adaptiveDirectorPolicy.ToPolicy()
-                        : DirectorPolicy.Default);
+                resolvedDirectorPolicy = adaptiveDirectorPolicy != null
+                    ? adaptiveDirectorPolicy.ToPolicy()
+                    : DirectorPolicy.Default;
+                pressure = new DirectorPressure(resolvedDirectorPolicy);
+                adaptiveStateMachine = new DirectorStateMachine(resolvedDirectorPolicy);
                 adaptiveDecision = adaptiveStateMachine.GetDecision();
             }
 
             if (adaptiveDifficultyEvaluator == null)
             {
-                adaptiveDifficultyEvaluator = new DynamicDifficultyEvaluator(
-                    adaptiveDifficultyPolicy != null
-                        ? adaptiveDifficultyPolicy.ToPolicy()
-                        : DynamicDifficultyPolicy.Default);
+                resolvedDifficultyPolicy = adaptiveDifficultyPolicy != null
+                    ? adaptiveDifficultyPolicy.ToPolicy()
+                    : DynamicDifficultyPolicy.Default;
+                adaptiveDifficultyEvaluator = new DynamicDifficultyEvaluator(resolvedDifficultyPolicy);
             }
         }
 
@@ -542,7 +535,6 @@ namespace FPS
 
                 if (!enableAdaptiveDirector || adaptiveObserveOnly) intensity += 15f;
 
-                ShowAnnouncementClientRpc("SPECIAL INCOMING!");
                 return true;
             }
 
@@ -726,7 +718,7 @@ namespace FPS
             if (HasBoundNetworkState)
             {
                 networkAdaptivePhase.Value = phase;
-                networkAdaptiveMultiplier.Value = Mathf.Clamp(multiplier, 0.6f, 1.5f);
+                networkAdaptiveMultiplier.Value = ClampReplicatedMultiplier(multiplier, resolvedDifficultyPolicy);
             }
             else
             {
@@ -735,50 +727,14 @@ namespace FPS
             }
         }
 
-        private void OnPhaseChanged(GamePhase oldPhase, GamePhase newPhase)
+        private static float ClampReplicatedMultiplier(float multiplier, DynamicDifficultyPolicy policy)
         {
-            UpdatePhaseUI(newPhase);
-
-            if (newPhase == GamePhase.PEAK)  ShowAnnouncement("INCOMING HORDE!");
-            else if (newPhase == GamePhase.RELAX) ShowAnnouncement("CLEAR!");
+            return Mathf.Clamp(multiplier, policy.GlobalMinMultiplier, policy.GlobalMaxMultiplier);
         }
 
-        private void UpdatePhaseUI(GamePhase phase)
-        {
-            if (phaseText != null)
-                phaseText.text = $"Phase: {phase}";
-        }
-
-        private void UpdateZombieCountUI(int previousValue, int newValue)
+        private void OnCountersChanged(int previousValue, int newValue)
         {
             CountersChanged?.Invoke();
-            if (zombieCountText != null)
-                zombieCountText.text = $"Zombies: {ZombiesAlive} | Kills: {TotalKills}";
-        }
-
-        private void ShowAnnouncement(string message)
-        {
-            if (announcementText != null)
-                announcementText.text = message;
-
-            if (waveAnnouncementPanel != null)
-            {
-                waveAnnouncementPanel.SetActive(true);
-                StartCoroutine(HideAnnouncementAfterDelay(2f));
-            }
-        }
-
-        [ClientRpc]
-        private void ShowAnnouncementClientRpc(string message)
-        {
-            ShowAnnouncement(message);
-        }
-
-        private IEnumerator HideAnnouncementAfterDelay(float delay)
-        {
-            yield return new WaitForSeconds(delay);
-            if (waveAnnouncementPanel != null)
-                waveAnnouncementPanel.SetActive(false);
         }
     }
 }

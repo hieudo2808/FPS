@@ -298,7 +298,8 @@ namespace FPS
             bool canResume = tab == Tab.Missions && campaign.CanResumeSavedCampaign;
             if (!forceRefresh && displayedState != null && displayedState.chapter == state.chapter
                 && displayedState.phase == state.phase && displayedState.discoveredFiles == state.discoveredFiles
-                && displayedState.completed == state.completed && displayedState.factoryTankDefeated == state.factoryTankDefeated
+                && displayedState.completed == state.completed
+                && CampaignRules.FactoryTankResolved(displayedState) == CampaignRules.FactoryTankResolved(state)
                 && displayedState.evidenceTransmitted == state.evidenceTransmitted && displayedResume == canResume) return;
             var focused = EventSystem.current?.currentSelectedGameObject;
             string focusName = !focusOnRefresh && focused != null && focused.transform.IsChildOf(root.transform) ? focused.name : null;

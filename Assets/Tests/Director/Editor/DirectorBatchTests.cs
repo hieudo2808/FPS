@@ -2,6 +2,8 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using NUnit.Framework;
+using AllocIs = UnityEngine.TestTools.Constraints.Is;
+using static UnityEngine.TestTools.Constraints.ConstraintExtensions;
 using UnityEditor;
 using UnityEngine;
 
@@ -240,11 +242,9 @@ namespace FPS.Tests
                 }
             }
             Run(1, 100);
-            long before = GC.GetAllocatedBytesForCurrentThread();
-            Run(100, 400);
-            long allocated = GC.GetAllocatedBytesForCurrentThread() - before;
+            // GC.GetAllocatedBytesForCurrentThread reports 0 in the Editor; the Unity GC.Alloc recorder does not.
+            Assert.That(() => Run(100, 400), AllocIs.Not.AllocatingGCMemory());
             Assert.That(sealedCount, Is.GreaterThan(0));
-            Assert.That(allocated, Is.EqualTo(0), $"allocated {allocated} bytes");
         }
     }
 }

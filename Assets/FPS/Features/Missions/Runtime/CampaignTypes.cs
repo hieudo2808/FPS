@@ -205,6 +205,7 @@ namespace FPS
         public int supplyPartySize = 1;
         public bool evidenceTransmitted;
         public bool factoryTankDefeated;
+        public bool factoryTankSkipped;
         public CampaignTankStage tankStage;
         public CampaignTankWaitReason tankWaitReason;
         public float tankSpawnRemaining;
@@ -374,6 +375,8 @@ namespace FPS
         };
         public static bool LabSecured(CampaignState s) => s.Has(CampaignObjectiveId.LabArchive) && s.Has(CampaignObjectiveId.LabCase);
 
+        public static bool FactoryTankResolved(CampaignState state) => state.factoryTankDefeated || state.factoryTankSkipped;
+
         public static bool ShouldArmTank(CampaignState state)
         {
             if (state == null || state.tankStage != CampaignTankStage.Dormant
@@ -381,7 +384,7 @@ namespace FPS
             return state.chapter switch
             {
                 CampaignChapter.Factory => UtilitiesReady(state) && LogisticsReady(state)
-                    && !state.factoryTankDefeated && !state.Has(CampaignObjectiveId.FactoryCase),
+                    && !FactoryTankResolved(state) && !state.Has(CampaignObjectiveId.FactoryCase),
                 CampaignChapter.Asylum => state.Has(CampaignObjectiveId.AsylumTransfer),
                 CampaignChapter.Laboratory => state.Has(CampaignObjectiveId.LabTransmit)
                     && state.phase is CampaignPhase.Encounter or CampaignPhase.AwaitingParty,
@@ -391,17 +394,21 @@ namespace FPS
 
         public static bool TankAllowsExit(CampaignState state) => !ShouldArmTank(state)
             && state.tankStage is not (CampaignTankStage.Pending or CampaignTankStage.SpawnFailed)
-            && (state.chapter != CampaignChapter.Factory || state.factoryTankDefeated || state.Has(CampaignObjectiveId.FactoryCase));
+            && (state.chapter != CampaignChapter.Factory || FactoryTankResolved(state) || state.Has(CampaignObjectiveId.FactoryCase));
 
         public static bool TankIsNext(CampaignState state) => state != null && state.chapter == CampaignChapter.Factory
             && state.phase == CampaignPhase.Exploring && UtilitiesReady(state) && LogisticsReady(state)
-            && !state.factoryTankDefeated && !state.Has(CampaignObjectiveId.FactoryCase);
+            && !FactoryTankResolved(state) && !state.Has(CampaignObjectiveId.FactoryCase);
         // Last resort after every placement tier failed: the squad is never left waiting on a Tank that cannot exist.
         public static void SkipUnstageableTank(CampaignState state)
         {
             state.tankStage = CampaignTankStage.Resolved;
             state.tankWaitReason = CampaignTankWaitReason.None; state.tankSpawnRemaining = 0; state.tankFallback = false;
-            if (state.chapter == CampaignChapter.Factory) state.factoryTankDefeated = true;
+            if (state.chapter == CampaignChapter.Factory)
+            {
+                state.factoryTankSkipped = true;
+                state.factoryTankDefeated = false;
+            }
         }
         public static bool ConfirmTankDefeat(CampaignState state, bool server, bool trackedInstance, bool isDead)
         {
@@ -409,13 +416,18 @@ namespace FPS
                 || state.phase is CampaignPhase.Failed or CampaignPhase.Completed) return false;
             state.tankStage = CampaignTankStage.Resolved;
             state.tankWaitReason = CampaignTankWaitReason.None; state.tankSpawnRemaining = 0;
-            if (state.chapter == CampaignChapter.Factory) state.factoryTankDefeated = true;
+            if (state.chapter == CampaignChapter.Factory)
+            {
+                state.factoryTankDefeated = true;
+                state.factoryTankSkipped = false;
+            }
             return true;
         }
         public static void ResetUnverifiedFactoryTank(CampaignState state)
         {
             if (state.chapter != CampaignChapter.Factory) return;
             state.factoryTankDefeated = false;
+            state.factoryTankSkipped = false;
             state.tankStage = state.Has(CampaignObjectiveId.FactoryCase) ? CampaignTankStage.Resolved : CampaignTankStage.Dormant;
             state.tankWaitReason = CampaignTankWaitReason.None; state.tankSpawnRemaining = 0; state.tankFallback = false;
         }
@@ -456,7 +468,7 @@ namespace FPS
                 CampaignObjectiveId.FactoryBackup => s.Has(CampaignObjectiveId.FactoryIsolate),
                 CampaignObjectiveId.FactoryGenerator => s.Has(CampaignObjectiveId.FactoryBackup),
                 CampaignObjectiveId.FactoryShipping => s.HasFile(CampaignFileId.FactoryManifest),
-                CampaignObjectiveId.FactoryCase => UtilitiesReady(s) && LogisticsReady(s) && s.factoryTankDefeated,
+                CampaignObjectiveId.FactoryCase => UtilitiesReady(s) && LogisticsReady(s) && FactoryTankResolved(s),
                 CampaignObjectiveId.FactoryRoute => s.Has(CampaignObjectiveId.FactoryCase),
                 CampaignObjectiveId.AsylumInstall => s.Has(CampaignObjectiveId.AsylumAccess) && s.Has(CampaignObjectiveId.AsylumFuse),
                 CampaignObjectiveId.AsylumPower => s.Has(CampaignObjectiveId.AsylumInstall),
@@ -506,8 +518,9 @@ namespace FPS
                 var reasons = new System.Collections.Generic.List<string>(3);
                 if (!UtilitiesReady(s)) { objectives.Add(CampaignObjectiveId.FactoryGenerator); reasons.Add("complete Power"); }
                 if (!LogisticsReady(s)) { objectives.Add(CampaignObjectiveId.FactoryShipping); reasons.Add("complete Logistics"); }
-                if (!s.factoryTankDefeated) reasons.Add("defeat the Tank");
-                return new(result, string.Join("; ", reasons), objectives.ToArray(), tank: !s.factoryTankDefeated);
+                bool needsTank = !FactoryTankResolved(s);
+                if (needsTank) reasons.Add("defeat the Tank");
+                return new(result, string.Join("; ", reasons), objectives.ToArray(), tank: needsTank);
             }
             if (id == CampaignObjectiveId.FactoryRoute)
                 return new(result, "recover the evidence case", new[] { CampaignObjectiveId.FactoryCase });

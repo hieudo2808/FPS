@@ -167,6 +167,27 @@ namespace FPS
                 pickupVisual.SetActive(!recorded);
             if (interactionBody != null) interactionBody.enabled = !recorded;
         }
+        public void RefreshKeyPickup(CampaignState state)
+        {
+            if (documentOnly || KeyPickupVisibility(state, objectiveId) is not bool visible) return;
+
+            bool ownsBody = interactionBody != null
+                && (interactionBody.gameObject == gameObject || interactionBody.transform.IsChildOf(transform));
+            GameObject visual = pickupVisual;
+            if (visual == null || visual == gameObject || !visual.transform.IsChildOf(transform))
+                visual = ownsBody && interactionBody.gameObject != gameObject ? interactionBody.gameObject : null;
+
+            if (visual != null && visual.activeSelf != visible) visual.SetActive(visible);
+            if (ownsBody && interactionBody.enabled != visible) interactionBody.enabled = visible;
+            if (objectiveId == CampaignObjectiveId.FactoryCase
+                && TryGetComponent(out Collider rootTrigger) && rootTrigger.isTrigger && rootTrigger.enabled != visible)
+                rootTrigger.enabled = visible;
+        }
+
+        private static bool? KeyPickupVisibility(CampaignState state, CampaignObjectiveId id) =>
+            state != null && id is (CampaignObjectiveId.FactoryCase or CampaignObjectiveId.AsylumFuse or CampaignObjectiveId.LabCase)
+                ? !state.Has(id) : null;
+
         public bool OwnsCollider(Collider collider) => collider == interactionBody || collider.transform == transform
             || collider.transform.IsChildOf(transform) || transform.IsChildOf(collider.transform);
     }

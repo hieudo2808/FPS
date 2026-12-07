@@ -12,14 +12,14 @@ namespace FPS
         private static readonly ProfilerMarker DirectorMarker = new ProfilerMarker("FPS.Director.Update");
         private double lastDamageTime = double.NaN;
         public float ProtectionLatencyMilliseconds { get; private set; } = -1;
-        private readonly DirectorPressure pressure = new DirectorPressure();
+        private DirectorPressure pressure;
         private readonly List<ActorPressureSnapshot> actorPressure = new List<ActorPressureSnapshot>(4);
         private readonly Dictionary<ulong, PlayerHealth> pressureActors = new Dictionary<ulong, PlayerHealth>(4);
         private readonly string runId = Guid.NewGuid().ToString("N");
         private int attemptId = 1, encounterId;
         private double nextPressureSample;
         private bool pressureDirty, needsFreshWindow;
-        private DirectorInput pressureInput = new DirectorInput(0, 0, 0, 999, 0, 0, participantCount: 0);
+        private DirectorInput pressureInput = new DirectorInput(0, 0, 0, -1, 0, 0, participantCount: 0);
         private DirectorDecisionReason boundaryReason;
         public DirectorRunState RunState { get; private set; } = DirectorRunState.Suspended;
         public DirectorDecisionReason DecisionReason { get; private set; } = DirectorDecisionReason.NoActors;
@@ -70,7 +70,7 @@ namespace FPS
             if (now >= nextPressureSample || pressureDirty)
             {
                 SampleActorPressure(now, !suspended);
-                nextPressureSample = now + .1;
+                nextPressureSample = now + resolvedDirectorPolicy.PressureSampleIntervalSeconds;
                 pressureDirty = false;
             }
             bool noActors = pressureInput.ParticipantCount == 0;
@@ -109,6 +109,8 @@ namespace FPS
                 actorPressure.Clear();
                 float weakest = 1, team = 0;
                 bool protect = false, recoverySafe = true;
+                float threatRadius = resolvedDirectorPolicy.PressureThreatRadiusMetres;
+                float threatRadiusSquared = threatRadius * threatRadius;
                 var network = NetworkManager.Singleton;
                 var sessions = NetworkGameManager.Instance;
                 if (network != null && network.IsServer && sessions != null)
@@ -130,11 +132,11 @@ namespace FPS
                         int threats = 0;
                         foreach (EnemyAI enemy in EnemyAI.PressureRoster)
                         {
+                            if (threats >= resolvedDirectorPolicy.PressureMaxThreats) break;
                             if (enemy != null && enemy.TryGetPressureThreat(out Transform target)
                                 && (target == health.transform || target.IsChildOf(health.transform))
-                                && (enemy.transform.position - health.transform.position).sqrMagnitude <= 144)
+                                && (enemy.transform.position - health.transform.position).sqrMagnitude <= threatRadiusSquared)
                                 threats++;
-                            if (threats >= 4) break;
                         }
                         var sample = pressure.Sample(health.StablePlayerId.Value, now,
                             health.CurrentHealth / Mathf.Max(1, health.MaxHealth), threats,
@@ -148,7 +150,7 @@ namespace FPS
                         sessions.AdaptiveMetrics?.RecordExposure(sample.PlayerId, DirectorServerTick, sample.ExposureSeconds);
                     }
                 }
-                pressureInput = new DirectorInput(actorPressure.Count > 0 ? weakest : 0, 0, 0, 999,
+                pressureInput = new DirectorInput(actorPressure.Count > 0 ? weakest : 0, 0, 0, -1,
                     ZombiesAlive, team, protect, recoverySafe, actorPressure.Count);
                 if (enableAdaptiveDirector && !adaptiveObserveOnly) intensity = team;
             }
@@ -192,7 +194,7 @@ namespace FPS
                 ? DifficultyManager.Instance.CurrentDifficulty.Value : DifficultyLevel.Medium, samples, true);
             LastEvaluation = new DirectorEvaluationRecord(runId, attemptId, ++encounterId,
                 metrics.PendingBoundaryTick.Value, boundaryReason, samples, evaluation, previous, !adaptiveObserveOnly,
-                adaptiveDifficultyPolicy != null ? adaptiveDifficultyPolicy.ToPolicy() : DynamicDifficultyPolicy.Default);
+                resolvedDifficultyPolicy);
             if (!adaptiveObserveOnly)
             {
                 adaptiveDifficultyMultiplier = evaluation.Multiplier;
