@@ -7,7 +7,41 @@
 
 Đóng góp kỹ thuật chính là cách bộ điều phối kết hợp hai nhịp phản hồi. Máy trạng thái điều chỉnh thời điểm và tần suất sinh địch theo áp lực hiện tại và ngữ cảnh chiến dịch. Bộ DDA xem lại dữ liệu ở ranh giới giao tranh, rồi chọn một thay đổi có giới hạn cho các lần sinh sau. Cách tổ chức này cho phép giữ đoạn phòng thủ theo nhiệm vụ, cho đội một khoảng hồi phục khi chịu áp lực cao và quan sát được lý do hệ thống giữ hoặc đổi hệ số. So với nguồn tham khảo của Booth, đồ án áp dụng ý tưởng luân phiên cao trào và nghỉ vào chiến dịch có mục tiêu điều tra, đồng thời thêm đường đánh giá hiệu suất theo từng cửa sổ \cite{Booth2009Left4Dead}. Phần khảo sát cung cấp cơ sở so sánh thiết kế. Chất lượng trải nghiệm giữa các trò chơi chưa được đo bằng cùng phương pháp.
 
-Bộ đo V2 cho thấy Director nằm trong ngân sách p95 ở ba cấu hình tải đã thử. Các bài kiểm thử mới ở Factory xác nhận giới hạn Relax, chuyển tiếp của đoạn cuối và khả năng ghi vết khi mẫu đánh giá chưa đủ. Những kết quả này trả lời các câu hỏi kỹ thuật về thời điểm chuyển pha, khả năng truy vết và chi phí CPU trong điều kiện đã ghi, như tổng hợp ở Mục~\ref{sec:evaluation}. Vẫn còn khoảng trống về nhịp độ mà người chơi cảm nhận, hành vi của điểm sinh ở ngoài vùng đã thử và hiệu năng mạng trong nhóm bốn người trên nhiều máy \cite{ProjectDirectorBenchmark,ProjectDirectorBatch,ProjectFinale}.
+Bộ đo V2 cho thấy Director nằm trong ngân sách p95 ở ba cấu hình tải đã thử. Các bài kiểm thử mới ở Factory xác nhận giới hạn Relax, chuyển tiếp của đoạn cuối và khả năng ghi vết khi mẫu đánh giá chưa đủ. Những kết quả này trả lời các câu hỏi kỹ thuật về thời điểm chuyển pha, khả năng truy vết và chi phí CPU trong điều kiện đã ghi, như tổng hợp ở Mục~\ref{sec:evaluation}. Vẫn còn khoảng trống về nhịp độ mà người chơi cảm nhận, hành vi của điểm sinh ở ngoài vùng đã thử và hiệu năng mạng trong nhóm bốn người trên nhiều máy \ProjectEvidence{H04, H05, H06}.
+
+\section{Đối chiếu từng nhóm yêu cầu với kết quả}
+\label{sec:conclusion-goals}
+
+Mức độ đạt yêu cầu được xem theo từng câu hỏi. Kiến trúc cho biết tính năng có đường thực thi và thành phần nào giữ quyền quyết định. Ca kiểm thử cho biết đường đó đáp ứng một điều kiện đã dựng. Phép đo mô tả hiện tượng trong tải và cấu hình đã ghi. Bảng~\ref{tab:conclusion-acceptance} ghép ba lớp thông tin với các yêu cầu ở Chương~\ref{chapter:Related_works}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Đối chiếu yêu cầu của nguyên mẫu với phạm vi chứng cứ}
+\label{tab:conclusion-acceptance}
+\begin{tabularx}{\linewidth}{@{}p{.12\linewidth}X X@{}}
+\toprule
+\textbf{Yêu cầu} & \textbf{Đã kiểm chứng} & \textbf{Phạm vi còn mở}\\
+\midrule
+F01, NF01 & Luồng dùng chung có máy chủ xác nhận. Có thử host/client qua loopback và thử khôi phục trên Relay với ba tiến trình. & Kết nối giữa nhiều máy khi có độ trễ, mất gói hoặc thay đổi kết nối.\\
+F02 & Lượt solo theo kịch bản đi qua ba chương. Lượt có client kiểm tương tác, vào muộn và sang khu khi xác nhận chậm. & Một lượt co-op đủ ba chương với người chơi tự đi đường và thời lượng encounter theo cấu hình sản phẩm.\\
+F03, F05 & Kiểm dùng vật tư, giúp đồng đội, số lượng vật phẩm và ảnh Journal trong phiên co-op. & Khả năng nhận ra chỉ dẫn giữa nhiều tín hiệu trong một lượt tự nhiên.\\
+F04, NF03 & Quy tắc pha, nguồn tín hiệu, cấu hình và bản ghi đối chiếu được. Có ca ép máu thấp, cao trào và kiểm đường dự phòng của điểm sinh. & Độ bao phủ điểm sinh ngoài khu vực thử và ảnh hưởng DDA lên người chơi.\\
+NF02 & Có dữ liệu và phân vị của Director, toàn khung hình và độ trễ quyết định trong V2. & Lặp trên nhiều máy với tải thay đổi và nhiều hoạt động cùng lúc.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Lượt solo rút ngắn thời lượng encounter và bảo vệ người chơi. Điều kiện đó có ích để phát hiện một bước thiếu liên kết hoặc một cổng khiến tuyến bị kẹt. Lượt thử client lại trả lời câu hỏi ai có thể thay đổi trạng thái chung và tiến độ được công bố đến các máy theo cách nào. Hai kết quả giúp phân biệt khả năng đi qua tuyến với tính đúng của phiên co-op \ProjectEvidence{H08, H07, H09}.
+
+\subsection*{Giới hạn của chỉ số và của phép so sánh}
+
+Áp lực trong chương đóng góp được tính từ trạng thái và sự kiện chiến đấu mà máy chủ quan sát. Chỉ số chưa mô tả trực tiếp việc người chơi đang hiểu mục tiêu đến đâu, nhịp phối hợp của đội hay cảm giác công bằng khi có địch xuất hiện. Một đội có thể hoàn thành nhanh vì đã biết đường, trong khi đội khác dành thời gian đọc hồ sơ. Nếu suy mức thích nghi từ thời gian hoàn thành, kết luận dễ gộp năng lực giao tranh với mức độ thuộc bản đồ. Cần đặt mốc chiến đấu cạnh giai đoạn nhiệm vụ và phản hồi của người chơi.
+
+Hai lượt kiểm Factory làm nổi hai chuyển tiếp khác nhau. Ca ép máu thấp quan sát việc rời Relax khi chạm giới hạn. Ca cao trào giữ điều kiện sống để quan sát Peak chuyển Combat. Trong một lượt tự nhiên, Protection, điểm sinh, người chơi rời nhóm và tải khung hình có thể đồng thời ảnh hưởng đến nhịp. Vì vậy, kết quả có thể dùng để kiểm từng chuyển tiếp đã thử. Trường hợp nhiều điều kiện biên cùng xuất hiện cần một lượt kiểm riêng \ProjectEvidence{H05, H06}.
+
+Phép đo V2 cũng có câu hỏi hẹp: khi giữ số địch và tình trạng fixture, thay đổi vòng duyệt trong sampler ảnh hưởng chi phí xử lý thế nào? P95 của Director đáp ứng ngân sách đã đặt ở cấu hình đo. P95 toàn khung hình, cực đại của Director và tần suất lấy mẫu mô tả ba hiện tượng khác. Khi dùng số liệu để quyết định có tối ưu tiếp, cần đối chiếu cả phân bố theo lượt, lớp chi phí và mức tải thay vì xem một giá trị p95 như cam kết cho mọi khung hình \ProjectEvidence{H04}.
+
+Một quyết định kỹ thuật cần duy trì là ghi dữ liệu trước khi bỏ cửa sổ đo. Giá trị hệ số 1,0 có thể xuất hiện khi thiếu mẫu, khi điểm gần trung tính hoặc khi kết quả chỉ được quan sát. Nhật ký có lý do và dữ liệu đầu vào giúp phân biệt ba trường hợp. Tương tự, ghi số lần tìm điểm sinh thất bại giúp gỡ lỗi ở lớp dữ liệu màn chơi. Tại Factory, ca thử xác nhận được đường dự phòng nhưng cũng ghi nhận toàn bộ điểm Special ở khu vực thử chưa phù hợp \ProjectEvidence{H05}.
 
 \section{Hướng phát triển}
 
@@ -16,5 +50,15 @@ Trước hết, cần kiểm tra các đường còn thiếu bằng chứng ở 
 Tiếp theo, có thể tổ chức phép so sánh giữa DDA áp dụng hệ số và chế độ chỉ quan sát, giữ cùng nội dung nhiệm vụ, mức khó ban đầu và quy tắc pha. Nên đổi thứ tự hai cấu hình giữa các nhóm để giảm tác động của việc học đường đi. Với mỗi lượt, cần thu các dấu mốc chuyển pha, thời điểm đọc hồ sơ, số lần gục, số lần dùng vật phẩm và tỷ lệ hoàn thành. Người chơi có thể đánh giá riêng áp lực, độ công bằng và mức gián đoạn khi làm nhiệm vụ. Kết quả đó mới cho phép xem xét hiệu quả trải nghiệm và chỉnh lại ngưỡng dựa trên dữ liệu.
 
 Cuối cùng, cần hoàn thiện hồ sơ nguồn tài sản, lặp lại benchmark trên nhiều cấu hình máy và đo ở các màn có mật độ địch khác nhau. Khi phát triển thêm chương, các nhóm mục tiêu, điểm sinh và đoạn cao trào mới có thể dùng chung bộ điều phối đã tách khỏi nội dung từng màn. Việc chỉnh cấu hình nên đi cùng bản ghi quyết định và ca thử có điều kiện tái lập.
+
+\subsection{Đơn vị phân tích cho nghiên cứu người chơi}
+
+Đơn vị phân tích chính có thể là một lượt của cả đội. Số lần hồi sức, số lần bị gục và mẫu khung hình cùng một lượt liên quan với nhau. Khi gộp dữ liệu, cần tránh xem chúng như các nhóm độc lập. Đổi thứ tự hai cấu hình giữa các nhóm giúp giảm ảnh hưởng do học đường đi. Tự báo mức quen FPS có thể dùng để mô tả mẫu thử. Các cấu hình nên giữ chung nhiệm vụ, độ khó cơ sở và chính sách pha để thay đổi quan sát được gắn với điều kiện đã bật.
+
+Trước khi chạy, cần chọn chỉ số chính theo câu hỏi. Nếu mục tiêu là dành đủ thời gian xử lý hồ sơ, mức gián đoạn trong các bước đọc liên quan trực tiếp hơn số địch xuất hiện. Nếu mục tiêu là tránh việc khó tăng vọt cho đội có trình độ lệch nhau, cần quan sát từng lần đổi hệ số và phản hồi của các thành viên trong đội. Trường hợp hai cấu hình ít khác biệt có thể xuất phát từ việc cửa sổ thường thiếu bằng chứng hoặc số lần đổi hệ số quá ít. Chỉ có thể biết nguyên nhân khi ghép sự kiện và phản hồi theo từng lượt.
+
+\subsection{Thứ tự kiểm chứng trước khi mở rộng}
+
+Ưu tiên đầu tiên là chốt các đường biên xác định được bằng đầu vào có kiểm soát, gồm tín hiệu gục trong cửa sổ hồi phục, chọn điểm Special và xác nhận chuyển chương chậm. Ưu tiên tiếp theo là kiểm thử trên nhiều tiến trình thực, rồi mới dùng các lượt tự nhiên để đánh giá độ phù hợp của tham số. Theo thứ tự này, một lỗi đồng bộ hoặc lỗi điểm sinh được nhận diện trước khi dùng dữ liệu đó để nhận định về nhịp độ.
 
 \end{document}

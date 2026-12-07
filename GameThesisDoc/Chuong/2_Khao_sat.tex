@@ -6,11 +6,21 @@
 
 Khảo sát xem xét cách một số trò chơi hợp tác tạo thay đổi giữa các lượt chơi. Ba tiêu chí được dùng xuyên suốt là phần tiến trình do người thiết kế ấn định, nguồn tạo biến thiên trong một lượt chơi và quyết định người chơi cần phối hợp thực hiện. Các tiêu chí này giúp xác định hệ thống nào cần được điều chỉnh trong \textit{Outbreak Protocol} và phần nào cần giữ ổn định để người chơi có thể theo dõi nhiệm vụ.
 
+\subsection{Cách chọn trường hợp và đối chiếu nguồn}
+
+Đồ án dùng khảo sát trường hợp có chủ đích. Một trường hợp được đưa vào khi lối chơi hợp tác đặt đội trước áp lực từ đối thủ do máy điều khiển và có tài liệu công khai về ít nhất một cơ chế liên quan trực tiếp tới bài toán. \textit{Left 4 Dead} và phần tiếp theo đại diện cho điều phối quần thể địch, \textit{Deep Rock Galactic} đại diện cho biến thiên từ không gian nhiệm vụ, còn \textit{Darktide} đại diện cho biến thiên từ cách tổ chức vai trò trong đội. Việc chọn các trường hợp khác nhau về cơ chế giúp khảo sát ba nơi có thể đặt tính thích nghi. Tiến trình nhiệm vụ, môi trường và năng lực của người chơi thay đổi theo các cách khác nhau và đòi hỏi bằng chứng khác nhau để đánh giá.
+
+Khi đọc từng nguồn, đồ án ghi nhận cơ chế mà tài liệu công bố mô tả, hệ quả đối với việc ra quyết định của đội và phần có thể chuyển sang nguyên mẫu. Công bố của người phát triển được dùng để nhận diện cơ chế. Các công trình về điều chỉnh độ khó và mô hình hóa trải nghiệm được dùng để thảo luận cách đánh giá. Những nhận định như vị trí bố trí một điểm nghỉ của \textit{Outbreak Protocol} là suy luận thiết kế từ hai nhóm nguồn và điều kiện của nguyên mẫu.
+
+Phần khảo sát không sử dụng dữ liệu máy chủ, khảo sát người chơi hay cùng một kịch bản đo trên các trò chơi thương mại. Vì vậy, các tiêu chí không được quy đổi thành điểm tổng hoặc thứ hạng. Khi nguồn công khai chỉ nêu một tính năng, đồ án đối chiếu tính năng đó theo phạm vi được mô tả. Chẳng hạn, việc một trang giới thiệu hang sinh theo thủ tục cho thấy nguồn biến thiên nằm ở địa hình. Mô tả này không đủ để kết luận độ khó biến thiên đến mức nào khi hai đội có kỹ năng khác nhau.
+
 \subsection{Điều phối áp lực trong Left 4 Dead}
 
 Trong \textit{Left 4 Dead}, nhóm người sống sót vượt qua một tuyến chơi được thiết kế trước. Booth trình bày cách AI Director thay đổi phân bố kẻ địch và điều tiết nhịp giao tranh theo diễn biến của nhóm. Thời điểm tạo các đợt áp lực cao có thể thay đổi dù đội đi qua cùng một tuyến. Tài liệu của Valve về \textit{Left 4 Dead 2} mô tả thêm khả năng thay đổi đường đi, thời tiết và một số yếu tố trong màn cùng với quần thể kẻ địch \cite{Booth2009Left4Dead,ValveLeft4Dead2}.
 
 Điểm có thể áp dụng cho đồ án là tách trình tự mục tiêu khỏi lịch xuất hiện kẻ địch. Một mục tiêu vẫn có thể mở sau khi cả đội đáp ứng điều kiện, trong khi đợt tấn công trước mục tiêu có thể đến vào thời điểm khác giữa các lượt chơi. \textit{Outbreak Protocol} giữ cấu trúc ba chương và dùng cách tách này để điều phối áp lực trong các khu vực đã bố trí. Đồ án không cần thay đổi hình dạng màn chơi để kiểm tra giả thuyết kỹ thuật đó.
+
+Điểm cần điều chỉnh khi vận dụng nằm ở quyền của bộ điều phối. Một chiến dịch điều tra có những khoảnh khắc phụ thuộc vào thao tác tại chỗ, chẳng hạn phải xác nhận một mục tiêu trước khi đổi pha hoặc đợi đội tập hợp ở cửa chuyển khu. Nếu cơ chế điều phối can thiệp vào trước và sau các mốc này bằng cùng một luật, kết quả có thể phá nhịp thiết kế của nhiệm vụ. Đồ án để tiến trình chiến dịch cung cấp điều kiện cho phép hoạt động. Việc đổi pha và đề nghị sinh địch chỉ có tác dụng trong phạm vi điều kiện đó. Từ trường hợp \textit{Left 4 Dead}, đồ án kế thừa cách phân bố cao điểm và khoảng nghỉ, đồng thời đặt việc phân bố này dưới quyền của luật chiến dịch.
 
 \subsection{Biến thiên từ môi trường trong Deep Rock Galactic}
 
@@ -18,11 +28,15 @@ Trong \textit{Left 4 Dead}, nhóm người sống sót vượt qua một tuyến
 
 Cách tạo biến thiên này có ý nghĩa khi khám phá địa hình là một phần quan trọng của trải nghiệm. Trong \textit{Outbreak Protocol}, các thiết bị, tài liệu và đường chuyển khu vực gắn với tiến trình điều tra cụ thể. Giữ môi trường do người thiết kế bố trí cho phép đặt và kiểm tra các điều kiện nhiệm vụ ở những vị trí xác định. Đổi lại, trò chơi cần tạo khác biệt trong phạm vi hẹp hơn, chẳng hạn từ cách đội xử lý mục tiêu và thời điểm sinh địch tại các vùng hợp lệ.
 
+Về kiểm thử, môi trường cố định giúp giữ cùng các lối vào, điểm tương tác và vùng kích hoạt giữa hai lượt đối chiếu. Khi một điểm sinh thiếu đường tới người chơi, nhóm phát triển có thể quay lại cùng vị trí để kiểm tra dữ liệu điều hướng. Nếu sinh lại hang ở mỗi lượt, tổ hợp điều kiện cần bao phủ sẽ bao gồm cả các hình học khác nhau và cách gắn dây chuyền nhiệm vụ vào mỗi hang. Việc giữ cấu trúc không gian ổn định vì vậy vừa phục vụ mạch điều tra, vừa giảm một nguồn biến thiên khi đánh giá chính sách điều phối.
+
 \subsection{Phối hợp vai trò trong Warhammer 40,000: Darktide}
 
 \textit{Warhammer 40,000: Darktide} cho người chơi chọn lớp nhân vật có đặc điểm và kỹ năng riêng để cùng đối phó với các đợt tấn công. Fatshark nhấn mạnh lựa chọn giữa chiến đấu tầm gần và tầm xa, cũng như vai trò của đội hình khi đối đầu với đông kẻ địch \cite{FatsharkDarktide}. Phân vai bằng lớp nhân vật tạo khác biệt rõ giữa những người cùng làm một nhiệm vụ. Cách đó cũng đòi hỏi thiết kế và kiểm thử riêng cho từng bộ kỹ năng.
 
 Trong phạm vi đồ án, người chơi \textit{Outbreak Protocol} dùng chung bộ thao tác cơ bản. Sự phân công xuất hiện trong phiên, ví dụ một người xử lý thiết bị, một người che chắn và người khác hỗ trợ thành viên vừa gục. Do các vai trò phát sinh từ tình huống, người chơi thực hiện công việc hỗ trợ có thể tạo ít dữ liệu bắn và hạ địch hơn. Bộ điều chỉnh vì vậy cần xem xét phạm vi bằng chứng trước khi dùng chỉ số chiến đấu để đánh giá cả đội.
+
+\subsection{Tổng hợp phương án cho nguyên mẫu}
 
 \begin{table}[htbp]
 \centering
@@ -50,12 +64,18 @@ Thiết kế tình huống để người chơi tự phân công, đồng thời
 
 Bảng~\ref{table:game_comparison} tổng hợp ba hướng khai thác. Điều phối tập trung vào nhịp giao tranh, sinh theo thủ tục tập trung vào không gian, còn lớp nhân vật tạo khác biệt trong khả năng của mỗi thành viên. Với chiến dịch tuyến tính có mục tiêu cụ thể của đồ án, thay đổi áp lực trong cùng một không gian phù hợp nhất với bài toán cần kiểm tra. So sánh trên căn cứ vào mô tả công khai và tài liệu thiết kế được trích dẫn. Các tựa game không được dùng làm đối chứng định lượng.
 
+Trong phạm vi hướng điều phối, đồ án xét ba phương án thiết kế. Lịch sinh hoàn toàn theo kịch bản làm rõ thời gian kỳ vọng và dễ dựng lại khi chỉnh màn. Tuy nhiên, một nhóm mất tài nguyên sớm vẫn phải chịu áp lực theo lịch đó. Cơ chế thích nghi toàn quyền có thể phản ứng ở nhiều thời điểm hơn, nhưng phải xử lý tình huống quyết định trái với đoạn đọc hồ sơ hoặc cao trào đã thiết kế. Phương án được chọn là kết hợp biến cố đã biên soạn với những khoảng điều phối có giới hạn. Với cách này, mục tiêu điều tra giữ thứ tự, còn pha và mức sinh ở khoảng được phép vẫn phụ thuộc tình trạng đội.
+
+Một lựa chọn khác là cho người chơi chỉnh độ khó mỗi khi vào chương. Cách đó có ưu điểm là mức cấu hình do người chơi chọn và giữ được giữa các lần đo. Trường hợp thành viên mới tham gia hoặc đội gặp khó khăn trong một đoạn cụ thể vẫn cần xử lý bằng nhịp độ trong phiên. Đồ án giữ vai trò của cấu hình đã chọn, đồng thời coi điều chỉnh dựa trên dữ liệu giao tranh là một thay đổi có giới hạn. Hệ số chỉ được cập nhật khi có căn cứ theo chính sách. Mức đặt trước và hệ số trong phiên vì thế có thể được ghi nhận riêng khi phân tích một lượt thử.
+
 \section{Mục đích của trò chơi}
 \label{section:2.2}
 
 Trò chơi đặt người chơi trong một chiến dịch điều tra có các đoạn tìm đường, thu thập thông tin, thao tác với thiết bị và đối phó với kẻ địch. Những người cùng đội cần biết mục tiêu hiện tại, nhận ra lúc phải hỗ trợ đồng đội và thống nhất khi nào nên chuyển khu vực. Sức ép từ kẻ địch tạo lý do để họ phân công. Các đoạn đọc chỉ dẫn và hồi phục cần đủ rõ để đội có cơ hội thay đổi kế hoạch cùng nhau.
 
 Về mặt kỹ thuật, nguyên mẫu phục vụ việc kiểm tra một cơ chế điều phối trong chiến dịch có tiến trình xác định. Thiết kế cần cho phép truy ngược một tình huống đến quyết định pha, bối cảnh nhiệm vụ và dữ liệu mà máy chủ có tại thời điểm đó. Nhờ vậy, khi trò chơi sinh địch trong lúc đội đang xử lý một mục tiêu, nhóm phát triển có thể xem xét đây là sự kiện theo kịch bản hay kết quả từ luật điều phối.
+
+Trò chơi hướng đến hai loại phối hợp. Phối hợp theo nhiệm vụ là việc chia nhau tìm chứng cứ, truyền thông tin và thao tác đúng thiết bị. Phối hợp trong giao tranh là việc chọn vị trí, hỗ trợ người bị gục và quyết định có tiến lên hay giữ vị trí. Hai loại phối hợp liên hệ với nhau khi đội phải làm một thao tác dài trong lúc có địch. Trong trường hợp đó, hoàn thành thao tác phụ thuộc vào khả năng duy trì điều kiện tương tác và lựa chọn người che chắn. Một người hoàn thành được thao tác khi đứng một mình trong điều kiện yên chưa đủ để xác nhận tình huống hợp tác đã vận hành đúng.
 
 \section{Định hướng sử dụng}
 \label{section:2.3}
@@ -64,12 +84,26 @@ Một người lập phiên và cung cấp mã tham gia. Những người còn l
 
 Nhịp độ được đặt trong phạm vi chiến dịch. Ở những đoạn nhiệm vụ cần tạm dừng điều phối, luật của chương quyết định thời điểm hệ thống có thể hoạt động lại. Khi điều phối được phép hoạt động, hệ thống phải tuân theo vùng và giới hạn sinh địch. Hai điều kiện đó giúp giữ khoảng thời gian cho thao tác nhiệm vụ mà vẫn cho phép nhịp giao tranh khác nhau giữa hai lượt chơi.
 
+\subsection{Tác nhân và phạm vi quyết định}
+
+Hai tác nhân sử dụng trực tiếp là người lập phiên và người tham gia. Người lập phiên thực hiện thao tác mở phòng và bắt đầu trận. Vai trò của họ ở góc nhìn người chơi khác vai trò của máy chủ trong cùng tiến trình. Máy chủ kiểm tra yêu cầu tương tác, duy trì trạng thái nhiệm vụ và quyết định tình trạng cửa chuyển chương. Người tham gia đọc thông tin và yêu cầu tương tác từ client. Một yêu cầu từ host vẫn cần thỏa cùng luật nhiệm vụ ở phía máy chủ.
+
+Bộ điều phối cũng tham gia vào tình huống nhưng với vai trò tự động. Nó theo dõi dữ liệu phía máy chủ và xử lý điều kiện đã định, trong khi người chơi tiếp tục thực hiện nhiệm vụ bằng các dấu hiệu có trong thế giới trò chơi và HUD. Ví dụ, một nhóm biết mốc hiện tại qua mục tiêu và thông tin trên màn hình. Họ quyết định hồi phục hay đi tiếp dựa trên tình trạng đội và những gì diễn ra xung quanh. Nhật ký pha cung cấp thông tin phục vụ kiểm tra hệ thống. Nó phục vụ câu hỏi khác với HUD, vốn chỉ cần giúp người chơi xác định hành động tiếp theo.
+
 \section{Cơ sở của định hướng sử dụng}
 \label{section:2.4}
 
 Hunicke mô tả điều chỉnh độ khó động như một cách phản hồi trước chênh lệch giữa khả năng của người chơi và thử thách họ gặp phải \cite{Hunicke2005DDA}. Yannakakis và Togelius phân tích cách dùng mô hình trải nghiệm để dẫn dắt quá trình tạo nội dung, trong đó dữ liệu hành vi và đánh giá chủ quan là các nguồn bằng chứng có vai trò khác nhau \cite{Yannakakis2011EDPCG}. Với đội nhiều người, một chỉ số chiến đấu trung bình có thể che mất thành viên đang gặp khó khăn. Dữ liệu từ một khoảng giao tranh ngắn cũng có thể không đại diện cho năng lực của đội. Hai vấn đề này dẫn đến việc dùng tín hiệu tức thời cho pha bảo vệ và dùng điều kiện đủ mẫu khi cập nhật độ khó.
 
 Đồ án chọn hai loại quan sát. Loại thứ nhất dùng trạng thái máy chủ, nhật ký và ca kiểm thử để đối chiếu một quyết định với quy tắc đã định. Loại thứ hai cần đánh giá trực tiếp từ người chơi để trả lời đội có thấy khoảng nghỉ hợp lý hoặc thử thách phù hợp hay không. Trong phạm vi đồ án, phép đo định lượng thuộc loại thứ nhất. Thiết kế đánh giá cảm nhận được nêu trong hướng phát triển.
+
+\subsection{Tình huống làm phát sinh các ràng buộc}
+
+Với đội khỏe và đi cùng nhau, một khoảng yên giữa hai mục tiêu có thể dành cho di chuyển. Với đội có người vừa gục, lượng địch còn lại có thể giống nhau nhưng đội phải dành người và thời gian cho cứu trợ. Thiết kế cần quan sát sức khỏe và trạng thái gục ngoài số lượng địch. Nếu chỉ lấy trung bình sức khỏe của cả đội, một người rất yếu có thể bị che bởi những người vẫn còn khỏe. Trường hợp này dẫn đến yêu cầu bảo vệ theo tình trạng thành viên cần trợ giúp.
+
+Ngược lại, một báo hiệu yếu kéo dài không nên làm luồng chơi đứng mãi tại khoảng nghỉ. Tình huống biên xuất hiện khi một người ở mức máu thấp trong thời gian dài, trong khi các thành viên khác vẫn hoạt động. Luật bảo vệ cần có điều kiện vào, điều kiện ra và thứ tự ưu tiên khi có tín hiệu mới. Điều kiện tái kích hoạt phải giữ được phản ứng với một người vừa gục. Các tham số này được trình bày cùng lựa chọn chính sách ở Chương~\ref{chapter:SolutionAndContribution}.
+
+Cuối cùng, một yêu cầu sinh có thể phù hợp với pha điều phối nhưng không thực hiện được ở khu vực đang xét. Điểm gần người chơi, ở trong tầm nhìn, ở ngoài chương hoặc không có đường tới vị trí chơi đều làm thay đổi tính hợp lệ. Vì vậy, khả năng sinh cần được đánh giá riêng với việc chọn pha. Khi không có điểm hợp lệ, việc chưa sinh theo yêu cầu có thể là kết quả đúng. Phép thử cần phân biệt trường hợp này với lỗi mà bộ điều phối không đưa ra quyết định dù các điều kiện đã đủ.
 
 \section{Yêu cầu của nguyên mẫu}
 \label{section:2.5}
@@ -131,5 +165,40 @@ Có thể đối chiếu tập tham số, dữ liệu khu vực và quyết đ�
 \caption{Yêu cầu phi chức năng của nguyên mẫu}
 \label{tab:ch2-nonfunctional-requirements}
 \end{table}
+
+\subsection{Ca sử dụng và điều kiện nghiệm thu}
+\label{sec:requirements-use-cases}
+
+Các ca dưới đây mô tả trạng thái đầu vào, sự kiện và dấu hiệu đầu ra cần quan sát. Chúng cụ thể hóa các mã yêu cầu trong hai bảng trên. Chương~\ref{chapter:Experiment} nêu những tình huống đã có kết quả và phạm vi của từng lần chạy. Cấu hình hay số liệu chỉ áp dụng cho hiện vật được ghi trong Phụ lục~\ref{app:project-evidence}.
+
+\subsubsection{UC-01. Tạo phiên và tập hợp đội}
+
+Tác nhân chính là người lập phiên. Một người khác có bản chơi tương thích và mã phòng cần kiểm tra. Khi host mở phiên thành công, client dùng mã tham gia và cả hai tiến trình chuyển vào cùng phiên. Sau khi host bắt đầu trận và quá trình tải đạt điều kiện sẵn sàng, người chơi nhận cảnh và trạng thái ban đầu phù hợp với vai trò trong phiên. Điều kiện nghiệm thu gồm khả năng nhận ra cùng phiên ở cả hai máy và quan sát được một tương tác chưa được thực hiện thay vì trạng thái sót từ lượt trước.
+
+Với mã không hợp lệ, client cần nhận thông báo thất bại mà không bị đưa vào một trạng thái đang chơi giả. Với quá trình tải chậm, phép thử cần phân biệt màn hình chờ còn hợp lệ với việc đã hết thời gian xử lý. Chỉ ghi nhận yêu cầu \hyperlink{req:F01}{F01} trong phạm vi kiểu kết nối và tình huống thực sự được thử. Việc tham gia thành công trên hai tiến trình cùng máy chưa bao phủ độ trễ hoặc mất gói diện rộng.
+
+\subsubsection{UC-02. Hoàn thành mục tiêu chung và chuyển chương}
+
+Tác nhân chính là người chơi đang điều khiển một nhân vật còn có thể tương tác. Trạng thái đầu vào gồm chương hiện tại, pha nhiệm vụ, tiến độ điều kiện tiên quyết và khoảng cách từ người chơi tới đối tượng. Người chơi tiếp cận, đọc lời nhắc và gửi yêu cầu. Với dữ liệu hợp lệ, máy chủ chấp nhận thao tác, ghi nhận thay đổi và cập nhật tiến độ mà cả đội nhìn thấy. Bước chuyển chương chỉ tiến hành khi các điều kiện chuyển tương ứng đã đạt.
+
+Nhánh từ chối xảy ra khi thao tác được gửi từ ngoài tầm hoặc trước khi một điều kiện tiên quyết hoàn thành. Khi đó, thông tin phản hồi có thể khác giữa người gửi và các thành viên khác, nhưng nhiệm vụ chung phải giữ nguyên. Một biến thể cần kiểm tra là hai người gần như đồng thời tác động lên cùng mục tiêu. Trạng thái dùng chung phải biểu diễn một kết quả hợp lệ, thay vì tính thêm một lần hoàn thành từ yêu cầu đến sau. Ca này truy vết tới \hyperlink{req:F02}{F02}, \hyperlink{req:F05}{F05} và \hyperlink{req:NF01}{NF01}.
+
+\subsubsection{UC-03. Hỗ trợ đồng đội trong cuộc chạm trán}
+
+Một người đã gục và vẫn nằm trong khoảng có thể cứu. Một đồng đội còn khả năng hành động tiến đến gần và bắt đầu giữ tương tác. Máy chủ kiểm tra điều kiện, theo dõi thời gian giữ và chỉ đổi trạng thái mục tiêu khi thao tác hoàn tất. Khi đồng đội được cứu, các máy liên quan cần hiển thị trạng thái hồi phục phù hợp với kết quả chung. Phép thử ghi nhận trạng thái trước và sau thao tác, thay vì chỉ dựa vào việc hoạt ảnh hồi sức đã chạy.
+
+Trong nhánh thay thế, người cứu nhả phím hoặc rời vùng tương tác trước khi đủ thời gian. Chỉ báo tiến trình cần kết thúc hoặc cập nhật theo kết quả gián đoạn. Người bị gục chưa chuyển trạng thái. Để tránh lẫn với kết quả từ vật tư cá nhân, cần ghi rõ ca nào dùng hồi sức đồng đội, ca nào dùng vật phẩm và vật phẩm nào có thay đổi số lượng. Ca này làm rõ \hyperlink{req:F03}{F03} và \hyperlink{req:F05}{F05}.
+
+\subsubsection{UC-04. Điều phối trong khoảng được phép}
+
+Ở đầu ca, chiến dịch đang ở trạng thái cho phép điều phối, đội có ít nhất một người tham gia hợp lệ và vùng sinh được xác định. Kịch bản tạo tín hiệu cho thấy đội cần được bảo vệ. Kết quả mong đợi là bộ điều phối chuyển sang pha áp dụng cổng sinh tương ứng, rồi hồi phục theo điều kiện đã định. Phép thử cần ghi mốc kích thích, pha thực tế và trạng thái sau khoảng nghỉ. Nếu số địch giảm mà pha không đổi, cần kiểm tra liệu sự giảm đó xuất phát từ quyết định bảo vệ hay do địch bị hạ theo cơ chế chơi bình thường.
+
+Hai biến thể giúp xác nhận thứ tự điều kiện. Với một biến cố do chiến dịch cấp quyền tạo cao trào, hệ thống phải tuân theo luật cao trào đang áp dụng. Với vùng đang cấm sinh hoặc không có điểm hợp lệ, sinh địch không được suy ra chỉ từ việc pha cho phép. Trường hợp cần kiểm tra hiệu năng dùng dữ liệu riêng, ghi tình trạng bộ điều phối và tải trong cửa sổ đo. Ca này truy vết tới \hyperlink{req:F04}{F04}, \hyperlink{req:NF02}{NF02} và \hyperlink{req:NF03}{NF03}.
+
+\subsection{Ràng buộc khi phân loại kết quả}
+
+Một kết quả có thể phù hợp yêu cầu ở một lớp mà vẫn chưa đủ bằng chứng cho lớp khác. Ca Edit Mode hữu ích để xác nhận điều kiện của máy trạng thái hoặc phép tổng hợp trong một tập mẫu. Ca host--client cần thiết nếu lỗi chỉ xuất hiện ở đường nối giữa các tiến trình. Ảnh chụp giao diện cho thấy thông tin đã xuất hiện tại một thời điểm. Để kiểm tra cập nhật theo thay đổi trạng thái, cần theo dõi cả trước và sau sự kiện. Đối chiếu như vậy giúp xác định mỗi yêu cầu cần loại bằng chứng nào.
+
+Thang đo cho \hyperlink{req:NF02}{NF02} là chi phí và độ trễ của đúng hiện vật được thử. Cùng một phân vị có thể được tính từ số khung hình khác nhau và các cấu hình tải khác nhau, vì vậy phép đo phải nêu phiên bản, mốc lấy mẫu và số lần lặp. Một ngưỡng dùng trong kịch bản V2 không tự trở thành cam kết chung cho bản phát hành. Việc phân định này cho phép so sánh kết quả hai bản lấy mẫu và giữ lại các câu hỏi về tải, kết nối và trải nghiệm cho những đợt đánh giá khác.
 
 \end{document}

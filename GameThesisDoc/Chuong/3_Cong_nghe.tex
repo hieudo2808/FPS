@@ -1,6 +1,8 @@
 \documentclass[../DoAn.tex]{subfiles}
 \begin{document}
 
+Ba phần của nguyên mẫu cần cơ sở kỹ thuật khác nhau. Phiên hợp tác cần một quy tắc xử lý khi nhiều người cùng tác động lên một trạng thái. Bộ điều phối cần biểu diễn áp lực và tiến trình thành những quyết định có thể kiểm tra được. Hệ thống sinh địch cần áp dụng các quyết định đó lên một không gian có giới hạn thực tế. Chương này trình bày cơ sở của những lựa chọn đó. Kiến trúc cụ thể và kết quả đo được triển khai ở Chương~\ref{chapter:Experiment}, còn tham số và luật đặc thù của bộ điều phối được phân tích ở Chương~\ref{chapter:SolutionAndContribution}.
+
 \section{Mô hình máy chủ có thẩm quyền}
 \label{section:3.1}
 
@@ -8,12 +10,64 @@ Trong mô hình host--client, host chạy máy chủ của phiên đồng thời
 
 Một mô hình ngang hàng, trong đó nhiều máy cùng quyết định kết quả, cần thêm quy tắc để xử lý các thao tác đồng thời và các trạng thái xung đột. Máy chủ chuyên dụng có thể tách trách nhiệm duy trì phiên khỏi một người chơi cụ thể, nhưng cần hạ tầng triển khai và quản lý riêng. Đồ án chọn host--client vì mỗi phiên có một người lập phòng và quy mô đội nhỏ. Phương án hỗ trợ trực tiếp các yêu cầu \hyperlink{req:F01}{F01}, \hyperlink{req:F02}{F02} và \hyperlink{req:NF01}{NF01}. Chất lượng hoạt động của phiên vẫn phụ thuộc vào máy và kết nối của host. Các kiểm tra được báo cáo ở Chương~\ref{chapter:Experiment} có phạm vi cục bộ.
 
+\subsection{Mô hình thay đổi của trạng thái dùng chung}
+
+Có thể biểu diễn trạng thái logic của chiến dịch tại lần cập nhật thứ \(k\) bằng \(s_k\). Trạng thái chứa pha, chương và các mục tiêu đã được xác nhận. Một yêu cầu \(q\) có người gửi và dữ liệu của thao tác. Hàm \(G\) kiểm điều kiện trên trạng thái đang có. Hàm \(T\) áp dụng một yêu cầu đã hợp lệ. Mô hình hóa một yêu cầu đơn lẻ cho ta phương trình~\eqref{eq:foundation-authority}.
+
+\begin{equation}
+s_{k+1} =
+\begin{cases}
+T(s_k,q), & \text{khi } G(s_k,q) \text{ cho phép cập nhật},\\
+s_k, & \text{khi yêu cầu bị từ chối}.
+\end{cases}
+\label{eq:foundation-authority}
+\end{equation}
+
+Ở vế từ chối, hệ thống vẫn có thể phát phản hồi tới người vừa thao tác. Phương trình chỉ biểu diễn trạng thái tiến độ dùng chung, vì vậy thông báo cục bộ không làm thay đổi \(s_k\). Cách mô hình hóa này cũng cho thấy vì sao tính hợp lệ phải được xét tại thời điểm thực thi. Hai yêu cầu \(q_1\) và \(q_2\) có thể cùng hợp lệ khi xét riêng trên \(s_k\), nhưng kết quả áp dụng \(q_1\) thay đổi điều kiện cho \(q_2\). Ví dụ, một mục tiêu duy nhất không nên được nhận hai lần chỉ vì hai người nhìn thấy cùng nút tương tác. Sau lần cập nhật thứ nhất, lần thứ hai được đánh giá bằng trạng thái mới.
+
+Máy chủ cần dùng thông tin mà nó có thẩm quyền để kiểm \(G\). Người gửi được nhận diện từ ngữ cảnh kết nối. Pha, chương và kết quả mục tiêu lấy từ trạng thái của phiên. Khoảng cách và điều kiện kết thúc thao tác được đối chiếu khi luật tương tác yêu cầu. Client có thể dự báo giao diện để thao tác có phản hồi nhanh, nhưng kết quả làm thay đổi tiến độ chung vẫn đi qua \(T\). Việc đặt kiểm tra ở một nơi giúp xây dựng hai ca rõ ràng cho cùng hành động. Một ca giữ yêu cầu nằm trong miền hợp lệ và so trạng thái mới. Ca còn lại thay đúng một điều kiện rồi kiểm tra lời từ chối và trạng thái cũ.
+
+\subsection{Hệ quả đối với lưu tiến độ}
+
+Bản sao trạng thái cần cho phiên mạng và bản lưu tiến độ phục vụ các thời điểm khác nhau. Bản sao qua mạng giúp một client đang kết nối biết đội ở đâu trong quá trình chơi. Bản lưu cần giữ dữ liệu đủ để tái tạo lại một điểm chơi nếu người dùng mở một phiên khác hoặc thực hiện khôi phục. Một giá trị chỉ dùng để hiển thị trong vài giây có thể không cần lưu. Danh tính chủ sở hữu, mốc nhiệm vụ và dữ liệu cần khôi phục của người chơi lại phải được xác định tại thời điểm tạo bản lưu.
+
+Thứ tự client kết nối là thuộc tính của một phiên cụ thể. Phép ghép dữ liệu qua hai phiên cần một định danh có ý nghĩa ở cả hai phiên. Nếu ghép theo thứ tự tham gia, hai người đổi vị trí vào phòng có thể nhận nhầm bản lưu ngay cả khi tệp đọc được bình thường. Kiểm thử cho tình huống này cần kiểm cả tính đúng đắn của dữ liệu sau đọc và chủ thể mà dữ liệu được cấp. Mô hình bản lưu, các ca khôi phục và hồ sơ của chúng được mô tả ở Chương~\ref{chapter:Experiment} và Phụ lục~\ref{app:project-evidence}.
+
 \section{Truyền yêu cầu và đồng bộ trạng thái}
 \label{section:3.2}
 
 Hai loại dữ liệu cần được phân biệt theo vai trò. Yêu cầu phát hiện tài liệu hoặc bắt đầu thao tác là sự kiện tại một thời điểm. Tiến độ nhiệm vụ sau khi xử lý yêu cầu là trạng thái mà nhiều máy cần biết trong một khoảng thời gian. Netcode for GameObjects cung cấp lời gọi thủ tục từ xa (RPC) để chuyển các yêu cầu và thông báo sự kiện. Các biến mạng có thể đồng bộ giá trị trạng thái hiện tại giữa máy chủ và client \cite{UnityNetcode,UnityRPC}. Trong \textit{Outbreak Protocol}, bộ điều khiển chiến dịch sử dụng RPC cho yêu cầu tương tác và đồng bộ bản tóm tắt tiến độ bằng biến mạng. Khi xem lại một sự kiện, giá trị hiện tại của tiến độ có ý nghĩa hơn việc gửi lại mọi thao tác đã từng xảy ra.
 
 Tầng truyền tải chuyển các gói dữ liệu giữa đầu kết nối. Unity Transport cung cấp tầng này cho Netcode for GameObjects \cite{UnityTransport}. Phân nhiệm vụ theo hai lớp cho phép phần xử lý chiến dịch làm việc với yêu cầu và trạng thái, còn việc chuyển dữ liệu qua kết nối thuộc về hệ thống mạng. Một phương án khác là tự mã hóa và trao đổi từng thông điệp trên kết nối mức thấp. Đồ án dùng tầng mạng có sẵn để tập trung vào điều kiện hợp lệ của hành động, cấu trúc trạng thái cần đồng bộ và cách giao diện thể hiện kết quả. Đây là cơ sở cho yêu cầu \hyperlink{req:F05}{F05} khi HUD cần hiển thị tiến độ đã được máy chủ xác nhận.
+
+\subsection{Thông điệp theo mục đích}
+
+Nếu hệ thống chỉ dùng thông báo sự kiện, một client đến sau không có đủ lịch sử để tự suy ra trạng thái hiện tại. Phương án gửi lại toàn bộ lịch sử có thể hình thành một hệ thống phát lại, nhưng đòi hỏi quy tắc về phiên bản sự kiện, điểm bắt đầu và cách xác định sự kiện nào còn có tác dụng. Nếu đồng bộ tất cả thông báo dưới dạng biến trạng thái, một lời phản hồi vốn chỉ dành cho người vừa thao tác có thể tồn tại quá lâu hoặc được nhận bởi những người không cần nó. Vì vậy, đồ án ghép một trạng thái dùng chung với thông điệp gửi theo sự kiện.
+
+Bảng~\ref{tab:foundation-network-information} chỉ ra hậu quả của việc phân loại sai. Khi nhận một yêu cầu, ta cần biết người gửi muốn thực hiện thao tác nào. Khi đọc trạng thái, ta cần biết phiên hiện ở mốc nào. Khi xử lý phản hồi, ta cần biết thao tác vừa gửi có kết quả ra sao. Ba câu hỏi tương ứng với ba thông tin khác nhau ngay cả khi chúng cùng liên quan đến một mục tiêu.
+
+\begin{table}[htbp]
+\centering
+\small
+\begin{tabularx}{0.97\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.20\linewidth}
+  >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+\toprule
+\textbf{Thông tin} & \textbf{Thời hạn có ích} & \textbf{Hệ quả nếu biểu diễn sai} \\
+\midrule
+Yêu cầu giữ tương tác & Khi máy chủ cần kiểm người gửi, mục tiêu và điều kiện bắt đầu & Mục tiêu có thể đổi ngay ở client trước khi được máy chủ kiểm tra \\
+Mốc nhiệm vụ đã xác nhận & Trong khi người chơi còn cần xác định tiến độ của đội & Client đến muộn thiếu thông tin nếu phải đợi đúng sự kiện đã qua \\
+Phản hồi từ chối một thao tác & Với người gửi và thao tác cụ thể & Giữ thành trạng thái lâu dài có thể làm phản hồi cũ xuất hiện lại \\
+\bottomrule
+\end{tabularx}
+\caption{Phân loại thông tin theo vai trò trong việc đồng bộ một mục tiêu}
+\label{tab:foundation-network-information}
+\end{table}
+
+\subsection{Thời gian mô phỏng và thời điểm quan sát}
+
+Độ trễ quan sát của một yêu cầu nhìn từ client có thể phân tích thành thời gian chuyển yêu cầu tới máy chủ, thời gian chờ và xử lý tại máy chủ, thời gian gửi bản cập nhật và thời gian client đưa dữ liệu lên giao diện. Ngay cả khi phần xử lý luật chạy nhanh, giao diện vẫn có thể xuất hiện muộn hơn nếu đang chờ kết nối hoặc render. Phép phân tích này tránh dùng thời gian CPU của Director để suy ra độ trễ mà người chơi nhận thấy trên một kết nối từ xa. V2 đo thời điểm kích thích và phản ứng ở một hiện vật cục bộ. Phạm vi thời gian của phép thử không bao gồm toàn bộ đường đi của một thao tác người dùng qua mạng.
+
+Thời lượng một pha cũng cần được đọc cùng đồng hồ mà hệ thống sử dụng. Thời gian tích lũy của mô phỏng phục vụ việc chơi và có thể thay đổi nhịp tiến trong các điều kiện tải khác nhau. Thời gian quan sát từ công cụ đo giúp mô tả độ dài của chính lần chạy. Khi một quy tắc dựa vào hai mốc thuộc các đồng hồ khác nhau, việc đối chiếu số giây phải ghi rõ đồng hồ của từng mốc. Nếu bỏ qua khác biệt đó, người kiểm thử có thể quy khoảng cách giữa hai dấu mốc cho lỗi luật chuyển pha trong khi thực tế đang so hai loại thời gian.
 
 \section{Điều phối nhịp độ bằng máy trạng thái}
 \label{section:3.3}
@@ -24,6 +78,37 @@ Một máy trạng thái hữu hạn biểu diễn nhịp độ bằng một s�
 
 Việc biểu diễn pha giúp đáp ứng \hyperlink{req:F04}{F04} và tách tham số khỏi luật theo \hyperlink{req:NF03}{NF03}. Chiến dịch có thể giới hạn lúc bộ điều phối được phép hoạt động. Trong khoảng được phép, mỗi pha quy định mức sinh địch, còn cổng sinh địch đặc biệt và các điều kiện chọn vị trí giới hạn những yêu cầu được thực thi. Chương~\ref{chapter:SolutionAndContribution} trình bày thứ tự áp dụng và các trường hợp biên.
 
+\subsection{Trạng thái, điều kiện chuyển và thứ tự ưu tiên}
+
+Mẫu thiết kế trạng thái tổ chức hành vi theo trạng thái hiện tại và các phép chuyển có tên \cite{Nystrom2014State}. Với bộ điều phối, trạng thái cần đủ thông tin để tái tạo một lần chuyển, gồm pha, thời gian đã ở trong pha và các cờ cần giữ giữa các lần cập nhật. Nếu gọi \(x_k\) là bộ thông tin này, \(u_k\) là tín hiệu vừa đo và \(c_k\) là ngữ cảnh chiến dịch, một bước có thể được mô tả bằng \(x_{k+1}=F(x_k,u_k,c_k)\). Việc đưa \(x_k\) vào hàm giúp giải thích vì sao hai thời điểm có cùng cường độ giao tranh vẫn có thể đưa ra lựa chọn khác nhau. Một lần cập nhật đang ở giữa cao điểm và một lần đang hồi phục có các điều kiện chuyển khác nhau.
+
+Trong mỗi lần cập nhật, hai điều kiện có thể đúng đồng thời. Chẳng hạn, đã hết khoảng nghỉ tối thiểu nhưng một người vừa gục, hoặc chiến dịch muốn tạo cao trào trong khi đã xuất hiện tín hiệu bảo vệ. Hai phép chuyển đều hợp lệ nếu được xét tách rời. Quy tắc ưu tiên xác định phép nào có tác dụng trước. Nếu dùng một biểu đồ chỉ liệt kê các pha, thông tin này sẽ bị bỏ khỏi mô hình. Vì vậy, phép kiểm thử cần có tình huống mà từng điều kiện đúng độc lập và tình huống có nhiều điều kiện cùng đúng.
+
+Một chính sách chỉ dùng một ngưỡng tức thời có thể nhảy qua lại nếu tín hiệu dao động quanh ngưỡng. Với một biến \(u\), cách đặt ngưỡng vào cao hơn ngưỡng ra tạo vùng mà trạng thái trước đó vẫn có hiệu lực. Cách khác là buộc pha tồn tại một thời lượng tối thiểu hoặc dùng một khoảng hạn chế tái kích hoạt. Ví dụ, khi đội giảm áp lực vừa đủ để qua ngưỡng một khung hình rồi lại mất máu, việc giữ pha qua một khoảng xác định có thể tránh bật lại đợt sinh ngay tại ranh giới. Trong nguyên mẫu, lựa chọn cụ thể được mô tả qua thời lượng pha, giới hạn hồi phục và quy tắc tái bảo vệ ở Chương~\ref{chapter:SolutionAndContribution}.
+
+\subsection{Đầu ra theo pha và điều kiện thực thi}
+
+Hình~\ref{fig:foundation-pacing-decision} biểu diễn sự khác nhau giữa một đề nghị sinh và một lần sinh thành công. Việc tách hai đầu ra làm rõ trách nhiệm giữa hệ thống quyết định theo thời gian và hệ thống kiểm địa hình. Về mặt quan sát, cần ghi được ít nhất pha đang hoạt động và nguyên nhân từ chối ở lớp kiểm tra được thử. Một thay đổi tải có thể tác động tới việc tìm điểm hợp lệ mà không làm đổi pha đang chạy.
+
+\begin{figure}[htbp]
+\centering
+\small
+\setlength{\fboxsep}{5pt}
+\begin{tabular}{@{}c@{}}
+\fbox{\parbox{0.72\linewidth}{\centering Tín hiệu của đội và ngữ cảnh chiến dịch}}\\[2pt]
+\(\downarrow\)\\[2pt]
+\fbox{\parbox{0.72\linewidth}{\centering Pha điều phối, mức sinh và cổng theo loại}}\\[2pt]
+\(\downarrow\)\\[2pt]
+\fbox{\parbox{0.72\linewidth}{\centering Kiểm điểm sinh, đường đi và điều kiện thực thi}}\\[2pt]
+\(\downarrow\)\\[2pt]
+\fbox{\parbox{0.72\linewidth}{\centering Sinh tại một điểm hợp lệ hoặc giữ trạng thái hiện tại}}
+\end{tabular}
+\caption{Tách quyết định theo thời gian khỏi kiểm tra điểm sinh}
+\label{fig:foundation-pacing-decision}
+\end{figure}
+
+Một thiết kế thay thế có thể lấy cường độ đo được để trực tiếp đặt tốc độ sinh theo mỗi lần cập nhật. Cách này tránh định nghĩa nhiều pha và phù hợp nếu đầu ra được thiết kế thay đổi liên tục. Với chiến dịch có những đoạn cần dừng và tiếp tục theo điều kiện rõ, quyết định theo pha biểu diễn tốt hơn ý nghĩa của khoảng nghỉ và thời điểm cao trào. Tốc độ trong từng pha vẫn là dữ liệu có thể chỉnh, nên cách biểu diễn này không buộc người thiết kế lựa chọn giữa một hệ thống hoàn toàn rời rạc và một hệ thống hoàn toàn liên tục.
+
 \section{Điều chỉnh độ khó động theo dữ liệu giao tranh}
 \label{section:3.4}
 
@@ -31,11 +116,57 @@ Việc biểu diễn pha giúp đáp ứng \hyperlink{req:F04}{F04} và tách th
 
 Tín hiệu bảo vệ tức thời và bằng chứng để cập nhật độ khó phục vụ hai mục đích. Một thành viên vừa gục là lý do để xem xét giảm áp lực ngay trong pha hiện tại. Việc thay đổi hệ số điều chỉnh độ khó cần xét dữ liệu trong khoảng quan sát và điều kiện đủ mẫu. Tại lần đánh giá hợp lệ, hệ số bị giới hạn trong khoảng chính sách cho phép và có giới hạn mức thay đổi. Nhờ đó, một lần đánh giá không thể tạo ra bước thay đổi lớn hơn chính sách đã định. Cơ chế này cho phép xem lại lý do cập nhật trong nhật ký. Mức độ phù hợp của các ngưỡng với những nhóm người chơi khác nhau vẫn là vấn đề thực nghiệm.
 
+\subsection{Đơn vị đo và giới hạn suy luận}
+
+Một tỷ lệ chiến đấu cần được diễn giải cùng số lần quan sát. Người bắn trúng một trong một phát có cùng tỷ lệ trúng với người bắn trúng hai mươi trong hai mươi phát. Hai giá trị bằng nhau nhưng phản ứng với dữ liệu mới rất khác. Nếu thêm một phát trượt, tỷ lệ thứ nhất giảm từ \(1\) xuống \(1/2\), còn tỷ lệ thứ hai giảm từ \(1\) xuống \(20/21\). Ví dụ này chỉ minh họa độ nhạy theo mẫu số. Trong phiên chơi, những lần bắn cũng có thể không độc lập vì cùng một loại địch hoặc vị trí giao tranh ảnh hưởng đến nhiều lần liên tiếp. Do đó, một điều kiện đủ mẫu được dùng để loại bỏ quyết định quá nhạy với vài sự kiện, chứ chưa cho phép suy ra khoảng tin cậy thống kê về kỹ năng.
+
+Số lần hạ địch là quan sát khác với hiệu quả hỗ trợ nhiệm vụ. Một người bận tra hồ sơ hoặc cứu đồng đội có thể có ít cơ hội tham gia giao tranh. Nếu đưa điểm thấp theo mặc định vào phép tổng hợp, hệ số của đội có thể bị kéo xuống chỉ vì phân công nhiệm vụ. Nếu loại mọi người ít mẫu khỏi phép tổng hợp, người còn lại có nhiều lượt bắn nhất có thể chi phối giá trị đại diện. Đồ án dùng một chính sách riêng cho người đã có thời gian giao tranh nhưng chưa đủ bằng chứng định lượng, và giữ điều kiện cần có ít nhất một mẫu đủ căn cứ trước khi cập nhật. Quy tắc chi tiết và ví dụ được trình bày trong Chương~\ref{chapter:SolutionAndContribution}.
+
+Lựa chọn điểm bảo vệ cũng phụ thuộc câu hỏi cần trả lời. Trung bình sức khỏe tóm tắt tình trạng chung, nhưng nếu đội có các tỷ lệ máu \(1\), \(1\), \(1\) và \(0{,}15\), giá trị trung bình \(0{,}7875\) không làm rõ người đang thấp máu. Giá trị nhỏ nhất chỉ ra thành viên dễ bị ảnh hưởng nhất, song có thể rất nhạy với một trường hợp kéo dài. Hai phép tổng hợp phù hợp với hai mục tiêu. Đồ án dùng sức khỏe thấp nhất như một tín hiệu bảo vệ và giới hạn cách tín hiệu đó giữ toàn đội trong pha hồi phục. Với điều chỉnh lâu hơn, hệ thống cần tổng hợp các quan sát giao tranh trong phạm vi của nhóm thành viên được tính.
+
+\subsection{Lựa chọn dạng thích nghi}
+
+Spronck nghiên cứu thích nghi bằng cách thay đổi trọng số của luật trong một bộ kịch bản điều khiển đối thủ. Khi đã quan sát đạt hoặc không đạt ở một lượt, hệ thống có thể tăng hoặc giảm khả năng dùng một số luật. Luận án cũng phân tích đánh đổi giữa bước cập nhật nhanh và việc bảo vệ các trọng số trước quan sát bất thường \cite[tr. 93]{Spronck2005AdaptiveGameAI}. Cách thích nghi hành vi đó đòi hỏi một tập chiến thuật chịu được thay đổi và thước đo cho việc đánh giá chúng. Đồ án giữ hành vi của từng loại địch theo cách đã thiết kế và áp dụng thích nghi vào việc điều phối chúng ở cấp độ đội.
+
+Một lựa chọn khác là cập nhật hệ số sau mọi lần nhận sát thương hoặc hạ địch. Cách này có thể phản ứng nhanh, nhưng mức thử thách có thể đổi ngay giữa một đợt chưa kết thúc. Khi chính hệ số mới làm thay đổi số lượng cơ hội giao tranh, dữ liệu mới khó tách khỏi tác động vừa gây ra. Chọn thời điểm đánh giá ở ranh giới pha cho phép thu thập quan sát trong một khoảng có ý nghĩa và áp dụng thay đổi vào phần tiếp theo. Hệ thống vẫn dùng tín hiệu tức thời cho luật bảo vệ. Nhờ đó, một người vừa gục có thể được ưu tiên mà không cần đợi đến lúc đã có đủ mẫu cho phép đánh giá hệ số.
+
+Giới hạn bước thay đổi cũng tạo ra một đánh đổi. Nếu hệ số hiện tại là \(m\), hệ số mục tiêu là \(m^\ast\) và bước tối đa là \(\varepsilon>0\), ít nhất cần \(\lceil |m^\ast-m|/\varepsilon\rceil\) lần cập nhật để đi tới đích trong trường hợp đích và miền chính sách giữ nguyên. Suy ra từ mỗi lần chỉ thay đổi tối đa \(\varepsilon\), kết quả này giải thích vì sao một bước nhỏ làm hệ thống ổn định hơn trước nhiễu nhưng thích nghi chậm hơn. Nếu điểm mục tiêu thay đổi hoặc lần đánh giá thiếu dữ liệu, số lần thực tế có thể lớn hơn. Đây là hệ quả của giới hạn, không phải một phép đo số vòng cần thiết trong trò chơi.
+
 \section{Điều hướng kẻ địch trên lưới di chuyển}
 \label{section:3.5}
 
 Kẻ địch phải tới được mục tiêu trong công trình có hành lang, cửa và các tầng. NavMesh mô tả phần bề mặt có thể đi lại và hỗ trợ tính tuyến đường qua môi trường \cite{UnityAINavigation,UnityNavMeshAgent}. Đồ án dùng dữ liệu điều hướng đã chuẩn bị cho các khu vực trong chiến dịch. Mã hành vi của từng kẻ địch xác định khi nào tìm mục tiêu, truy đuổi hay tấn công. Bộ điều phối quyết định áp lực ở cấp độ nhóm và chuyển yêu cầu sinh địch xuống hệ thống sinh. Hai trách nhiệm này cần được kiểm tra riêng, vì một quyết định sinh hợp lệ không tự bảo đảm rằng kẻ địch đã tìm được đường tới người chơi.
 
 Đường đi theo các điểm cố định phù hợp cho một đoạn trình diễn có tuyến xác định. Trong giao tranh, người chơi có thể rẽ qua một cửa khác hoặc tách khỏi đội. Biểu diễn bề mặt bằng NavMesh hỗ trợ tìm đường trong các trường hợp đó mà không cần đặt sẵn một tuyến cho mỗi tình huống. Phương án vẫn cần dữ liệu điều hướng khớp với địa hình và điểm sinh hợp lệ. Đây là ràng buộc chung của \hyperlink{req:F03}{F03} và \hyperlink{req:F04}{F04}. Cách bố trí khu vực và các loại cuộc chạm trán được mô tả trong Chương~\ref{chapter:GameDesign}.
+
+\subsection{Tập điểm sinh hợp lệ}
+
+Một điểm nằm trên bề mặt đi được chưa chắc rơi trong vùng mà chương hiện tại cho phép sinh. Điểm nằm trong vùng hợp lệ cũng có thể quá gần người chơi hoặc không có đường đầy đủ tới nhóm. Khi diễn giải tính hợp lệ của điểm sinh trong chiến dịch, có thể biểu diễn phần giao bằng phương trình~\eqref{eq:foundation-spawn-filter}.
+
+\begin{equation}
+A_{\mathrm{hop\ le}} =
+A_{\mathrm{chuong}}\cap A_{\mathrm{vung}}\cap
+A_{\mathrm{be\ mat}}\cap A_{\mathrm{vi\ tri}}\cap A_{\mathrm{duong\ di}} .
+\label{eq:foundation-spawn-filter}
+\end{equation}
+
+Ở đây, \(A_{\mathrm{chuong}}\) và \(A_{\mathrm{vung}}\) biểu diễn phạm vi theo nhiệm vụ và vùng. \(A_{\mathrm{be\ mat}}\) là điều kiện về mặt nền và chỗ đặt nhân vật. \(A_{\mathrm{vi\ tri}}\) áp dụng giới hạn khoảng cách và tầm nhìn phù hợp với đường kiểm đang được xét. \(A_{\mathrm{duong\ di}}\) yêu cầu tồn tại đích hợp lệ có thể tới. Mô hình là cách đọc điều kiện chung. Từng loại địch và đường dự phòng có thể dùng tập ứng viên và chính sách riêng, vì vậy tài liệu không suy mọi trường hợp từ một bộ ngưỡng duy nhất. Bản mã và ghi nhận giới hạn điểm sinh được đối chiếu trong Phụ lục~\ref{app:project-evidence}.
+
+Hai điều kiện khoảng cách và khả năng đi tới giải quyết những lỗi khác nhau. Hai vị trí trên hai tầng có thể gần nhau theo khoảng cách hình học, nhưng chỉ kết nối qua một cầu thang ở xa hoặc không còn kết nối. Ngược lại, một điểm có đường tới đội có thể gây bất ngờ không mong muốn nếu quá gần hoặc nằm trong đường nhìn đang mở. Kết hợp điều kiện vị trí với điều kiện về đường đi giúp phân biệt địa điểm phù hợp về cảm nhận với địa điểm khả thi về điều hướng. Trong một ca kiểm thử, thay đổi từng điều kiện độc lập giúp xác định lý do từ chối của ứng viên.
+
+\subsection{Phương án biểu diễn không gian}
+
+Một lưới ô vuông cho phép gán chi phí theo từng ô và dễ quan sát ở địa hình chia ô. Trong hành lang có ngã rẽ, nhiều tầng và chiều rộng thay đổi, một lưới đủ mịn để giữ hình dạng lối đi sẽ tăng số ô phải quản lý. Một tập điểm cố định có thể nhỏ hơn, nhưng các liên kết cần được tác giả chỉnh khi thay đổi bố cục. NavMesh dùng các vùng đi được và kết nối giữa chúng, phù hợp với địa hình được bố trí trước. Biểu diễn này cũng tận dụng được phần dữ liệu điều hướng đã chuẩn bị cho từng chương \cite{UnityAINavigation}.
+
+Đồ án dùng điểm đã bố trí để giới hạn nơi có thể xuất hiện, đồng thời kiểm khả năng điều hướng khi chọn điểm. Sinh tại vị trí ngẫu nhiên trên toàn lưới có thể làm tăng số ứng viên, nhưng cần kiểm nhiều điều kiện để tránh đưa địch vào khu không mong muốn. Chỉ dùng danh sách điểm cố định làm giảm phạm vi tìm kiếm, nhưng không phát hiện được điểm đã mất đường tới người chơi khi bố cục thay đổi. Việc phối hợp danh sách và kiểm đường giữ cho quyền bố trí thuộc về thiết kế màn, còn tính có thể thực thi được xét theo tình huống.
+
+\section{Khả năng quan sát và kiểm chứng}
+\label{sec:foundation-observability}
+
+Cách tách các lớp ở trên cũng xác định thứ cần ghi lại trong kiểm thử. Với luật chuyển pha, một bộ đầu vào và trạng thái ban đầu xác định cho phép kiểm thử nhanh từng nhánh. Với ca chiến dịch, cần quan sát yêu cầu và phản hồi từ các tiến trình có vai trò khác nhau. Với điểm sinh, cần ghi nguyên nhân mà tập ứng viên rỗng hoặc bị thu hẹp. Nếu chỉ có kết quả cuối của trận, chẳng hạn đã chuyển chương sau một phút, khó suy ra bộ điều phối, đường chuyển cảnh hay giao diện là phần đã tạo ra chênh lệch.
+
+Hai số đo cần giữ riêng trong phần hiệu năng. Số đo chi phí xử lý trả lời một khung hình hay một lần gọi đã tốn bao nhiêu thời gian trong phạm vi được đánh dấu. Số đo độ trễ trả lời người quan sát phải chờ bao lâu từ một kích thích tới kết quả. Một bộ lấy mẫu có thể chạy rất nhanh mỗi lần gọi nhưng vẫn làm phản ứng muộn nếu tần suất lấy mẫu thấp. Tương tự, việc giảm cấp phát trong một hàm không cho phép suy ra tốc độ toàn khung hình cải thiện nếu các tác vụ khác chiếm phần lớn thời gian. Chương~\ref{chapter:Experiment} báo riêng chi phí Director, thời gian khung hình và độ trễ bảo vệ.
+
+Các kết quả kiểm chứng còn phụ thuộc đơn vị phân tích. Nhiều mẫu liên tiếp trong cùng một lần chạy phản ánh điều kiện của lần chạy đó. Đếm mỗi khung hình như một lượt độc lập sẽ phóng đại mức bao phủ. Vì vậy, cơ sở đánh giá là giữ riêng cửa sổ đo và phiên chạy, sau đó giải thích cách tính thống kê tổng hợp. Với chủ đề cảm nhận, đơn vị phù hợp có thể là phiên của cả đội và các đánh giá từ người chơi, cùng thiết kế kiểm soát khác biệt giữa các đội. Hai câu hỏi dùng dữ liệu của hai loại thí nghiệm khác nhau.
 
 \end{document}

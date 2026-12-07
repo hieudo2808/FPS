@@ -4,126 +4,464 @@
 \section{Bài toán điều phối áp lực trong chiến dịch}
 \label{sec:director-problem}
 
-Trong Factory, việc tra hồ sơ vận chuyển có thể mất vài giây khi đội đã biết đầu mối hoặc lâu hơn khi người chơi đọc lần đầu. Đến kho lạnh, chính đội đó cần tập trung chống một đợt tấn công trong lúc thực hiện mục tiêu. Nếu cùng một lịch sinh địch áp dụng cho cả hai đoạn, đội có thể bị gián đoạn khi đang đọc hoặc trải qua một đoạn cuối thiếu áp lực. Nếu cứ giảm khó ngay sau mỗi lần mất máu, hệ thống lại phản ứng với biến động ngắn hạn và có thể thay đổi điều kiện giao tranh quá thường xuyên. Thời điểm gây áp lực và cường độ của địch ở lần sinh sau vì vậy cần được điều khiển theo hai thang thời gian.
+Tại Factory, tổ đội phải giải mã hồ sơ và khôi phục thiết bị trước khi phòng thủ ở đoạn cuối. Một lần đọc kỹ hồ sơ có thể khiến đội đứng lại lâu. Đến kho lạnh, một nhóm có thể đã tản ra, còn nhóm khác vẫn đi sát nhau. Nếu địch xuất hiện theo cùng một lịch, hai đội nhận đợt tấn công ở những thời điểm có mức sẵn sàng khác nhau. Trong đoạn bảo vệ điểm rút lui, ngược lại, nhiệm vụ cần tạo áp lực ngay khi bắt đầu và duy trì sức ép đến lúc đồng hồ yêu cầu kết thúc. Hai tình huống cùng nằm trong một chương nhưng đòi hỏi hai cách kiểm soát thời điểm giao tranh.
 
-Thiết kế kế thừa ý tưởng về các khoảng cao trào và nghỉ trong trò chơi co-op từ công bố của Booth \cite{Booth2009Left4Dead}. Cách vận dụng vào \textit{Outbreak Protocol} nằm ở việc nối nhịp tấn công với tiến trình điều tra, điều kiện của nhiệm vụ và trạng thái của từng thành viên. Các công trình về điều chỉnh độ khó và tạo nội dung theo trải nghiệm giúp đặt bài toán trong khung quan sát hành vi rồi điều chỉnh tham số \cite{Hunicke2005DDA,Yannakakis2011EDPCG}. Trong dự án, dữ liệu sử dụng là sự kiện chiến đấu có thể quan sát trên máy chủ. Các chỉ số đó đại diện cho áp lực và hiệu suất trong hệ thống, còn cảm nhận của người chơi cần được đo bằng phương pháp khác.
+Thiết kế kế thừa cách tạo các khoảng cao trào xen kẽ các quãng nghỉ trong trò chơi co-op mà Booth mô tả \cite{Booth2009Left4Dead}. Công trình của Hunicke đặt vấn đề điều chỉnh mức thử thách từ dữ liệu phát sinh trong lượt chơi \cite{Hunicke2005DDA}. Trong khung tạo nội dung của Yannakakis và Togelius, mô hình dự đoán trải nghiệm, biểu diễn nội dung và cách chọn nội dung là các bước riêng \cite{Yannakakis2011EDPCG}. \textit{Outbreak Protocol} có dữ liệu máy chủ về giao tranh và trạng thái của chương. Dữ liệu đó cho phép kiểm tra phần ra quyết định của hệ thống. Muốn đánh giá người chơi cảm thấy căng thẳng đến đâu còn cần ghi nhận hoặc khảo sát trực tiếp.
+
+\subsection{Lựa chọn cách can thiệp}
+
+Bảng~\ref{tab:director-design-alternatives} so sánh các cách can thiệp trong hai tình huống trên. Lịch cố định có đơn vị dễ kiểm tra, phù hợp với mốc do nhiệm vụ tạo. Quy tắc cập nhật mỗi lần có sát thương dễ phản ứng sớm, nhưng một đợt dồn sát thương ngắn có thể làm thay đổi tham số nhiều lần. Đồ án dùng pha để điều phối ngay trong trận và chỉ đánh giá lại mức khó ở ranh giới. Khi một người gục, hệ thống có thể đóng cổng sinh trước khi thu đủ dữ liệu để thay đổi hệ số dài hạn.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Đối chiếu cách điều phối với các tình huống trong chiến dịch}
+    \label{tab:director-design-alternatives}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.23\linewidth}
+        >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Phương án} & \textbf{Tác dụng có thể kiểm tra} & \textbf{Hệ quả trong Factory}\\
+        \midrule
+        Lịch sinh cố định & Các mốc đã viết luôn diễn ra theo cùng một trình tự.
+        & Một nhóm đọc hồ sơ chậm có thể gặp đợt mới trước khi quay lại chiến đấu.\\
+        Điều chỉnh sau từng sự kiện & Sát thương và số địch sống có thể đổi trực tiếp mật độ hoặc tham số địch.
+        & Nhiều sự kiện liên tiếp làm hệ số thay đổi thường xuyên trong cùng một đợt.\\
+        Quy tắc theo pha và ranh giới & Quyết định nhanh chi phối việc sinh, còn mức khó được tính lại từ cả cửa sổ.
+        & Nhiệm vụ mở cao trào, tổ đội vẫn có điều kiện bảo vệ và số liệu đánh giá có mốc đối chiếu.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Bộ điều phối chỉ sở hữu quyết định về nhịp sinh và mức điều chỉnh. Bộ điều khiển chiến dịch tiếp tục quản lý điều kiện mở khóa, số người sẵn sàng và tiến độ của các mục tiêu. Tác nhân địch chạy bộ hành vi riêng sau khi xuất hiện. Sự phân quyền này đặt ra ba câu hỏi có thể kiểm chứng. Máy chủ cho phép sinh ở thời điểm nào? Một lần đánh giá sử dụng dữ liệu từ những tick nào? Khi quyết định thay đổi, đối tượng nào nhận giá trị mới? Ba câu hỏi này lần lượt được phân tích qua máy trạng thái, cửa sổ DDA và đường sinh địch.
 
 \section{Hai vòng điều khiển và quyền quyết định}
 \label{sec:director-control-loops}
 
-Hình~\ref{fig:director-control-loops} mô tả hai đường từ dữ liệu đến tác động. Đường trên trả lời câu hỏi khi nào nên sinh địch. Đường dưới quyết định mức điều chỉnh tại ranh giới đợt giao tranh. Bộ điều phối AI (AI Director) nhận ngữ cảnh chiến dịch trước khi chạy hai đường này. Khi màn chơi đang tải, chuyển chương, chặn điều khiển hoặc đã kết thúc, bộ điều phối có thể tạm ngừng hoặc kết thúc cửa sổ hoạt động. Mã xử lý việc này trong \path{AIDirector.AdaptiveBridge.cs}. Sự kiện do máy chủ ghi nhận được gắn với mã người chơi ổn định. Nhờ vậy, thời gian chuyển cảnh, người đã rời trận và dữ liệu sang muộn có thể được xử lý riêng với dữ liệu của người đang giao tranh \cite{ProjectBaseline}.
+Hình~\ref{fig:director-control-loops} thể hiện đường đi của thông tin. Nhịp độ lấy dữ liệu ngắn hạn của từng thành viên. Độ khó đọc bản tổng hợp dài hơn và chỉ phát kết quả sau khi chốt. Kết quả của hai vòng gặp nhau ở yêu cầu sinh, cùng với độ khó đã chọn và số người tham chiến. Việc tách hai mốc cập nhật cho phép diễn giải trường hợp máy chủ đã chuyển Relax mà hệ số DDA vẫn giữ 1,0.
 
 \begin{figure}[htbp]
     \centering
     \small
-    \begin{tabularx}{\linewidth}{@{}p{0.16\linewidth}X@{\ $\rightarrow$\ }X@{\ $\rightarrow$\ }X@{}}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.13\linewidth}
+        >{\RaggedRight\arraybackslash}X@{\ $\,\rightarrow\,$\ }
+        >{\RaggedRight\arraybackslash}X@{\ $\,\rightarrow\,$\ }
+        >{\RaggedRight\arraybackslash}X@{}}
         \toprule
         \textbf{Vòng} & \textbf{Quan sát} & \textbf{Quyết định} & \textbf{Tác động}\\
         \midrule
-        Nhịp độ & Máu, sát thương gần đây, đe dọa, trạng thái nhiệm vụ &
-        Chuyển pha và đóng hoặc mở cổng sinh &
-        Tần suất và thời điểm sinh địch\\
-        Độ khó & Thống kê từ các tick trong cửa sổ đã chốt &
-        Xét đủ mẫu, tính điểm đội và giới hạn bước đổi &
-        Hệ số dùng cho các lượt sinh sau\\
+        Nhịp độ & Máu, sát thương gần đây và mối đe dọa của từng người &
+        Máy trạng thái đọc ngữ cảnh chiến dịch và áp lực đội &
+        Pha, hệ số nhịp và cổng sinh địch\\
+        Độ khó & Thống kê theo người chơi trong cửa sổ đã chốt &
+        Kiểm tra bằng chứng, tính điểm đội và giới hạn bước đổi &
+        Hệ số cho lần sinh kế tiếp và bản ghi đánh giá\\
         \bottomrule
     \end{tabularx}
     \caption{Hai vòng điều khiển của AI Director phía máy chủ}
     \label{fig:director-control-loops}
 \end{figure}
 
-Hai đường đọc sự kiện cùng nguồn nhưng lưu hai dạng dữ liệu. Bộ tính áp lực giữ sát thương trong cửa sổ ngắn và cập nhật theo thời gian máy chủ. Bộ tổng hợp hiệu suất cộng đạn, lần trúng, hạ địch, sát thương nhận, số lần gục và thời gian giao tranh vào cửa sổ đánh giá. Việc đóng một cửa sổ được đánh dấu bằng tick để mẫu đến sau ranh giới không bị cộng ngược vào kết quả cũ. Pha và hệ số hiện hành có thể được đồng bộ cho client, trong khi dữ liệu đo và quyết định sinh địch thuộc máy chủ \cite{ProjectBaseline}.
+\subsection{Đầu vào có thẩm quyền và danh sách tham chiến}
+
+\path{NetworkGameManager} xác thực đối tượng người chơi bằng mã ổn định của thành viên trong phiên và đối tượng hiện gắn với kết nối máy chủ. Khi nhân vật chịu mất máu hoặc gục, cầu nối kiểm tra nguồn sự kiện có khớp với đối tượng đã đăng ký trước khi chuyển sang \path{DirectorPressure}. Số lần bắn đi qua ảnh chụp thống kê đã đóng tick. Client có thể nhận pha, hệ số và số lượng địch được đồng bộ để trình bày. Chỉ máy chủ dùng các tín hiệu này để tính một quyết định tác động tới lượt chơi.
+
+Định nghĩa tham chiến trong \path{CombatRoster} yêu cầu đối tượng người chơi còn hợp lệ và có thể điều khiển, hoặc đang ở trạng thái gục có thể cứu. Một người chưa sẵn sàng điều khiển sau khi chuyển cảnh không tạo áp lực chỉ vì đã có kết nối. Một người gục vẫn được giữ trong tập áp lực để trường hợp nguy hiểm đi vào tín hiệu bảo vệ. Phép lấy mẫu áp lực kiểm tra thêm đăng ký đối tượng. Vì vậy, nếu một kịch bản kiểm thử tạo nhân vật nhưng bỏ qua đăng ký, số người có thể vẫn lớn hơn 0 trên tầng mạng, trong khi bộ điều phối xác định \path{NoActors}. Đây là nguyên nhân ghi nhận ở lần dựng đầu của ca co-op Factory được lập hồ sơ tại Phụ lục~\ref{app:project-evidence}.
+
+\subsection{Vòng đời của cửa sổ và đồng hồ}
+
+Pha nhịp và trạng thái vận hành là hai biến khác nhau. \textit{Combat} mô tả nhịp của một máy đang hoạt động. \textit{Suspended} mô tả việc bộ điều phối tạm không sinh dù pha trước khi tạm ngưng có thể là Combat. Với đoạn đọc hồ sơ, việc tạm ngưng có thể chỉ khép cổng sinh và dừng cộng thời gian giao tranh. Khi chiến dịch bước vào chuẩn bị, chuyển chương hoặc kết thúc, cầu nối kết thúc cửa sổ cũ, bỏ ranh giới đang chờ, xóa dữ liệu áp lực và đặt lại bộ đếm. Việc bắt đầu lượt thử mới tăng mã lần thử dùng trong bản ghi. Ở mốc mã nguồn khảo sát, thao tác hủy cửa sổ cũng không gọi \path{DynamicDifficultyEvaluator.Reset}. Vì vậy, xóa bộ đếm và xóa hệ số là hai thao tác riêng, và chỉ có thao tác thứ nhất được thực hiện bởi đường hủy đang xét.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Các mốc thời gian dùng để điều phối và ghi vết}
+    \label{tab:director-clocks}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.21\linewidth}
+        >{\RaggedRight\arraybackslash}p{0.28\linewidth} >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Mốc} & \textbf{Đại diện trong mã} & \textbf{Phạm vi sử dụng}\\
+        \midrule
+        Thời gian pha & Bước tăng từ \path{Time.deltaTime}
+        & Đo số giây trong pha và bộ đếm hồi phục liên tục.\\
+        Thời gian trò chơi gắn với máy chủ & \path{GetDirectorTime()} và \path{GameplayClock}
+        & Đặt hạn yêu cầu cao trào, khoảng ức chế bảo vệ, mốc mẫu và cửa sổ sát thương.\\
+        Tick máy chủ & \path{ServerTime.Tick} khi có mạng
+        & Phân các ảnh chụp thống kê vào cửa sổ trước hoặc sau ranh giới.\\
+        Giờ thực của kịch bản thử & Đồng hồ bên ngoài phép đổi pha
+        & Ghi mất bao lâu để quan sát sự kiện trong phép thử.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Bảng~\ref{tab:director-clocks} giúp phân biệt số 15 giây cấu hình trong chính sách pha với số giây người kiểm thử quan sát trên đồng hồ thực. Hai đồng hồ lệch nhau trong ca chạy song song Editor và client. Ở thời điểm Factory chuyển từ Peak tới Combat, hồ sơ ghi 15,1 giây thời gian pha và 19,2 giây giờ thực. Thông số thứ nhất dùng để kiểm tra máy trạng thái, còn thông số thứ hai mô tả lượng thời gian quan sát trong cấu hình thử. Việc đo bằng hai đơn vị này giúp tránh quy lệch thời gian cho độ trễ mạng. Quy trình đánh giá ở Chương~\ref{chapter:Experiment} nêu các điều kiện đo cụ thể.
 
 \section{Ước lượng áp lực và bảo vệ đội}
 \label{sec:director-pressure}
 
-Với người chơi $i$, gọi $H_i$ là tỉ lệ máu hiện tại trên máu tối đa. $D_i^{(3)}$ là tổng sát thương thực nhận trong ba giây gần nhất, sau khi mỗi lần sát thương được chuẩn hóa theo máu tối đa. $N_i$ đếm tối đa bốn địch đang thực sự gây đe dọa cho người đó trong bán kính 12 đơn vị Unity. Bộ lấy mẫu xét mục tiêu hiện tại của địch; một địch ở gần nhưng đang nhắm người khác không được cộng vào $N_i$. Áp lực thô $R_i$ và áp lực sau suy giảm $I_i$ tính theo Công thức~\eqref{eq:director-pressure} \cite{ProjectBaseline}.
+\subsection{Tín hiệu và công thức cho từng người}
+
+Mức áp lực của người chơi được ước lượng từ sát thương vừa xảy ra, các địch đang nhắm vào họ và lượng máu còn lại. Dùng riêng lượng máu sẽ bỏ qua khác biệt giữa một người đang ở chỗ an toàn và người cùng lượng máu nhưng đang bị truy đuổi. Dùng riêng số địch trong màn cũng làm mất thông tin về đối tượng bị tấn công. \path{DirectorPressure} kết hợp ba thành phần trên bằng Công thức~\eqref{eq:director-pressure}. Bảng~\ref{tab:director-pressure-inputs} xác định phạm vi và đơn vị của từng biến.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Tín hiệu áp lực đọc từ trạng thái máy chủ}
+    \label{tab:director-pressure-inputs}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.14\linewidth}
+        >{\RaggedRight\arraybackslash}p{0.31\linewidth} >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Biến} & \textbf{Miền và đơn vị} & \textbf{Phép lấy mẫu}\\
+        \midrule
+        $H_i$ & Tỉ lệ trong $[0,1]$ & Máu hiện tại chia máu tối đa của người $i$.\\
+        $D_i^{(3)}$ & Tổng sát thương chuẩn hóa, có thể lớn hơn 1 &
+        Cộng phần máu đã mất, mỗi khoản chia máu tối đa tại lúc nhận, trong cửa sổ 3 giây.\\
+        $N_i$ & Số nguyên từ 0 đến 4 &
+        Địch báo có trạng thái đe dọa, đang hướng tới chính người $i$ và nằm trong 12 đơn vị Unity.\\
+        $\Delta t$ & Giây, không âm & Khoảng giữa hai lần lấy mẫu của người $i$. Lần đầu dùng 0.\\
+        $\mathcal{A}(t)$ & Tập đối tượng tham chiến & Đối tượng đã đăng ký và qua kiểm tra của \path{CombatRoster}.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
 
 \begin{equation}
 \begin{aligned}
     R_i(t) &= \operatorname{clip}_{[0,100]}
         \bigl(100\min(D_i^{(3)}(t),1)+10N_i(t)+30(1-H_i(t))\bigr),\\
-    I_i(t) &= \max\bigl(R_i(t),\, I_i(t-\Delta t)-10\Delta t\bigr),\\
-    I_{\text{đội}}(t) &= \max_{i\in \mathcal{A}(t)} I_i(t).
+    I_i(t) &= \max\bigl(R_i(t),\,I_i(t-\Delta t)-10\Delta t\bigr),\\
+    I_{\text{đội}}(t) &= \max_{i\in\mathcal{A}(t)} I_i(t).
 \end{aligned}
 \label{eq:director-pressure}
 \end{equation}
 
-$\mathcal{A}(t)$ là tập thành viên đang tham gia theo quy tắc vai trò chiến đấu. Khi tập này rỗng, hệ thống tạm ngừng sinh thay vì coi áp lực của đội là một quan sát hợp lệ. Suy giảm 10 điểm mỗi giây giữ ảnh hưởng ngắn hạn ngay sau khi địch rời khỏi tầm, giảm hiện tượng bật tắt theo từng mẫu. Chu kỳ lấy mẫu danh định là 0,1 giây. Sự kiện nhận sát thương hoặc bị gục đánh dấu dữ liệu cần cập nhật để có thể lấy mẫu sớm hơn.
+Một phần mười máu tối đa bị mất trong cửa sổ góp 10 điểm trước khi chặn ngưỡng. Mỗi địch đủ điều kiện góp thêm 10 điểm, tối đa 40 điểm cho cả nhóm địch. Phần máu thiếu đóng góp từ 0 đến 30 điểm. Thành phần sát thương được chặn ở 100 điểm dù tổng chuẩn hóa vượt 1, ví dụ khi người chơi đã hồi máu giữa hai lần chịu sát thương. Sau đó hệ thống vẫn chặn tổng ở 100. Khi $R_i$ hạ thấp, $I_i$ còn có thể giữ ảnh hưởng từ mẫu trước. Khi có một đợt sát thương mới, $I_i$ có thể tăng ngay đến $R_i$ hiện tại. Phép suy giảm bất đối xứng này giữ dư âm của đợt giao tranh ngắn mà không trì hoãn phản ứng lúc áp lực tăng.
 
-Ví dụ, với $H_i=0{,}55$, $D_i^{(3)}=0{,}30$ và $N_i=2$, áp lực thô bằng 63,5. Dù chưa chạm ngưỡng 80, người đó vẫn đủ điều kiện bảo vệ vì đã mất ít nhất 30\% máu tối đa trong cửa sổ và chỉ còn tối đa 60\% máu. Điều kiện riêng này phù hợp với trường hợp bị dồn sát thương nhanh. Tương tự, người chỉ còn tối đa 20\% máu và đang có đe dọa hoặc vừa nhận sát thương có thể kích hoạt bảo vệ. Nếu chỉ nhìn trung bình máu toàn đội, một đồng đội đang yếu như trong ví dụ dễ bị che khuất bởi những thành viên còn khỏe.
+Cầu nối lưu ảnh chụp áp lực vào danh sách dùng lại. Tại mỗi lần lấy mẫu, nó duyệt các kết nối đăng ký và quần thể địch đang được theo dõi, dừng đếm cho một người khi đạt bốn mối đe dọa. Chu kỳ danh định là 0,1 giây theo đồng hồ trò chơi phía máy chủ. Nhận sát thương hoặc gục đánh dấu mẫu cần cập nhật để lần \path{Update} kế tiếp có thể tính sớm hơn lịch. Chỉ trong khoảng được tính là tham chiến, hệ thống mới cộng thời lượng giao tranh cho DDA. Một mẫu có mối đe dọa, sát thương trong cửa sổ hoặc phát bắn trong ba giây gần nhất có thể đóng góp thời lượng. Mẫu bị giãn dài quá 0,3 giây không được cộng như một khoảng giao tranh liên tục, nhờ đó thời gian gián đoạn khỏi trận không trở thành bằng chứng hỗ trợ.
 
-Protection đóng cổng bổ sung áp lực mới. Địch đã xuất hiện vẫn tiếp tục tồn tại và hành động, nên đội còn phải thoát khỏi tình huống đang diễn ra. Mô hình gắn áp lực với dữ liệu chiến đấu có sẵn, song phụ thuộc chất lượng phát hiện mối đe dọa và không quan sát được khả năng đọc nhiệm vụ hay phối hợp qua giọng nói. Hai nhóm điều kiện này cần được đánh giá riêng khi thiết kế một thử nghiệm với người chơi.
+\subsection{Điều kiện bảo vệ và phép tính minh họa}
+
+Bên cạnh cường độ, hệ thống có các điều kiện bảo vệ trực tiếp. Với người còn tham chiến, điều kiện đúng khi $H_i\leq0{,}20$ cùng ít nhất một đe dọa hoặc khoản sát thương gần đây. Điều kiện khác là $H_i\leq0{,}60$ và $D_i^{(3)}\geq0{,}30$. Trạng thái đang gục, một lần gục trong 20 giây hoặc $I_i\geq80$ cũng có thể đánh dấu bảo vệ cho người đó. Bộ điều phối gộp yêu cầu bảo vệ bằng phép hoặc trên cả đội. Để ghi nhận hồi phục an toàn, tất cả thành viên tham chiến phải đồng thời hết yêu cầu bảo vệ, đạt $I_i\leq35$ và có $D_i^{(3)}\leq0{,}05$. Các ngưỡng trên là quy tắc triển khai tại mốc đồ án, được đối chiếu với \path{DirectorPressure.cs} theo Phụ lục~\ref{app:project-evidence}.
+
+Bảng~\ref{tab:director-pressure-example} dùng đầu vào giả định để kiểm tra ý nghĩa của công thức tại một lần lấy mẫu. Cả hai người vẫn đứng được và chưa gục gần đây. Với người A, ba thành phần lần lượt là $30$, $20$ và $13{,}5$. Giá trị mới $63{,}5$ vượt phần áp lực còn lại từ mẫu trước, nhưng thấp hơn ngưỡng 80. Người A vẫn kích hoạt bảo vệ vì vừa mất lượng sát thương tương đương 30\% máu tối đa và chỉ còn 55\% máu. Người B khỏe hơn, không có đe dọa hợp lệ, nên không tạo yêu cầu. Bộ điều phối nhận \path{ProtectionRequired=true} từ nhu cầu của A. Nếu dùng riêng áp lực trung bình với ngưỡng 80, trường hợp này bị bỏ qua.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Ví dụ tính áp lực cho hai thành viên, với $\Delta t=0{,}1$ giây}
+    \label{tab:director-pressure-example}
+    \begin{tabular}{@{}lrrrrrl@{}}
+        \toprule
+        Người & $H_i$ & $D_i^{(3)}$ & $N_i$ & $I_i(t-\Delta t)$ & $I_i(t)$ & Bảo vệ\\
+        \midrule
+        A & $0{,}55$ & $0{,}30$ & 2 & 42 & $63{,}5$ & Có\\
+        B & $0{,}90$ & 0 & 0 & 15 & 14 & Chưa cần\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Protection đóng cổng tăng áp lực. Các địch đã có trên sân còn tồn tại và bộ hành vi của chúng tiếp tục hoạt động. Vì vậy, tác động có thể kiểm thử là chặn lần sinh mới khi cổng đóng. Mức an toàn thực tế của một người còn phụ thuộc địa hình, đường thoát và hỗ trợ đồng đội. Mô hình cũng có thể đánh giá cùng một số điểm cho hai tình huống mà người chơi cảm nhận rất khác nhau, vì dữ liệu chưa phản ánh việc họ có hiểu mục tiêu hay có phối hợp được qua trao đổi ngoài trò chơi.
 
 \section{Điều phối pha và sự kiện cao trào}
 \label{sec:director-phases}
 
-Máy trạng thái pha chọn nhịp sinh thông thường theo Bảng~\ref{tab:director-phases}. Bộ sinh dùng hệ số này cùng khoảng thời gian sinh cơ sở, giới hạn số địch và cấu hình độ khó để quyết định một yêu cầu sinh. Các giá trị trong bảng là cấu hình cơ sở của phiên bản mô tả \cite{ProjectBaseline}. Bảng ghi cả những điều kiện khiến một pha thực tế dài hoặc ngắn hơn giá trị cơ sở.
+\subsection{Chuyển pha theo thứ tự ưu tiên}
+
+Cùng một lần cập nhật có thể đến hạn chuyển pha, nhận yêu cầu cao trào và ghi nhận một người vừa gặp nguy hiểm. \path{DirectorStateMachine} xử lý theo thứ tự ở Hình~\ref{fig:director-priority}. Sau khi xác nhận trạng thái vận hành, bộ điều phối tính bảo vệ trước, rồi xét yêu cầu cao trào còn hiệu lực. Nếu hai bước trên chưa đưa sang pha khác, máy thực hiện quy tắc chuyển thông thường. Một yêu cầu cao trào khi đã ở Peak được tiêu thụ mà không đặt lại thời gian của pha. Do đó, ngay trong lần cập nhật nhận yêu cầu lặp, Peak vẫn có thể hết hạn.
+
+\begin{figure}[htbp]
+    \centering
+    \small
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.22\linewidth}
+        >{\RaggedRight\arraybackslash}X@{\ $\longrightarrow$\ }
+        >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Bước} & \textbf{Điều kiện} & \textbf{Đầu ra hoặc bước tiếp}\\
+        \midrule
+        1. Vận hành & Chưa hoạt động, đã kết thúc hoặc tập người chơi rỗng &
+        Giữ pha, tắt sinh và đóng cổng đặc biệt.\\
+        2. Bảo vệ & Có bảo vệ và pha khác Relax &
+        Chuyển Relax, ghi nguyên nhân Protection.\\
+        3. Cao trào & Pha khác Relax và yêu cầu còn hạn &
+        Tiêu thụ yêu cầu. Vào Peak nếu đang ở pha khác.\\
+        4. Hạn pha & Chưa chuyển pha ở bước trước &
+        Xét bộ đếm hiện tại và trạng thái cửa sổ cao trào.\\
+        \bottomrule
+    \end{tabularx}
+    \caption{Thứ tự ưu tiên trong một lần cập nhật nhịp độ}
+    \label{fig:director-priority}
+\end{figure}
 
 \begin{table}[htbp]
     \centering
-    \caption{Pha điều phối và chuyển tiếp trong chế độ thích nghi}
+    \small
+    \caption{Đầu ra và điều kiện chuyển thông thường của từng pha}
     \label{tab:director-phases}
-    \begin{tabularx}{\linewidth}{@{}p{0.14\linewidth}p{0.18\linewidth}X@{}}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.13\linewidth}
+        >{\RaggedRight\arraybackslash}p{0.15\linewidth}
+        >{\RaggedRight\arraybackslash}p{0.17\linewidth}
+        >{\RaggedRight\arraybackslash}X@{}}
         \toprule
-        \textbf{Pha} & \textbf{Hệ số nhịp} & \textbf{Điều kiện chuyển tiếp}\\
+        \textbf{Pha} & \textbf{Hệ số nhịp} & \textbf{Mốc cơ sở} & \textbf{Đích và điều kiện}\\
         \midrule
-        Calm & 0,05 & Chuẩn bị trong 3 giây cơ sở rồi sang BuildUp.\\
-        BuildUp & 0,50 & Tăng áp lực trong 15 giây cơ sở rồi sang Combat.\\
-        Combat & 1,00 & Giao tranh ở nhịp cơ sở. Sau 60 giây sang Peak hoặc có thể chuyển sớm khi nhận yêu cầu cao trào hợp lệ.\\
-        Peak & 1,50 & Giữ cao trào theo giới hạn 15 giây. Cổng đặc biệt có thể mở sau 5 giây nếu đội chưa cần bảo vệ.\\
-        Relax & 0,00 & Thông thường chờ ít nhất 20 giây và đủ 3 giây phục hồi liên tục với áp lực không quá 35. Giá trị giới hạn là 45 giây.\\
+        Calm & 0,05 & 3 giây & Sang BuildUp khi đủ thời lượng.\\
+        BuildUp & 0,50 & 15 giây & Sang Combat khi đủ thời lượng đã tính.\\
+        Combat & 1,00 & 60 giây & Sang Peak khi hết mốc.\\
+        Peak & 1,50 & 15 giây & Hết Peak, sang Combat nếu cửa sổ đoạn cuối còn mở, hoặc sang Relax. Cổng đặc biệt có thể mở sau 5 giây nếu không có bảo vệ.\\
+        Relax & 0,00 & 20 giây & Ra pha khi đã hết tối thiểu và đủ 3 giây an toàn liên tục, hoặc tới giới hạn 45 giây ngay cả khi chưa hồi phục.\\
         \bottomrule
     \end{tabularx}
 \end{table}
 
-Protection có thể chuyển thẳng từ một pha đang hoạt động sang Relax. Khi Relax chạm giới hạn 45 giây, trạng thái trở về BuildUp hoặc sang Combat nếu vẫn trong đoạn cuối. Sau giới hạn này, yêu cầu bảo vệ theo ngưỡng áp lực và máu được ức chế trong 20 giây để tránh việc lặp Relax liên tục khi chỉ số máu chưa kịp hồi. Mã máy trạng thái có nhánh ưu tiên riêng dành cho tín hiệu \path{RecentDownedSeconds}. Trong cầu nối tại mốc nghiên cứu, cờ gục tham gia tính \path{ProtectionRequired}, còn tham số thời gian gục riêng truyền giá trị giữ chỗ. Vì vậy, kết quả kiểm thử nhánh máy trạng thái riêng chưa đủ để kết luận mọi tình huống gục trong khoảng ức chế đều được bảo vệ ở đường chạy tích hợp \cite{ProjectBaseline,ProjectDirectorBatch}.
+Bảng~\ref{tab:director-phases} dùng các giá trị cấu hình cơ sở. BuildUp trong lớp quy tắc có thể kéo dài theo mức tách đội và thời gian rảnh, nhưng cầu nối áp lực tại mốc \texttt{9228608f} truyền 0 cho hai đầu vào này. Vì vậy, 15 giây là thời lượng được khởi tạo ở đường tích hợp mô tả, trừ khi bị ngắt do bảo vệ hoặc cao trào. Khi đang Relax, một quan sát bất an đặt lại bộ đếm hồi phục. Chẳng hạn, đội đã ở Relax 24 giây nhưng vừa bị tấn công sau 2,9 giây an toàn thì phải đếm lại đủ 3 giây an toàn để rời pha theo nhánh hồi phục.
 
-Một số cao trào được nhiệm vụ phát yêu cầu khi bước vào đoạn cuối. Yêu cầu còn hạn đưa bộ điều phối tới Peak; nếu đã ở Peak thì bộ đếm của pha không khởi động lại. Trong cửa sổ cao trào kéo dài, Peak chuyển về Combat để giữ áp lực thay vì tự đi vào một khoảng nghỉ trống. Protection vẫn có thể tạo Relax khi đội rơi vào điều kiện bảo vệ. Sau khi hết cửa sổ, diễn tiến quay lại các chuyển tiếp thông thường. Cách thiết kế này giữ nhiệm vụ Factory có đoạn phòng thủ theo kịch bản, đồng thời giới hạn thời gian của mỗi Peak để cao trào không trở thành nhịp mặc định \cite{ProjectFinale}.
+Giới hạn 45 giây xử lý một trường hợp khác. Nếu đội có một người duy trì máu thấp và sát thương nhỏ lặp lại, 3 giây hồi phục liên tục có thể không bao giờ đạt. Khi chạm giới hạn, máy chuyển sang BuildUp hoặc sang Combat nếu cửa sổ đoạn cuối còn hiệu lực. Sau đó có 20 giây ức chế yêu cầu bảo vệ theo cờ chung hoặc ngưỡng áp lực. Giá trị 20 giây này dùng đồng hồ máy chủ, trong khi mốc 45 giây dùng thời gian pha. Kịch bản kiểm thử Factory giữ host ở 15\% máu và thấy Relax kết thúc ở 45,0 giây thời gian pha. Điều đó kiểm tra trường hợp hồi phục bị giữ thấp lâu nhưng chưa xác nhận mọi nguyên nhân có thể yêu cầu bảo vệ trong 20 giây kế tiếp.
 
-Vị trí sinh được kiểm tra sau khi quyết định pha. Địch đặc biệt yêu cầu điểm loại Special. Địch thường ưu tiên Common và có thể dùng thêm Horde, Finale trong Encounter. Dịch vụ chỉ dùng các điểm hợp lệ theo chương, vùng và khoảng cách. Nếu không tìm được điểm, đường sinh hiện hành chuyển sang cơ chế dự phòng. Trong lượt Factory ngày 07/12, các điểm Special có cờ phù hợp nhưng không hợp lệ ở khu xuất phát; cả 40 lần tra cứu Special trong điều kiện đó đều đi theo nhánh dự phòng. Kết quả xác nhận nhánh kiểm tra và giới hạn dữ liệu mức chơi tại vị trí thử, còn hành vi ở các vùng khác cần thử riêng \cite{ProjectDirectorBatch}.
+Lớp máy trạng thái có nhánh riêng ưu tiên \path{RecentDownedSeconds} trước khi kiểm tra khoảng ức chế. Ca đơn vị có thể truyền trực tiếp giá trị vào nhánh này. Cầu nối tại \texttt{9228608f} lại truyền giá trị giữ chỗ 999, trong khi trạng thái gục được gộp vào \path{ProtectionRequired}. Cờ chung đi qua kiểm tra ức chế. Kết quả ca đơn vị cho biết hành vi của nhánh ưu tiên khi dữ liệu có mặt. Muốn biết đường vào thực tế có bảo vệ một đồng đội bị gục trong khoảng ức chế hay không cần ca tích hợp đi từ sự kiện gục qua cầu nối. Đây là điểm khác biệt giữa kết luận về hàm và kết luận về toàn hệ thống.
+
+\subsection{Giữ yêu cầu cao trào qua lúc mở cửa sổ mới}
+
+\path{CampaignMissionController} gửi yêu cầu cao trào ngay sau khi chuyển sang Encounter. Trước thời điểm đó, pha chuẩn bị có thể đã kết thúc cửa sổ trước và đặt cờ cần khởi tạo lại. Nếu lệnh khởi tạo luôn xóa yêu cầu đang chờ, khung Active đầu tiên mất tín hiệu vừa nhận từ nhiệm vụ và bắt đầu ở Calm. Ngược lại, nếu giữ vô điều kiện, tải lại chương có thể áp dụng một yêu cầu đã hết hạn. Quy tắc khởi tạo có tham số cho phép giữ yêu cầu, chỉ dùng trên đường mở cửa sổ Active mới. Yêu cầu hợp lệ phải còn hạn. Khi kết thúc cửa sổ, yêu cầu cũ bị xóa.
+
+Đoạn cuối tạo hai hạn. Hạn yêu cầu một lần cho phép vào Peak, còn hạn cửa sổ kéo dài giữ nhịp Combat khi Peak hết. Yêu cầu ngắn từ một điểm nhiệm vụ hoặc tiếng gọi của Screamer không mở cửa sổ kéo dài. Nếu đang Relax và chưa đủ điều kiện hồi phục, yêu cầu vẫn đợi miễn là nó còn hạn. Lúc rời Relax theo nhánh hồi phục, một yêu cầu còn hạn được ưu tiên, sau đó đến Combat nếu còn trong cửa sổ đoạn cuối, rồi tới Calm. Nhờ phân hai hạn, việc phát một cao trào không buộc mọi lần chạy phải ở Peak suốt chiều dài Encounter.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Diễn tiến danh định của Encounter, giả định không có Protection và hai đồng hồ trùng nhau}
+    \label{tab:director-finale-timeline}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.17\linewidth}
+        >{\RaggedRight\arraybackslash}p{0.36\linewidth} >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Chương} & \textbf{Diễn tiến từ quy tắc pha} & \textbf{Cách đối chiếu}\\
+        \midrule
+        Factory & Peak 0--15 giây, Combat 15--60 giây &
+        Ca host/client thấy Peak lúc bắt đầu và sang Combat ở 15,1 giây thời gian pha.\\
+        Asylum & Peak 0--15 giây, Combat 15--35 giây &
+        Đối chiếu bằng ca Edit Mode điều khiển thời gian.\\
+        Lab & Peak 0--15 giây, Combat 15--75 giây, Peak 75--90 giây &
+        Đối chiếu bằng ca Edit Mode cho cửa sổ dài hơn mốc Combat.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Các chuỗi trong Bảng~\ref{tab:director-finale-timeline} suy ra từ chính sách và thời lượng cấu hình. Factory đã có lượt chạy Editor cùng client kiểm tra sự xuất hiện của cao trào và không rơi vào Relax trong điều kiện người chơi được bảo vệ khỏi mất máu. Không dùng điều kiện đó để suy ra phiên có người gục hoặc tổ đội có kỹ năng khác nhau sẽ đi theo cùng một chuỗi. Hai chương còn lại có ca kiểm thử logic riêng. Phụ lục~\ref{app:project-evidence} giúp xác định hồ sơ và loại ca cho mỗi mốc.
 
 \section{Điều chỉnh độ khó tại ranh giới giao tranh}
 \label{sec:director-dda}
 
-\subsection{Chốt cửa sổ và phân loại bằng chứng}
+\subsection{Đóng tick và phân mẫu theo cửa sổ}
 
-Khi vào Relax, bộ điều phối có thể yêu cầu chốt cửa sổ hiệu suất ở tick đó. \path{AdaptiveDifficultyMetricsCollector} đưa các mẫu sau tick chốt vào bộ đếm kế tiếp. Khi bộ gom máy chủ đã đóng qua tick được yêu cầu, bộ đánh giá đọc mẫu trước ranh giới, tính kết quả rồi phát bản ghi trước khi xóa bộ đếm cũ. Cửa sổ bị loại nếu phiên kết thúc hoặc ngữ cảnh chuyển sang một lần chạy mới. Biện pháp này giữ dữ liệu đợt trước nhất quán khi bắt đầu một lần thử khác \cite{ProjectBaseline}.
+Khi nhận kết quả \path{EnteredRelax}, \path{AIDirector} yêu cầu \path{AdaptiveDifficultyMetricsCollector} đánh dấu tick máy chủ $B$. Sự kiện chiến đấu ở cùng tick với lệnh chuyển pha có thể tiếp tục được hoàn tất trong chu kỳ hiện tại. \path{NetworkGameManager} đợi tick hiện tại vượt $B$, gọi \path{SealBefore(B+1)} để công bố toàn bộ ảnh chụp đến hết $B$, rồi gọi chức năng tính DDA. Ảnh chụp của tick sau $B$ được thu vào cửa sổ mới. Việc phân ranh giới theo tick giữ những sự kiện phát sinh trên cùng một mốc trong cùng kỳ đánh giá. Dùng ngay bản tổng hợp đang dở ở khung chuyển pha có thể làm kết quả phụ thuộc thứ tự thực thi giữa các thành phần.
 
-Với chính sách mặc định, một người có đủ mẫu hiệu suất khi bắn ít nhất 20 phát và hạ ít nhất tám địch. Người có ít dữ liệu bắn hạ nhưng đã giao tranh ít nhất 20 giây được tính điểm trung tính 0,5, với điều kiện có ít nhất một thành viên đủ mẫu hiệu suất. Quy tắc này giảm sai lệch khi một người bận hỗ trợ đội và ít trực tiếp hạ địch. Tín hiệu khó khăn gồm bị gục ít nhất một lần, hoặc đã giao tranh ít nhất 5 giây và chịu tổng sát thương chuẩn hóa ít nhất 30\% máu tối đa. Cửa sổ thiếu cả mẫu hiệu suất lẫn tín hiệu khó khăn giữ hệ số hiện có. Trong một lượt Factory, bản ghi tại ranh giới Protection ghi lý do thiếu bằng chứng và giữ hệ số 1,0 \cite{ProjectDirectorBatch}.
+\begin{figure}[htbp]
+    \centering
+    \small
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.19\linewidth}
+        >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Mốc} & \textbf{Thao tác máy chủ} & \textbf{Cửa sổ chịu tác động}\\
+        \midrule
+        Tick $B$ & Máy trạng thái vào Relax và đánh dấu ranh giới. & Tick $B$ vẫn thuộc cửa sổ đang chốt.\\
+        Tick $>B$ & Chốt ảnh chụp có tick đến hết $B$, kiểm tra phiên còn hợp lệ. & Bộ đếm cũ trở thành đầu vào cố định cho lần đánh giá.\\
+        Sau đánh giá & Phát bản ghi, giải phóng bộ đếm cũ, đổi vai hai bộ đếm. & Các số liệu sau $B$ tiếp tục tích lũy ở cửa sổ kế tiếp.\\
+        \bottomrule
+    \end{tabularx}
+    \caption{Trình tự chốt cửa sổ DDA khi bắt đầu Relax}
+    \label{fig:director-boundary-timeline}
+\end{figure}
 
-\subsection{Tổng hợp điểm đội và giới hạn thay đổi}
+Hình~\ref{fig:director-boundary-timeline} mô tả đường thành công. Cầu nối bỏ cửa sổ nếu phiên đã kết thúc, trạng thái nhiệm vụ đã sang Completed hoặc Failed, hoặc đang đợi khởi tạo một cửa sổ mới. Bộ gom giữ mốc tick đã hủy khi đặt lại giữa các cửa sổ. Nó cũng từ chối ảnh chụp có tick bằng hoặc thấp hơn lần cuối đã ghi cho cùng mã người chơi. Hai kiểm tra ngăn bản ghi cũ quay lại sau khi bộ đếm đã xóa. Ánh xạ qua đối tượng đã đăng ký được tra lại lúc công bố ảnh chụp. Vì vậy, nếu một người đã rời phiên trước thời điểm công bố, ảnh chụp của họ có thể bị bỏ. Điều này phù hợp với cách xử lý vòng đời của đối tượng trong mã, song làm dữ liệu đánh giá kém đại diện cho thành viên rời sớm.
 
-Điểm $s_i$ của người chơi đủ mẫu kết hợp tỉ lệ trúng đầu $h_i$, sát thương nhận chuẩn hóa $d_i$, số lần gục chuẩn hóa $g_i$ và hiệu quả đạn $a_i$. Mỗi thành phần nằm trong $[0,1]$. Tỉ lệ trúng đầu lấy trên số lần trúng nếu có. Hiệu quả đạn lấy số địch hạ chia số phát bắn, nên đây là một chỉ số khác với độ chính xác. Với trọng số mặc định, các thành phần thu được kết hợp trong Công thức~\eqref{eq:director-team-score} \cite{ProjectBaseline}.
+\subsection{Phân loại bằng chứng và chuẩn hóa dữ liệu}
+
+Bộ đánh giá lưu số phát bắn $F_i$, số lần trúng $T_i$, số lần trúng đầu $Q_i$, số địch hạ được $K_i$, số hạ bằng đòn trúng đầu $Q_i^{\text{hạ}}$, tổng sát thương nhận tính bằng điểm máu $D_i$ và số lần gục $G_i$. Các biến dùng trong điểm hiệu suất được tính theo Công thức~\eqref{eq:director-normalize-dda}. Phần mẫu về sát thương chuẩn hóa để phát hiện khó khăn được cộng riêng. Đó là tổng sát thương thực chia máu tối đa theo từng ảnh chụp tick, không phải đại lượng $d_i$ đã chia tiếp theo số địch hạ.
 
 \begin{equation}
 \begin{aligned}
- s_i &= 0{,}20 h_i + 0{,}25(1-d_i) + 0{,}30(1-g_i) + 0{,}25 a_i,\\
- s_{\text{đội}} &= \min\bigl(
-       0{,}60\,\operatorname{median}(s) + 0{,}40\,s_{\min},\
-       s_{\min}+0{,}25\bigr),\\
+ h_i &=
+     \begin{cases}
+       Q_i/T_i & T_i>0,\\
+       Q_i^{\text{hạ}}/K_i & T_i=0,\ K_i>0,\\
+       0 & \text{các trường hợp còn lại},
+     \end{cases}\\
+ d_i &= \operatorname{clip}_{[0,1]}\bigl(D_i/\max(100,100K_i)\bigr),\\
+ g_i &= \operatorname{clip}_{[0,1]}(G_i/3),\\
+ a_i &= \operatorname{clip}_{[0,1]}\bigl(K_i/\max(1,F_i)\bigr)
+        \quad\text{khi }F_i>0,\quad a_i=0\text{ khi }F_i=0.
+\end{aligned}
+\label{eq:director-normalize-dda}
+\end{equation}
+
+Do $a_i$ lấy số địch hạ chia số phát bắn, giá trị này mô tả hiệu quả đạn theo số kết liễu. Điểm đó khác tỉ lệ trúng thông thường. Hai người bắn trúng ngang nhau vẫn có thể nhận giá trị khác nhau nếu một người thường xuyên để đồng đội kết liễu mục tiêu. Việc chia sát thương nhận cho $100K_i$ khi có ít nhất một mạng hạ gắn sát thương phải chịu với mức hoạt động trong đợt. Các hệ số chuẩn hóa là lựa chọn kỹ thuật của đồ án. Chúng có thể làm sai lệch phép đo hiệu suất giữa các vai trò hoặc các loại vũ khí, nên cần được hiểu cùng điều kiện đủ mẫu.
+
+Bảng~\ref{tab:director-evidence-eligibility} phân biệt điều kiện chấm điểm với tín hiệu khó khăn. Trong vòng lặp xét mẫu, một người có thể có đủ số lần bắn và số địch hạ, đồng thời đã bị gục. Người đó vẫn nhận điểm hiệu suất, và cờ khó khăn của đội được bật độc lập. Trường hợp hỗ trợ có đủ 20 giây giao tranh nhưng chưa đủ số lần bắn và hạ địch được thay bằng điểm 0,5 nếu đã có ít nhất một người đủ bằng chứng hiệu suất. Phép thay thế phản ánh sự tham gia đã quan sát, chưa đo được trực tiếp lượng công việc hỗ trợ.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Điều kiện sử dụng mẫu trong bộ đánh giá DDA}
+    \label{tab:director-evidence-eligibility}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.20\linewidth}
+        >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Tình huống} & \textbf{Điều kiện cho mẫu hữu hạn} & \textbf{Tác động tới lần đánh giá}\\
+        \midrule
+        Có hiệu suất & Ít nhất 20 phát và ít nhất 8 địch bị hạ. & Tính điểm người chơi từ bốn thành phần.\\
+        Đủ mức tham gia & Chưa đủ hiệu suất, có ít nhất 20 giây giao tranh. & Dùng điểm 0,5 nếu cửa sổ có người đủ hiệu suất.\\
+        Có tín hiệu khó khăn & Có lần gục, hoặc giao tranh ít nhất 5 giây và chịu tổng sát thương chuẩn hóa từ 0,30. & Có thể hạ hệ số đích kể cả khi không có điểm hiệu suất.\\
+        Thiếu dữ liệu cả đội & Không có điểm hiệu suất, không có tín hiệu khó khăn. & Giữ hệ số hiện tại và ghi lý do thiếu bằng chứng.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Có thể kiểm tra sự khác nhau giữa hai vòng bằng một ví dụ. Giả sử $H_i$ xuống 0,55 sau một đợt ngắn và $D_i^{(3)}=0{,}30$, nhưng tổng thời gian giao tranh chưa đến 5 giây, người đó chưa gục và số phát bắn còn thấp. Bộ điều phối có thể vào Relax theo bảo vệ. Bộ đánh giá tại $B$ vẫn có thể kết luận thiếu mẫu hiệu suất và thiếu bằng chứng khó khăn dài hạn. Đây là hành vi mong đợi của hai cơ chế có hai cửa sổ quan sát. Lượt Factory ép máu thấp cũng có một bản ghi giữ hệ số 1,0 vì cửa sổ thiếu bằng chứng.
+
+
+\subsection{Tổng hợp điểm đội và giới hạn thay đổi}
+
+Với trọng số mặc định, bộ đánh giá sử dụng Công thức~\eqref{eq:director-team-score}. Khi dùng trọng số khác, tổng các thành phần được chia cho tổng trọng số trước khi chặn vào $[0,1]$. Nếu tổng trọng số bằng 0, hệ thống dùng điểm trung tính. Tập điểm của đội có thể gồm cả điểm đo được và điểm trung tính thay cho người hỗ trợ đủ thời gian tham chiến.
+\begin{equation}
+\begin{aligned}
+ s_i &= 0{,}20h_i + 0{,}25(1-d_i) + 0{,}30(1-g_i) + 0{,}25a_i,\\
+ s_{\text{đội}} &= \min\bigl(0{,}60\,\operatorname{median}(s)+0{,}40s_{\min},\
+                                  s_{\min}+0{,}25\bigr),\\
  m_{\text{thô}} &= 1+0{,}30(s_{\text{đội}}-0{,}50).
 \end{aligned}
 \label{eq:director-team-score}
 \end{equation}
 
-Trung vị giúp một kết quả quá cao hoặc quá thấp ít chi phối toàn đội. Mức trần theo người có điểm thấp nhất hạn chế trường hợp một vài người chơi giỏi kéo độ khó lên vượt xa phần còn lại. Hệ số đích được giới hạn theo mức người chơi chọn và miền chung $[0{,}60,1{,}50]$. Chẳng hạn, Medium có miền $[0{,}85,1{,}15]$. Tín hiệu khó khăn có thể hạ thêm đích để bảo vệ đội. Hệ số áp dụng tiến về đích với thay đổi tối đa 0,10 mỗi ranh giới. Vì vậy mức khó do người chơi chọn và bộ điều phối thích nghi vẫn có vai trò riêng.
+Dùng trung bình cộng giúp tính nhanh nhưng một thành viên có nhiều lợi thế có thể kéo điểm của cả đội lên. Chỉ dùng điểm thấp nhất làm quyết định phụ thuộc nhiều vào một người. Phương án kết hợp dùng trung vị để phản ánh cụm điểm chính, rồi dùng điểm thấp nhất và một mức trần để hạn chế ảnh hưởng dồn lên thành viên yếu. Chẳng hạn, với các điểm giả định $(0{,}10,\ 0{,}90,\ 0{,}90,\ 0{,}90)$, điểm có trọng số trước mức trần là 0,58. Mức trần hạ giá trị còn 0,35, đưa hệ số thô về 0,955. Nếu thay cách tổng hợp bằng trung bình 0,70, hệ số thô sẽ là 1,06. Ví dụ cho thấy thiết kế chọn bảo vệ người yếu nhất khi điểm cả đội phân hóa. Nó cũng cho thấy một người bị chấm thấp nhiều lần có thể làm giảm thử thách của những người còn lại.
 
-Ví dụ minh họa, nếu hai điểm hợp lệ là 0,35 và 0,85, trung vị bằng 0,60 và điểm thấp nhất bằng 0,35. Điểm đội là 0,50, nên hệ số đích là 1,0 khi không có tín hiệu khó khăn. Nếu chỉ dùng điểm cao nhất, cùng công thức cho đích 1,105. Phép tính minh họa cách nhóm hai trình độ khác nhau được xử lý, còn tác động lên trải nghiệm cần đo trong các lượt chơi thực.
+Gọi $[L,U]$ là phần giao giữa miền chung và miền của mức khó đã chọn, $m_0$ là hệ số trước đánh giá. Khi có điểm hiệu suất, bộ đánh giá chặn $m_{\text{thô}}$ vào $[L,U]$. Nếu có tín hiệu khó khăn, đích còn bị giới hạn bởi $\max(L,m_0-0{,}05)$. Khi chỉ có tín hiệu khó khăn, cận này trực tiếp trở thành đích. Khi không có bất kỳ bằng chứng nào, bộ đánh giá trả lại $m_0$. Với đích hợp lệ $m^\star$, phép cập nhật thực hiện theo Công thức~\eqref{eq:director-multiplier-step}, trong đó $m_c$ là hệ số cũ sau khi chặn về $[L,U]$. Mốc đổi tối đa 0,10 áp dụng từ $m_c$. Nếu miền mức khó vừa thay đổi và $m_0$ nằm ngoài miền mới, phép đưa về miền có thể khác bước giới hạn thông thường.
 
-\subsection{Áp dụng và ghi vết quyết định}
+\begin{equation}
+  m_c=\operatorname{clip}_{[L,U]}(m_0), \qquad
+  m_{\text{mới}}=m_c+\operatorname{clip}_{[-0{,}10,\ 0{,}10]}(m^\star-m_c).
+\label{eq:director-multiplier-step}
+\end{equation}
 
-Hệ số điều chỉnh đi vào yêu cầu sinh và các tham số khởi tạo của địch mới. Trong \path{SpawnController.cs}, khoảng cách thời gian giữa hai yêu cầu sinh giảm khi hệ số tăng, nhưng có giới hạn dưới. Hệ số cũng nhân vào giới hạn số địch sống và xác suất sinh địch đặc biệt trước khi áp dụng các giới hạn tương ứng. Với đường sinh địch thường, hệ số được truyền cho tham số máu và sát thương, còn tham số tốc độ của lời gọi thích nghi giữ ở 1. Địch đặc biệt lưu hệ số tại lúc khởi tạo để tính máu cùng độ khó cơ sở và số người tham gia. Việc lấy giá trị tại thời điểm sinh tránh đổi máu tối đa của địch đã tồn tại giữa cuộc giao tranh. Chế độ quan sát cho phép tính và ghi kết quả mà không áp dụng hệ số từ bộ thích nghi \cite{ProjectBaseline}.
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Giới hạn hệ số DDA theo mức khó, với miền chung mặc định $[0{,}60,\ 1{,}50]$}
+    \label{tab:director-tier-envelopes}
+    \begin{tabular}{@{}lcc@{}}
+        \toprule
+        Mức người chơi chọn & Cận dưới $L$ & Cận trên $U$\\
+        \midrule
+        Easy & 0,60 & 1,00\\
+        Medium & 0,85 & 1,15\\
+        Hard & 0,90 & 1,25\\
+        Pandemonium & 1,00 & 1,50\\
+        \bottomrule
+    \end{tabular}
+\end{table}
 
-Bản ghi đánh giá chứa mã lần chạy, lần thử, ranh giới, lý do, dữ liệu theo người chơi, giá trị trước và sau, cùng trạng thái áp dụng. Khi ghi CSV gặp lỗi vào ra, bộ ghi tắt đường ghi thay vì làm dừng phiên. Bản ghi có giá trị đặc biệt trong trường hợp người chơi nhận thấy hệ số ít đổi. Có thể kiểm tra hệ số giữ nguyên vì điều kiện bằng chứng, vì điểm trung tính hay vì chế độ quan sát trước khi sửa các ngưỡng dựa trên cảm giác \cite{ProjectDirectorBatch}.
+Bảng~\ref{tab:director-tier-envelopes} mô tả các cận của bộ đánh giá. Với điểm trong $[0,1]$, hệ số thô mặc định chạy từ 0,85 tới 1,15. Vì thế các cận rộng hơn vẫn chưa đủ để đưa $m_{\text{thô}}$ vượt khỏi khoảng này. Easy chặn tăng quá 1,0, còn Pandemonium chặn giảm dưới 1,0. Cờ khó khăn có thể đưa một số mức xuống dưới 0,85 sau nhiều lần đánh giá, tới khi đạt cận dưới. Giới hạn miền giúp giữ ý nghĩa của mức khó đã chọn. Giá trị \path{gain} và tốc độ thay đổi mới quyết định hệ số dịch chuyển bao xa trong từng tình huống.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Ví dụ minh họa một cửa sổ DDA có đủ dữ liệu và có người bị gục}
+    \label{tab:director-dda-example}
+    \begin{tabular}{@{}lrrrrrrr@{}}
+        \toprule
+        Người & $F_i$ & $T_i$ & $Q_i$ & $K_i$ & $D_i$ & $G_i$ & Điểm dùng\\
+        \midrule
+        A & 40 & 25 & 10 & 10 & 100 & 0 & $0{,}6675$\\
+        B & 40 & 20 & 4 & 8 & 240 & 1 & $0{,}4650$\\
+        C & 10 & 4 & 1 & 2 & 0 & 0 & $0{,}5000$\\
+        \bottomrule
+    \end{tabular}
+\end{table}
+
+Trong Bảng~\ref{tab:director-dda-example}, A và B vượt ngưỡng chấm điểm, còn C được tính trung tính vì thời gian giao tranh giả định là 23 giây. Với A, $h_i=0{,}40$, $d_i=0{,}10$, $g_i=0$, $a_i=0{,}25$. Tính tương tự cho B, lần gục làm giảm điểm và bật cờ khó khăn. Trung vị của đội là 0,50, điểm thấp nhất là 0,465 và điểm đội là 0,486. Ở Medium và $m_0=1$, hệ số đích theo riêng hiệu suất là 0,9958. Khi xét cả tín hiệu khó khăn, hệ số đích giảm còn 0,95. Khoảng đổi là 0,05, nên hệ số áp dụng trong ví dụ cũng là 0,95. Bảng và phép tính minh họa cách chạy thuật toán, được dựng để đối chiếu quy tắc độc lập với kết quả benchmark.
+
+\subsection{Bản ghi quyết định và khả năng truy nguyên}
+
+Khi tính xong, cầu nối phát \path{DirectorEvaluationRecord} trước lúc dọn dữ liệu cửa sổ. Bản ghi có mã lần chạy, lần thử, đợt, tick ranh giới, lý do chuyển pha, giá trị trước và sau, cờ có bằng chứng, cờ áp dụng và số liệu từng người. Tệp CSV có một hàng cho mỗi mẫu người chơi, hoặc một hàng rỗng phần người chơi nếu không có mẫu. Do đó, đếm số hàng sẽ thổi phồng số lần đánh giá nếu cửa sổ có nhiều người. Khóa ghép hợp lý cho một lần đánh giá là mã lần chạy, lần thử, đợt và tick ranh giới. Thông tin mẫu riêng của mỗi người nằm ở các cột sau nhóm trường chung.
+
+Ba trường hợp giữ nguyên biểu hiện khác nhau trong bản ghi. Nếu cửa sổ thiếu bằng chứng, \path{holdReason} ghi \path{insufficient-evidence}. Nếu đã tính nhưng chạy ở chế độ quan sát, ghi \path{observe-only} khi có bằng chứng. Nếu đã cho phép áp dụng mà đích hoặc cận không làm hệ số đổi, ghi \path{target-or-tier-limit}. Cờ \path{applied} phản ánh chế độ áp dụng được cho phép, còn cờ \path{updated} phản ánh bộ đánh giá có thay đổi hệ số nội bộ hay không. Hai cờ cần được đọc cùng với hệ số trước và sau.
+
+Tầng ghi dùng dấu chấm thập phân bất kể ngôn ngữ hệ điều hành. Tệp nằm trong thư mục \path{DirectorTrace} của dữ liệu ứng dụng máy chủ. Nếu gặp lỗi truy cập hoặc lỗi vào ra, đường ghi bị vô hiệu hóa cho lần chạy hiện tại. Bộ điều phối vẫn nhận thời điểm hoàn tất cửa sổ qua khối bảo đảm kết thúc trong cầu nối. Cách lưu này hỗ trợ đối chiếu một quyết định từ hồ sơ, nhưng không bao phủ mọi lần đổi pha. Một lần chuyển pha có thể xảy ra mà chưa có đánh giá được chốt, chẳng hạn cửa sổ bị hủy khi chuyển chương.
+
+\section{Áp dụng quyết định vào đường sinh địch}
+\label{sec:director-spawn-application}
+
+\subsection{Ghép pha, cấu hình và quy mô đội}
+
+\path{SpawnController} ghép hệ số pha với mức khó và quy mô đội để tính khoảng sinh, giới hạn sống và xác suất ứng viên đặc biệt. Gọi $T_0$ là khoảng sinh cơ sở, $T_{\min}$ là cận dưới của khoảng sinh, $s_T$ là hệ số khoảng sinh của mức khó, $p$ là hệ số pha, $\rho(n)$ là hệ số áp lực cho $n$ thành viên và $m$ là hệ số DDA. Gọi $A_0$ là giới hạn sống cơ sở, $s_A$ là hệ số giới hạn và $q_0$ là xác suất đặc biệt trước thích nghi. Với $p>0$ và các hệ số hợp lệ, Công thức~\eqref{eq:director-spawn-decision} biểu diễn các phép tính của bộ điều khiển.
+
+\begin{equation}
+\begin{aligned}
+ T &= \max\bigl(T_{\min},\,T_0s_T/(p\,\rho(n)\,m)\bigr),\\
+ A &= \max\bigl(1,\,\operatorname{round}(A_0s_A m)\bigr),\\
+ q &= \operatorname{clip}_{[0,1]}(q_0 m).
+\end{aligned}
+\label{eq:director-spawn-decision}
+\end{equation}
+
+Ví dụ, khi chuyển Combat sang Peak và giữ mọi hệ số khác, $p$ tăng từ 1 tới 1,5. Khoảng tính trước khi áp cận giảm còn hai phần ba. Với cấu hình mặc định, quy mô đội từ hai tới bốn người tăng $\rho(n)$ từ 1,2 tới 1,6, nên ở cùng pha khoảng trước khi áp cận còn ba phần tư. Quy mô đội trong phép tính khoảng sinh không nhân trực tiếp vào biểu thức $A$. Điều này giữ ý nghĩa riêng của giới hạn quần thể. Khi $T_{\min}$ đã chi phối, tăng thêm hệ số có thể không rút ngắn khoảng sinh nữa.
+
+Director chỉ tích lũy bộ đếm để phát yêu cầu khi máy đang Active, chiến dịch cho phép sinh, pha có $p>0$, không có cờ bảo vệ, và số địch sống thấp hơn $A$. Với Relax, $p=0$ đóng đường sinh và không dùng công thức chia cho $p$. Một ứng viên đặc biệt còn cần bật tính năng, có cổng đặc biệt mở và qua phép thử xác suất. Việc sinh thật tiếp tục phụ thuộc kiểm tra của registry, điều kiện chiến dịch và điểm sinh. Vì thế $q$ là xác suất thử ứng viên có điều kiện. Nó không phải tỉ lệ quan sát được của địch đặc biệt trong tất cả lần sinh.
+
+\subsection{Lọc điểm sinh và xử lý dự phòng}
+
+Đường sinh trong chiến dịch ưu tiên điểm do người thiết kế đặt trước. Dịch vụ quét các điểm của chương đang hoạt động. Những điểm tắt, sai nhóm hoặc nằm ngoài vùng cho phép bị loại. Bộ lọc kiểm tra mặt đất, khoảng cách và đường nhìn vật lý tới người còn sống. Ít nhất một người phải nằm trong khoảng xa nhất và có đường NavMesh hoàn chỉnh từ điểm đó. Điểm sinh còn phải có không gian trống để đặt nhân vật. Các ứng viên qua điều kiện được đưa vào phép chọn theo trọng số. Điểm được chọn tiếp tục phải lấy được vị trí NavMesh phù hợp trước khi xưởng sinh tạo đối tượng.
+
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Nhóm điểm được thử trước và trường hợp dùng đường dự phòng}
+    \label{tab:director-spawn-anchors}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.22\linewidth}
+        >{\RaggedRight\arraybackslash}p{0.24\linewidth} >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Yêu cầu} & \textbf{Thử trước} & \textbf{Nếu chưa có điểm hợp lệ}\\
+        \midrule
+        Địch thường, ngoài Encounter & Common & Thử tập cờ Common, Horde và Finale với bộ lọc chiến dịch.\\
+        Địch thường, trong Encounter & Common, Horde hoặc Finale & Dùng đường dự phòng của xưởng sinh, vẫn theo phạm vi chương.\\
+        Địch đặc biệt do Director yêu cầu & Special & Thử tập mở rộng theo pha. Nếu tiếp tục thất bại, lượt sinh có thể thử địch thường.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Bảng~\ref{tab:director-spawn-anchors} tách tập cờ ưu tiên khỏi tập dự phòng. Đặc biệt trong chiến dịch, nếu cả hai truy vấn vị trí đều thất bại, mã không thử vị trí bản đồ toàn cục. Một ứng viên ngoài chương có thể có đường NavMesh hợp lệ nhưng thuộc tầng mà người chơi chưa mở. Các Tank được đặt theo mục tiêu có đường chuẩn bị và điều kiện riêng của nhiệm vụ. Bảng chỉ mô tả hai loại địch do bộ điều phối phát sinh. Lượt kiểm Factory tại khu xuất phát có 40/40 lần thử chính xác Special phải đi qua đường dự phòng. Đây là bằng chứng rằng cấu hình hiện tại chưa đặt được điểm Special hợp lệ tại vị trí đã thử. Nó cũng là lý do cần ghi số lần đi đường dự phòng khi đánh giá cách bố trí điểm theo từng chương, thay vì chỉ đếm số địch được tạo.
+
+\subsection{Phạm vi ảnh hưởng lên đối tượng đã sinh}
+
+Ở đường địch thường, hệ số DDA đi vào tham số máu và sát thương của lần sinh, còn tham số tốc độ riêng của DDA giữ 1. Xưởng sinh tiếp tục nhân các tham số với cấu hình độ khó và bậc quy mô đội tương ứng. Ở địch đặc biệt, lớp cơ sở chụp hệ số ở lúc khởi tạo, dùng nó trong phép tính máu và trong đường tính sát thương thích nghi của lớp. Hệ số tác động trạng thái và thời gian hồi kỹ năng có công thức riêng. Vì thế không suy ra mọi thuộc tính của mọi địch thay đổi cùng một tỉ lệ. Các nhánh sinh ở trên gắn thay đổi với đối tượng mới, tránh đổi máu tối đa của địch đã tồn tại chỉ vì DDA vừa chốt ranh giới. Khi dùng chế độ quan sát, kết quả DDA vẫn được tính và ghi, còn nhánh sinh cũ tiếp tục được dùng để điều phối đối tượng đang chơi.
 
 \section{Kết quả, giới hạn và khả năng mở rộng}
 \label{sec:director-assessment}
 
-Benchmark lịch sử V2 kiểm tra chi phí và thời điểm ra quyết định trong cấu hình tải lặp lại. P95 thời gian CPU của Director cao nhất trong nhóm sau thay đổi là 0,2076~ms trên mỗi khung hình đo, dưới ngân sách 0,5~ms. P95 thời gian từ lúc nhận sát thương tới quyết định Protection trong 60 lần thử sau thay đổi là 51,4438~ms. Mỗi cửa sổ giữ số địch cố định và tắt việc sinh thêm; phép đo phản ứng vì vậy dừng tại quyết định đóng cổng. Hai bản đo chỉ khác cách duyệt danh sách khi lấy mẫu. Phần thực nghiệm và phụ lục ghi quy trình lấy dữ liệu và phạm vi so sánh \cite{ProjectDirectorBenchmark}.
+\subsection{Bằng chứng phù hợp với từng tầng}
 
-Các lượt Factory mới hơn quan sát hai kết quả bổ sung. Lượt ép máu thấp đi vào Relax và rời pha ở 45,0 giây theo đồng hồ trò chơi. Lượt cao trào kết thúc Peak sau 15,1 giây rồi tiếp tục Combat. Kết quả thứ nhất kiểm tra khả năng thoát một khoảng nghỉ kéo dài, kết quả thứ hai kiểm tra vai trò của cửa sổ cao trào. Cả hai thuộc kịch bản kiểm thử có điều kiện cố định. Chúng chưa cho biết các đợt nghỉ xuất hiện với tần suất phù hợp khi một đội người chơi tự chọn đường đi \cite{ProjectDirectorBatch,ProjectFinale}.
+Bảng~\ref{tab:director-evidence-scope} nối một yêu cầu của chương với loại bằng chứng cần đọc. Mỗi dòng có phạm vi khác nhau. Một ca đơn vị có thể ép các tham số tới đúng biên và cho kết quả tái lập, một ca co-op kiểm tra đường qua đối tượng người chơi, còn benchmark định lượng chi phí trên tải đã thiết lập. Kết quả Edit Mode hoặc Play Mode được dẫn theo hồ sơ ở Phụ lục~\ref{app:project-evidence}. Bảng không gộp các phép thử để suy diễn tỉ lệ thành công chung, vì chúng kiểm tra những mệnh đề khác nhau.
 
-Việc tách máy trạng thái, chính sách tính điểm và tầng áp dụng giúp bổ sung kịch bản kiểm thử mà không cần khởi chạy cả một phiên ở mỗi lần chỉnh trọng số. Khi thêm chương, tác giả màn chơi có thể đặt điểm sinh, vùng yên tĩnh và mốc cao trào, còn bộ điều phối tiếp tục dùng chung quy tắc bảo vệ. Hướng kiểm chứng tiếp theo là thu bản ghi của các đội có mức kinh nghiệm khác nhau, đồng bộ dữ liệu với thời điểm đọc hồ sơ hoặc cứu đồng đội, rồi đối chiếu số lần bảo vệ, khoảng ngắt nhịp và đánh giá chủ quan. Nhờ vậy có thể kiểm tra liệu một điều chỉnh giúp đội hoàn thành nhiệm vụ thuận lợi hơn hay chỉ làm thay đổi số địch xuất hiện.
+\begin{table}[htbp]
+    \centering
+    \small
+    \caption{Phạm vi kết luận từ các bằng chứng về bộ điều phối}
+    \label{tab:director-evidence-scope}
+    \begin{tabularx}{\linewidth}{@{}>{\RaggedRight\arraybackslash}p{0.23\linewidth}
+        >{\RaggedRight\arraybackslash}X >{\RaggedRight\arraybackslash}X@{}}
+        \toprule
+        \textbf{Mệnh đề} & \textbf{Bằng chứng có thể đối chiếu} & \textbf{Điều kiện giới hạn}\\
+        \midrule
+        Thoát Relax kéo dài & Ca Factory giữ máu 15\%, quan sát rời Relax ở 45,0 giây thời gian pha. & Ca đi theo ngữ cảnh đã dựng, chưa bao phủ một sự kiện gục qua đúng cầu nối trong khoảng ức chế.\\
+        Cao trào tồn tại qua lúc khởi tạo & Ca Factory host/client thấy Peak mở ngay và chuyển Combat ở 15,1 giây thời gian pha. & Người chơi được bảo vệ khỏi mất máu. Hai chương khác có bằng chứng Edit Mode về chuỗi pha.\\
+        Quy tắc hỗ trợ và thiếu bằng chứng & Ca đơn vị thay đổi thời lượng tham chiến. Ca Factory có hàng CSV không đủ mẫu và giữ hệ số 1,0. & Chưa quan sát được phân bố hệ số qua nhiều đợt chơi tự nhiên.\\
+        Chi phí và thời gian quyết định & Benchmark V2 trên tải dựng. P95 CPU Director cao nhất ở bản sau là 0,2076~ms; P95 tới quyết định Protection là 51,4438~ms. & Hai bản khác cách lấy mẫu, các cửa sổ giữ số địch cố định. Đây là kết quả của phép thử nội bộ, không đo mức thoải mái của người chơi.\\
+        \bottomrule
+    \end{tabularx}
+\end{table}
+
+Benchmark V2 dùng ngân sách p95 0,5~ms cho bộ điều phối. Giá trị tối đa theo từng khung hình vẫn có thể lớn hơn, nên p95 đạt ngân sách không thay cho ràng buộc mọi khung hình. P95 51,4438~ms tính từ 60 lần thử bản sau, với số địch đã giữ cố định. Vì phép thử dừng ở lúc quan sát cờ đóng cổng, một lượt chơi thực vẫn cần thêm xác minh thời gian đến lần sinh bị hủy, hoặc số địch thực tế xuất hiện trong điều kiện động. Bảng chi tiết và phương pháp kiểm ở Chương~\ref{chapter:Experiment} và Mục~\ref{sec:appendix-benchmark}.
+
+\subsection{Ràng buộc khi mở rộng và câu hỏi còn lại}
+
+Spronck phân biệt khả năng tổng quát hóa trong diễn tiến một trò chơi với câu hỏi hệ thống thích nghi có đóng góp cho trải nghiệm của người chơi hay không \cite{Spronck2005AdaptiveGameAI}. Với \textit{Outbreak Protocol}, một nhiệm vụ mới có thể tái sử dụng máy trạng thái nhưng vẫn cần xem xét vị trí đặt điểm sinh, thời gian chờ và lệch đồng hồ trong đoạn cao trào. Việc có cùng mã tính hệ số ở các chương chưa đủ để dự đoán phân bố các quyết định khi đội chơi qua địa hình và mục tiêu khác nhau.
+
+Một phép thử tiếp theo có thể ghi đồng thời bảng quyết định, thời điểm người chơi mở hồ sơ, thời điểm trợ giúp đồng đội và đánh giá chủ quan sau lượt. Chọn hai chế độ trên cùng một tập nhiệm vụ và giữ cấu hình mức khó ban đầu. Ở cấu hình đối chứng, giữ nhịp theo cùng luật nhưng cố định hệ số DDA; ở cấu hình thử, cho phép hệ số cập nhật tại Relax. Mỗi lượt nên đổi thứ tự hai cấu hình giữa các đội để giảm ảnh hưởng học thuộc đường. Các đại lượng kỹ thuật như số lần Protection hoặc phân bố độ dài pha có thể đối chiếu với câu trả lời về độ khó cảm nhận. Quy trình này là một hướng đánh giá, chưa phải kết quả của đồ án. Đối với chất lượng triển khai, hai việc có thể kiểm tra trước là thử một lần gục thật khi đang ức chế bảo vệ và đếm tỷ lệ dùng đường sinh dự phòng theo từng chương và vị trí cụ thể.
 
 \end{document}

@@ -1,0 +1,55 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+\section{Cách đối chiếu các nhận định trong đồ án}
+
+Mã H01 đến H13 dùng để tìm lại phần mã, dữ liệu và biên bản kiểm thử của sản phẩm. Một mục có thể chứa hai loại bằng chứng: đường triển khai trong mã và kết quả cụ thể của một lượt thử. Khi hai phần được tạo ở các mốc khác nhau, điều kiện của lượt thử vẫn ghi theo báo cáo tương ứng. Danh mục tài liệu tham khảo IEEE ghi các công trình và tài liệu kỹ thuật công khai được dẫn trong phần khảo sát và cơ sở kỹ thuật.
+
+Đối với nhận định về chức năng, bắt đầu từ mốc mã H01 rồi kiểm ca được dẫn trong chương triển khai. Đối với số liệu, mở bộ dữ liệu H04 và đối chiếu cách tổng hợp tại Phụ lục~\ref{app:evidence}. Đối với hình ảnh, dùng nguồn H11 hoặc H12 và bảng đối chiếu ảnh. Nội dung ghi trong một báo cáo lịch sử chỉ đại diện cho cấu hình và điều kiện của báo cáo đó.
+
+\section{Mã triển khai và dữ liệu thiết kế}
+
+\paragraph{H01. Mốc mã nguồn và cấu hình.}
+Mốc \texttt{9228608f}, mã Git đầy đủ \path{9228608f7539f57a0ebb097b410141e44775796d}. Khi xem chỉ số, kiểm đồng thời cấu hình Unity và giá trị mặc định trong mã. Nhóm \path{Assets/FPS/Features/Missions/Runtime/} giữ thông tin mục tiêu, điều kiện chiến dịch và checkpoint. Nhóm \path{Assets/FPS/Features/AI/Runtime/} giữ mô hình áp lực, chính sách pha và bộ gom dữ liệu. \path{Assets/Resources/FPSInputActions.inputactions} ghi các phím mặc định. \path{ProjectSettings/ProjectVersion.txt} và \path{Packages/packages-lock.json} ghi mốc công cụ. Cấu hình tiếp tục thay đổi sau mốc này.
+
+\paragraph{H02. Tuyến nhiệm vụ, cốt truyện và hồ sơ.}
+\path{Documents/Outbreak-Protocol-Master-Canon.md} tại mốc H01 lưu mã hồ sơ, thứ tự đối chiếu và ngữ cảnh viết lời dẫn. Có thể kiểm các mục tiêu dùng thật trong \path{CampaignContentCatalog.asset} và điều kiện mở trong \path{CampaignTypes.cs}. Một quy tắc thiết kế về hành vi dự kiến cần được đọc cùng mã chạy và kết quả thử, nhất là ở các tình huống nạp, hồi phục và thay đổi trạng thái phiên.
+
+\paragraph{H03. Thao tác vật tư sinh tồn.}
+\path{Documents/Survival-Items-Implementation.md}, ngày 20/09/2026. Hồ sơ ghi 6/6 ca quy tắc ở Edit Mode và 4/4 ca mạng ở Play Mode. Lượt mạng dùng host và client localhost trong cùng tiến trình Unity. Đối với thao tác lựu đạn và chuyển cảnh có sửa sau đó, dùng thêm H12.
+
+\paragraph{H10. Cấu hình bản Windows cho client kiểm thử.}
+\path{ProjectSettings/EditorBuildSettings.asset} và \path{Assets/FPS/Features/Missions/Editor/CampaignPeerBuild.cs} tại H01. Hai tệp cho biết thứ tự cảnh và đường đóng gói. Kích thước, lỗi và cảnh báo đã ghi của bản dựng lịch sử lấy trong H08. Số liệu của bản lịch sử chỉ hữu ích khi nhận diện đúng bản đã dùng trong lượt đó.
+
+\section{Bộ dữ liệu và biên bản theo ca thử}
+
+\paragraph{H04. Dữ liệu benchmark V2 ngày 20/11/2026.}
+Gói nội bộ \path{Reports/FINAL/AI-Director-DDA/} lưu biên bản nghiệm thu kỹ thuật, các CSV dưới \path{bang-chung/benchmark-v2/} và tệp \path{summary.json}. Mốc so sánh là \texttt{1b1e347f} cùng thay đổi có mặt tại thời điểm đo. Sáu phiên đo tạo 18 cửa sổ, tổng 53\,862 hàng khung hình, cùng 120 lần kích hoạt Protection. Các tệp gốc, thiết lập và số liệu đối chiếu được ghi ở Phụ lục~\ref{app:evidence}. Gói này nằm trong kho dữ liệu làm việc của dự án.
+
+\paragraph{H05. Thử điều kiện biên của Director ngày 07/12/2026.}
+\path{Reports/DirectorBatch1-2026-12-07.md}. Báo cáo ghi 16 ca Edit Mode, lượt kịch bản Factory với host và client, quan sát Relax ở 45,0 giây giờ game và một hàng mẫu CSV cho ranh giới Protection. Cùng lượt có 40 lần tra cứu Special đều dùng cơ chế dự phòng tại khu xuất phát và 40 lượt common chọn điểm Common. Điều kiện thử làm nổi trường hợp điểm sinh không đủ điều kiện tại khu vực đó.
+
+\paragraph{H06. Kiểm cao trào Factory ngày 07/12/2026.}
+\path{Reports/FinaleCrescendo-2026-12-07.md}, mục kiểm chứng Edit Mode và Play Mode. Lượt Factory có host và client, ghi Peak chuyển Combat sau 15,1 giây giờ game. Fixture giữ an toàn cho người chơi để quan sát đường cao trào khi Protection vắng mặt. Các cao trào ở hai chương còn lại có ca Edit Mode đã ghi. Việc mô phỏng đồng hồ kiểm logic chuyển tiếp trong tình huống đã dựng.
+
+\paragraph{H07. Luồng phiên co-op và sang chương.}
+\path{Reports/SessionFlowBatch1-2026-12-07.md}. Hồ sơ ghi ca client vào muộn thao tác được với một hồ sơ, ca thành viên đứng ngoài vùng boarding và ca xác nhận chuyển khu bị trì hoãn. Kịch bản thao tác vào trạng thái phiên và xác nhận để lặp điều kiện, hữu ích cho việc tìm nhánh xử lý khi một máy chưa sẵn sàng. Nó không ước lượng phân bố độ trễ ngoài Internet.
+
+\paragraph{H08. Đường tiến độ và Tank trong bản thử ngày 11/11/2026.}
+\path{Reports/12-tank-playthrough-host-client-2026-11-11.md}. Hồ sơ ghi lượt solo qua ba chương, lượt hai tiến trình kiểm Factory và thông tin đóng gói bản Development. Fixture solo đặt người chơi vào các vị trí đã chọn, rút ngắn encounter và bật bảo vệ nhân vật. Lượt co-op dùng loopback và kiểm một số yêu cầu tương tác bị từ chối, cùng trạng thái cập nhật sau yêu cầu hợp lệ.
+
+\paragraph{H09. Xác thực và phục hồi checkpoint.}
+\path{Reports/CampaignSessionRecovery-2026-12-03.md}. Hồ sơ có thử tệp lỗi, đọc dự phòng và thử lại từ bản trong bộ nhớ. Lượt Windows dùng Relay với ba tiến trình và các profile xác thực riêng trên cùng máy. Ca ghép bản lưu đảo thứ tự tham gia của hai client để kiểm gắn dữ liệu với danh tính thay vì mã thành viên của phòng cũ.
+
+\section{Ảnh chụp và tình trạng hồ sơ tài sản}
+
+\paragraph{H11. Journal trong phiên hợp tác.}
+\path{Reports/71-hoan-thien-feedback-3-A-B-C-D-2026-11-28.md}, kèm \path{Reports/JournalGuidance-2026-11-28/coop-journal-1920x1080.png}. Ảnh giữ nguyên nội dung màn hình tại Factory khi một người mở tài liệu. Mục đích minh họa là cách tra hồ sơ vào thời điểm game vẫn chạy cho đồng đội.
+
+\paragraph{H12. Màn chờ đội và phản hồi lựu đạn.}
+\path{Reports/75-trien-khai-loading-va-luu-dan-2026-11-28.md}. Hai tệp quan sát dùng trong quyển nằm dưới \path{Reports/Review-Loading-Grenade/}. Báo cáo cũng ghi các lượt riêng về chuyển cảnh và về việc host/client thấy model lựu đạn và cùng cập nhật số lượng. Bảng nguồn ảnh ở Phụ lục~\ref{app:evidence} liên hệ ảnh với đúng bối cảnh chụp.
+
+\paragraph{H13. Kiểm tra tình trạng ghi công tài sản.}
+\path{Reports/QA-Audit-Toan-Dien-2026-12-04.md}, mục D7-02. Đây là hồ sơ rà soát của dự án. Thông tin về tác giả, URL tác phẩm và điều kiện giấy phép của những mục đối chiếu được trình bày tại Phụ lục~\ref{app:assets}. Các mục thiếu hồ sơ cần kiểm từ tệp nguồn hoặc từ chủ sở hữu tương ứng.
+
+\end{document}

@@ -8,6 +8,10 @@ Trong một màn chơi bắn súng góc nhìn thứ nhất (FPS) hợp tác, đ�
 
 Lịch giao tranh theo kịch bản giúp người thiết kế kiểm soát thời điểm xảy ra các biến cố quan trọng. Mặt khác, lịch này khó dự đoán chính xác đội đang làm gì tại những đoạn người chơi tự quyết định tốc độ tiến lên. Áp lực kéo dài có thể thu hẹp thời gian để người chơi trao đổi và hồi phục. Khoảng trống kéo dài có thể khiến cả đội chờ đợi trong khi đã sẵn sàng cho thử thách tiếp theo. Vấn đề của đồ án là phân bố áp lực theo diễn biến của phiên chơi mà vẫn giữ được thứ tự mục tiêu và thời điểm giao tranh có chủ đích.
 
+Sự khác biệt giữa nhịp độ và độ khó có thể thấy qua hai trường hợp. Hai lượt chơi có cùng số địch, nhưng ở lượt thứ nhất các đợt tấn công dồn sát nhau, còn lượt thứ hai có một khoảng trống đủ để đội bố trí lại vị trí. Hai lượt đó khác về nhịp độ. Ngược lại, hai đợt bắt đầu sau cùng một khoảng chờ nhưng đặt trước đội mức đe dọa khác nhau thì khác về mức thử thách. Trong một phiên thực tế, hai tác động có thể chồng lên nhau. Khi đội mất khả năng hỗ trợ một thành viên, việc dời thời điểm của đợt tiếp theo giải quyết một vấn đề khác với việc thay đổi mức thử thách của nhiều đợt sau. Tách hai câu hỏi ngay từ đầu giúp xác định hệ thống cần quan sát đại lượng nào và phép thử có thể kiểm chứng thay đổi nào.
+
+Ở một chiến dịch có câu đố và hoạt động điều tra, một quãng yên có thể là phần cần thiết để chơi tiếp. Ví dụ, khi hai người đối chiếu thông tin trong một hồ sơ, việc họ đứng lâu ở một khu vực có thể phản ánh tiến độ của nhiệm vụ. Tín hiệu đó cũng có thể xuất hiện khi cả nhóm đã sẵn sàng nhưng chưa tìm thấy đường đi tiếp. Nếu cùng một quãng dừng luôn dẫn đến cùng một phản ứng, hệ thống sẽ bỏ qua khác biệt giữa hai bối cảnh. Các khoảng do nhiệm vụ quy định vì vậy tạo ra ranh giới cho bài toán. Chỉ những phần mà tác giả màn chơi cho phép biến thiên mới được giao cho cơ chế điều phối.
+
 Việc xác định lúc đội cần nghỉ cũng có những giới hạn riêng. Số lượng kẻ địch còn sống biểu thị một phần áp lực, nhưng cùng một số lượng đó có thể tương ứng với hai tình huống rất khác nếu một thành viên vừa gục hoặc cả đội đang đứng cách xa nhau. Số lần hạ địch có thể phản ánh hiệu quả giao tranh của một người, song người dành thời gian cứu đồng đội hoặc xử lý mục tiêu có ít cơ hội hạ địch hơn. Các đại lượng trong trò chơi là tín hiệu quan sát được để hệ thống ra quyết định. Muốn biết chúng có dự báo được cảm giác áp lực của con người hay không cần một phép đánh giá khác.
 
 Yếu tố hợp tác đặt thêm một ràng buộc về trạng thái dùng chung. Nếu hai máy diễn giải khác nhau việc một mục tiêu đã hoàn thành hay một người chơi đã gục, chúng có thể hiển thị chỉ dẫn khác nhau hoặc cho phép thao tác trái với tiến độ của đội. Khi một đợt sinh địch phụ thuộc vào tiến độ nhiệm vụ, sai khác đó có thể ảnh hưởng tới cả luật chơi và nhịp độ. Bài toán vì vậy bao gồm hai câu hỏi. Trò chơi dựa vào thông tin nào để thay đổi áp lực lên đội, và các máy tham gia phiên chơi dựa vào đâu để thống nhất về kết quả của một hành động?
@@ -21,6 +25,14 @@ Mục tiêu kỹ thuật chính là xây dựng bộ điều phối có thể th
 
 Mục tiêu đánh giá là kiểm tra các quy tắc có thể quan sát trực tiếp. Một ví dụ là khi kịch bản đưa đội vào tình huống cần bảo vệ, cần xác định bộ điều phối có giảm áp lực và quay lại giao tranh theo điều kiện đã định hay không. Với các hành động dùng chung, cần đối chiếu trạng thái do host quyết định và thông tin hiển thị trên client. Đồ án dùng kết quả kiểm thử hiện có và phép đo chi phí xử lý, độ trễ ra quyết định để đánh giá các mục tiêu kỹ thuật này. Các thông số và điều kiện cụ thể được trình bày ở Chương~\ref{chapter:Experiment}.
 
+\subsection{Câu hỏi kỹ thuật và dấu hiệu kiểm chứng}
+
+Câu hỏi thứ nhất là làm thế nào để bộ điều phối phản ứng với trạng thái đội mà vẫn giữ đúng luật của nhiệm vụ. Dấu hiệu kiểm chứng là có thể giải thích một lượt sinh từ ba thông tin gồm trạng thái chiến dịch, pha điều phối và điều kiện của điểm sinh. Kiểm thử cần có cả thời điểm đủ điều kiện và thời điểm yêu cầu sinh phải bị trì hoãn. Một phép thử chỉ xác nhận địch đã xuất hiện chưa phân biệt được hai tình huống này.
+
+Câu hỏi thứ hai là làm thế nào để xử lý bằng chứng giao tranh thưa hoặc thiên lệch. Nếu một người đủ dữ liệu còn những người khác vừa vào trận, hệ thống cần có quy tắc nói rõ ai được tính và điều kiện nào cho phép cập nhật. Nếu mọi thành viên đều thiếu mẫu, việc giữ nguyên hệ số cũng là một kết quả có thể kiểm tra. Câu hỏi này định hướng phần mô hình hóa ở Chương~\ref{chapter:Methodology} và phân tích chính sách cụ thể ở Chương~\ref{chapter:SolutionAndContribution}.
+
+Câu hỏi thứ ba là làm thế nào để kiểm tra ảnh hưởng của bộ điều phối mà không trộn lẫn các nguồn sai khác. Kiểm thử luật cần kiểm soát đầu vào và trạng thái ban đầu. Kiểm thử tích hợp cần xác nhận cùng kết quả trên host và client. Phép đo hiệu năng cần cố định phiên bản, tải và cách đo. Sự tách biệt này cho phép nêu đúng mức bằng chứng khi một thử nghiệm chỉ bao phủ bộ lấy mẫu, một đoạn chiến dịch hay một kiểu kết nối.
+
 \section{Phạm vi và đối tượng người chơi}
 \label{section:1.3}
 
@@ -30,6 +42,12 @@ Sản phẩm hướng tới nhóm nhỏ đã quen thao tác chuột và bàn ph�
 
 Phạm vi nền tảng là PC với mô hình phiên host--client. Người lập phiên vừa tham gia với vai trò người chơi, vừa chạy máy chủ của phiên. Các nội dung như chế độ đối kháng, hạ tầng máy chủ chuyên dụng và xếp hạng trực tuyến nằm ngoài phạm vi sản phẩm. Phép đo trên một máy và các lượt kiểm tra host--client cục bộ mô tả các điều kiện đã thử. Chất lượng kết nối diện rộng và cảm nhận của người chơi về độ khó cần được kiểm chứng trong các nghiên cứu tiếp theo.
 
+Phạm vi mô tả triển khai lấy mốc mã nguồn \texttt{9228608f}. Một số hình ảnh và phép đo được thực hiện tại các mốc khác. Chẳng hạn, phép đo V2 thuộc lần so sánh cụ thể của bộ lấy mẫu, còn các lượt kiểm thử chiến dịch được ghi nhận bằng báo cáo kỹ thuật tương ứng. Khi sử dụng các kết quả này, đồ án ghi phiên bản và điều kiện thu thập để người đọc biết một số liệu đang mô tả phần triển khai nào. Hồ sơ đối chiếu được liệt kê trong Phụ lục~\ref{app:project-evidence}.
+
+\subsection{Ranh giới của kết luận}
+
+Đồ án đánh giá tính đúng đắn của những luật có thể quan sát trong nguyên mẫu. Nếu host và client cùng nhận mục tiêu mới sau một tương tác hợp lệ, bằng chứng hỗ trợ kết luận về đồng bộ của tình huống đó. Nếu bộ điều phối giảm áp lực trong khoảng thử đã tạo, bằng chứng hỗ trợ kết luận về hành vi bảo vệ trong điều kiện đo. Hai kết quả đều có giá trị kỹ thuật. Muốn biết chỉ dẫn có đủ rõ, việc cứu đồng đội có thuận tiện hay một khoảng nghỉ có phù hợp hay không, cần quan sát người chơi thực hiện các thao tác đó. Việc xác định trước ranh giới này giúp giữ sự nhất quán giữa mục tiêu, phương pháp và kết luận cuối quyển.
+
 \section{Định hướng giải pháp}
 \label{section:1.4}
 
@@ -38,6 +56,8 @@ Trò chơi dùng tiến trình nhiệm vụ để xác định những lúc cầ
 Trong mỗi pha, các điều kiện của chiến dịch và dữ liệu khu vực giới hạn việc sinh địch. Bộ điều chỉnh độ khó dùng thông tin giao tranh trong một khoảng quan sát để cập nhật mức thử thách khi có đủ dữ liệu. Trường hợp dữ liệu thưa cần được xử lý riêng, vì người chơi vừa tham gia giao tranh hoặc chủ yếu hỗ trợ đồng đội có thể chưa tạo ra đủ mẫu đại diện. Chương~\ref{chapter:SolutionAndContribution} trình bày các quy tắc cụ thể, thứ tự ưu tiên và những trường hợp chúng được kiểm tra.
 
 Máy chủ giữ quyền quyết định tiến độ nhiệm vụ, kết quả các tương tác dùng chung và các hành động của bộ điều phối. Client gửi yêu cầu và hiển thị trạng thái nhận được. Cách tổ chức này phù hợp với phiên chơi hợp tác có một chủ phòng, nơi mọi thành viên cần nhận cùng một kết quả dù thao tác từ các máy khác nhau. Nền tảng và các lựa chọn công nghệ được trình bày ở Chương~\ref{chapter:Methodology}.
+
+Quá trình thực hiện đi từ luật của chiến dịch tới những tình huống mà người chơi có thể gặp, sau đó tổ chức các quy tắc dùng chung ở máy chủ. Bộ điều phối được mô tả thành các bước có thể kiểm tra riêng từ đầu vào đến quyết định. Ví dụ, khi một đợt sinh không xảy ra, thông tin về pha và cấu hình vùng sinh giúp phân biệt yêu cầu bị chặn theo pha, thiếu điểm hợp lệ hay không có đủ thành viên tham gia giao tranh. Để phục vụ việc chẩn đoán, phần thiết kế mô tả cả đường xử lý bình thường lẫn trường hợp từ chối hoặc giữ trạng thái.
 
 \section{Bố cục đồ án}
 \label{section:1.5}

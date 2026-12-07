@@ -6,36 +6,123 @@
 
 Các mã dưới đây dùng chung với Bảng~\ref{tab:functional-evidence}. Mô tả ghi điều kiện cần dựng, thao tác và tín hiệu quan sát để có thể tái lập ca thử. Các kết quả được trích từ hồ sơ lịch sử theo từng lớp kiểm thử hoặc từng lượt. Chúng chưa đại diện cho toàn bộ kiểm thử của revision \texttt{9228608f}.
 
+\subsection{Mẫu ca và điều kiện so sánh}
+
+Một kết quả có thể đối chiếu gồm bốn phần: trạng thái đầu, thao tác, điều kiện đạt và dữ liệu đã ghi nhận. Khi dùng lại một báo cáo, cần đọc cả phương thức kết nối, công cụ tạo trận và giả định trong fixture. Một ca gọi thẳng luật thích hợp với mốc biên. Một ca xác nhận host và client phải có hai đầu thực sự trao đổi dữ liệu. Một ca chạy từ menu qua Relay còn cần cấu hình dịch vụ và profile riêng giữa các tiến trình. Bảng~\ref{tab:appendix-case-fixtures} ghi khác biệt này cho các ca của chương.
+
+\begin{table}[htbp]
+  \centering\small
+  \renewcommand{\arraystretch}{1.13}
+  \caption{Điều kiện cần ghi lại khi tái lập các nhóm ca.}
+  \label{tab:appendix-case-fixtures}
+  \begin{tabularx}{\linewidth}{@{}p{0.22\linewidth}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X@{}}
+    \toprule
+    \textbf{Nhóm} & \textbf{Đầu vào và cơ chế dựng} & \textbf{Dấu hiệu cần giữ}\\
+    \midrule
+    Luật và biên & Edit Mode. Tạo dữ liệu nhỏ, cung cấp thời gian mô phỏng và tham số chính sách. & Tên ca, đầu vào, giá trị mong đợi, giá trị thật, phiên bản mã và output Test Runner.\\
+    Tương tác trong scene & Nạp GameScene và dùng collider, mục tiêu, vùng chuẩn bị đã cấu hình. & Tên chương, mục tiêu, vị trí, tầm tương tác, pha trước và sau thao tác.\\
+    Đồng bộ & Editor host và một Windows client, hoặc hai đầu localhost trong cùng tiến trình khi ca ghi rõ. & Vai trò phía quan sát, mã mục tiêu, revision hai đầu và phản hồi từ server.\\
+    Resume qua Relay & Ba Windows Player trên một máy, ba profile xác thực riêng, tách vùng dữ liệu checkpoint. & Thứ tự vào phòng, đối chiếu bản ghi cá nhân, tệp chính và dự phòng, kết quả Retry.\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+\subsection{Tên ca trong mã}
+
+Bảng~\ref{tab:appendix-case-anchors} là chỉ mục tới lớp và trường hợp có thể tìm trong nguồn revision \texttt{9228608f}. Dòng nào là tên lớp thì chọn riêng lớp đó trong Test Runner. Tên phương thức giúp đối chiếu một điều kiện cụ thể. Kết quả Play Mode được lấy theo lượt lưu. Một bộ dựng tạm có thể đã được dọn sau lần xác nhận nên báo cáo không tự trở thành kịch bản chạy lại ở mọi bản. Các ca đề xuất ở mục~\ref{sec:appendix-open-tests} được ghi riêng.
+
+\begin{table}[htbp]
+  \centering\small
+  \renewcommand{\arraystretch}{1.16}
+  \caption{Điểm tra cứu một số nhóm kiểm thử trong thư mục Assets/Tests.}
+  \label{tab:appendix-case-anchors}
+  \begin{tabularx}{\linewidth}{@{}p{0.13\linewidth}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X@{}}
+    \toprule
+    \textbf{Mã} & \textbf{Lớp hoặc thư mục} & \textbf{Đích kiểm tra}\\
+    \midrule
+    D-01 & \texttt{DirectorBatchTests}, \texttt{CombatRosterTests} trong \path{Director/Editor}. & Giới hạn Relax, ngoại lệ khi gục, đủ mẫu và người hỗ trợ, định dạng CSV, điều kiện tham chiến.\\
+    D-02 & \texttt{DirectorFinale\allowbreak CrescendoTests} trong \path{Director/Editor}. & Yêu cầu cao trào còn hiệu lực, timeline theo chương, Protection thắng ưu tiên và hết khoảng finale.\\
+    C-03 & \texttt{SessionFlowRulesTests} trong \path{CampaignRadio/Editor}. & Điều kiện đổi chỗ, chờ xác nhận, xử lý chậm và đếm thành viên từng tham chiến.\\
+    S-01 & \texttt{CampaignSession\allowbreak RecoveryTests} trong \path{CampaignRadio/Editor}. & Dự phòng, lỗi hai tệp, chuyển schema, trùng chủ sở hữu, đổi thứ tự kết nối.\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
 \subsection{Director và điều kiện biên}
 
 \paragraph{D-01. Bảo vệ ở Relax và quyết định khi thiếu dữ liệu.}
-Nạp Factory với host và một client, đợi hai người được đăng ký trong sổ phiên, rồi giữ máu host ở \(15\%\) bằng các đợt sát thương nhỏ cách nhau \(0{,}5\) giây. Đo thời lượng Relax bằng đồng hồ game. Ca đạt khi Director đi vào Relax theo lý do Protection, rời pha sau 45 giây theo cấu hình và không quay lại vì lượng máu thấp trong khoảng quan sát ngay sau đó. Lượt cuối ghi Relax \(45{,}0\) giây, chuyển BuildUp với hệ số sinh \(0{,}5\), sau đó lên Combat. Trong 15 giây tiếp theo không có lần trở về Relax \cite{ProjectDirectorBatch}.
+Nạp Factory với host và một client, đợi hai người được đăng ký trong sổ phiên, rồi giữ máu host ở \(15\%\) bằng các đợt sát thương nhỏ cách nhau \(0{,}5\) giây. Đo thời lượng Relax bằng đồng hồ game. Ca đạt khi Director đi vào Relax theo lý do Protection, rời pha sau 45 giây theo cấu hình và không quay lại vì lượng máu thấp trong khoảng quan sát ngay sau đó. Lượt cuối ghi Relax \(45{,}0\) giây, chuyển BuildUp với hệ số sinh \(0{,}5\), sau đó lên Combat. Trong 15 giây tiếp theo không có lần trở về Relax \ProjectEvidence{H05}.
 
-CSV phía server ghi pha Relax tại nhịp máy chủ 5217 với lý do Protection. Hàng này ghi 0 phát bắn, 0 lần hạ địch và hệ số độ khó bằng \(1\) cả trước lẫn sau đánh giá. Trường lý do giữ hệ số có giá trị \texttt{insufficient-\allowbreak evidence}. Client chưa phát sinh sự kiện bắn hoặc nhận sát thương trong cửa sổ đó \cite{ProjectDirectorBatch}.
+CSV phía server ghi pha Relax tại nhịp máy chủ 5217 với lý do Protection. Hàng này ghi 0 phát bắn, 0 lần hạ địch và hệ số độ khó bằng \(1\) cả trước lẫn sau đánh giá. Trường lý do giữ hệ số có giá trị \texttt{insufficient-\allowbreak evidence}. Client chưa phát sinh sự kiện bắn hoặc nhận sát thương trong cửa sổ đó \ProjectEvidence{H05}.
 
 \paragraph{D-02. Giữ áp lực trong cao trào.}
-Đưa hai người chơi đã đăng ký vào vùng chuẩn bị Factory, hoàn tất các điều kiện nhiệm vụ và đánh dấu Tank đã xử lý. Khi cả hai Ready, để server tự mở Encounter. Bật bảo vệ người chơi trong fixture để quan sát nhánh không có Protection. Ca đạt khi pha đầu tiên là Peak, hết khoảng Peak thì chuyển Combat, không có Relax trong đoạn kiểm và client nhận được pha Encounter. Lượt cuối ghi Peak tại \(0{,}0\) giây, Combat từ \(15{,}1\) giây, tối đa 30 zombie sống cùng lúc. Mốc chuyển được đọc theo đồng hồ game. Báo cáo đồng thời ghi chênh lệch giữa đồng hồ game và giờ thực khi FPS thấp \cite{ProjectFinale}.
+Đưa hai người chơi đã đăng ký vào vùng chuẩn bị Factory, hoàn tất các điều kiện nhiệm vụ và đánh dấu Tank đã xử lý. Khi cả hai Ready, để server tự mở Encounter. Bật bảo vệ người chơi trong fixture để quan sát nhánh không có Protection. Ca đạt khi pha đầu tiên là Peak, hết khoảng Peak thì chuyển Combat, không có Relax trong đoạn kiểm và client nhận được pha Encounter. Lượt cuối ghi Peak tại \(0{,}0\) giây, Combat từ \(15{,}1\) giây, tối đa 30 zombie sống cùng lúc. Mốc chuyển được đọc theo đồng hồ game. Báo cáo đồng thời ghi chênh lệch giữa đồng hồ game và giờ thực khi FPS thấp \ProjectEvidence{H06}.
 
 \subsection{Tiến độ nhiệm vụ và chuyển chương}
 
 \paragraph{C-01. Quyền quyết định nằm ở server.}
-Kết nối một Windows Development Player với Editor host qua loopback và nạp Factory. Gửi yêu cầu giữ Generator khi mục tiêu còn khóa. Sau đó gửi yêu cầu giữ Isolate khi đã mở nhưng đứng ngoài tầm. Server phải từ chối cả hai. Đưa nhân vật của client tới vị trí hợp lệ rồi gửi lại Isolate. Ca đạt khi server nhận thao tác, client nhận tiến độ mới và revision khớp host. Lượt thử ghi revision \(5/5\) sau tương tác hợp lệ. Kịch bản tắt connection approval và dùng fixture tự sinh hai nhân vật, nên kết quả chỉ kiểm đường yêu cầu và đồng bộ trong trận \cite{ProjectTank}.
+Kết nối một Windows Development Player với Editor host qua loopback và nạp Factory. Gửi yêu cầu giữ Generator khi mục tiêu còn khóa. Sau đó gửi yêu cầu giữ Isolate khi đã mở nhưng đứng ngoài tầm. Server phải từ chối cả hai. Đưa nhân vật của client tới vị trí hợp lệ rồi gửi lại Isolate. Ca đạt khi server nhận thao tác, client nhận tiến độ mới và revision khớp host. Lượt thử ghi revision \(5/5\) sau tương tác hợp lệ. Kịch bản tắt connection approval và dùng fixture tự sinh hai nhân vật, nên kết quả chỉ kiểm đường yêu cầu và đồng bộ trong trận \ProjectEvidence{H08}.
 
 \paragraph{C-02. Mở tuần tự ba chương.}
-Chạy solo trên host trong GameScene. Fixture đặt người chơi ở từng mục tiêu, dùng đường yêu cầu tương tác của game và kiểm các đoạn đường bằng truy vấn đường đi. Các encounter dùng thời lượng rút ngắn và nhân vật được bảo vệ. Ca đạt khi thu hai kiện chứng cứ, qua trình tự Factory, Northbridge và Laboratory, rồi đạt Completed. Lượt ghi nhận hoàn thành với chín hồ sơ. Điều kiện thử chỉ xác nhận đường tiến độ và khả năng đi qua các chặng đã kiểm. Kỹ năng định hướng và cân bằng chiến đấu thuộc phạm vi chơi thử khác \cite{ProjectTank}.
+Chạy solo trên host trong GameScene. Fixture đặt người chơi ở từng mục tiêu, dùng đường yêu cầu tương tác của game và kiểm các đoạn đường bằng truy vấn đường đi. Các encounter dùng thời lượng rút ngắn và nhân vật được bảo vệ. Ca đạt khi thu hai kiện chứng cứ, qua trình tự Factory, Northbridge và Laboratory, rồi đạt Completed. Lượt ghi nhận hoàn thành với chín hồ sơ. Điều kiện thử chỉ xác nhận đường tiến độ và khả năng đi qua các chặng đã kiểm. Kỹ năng định hướng và cân bằng chiến đấu thuộc phạm vi chơi thử khác \ProjectEvidence{H08}.
 
 \paragraph{C-03. Thành viên vào muộn và máy xác nhận chậm.}
-Giả lập người vào muộn bằng cách loại client khỏi danh sách tại thời điểm đổ bộ. Khi chỉ client còn sống, đưa người này tới hồ sơ Factory và gửi yêu cầu qua RPC. Server phải ghi nhận hồ sơ hợp lệ. Sau đó giữ client ngoài vùng lên xe của Factory, cho host lên trước và chờ chuyển chương. Tại Northbridge, làm mất hiệu lực xác nhận chuyển cảnh của client trong fixture. Kết quả ghi hồ sơ thành công, client được đưa tới điểm đích ở Northbridge, và host tiếp tục tới Lab trong khi client quan sát sau \(26{,}8\) giây. Đây là tạo lỗi xác nhận có kiểm soát để kiểm nhánh xử lý, chưa phải phép đo độ trễ mạng \cite{ProjectSessionFlow}.
+Giả lập người vào muộn bằng cách loại client khỏi danh sách tại thời điểm đổ bộ. Khi chỉ client còn sống, đưa người này tới hồ sơ Factory và gửi yêu cầu qua RPC. Server phải ghi nhận hồ sơ hợp lệ. Sau đó giữ client ngoài vùng lên xe của Factory, cho host lên trước và chờ chuyển chương. Tại Northbridge, làm mất hiệu lực xác nhận chuyển cảnh của client trong fixture. Kết quả ghi hồ sơ thành công, client được đưa tới điểm đích ở Northbridge, và host tiếp tục tới Lab trong khi client quan sát sau \(26{,}8\) giây. Đây là tạo lỗi xác nhận có kiểm soát để kiểm nhánh xử lý, chưa phải phép đo độ trễ mạng \ProjectEvidence{H07}.
 
 \paragraph{S-01. Khôi phục đúng chủ sở hữu.}
-Trong phòng Windows dùng Relay với ba tiến trình và các profile tách riêng, ghi bản lưu khi client A và B có sức khỏe, đạn và vật tư khác nhau. Tạo phòng mới để hai client nhận mã thành viên theo thứ tự ngược lại. Ca đạt khi dữ liệu vẫn ghép theo danh tính tài khoản đã xác minh. Trường hợp tệp chính hỏng phải đọc được bản dự phòng hợp lệ. Khi cả tệp chính và dự phòng hỏng, Resume báo lỗi và giữ bản lưu trong bộ nhớ, sau đó Retry vẫn khôi phục được trận. Lượt đã ghi nhận cả các kết quả trên trên một máy. Báo cáo nêu thông tin bản build, trường hợp dữ liệu cũ và kết quả nhóm Edit Mode \cite{ProjectCampaignRecovery}.
+Trong phòng Windows dùng Relay với ba tiến trình và các profile tách riêng, ghi bản lưu khi client A và B có sức khỏe, đạn và vật tư khác nhau. Tạo phòng mới để hai client nhận mã thành viên theo thứ tự ngược lại. Ca đạt khi dữ liệu vẫn ghép theo danh tính tài khoản đã xác minh. Trường hợp tệp chính hỏng phải đọc được bản dự phòng hợp lệ. Khi cả tệp chính và dự phòng hỏng, Resume báo lỗi và giữ bản lưu trong bộ nhớ, sau đó Retry vẫn khôi phục được trận. Lượt đã ghi nhận cả các kết quả trên trên một máy. Báo cáo nêu thông tin bản build, trường hợp dữ liệu cũ và kết quả nhóm Edit Mode \ProjectEvidence{H09}.
+
+\subsection{Điểm kiểm chứng các nhánh của checkpoint}
+
+Bảng~\ref{tab:appendix-checkpoint-branches} khai triển các biến thể của S-01 từ hồ sơ ngày 03/12. Tệp, vị trí kết nối và thứ tự vào là dữ liệu của fixture. Khi tái lập, dữ liệu cá nhân của hai người phải đủ khác nhau để phát hiện trường hợp ghép nhầm. Một kiểm thử chỉ xác nhận pha đã trở lại Exploring sẽ bỏ sót sai lệch này.
+
+\begin{table}[htbp]
+  \centering\small
+  \renewcommand{\arraystretch}{1.13}
+  \caption{Phân nhánh kiểm thử khôi phục dữ liệu cá nhân.}
+  \label{tab:appendix-checkpoint-branches}
+  \begin{tabularx}{\linewidth}{@{}p{0.21\linewidth}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X@{}}
+    \toprule
+    \textbf{Điều kiện} & \textbf{Điều kiện đạt} & \textbf{Kết quả lưu}\\
+    \midrule
+    Tệp chính hợp lệ & Dùng dữ liệu mới hơn, không đọc nhầm bản trước. & Ca Edit Mode nhận giá trị 35 HP của tệp chính.\\
+    Tệp chính lỗi & Đọc bản trước mà chấp nhận dữ liệu hợp lệ ở bản đó. & Ca Edit Mode nhận 70 HP từ bản dự phòng. Lượt Relay cũng ghi nhận khôi phục dữ liệu tương ứng.\\
+    Cả hai tệp lỗi & Báo lỗi Resume và giữ checkpoint trong RAM dùng được cho Retry. & Lượt Windows ghi lỗi JSON. Retry sau đó khôi phục đúng máu, đạn và vật tư.\\
+    Đổi thứ tự vào phòng & Ghép theo chủ sở hữu xác minh, dù hai mã thành viên đổi chỗ. & A nhận 27 HP, 5 viên, 1 medkit. B nhận 82 HP, 19 viên, 2 medkit.\\
+    Dữ liệu v4 & Giữ tiến độ nhiệm vụ có thể khôi phục, tái tạo thông số cá nhân mặc định. & Lượt Relay giữ tiến độ \texttt{FactoryCase}, kiểm ba người về máu mặc định.\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
+
+Kết quả trong bảng đến từ hai mức. Ca dùng thư mục tạm xác nhận bản ghi chính và dự phòng khi đọc qua API lưu. Ca Windows qua Relay thực hiện các phiên khác nhau, gồm vào phòng, đổi thứ tự và nối lại. Hồ sơ kiểm thử đặt các máy chơi trên một máy vật lý, cấp profile riêng và tách dữ liệu lưu khỏi bản chơi thường. Mức này thỏa điều kiện quan sát trao đổi qua dịch vụ nhưng chưa tạo được phân bố độ trễ của người chơi ở xa nhau \ProjectEvidence{H09}.
+
+\subsection{Kịch bản kiểm chứng tiếp theo}
+\label{sec:appendix-open-tests}
+
+Các ca trong Bảng~\ref{tab:appendix-pending} là tiêu chí đề xuất. Chúng hữu ích khi phạm vi chuyển từ xác nhận cấu trúc sang đánh giá điều kiện chơi thật. Mỗi dòng cần giữ cửa sổ đo và dấu hiệu loại kết quả trước khi bắt đầu chạy.
+
+\begin{table}[htbp]
+  \centering\small
+  \renewcommand{\arraystretch}{1.12}
+  \caption{Ca đề xuất và bằng chứng cần ghi nhận khi thực hiện.}
+  \label{tab:appendix-pending}
+  \begin{tabularx}{\linewidth}{@{}p{0.21\linewidth}>{\RaggedRight\arraybackslash}X>{\RaggedRight\arraybackslash}X@{}}
+    \toprule
+    \textbf{Ca chưa chạy} & \textbf{Thiết lập} & \textbf{Quan sát cần có}\\
+    \midrule
+    Đổi chương qua mạng thật & Chạy bốn máy qua Relay. Thử riêng trường hợp kết nối ổn định và trường hợp có delay hoặc loss kiểm soát. & Thời gian tải, tiến độ ở mỗi máy, ca thành công, ca spectate và nguyên nhân hết hạn.\\
+    Protection phát sinh trong finale & Dùng encounter thời lượng gốc ở cả ba chương. Cho sát thương và cứu người theo kịch bản, theo dõi trạng thái host/client. & Mốc vào Peak, Protection và hồi lại Combat, thời gian theo cả đồng hồ game và thời gian thực.\\
+    So sánh trải nghiệm & Đặt hai cấu hình chỉ khác bật hoặc tắt DDA, giữ nguyên độ khó ban đầu và chapter. Luân phiên thứ tự điều kiện giữa các đội. & Số lần gục, khoảng nghỉ, thời gian hoàn thành, đánh giá áp lực và lý do bỏ lượt.\\
+    \bottomrule
+  \end{tabularx}
+\end{table}
 
 \section{Thiết lập và bảng số liệu benchmark V2}
 \label{sec:appendix-benchmark}
 
 \subsection{Cấu hình lặp lại phép đo}
 
-Bộ hồ sơ V2 được ghi ngày 20/11/2026 và tham chiếu revision \texttt{1b1e347f} cùng các thay đổi chưa commit tại thời điểm đo. Để tái lập so sánh, dùng bản nguồn Before và After đã lưu cùng benchmark. Hai bản có cùng fixture, cùng cấu hình thích ứng và khác đoạn duyệt client trong sampler. Trong lượt đã thực hiện, hai bản Windows Development Player dùng Unity 6000.5.6f1, Mono2x và Direct3D11. Máy Dell G15 5511 có i5-11400H, khoảng 16 GB RAM và RTX 3050 Laptop khoảng 4 GB VRAM \cite{ProjectDirectorBenchmark}.
+Bộ hồ sơ V2 được ghi ngày 20/11/2026 và tham chiếu revision \texttt{1b1e347f} cùng các thay đổi chưa commit tại thời điểm đo. Để tái lập so sánh, dùng bản nguồn Before và After đã lưu cùng benchmark. Hai bản có cùng fixture, cùng cấu hình thích ứng và khác đoạn duyệt client trong sampler. Trong lượt đã thực hiện, hai bản Windows Development Player dùng Unity 6000.5.6f1, Mono2x và Direct3D11. Máy Dell G15 5511 có i5-11400H, khoảng 16 GB RAM và RTX 3050 Laptop khoảng 4 GB VRAM \ProjectEvidence{H04}.
 
 \begin{enumerate}
   \item Mở một host và ba client ở bốn tiến trình trên cùng máy. Dùng các profile riêng, độ khó Medium, đồ họa Very Low ở \(960\times540\), giới hạn 60 FPS và tắt vSync. Bật Director thích ứng và tắt chế độ chỉ quan sát.
@@ -47,7 +134,7 @@ Bộ hồ sơ V2 được ghi ngày 20/11/2026 và tham chiếu revision \texttt
 
 \subsection{Tệp dữ liệu và phép tính}
 
-Gói lưu trữ nội bộ ở thư mục \path{Reports/FINAL/AI-Director-DDA/}. Trong thư mục \path{bang-chung/benchmark-v2/}, mỗi thư mục \path{before-1} đến \path{before-3} và \path{after-1} đến \path{after-3} có \path{population-10.csv}, \path{population-30.csv}, \path{population-70.csv} và \path{protection.csv}. Các tệp nguồn fixture và hai phiên bản sampler, tập lệnh phân tích \path{analyze_bench.py}, cấu hình scene, tóm tắt \path{summary.json} và hồ sơ kiểm tra cung cấp đầu vào để đối chiếu phép đo. Gói số liệu này lưu bên ngoài Git của dự án \cite{ProjectDirectorBenchmark}.
+Gói lưu trữ nội bộ ở thư mục \path{Reports/FINAL/AI-Director-DDA/}. Trong thư mục \path{bang-chung/benchmark-v2/}, mỗi thư mục \path{before-1} đến \path{before-3} và \path{after-1} đến \path{after-3} có \path{population-10.csv}, \path{population-30.csv}, \path{population-70.csv} và \path{protection.csv}. Các tệp nguồn fixture và hai phiên bản sampler, tập lệnh phân tích \path{analyze_bench.py}, cấu hình scene, tóm tắt \path{summary.json} và hồ sơ kiểm tra cung cấp đầu vào để đối chiếu phép đo. Gói số liệu này lưu bên ngoài Git của dự án \ProjectEvidence{H04}.
 
 Với \(n\) quan sát đã sắp theo thứ tự tăng, p95 là mẫu ở vị trí \(\lceil 0{,}95 n\rceil\), tính từ 1. \texttt{frameMs} dùng trực tiếp, \texttt{directorNs} và \texttt{pressureNs} chia \(10^6\) để đổi sang ms. Với Pressure, chỉ lấy khung hình có bộ lấy mẫu hoạt động. Trước tiên tính p95 riêng từng lượt. Bảng~\ref{tab:benchmark-main} lấy trung vị của ba p95 của mỗi bản tại mỗi tải. Với độ trễ, đọc cột \texttt{observedLatencyMs} từ 60 hàng của mỗi bản. Đồng hồ thực của bộ quan sát và đồng hồ server có điểm quan sát riêng, vì vậy số đo không đủ để tính độ trễ truyền gói.
 
@@ -87,11 +174,58 @@ Với \(n\) quan sát đã sắp theo thứ tự tăng, p95 là mẫu ở vị t
   \end{tabular}
 \end{table}
 
-Dữ liệu từng phiên trong Bảng~\ref{tab:appendix-benchmark-runs} cho thấy việc dùng trung vị che bớt dao động giữa các lượt. P95 ở tải 30 địch lên tới \(30{,}1203\) ms trong After 1, trong khi After 2 ghi \(21{,}0945\) ms. Bảng~\ref{tab:appendix-latency} dùng phép gộp khác vì mỗi hàng là một lần kích hoạt Protection độc lập của fixture. Tất cả 120 lần đều nhận sát thương, vào Relax vì Protection và giữ đủ 70 địch. Thiết lập giữ tải chỉ kiểm quyết định chặn sinh và độ trễ tới quyết định trong fixture đó \cite{ProjectDirectorBenchmark}.
+Dữ liệu từng phiên trong Bảng~\ref{tab:appendix-benchmark-runs} cho thấy việc dùng trung vị che bớt dao động giữa các lượt. P95 ở tải 30 địch lên tới \(30{,}1203\) ms trong After 1, trong khi After 2 ghi \(21{,}0945\) ms. Bảng~\ref{tab:appendix-latency} dùng phép gộp khác vì mỗi hàng là một lần kích hoạt Protection độc lập của fixture. Tất cả 120 lần đều nhận sát thương, vào Relax vì Protection và giữ đủ 70 địch. Thiết lập giữ tải chỉ kiểm quyết định chặn sinh và độ trễ tới quyết định trong fixture đó \ProjectEvidence{H04}.
 
-Một phép kiểm cấp phát bổ sung chạy riêng trước cửa sổ đo khung hình. Sau khi hiệu chuẩn bộ đếm và làm nóng 256 lời gọi, đo thêm 256 lời gọi sampler. Mười hai phép kiểm Before đều có 256 sự kiện cấp phát. Mười hai phép kiểm After đều có 0 sự kiện trong phần mã được đo. Đơn vị của chỉ số này là sự kiện cấp phát. Những hệ thống khác vẫn tạo cấp phát bộ nhớ trong khung hình \cite{ProjectDirectorBenchmark}.
+Một phép kiểm cấp phát bổ sung chạy riêng trước cửa sổ đo khung hình. Sau khi hiệu chuẩn bộ đếm và làm nóng 256 lời gọi, đo thêm 256 lời gọi sampler. Mười hai phép kiểm Before đều có 256 sự kiện cấp phát. Mười hai phép kiểm After đều có 0 sự kiện trong phần mã được đo. Đơn vị của chỉ số này là sự kiện cấp phát. Những hệ thống khác vẫn tạo cấp phát bộ nhớ trong khung hình \ProjectEvidence{H04}.
 
 \clearpage
+\subsection{Thống kê bổ sung theo từng lượt}
+
+Bảng~\ref{tab:appendix-benchmark-detail} tách p50 và p99 của toàn khung hình khỏi p95 của hai marker CPU. Cột Pressure chỉ lấy các khung hình có lấy mẫu. Hai p95 CPU có tập quan sát khác nhau và Pressure nằm bên trong Director. Cột \(n\) là số frame của từng cửa sổ. Cộng cột này được 53\,862 frame, gồm 26\,744 frame After. Khác biệt số frame là một lý do cần giữ mỗi cửa sổ là một lần lặp riêng. Nếu gộp tất cả trước khi tính p95, lượt chạy có frame dài hơn và ít frame hơn sẽ tự nhận trọng số nhỏ hơn.
+
+\begin{table}[htbp]
+  \centering\small
+  \renewcommand{\arraystretch}{1.09}
+  \caption{Thống kê bổ sung từng lượt V2. Các cột thời gian dùng đơn vị ms.}
+  \label{tab:appendix-benchmark-detail}
+  \begin{tabular}{@{}rlrrrrr@{}}
+    \toprule
+    \textbf{Địch} & \textbf{Phiên} & \textbf{\(n\)} & \textbf{Frame p50} & \textbf{Frame p99} & \textbf{Director p95} & \textbf{Pressure p95}\\
+    \midrule
+    10 & Before 1 & 3570 & \(16{,}6674\) & \(19{,}4486\) & \(0{,}0831\) & \(0{,}1015\)\\
+    10 & Before 2 & 3561 & \(16{,}6681\) & \(22{,}2843\) & \(0{,}0909\) & \(0{,}1165\)\\
+    10 & Before 3 & 3566 & \(16{,}6676\) & \(21{,}9436\) & \(0{,}0816\) & \(0{,}1088\)\\
+    10 & After 1 & 3545 & \(16{,}6676\) & \(24{,}4912\) & \(0{,}0882\) & \(0{,}1266\)\\
+    10 & After 2 & 3530 & \(16{,}6680\) & \(26{,}8825\) & \(0{,}0887\) & \(0{,}1318\)\\
+    10 & After 3 & 3541 & \(16{,}6680\) & \(25{,}9964\) & \(0{,}0894\) & \(0{,}1116\)\\
+    \midrule
+    30 & Before 1 & 3409 & \(16{,}6761\) & \(29{,}1431\) & \(0{,}1545\) & \(0{,}2308\)\\
+    30 & Before 2 & 3326 & \(16{,}6844\) & \(33{,}1167\) & \(0{,}1583\) & \(0{,}3100\)\\
+    30 & Before 3 & 3457 & \(16{,}6741\) & \(26{,}3549\) & \(0{,}1545\) & \(0{,}2771\)\\
+    30 & After 1 & 3079 & \(16{,}8654\) & \(41{,}9492\) & \(0{,}1705\) & \(0{,}3555\)\\
+    30 & After 2 & 3442 & \(16{,}6730\) & \(29{,}6992\) & \(0{,}1642\) & \(0{,}2811\)\\
+    30 & After 3 & 3354 & \(16{,}6857\) & \(29{,}4455\) & \(0{,}1557\) & \(0{,}2441\)\\
+    \midrule
+    70 & Before 1 & 2085 & \(26{,}5141\) & \(55{,}1293\) & \(0{,}2083\) & \(0{,}3626\)\\
+    70 & Before 2 & 2025 & \(27{,}5657\) & \(55{,}6521\) & \(0{,}2198\) & \(0{,}4395\)\\
+    70 & Before 3 & 2119 & \(26{,}4641\) & \(52{,}2662\) & \(0{,}2111\) & \(0{,}4286\)\\
+    70 & After 1 & 2054 & \(26{,}9878\) & \(55{,}1475\) & \(0{,}1969\) & \(0{,}3153\)\\
+    70 & After 2 & 2114 & \(25{,}7857\) & \(62{,}1566\) & \(0{,}1936\) & \(0{,}2832\)\\
+    70 & After 3 & 2085 & \(26{,}3343\) & \(58{,}0908\) & \(0{,}2076\) & \(0{,}3260\)\\
+    \bottomrule
+  \end{tabular}
+\end{table}
+
+Tại 30 địch, khoảng biến thiên p95 toàn khung hình giữa ba lượt Before là \(24{,}2966-20{,}7135=3{,}5831\) ms. Khoảng tương ứng của After là \(30{,}1203-21{,}0945=9{,}0258\) ms. Hai khoảng này là mô tả mẫu, không phải khoảng tin cậy. Biên của ngưỡng tăng ở tải này chỉ \(0{,}0868\) ms theo trung vị ba lượt. Do đó đủ căn cứ ghi kết quả đạt ngưỡng đã định trong phép đo, còn độ ổn định của chênh lệch giữa hai phiên bản cần tập lặp lớn hơn.
+
+Giám sát hệ thống trong sáu phiên ghi p95 CPU tổng từ \(98{,}5\%\) đến \(99{,}9\%\) và mức RAM khả dụng thấp nhất theo phiên từ xấp xỉ \(1\,613{,}6\) MB đến \(2\,982{,}9\) MB. Giá trị cao nhất của CPU trùng phiên After 1, nhưng phép đo không ghi GPU time, nhiệt độ hoặc công suất. Vì chỉ số tài nguyên lấy theo cả phiên, dữ liệu đó chưa xác định được nguyên nhân của frame p95 cao ở tải 30 địch. Các giá trị có tác dụng mô tả mức tải khi diễn giải sự dao động \ProjectEvidence{H04}.
+
+\subsection{Đối chiếu vùng đo và các lượt loại}
+
+Cả hai phiên bản được đối chiếu hash fixture, cơ cấu variant và vị trí bắt đầu. V1 có cùng số lượng địch danh nghĩa nhưng các nhân vật trôi hàng chục mét, khiến tải không gian có thể khác. Pilot V2 đầu bị loại do trôi \(2{,}975\) m, lớn hơn ngưỡng \(0{,}05\) m. Hai pilot tiếp theo đạt điều kiện vị trí nhưng được lưu riêng khỏi 18 cửa sổ chính thức vì mục đích của chúng là xác nhận fixture. Lượt tính chính thức dùng đủ cả hai cấu hình và đủ số lần theo phương pháp đã đặt.
+
+Hồ sơ kiểm log theo thời điểm bắt đầu và kết thúc cửa sổ. Lỗi ngoại lệ trong đoạn đo làm ca không hợp lệ. Một thông báo Curl khi đóng client của Before 3 xuất hiện khoảng \(1{,}055\) giây sau marker kết thúc và được giữ trong log gốc. Phân vùng theo thời gian giúp phân biệt lỗi trong cửa sổ đánh giá với chẩn đoán khi đóng tiến trình. Dữ liệu gốc vẫn giữ cả kết quả pilot và log để người đọc kiểm lại cách lấy mẫu \ProjectEvidence{H04}.
+
 \section{Nguồn ảnh minh họa sản phẩm}
 \label{sec:appendix-capture-sources}
 
@@ -107,9 +241,9 @@ Ba ảnh được sao từ PNG đã kết xuất ở \(1920\times1080\) trong c�
     \hline
     \textbf{Hình} & \textbf{Nguồn PNG} & \textbf{Bối cảnh}\\
     \hline
-    \ref{fig:product-waiting} & \path{Reports/Review-Loading-Grenade/waiting-for-squad-1080p.png} & Chụp lớp Canvas tải cảnh với trạng thái chờ đội \cite{ProjectCaptureGameplay}.\\
-    \ref{fig:product-throw} & \path{Reports/Review-Loading-Grenade/grenade-release-arc-1080p.png} & Ca Frag trong Factory, chụp sau LateUpdate \cite{ProjectCaptureGameplay}.\\
-    \ref{fig:product-journal} & \path{Reports/JournalGuidance-2026-11-28/coop-journal-1920x1080.png} & Journal co-op tại Factory Exploring, đã có host và peer \cite{ProjectCaptureJournal}.\\
+    \ref{fig:product-waiting} & \path{Reports/Review-Loading-Grenade/waiting-for-squad-1080p.png} & Chụp lớp Canvas tải cảnh với trạng thái chờ đội \ProjectEvidence{H12}.\\
+    \ref{fig:product-throw} & \path{Reports/Review-Loading-Grenade/grenade-release-arc-1080p.png} & Ca Frag trong Factory, chụp sau LateUpdate \ProjectEvidence{H12}.\\
+    \ref{fig:product-journal} & \path{Reports/JournalGuidance-2026-11-28/coop-journal-1920x1080.png} & Journal co-op tại Factory Exploring, đã có host và peer \ProjectEvidence{H11}.\\
     \hline
   \end{tabular}
 \end{table}

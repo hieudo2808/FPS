@@ -4,14 +4,14 @@
 \section{Tổng quan trò chơi}
 \label{sec:game-overview}
 
-\textit{Outbreak Protocol} là trò chơi bắn súng góc nhìn thứ nhất trên PC, thiết kế cho từ một đến bốn người trong cùng một phiên PvE. Người chơi thuộc đội Vanguard, được cử vào vùng cách ly để thu giữ một kiện hàng và truy tìm hồ sơ liên quan tới sự cố T-9. Ba chương nối tiếp nhau theo chuỗi chứng cứ: mã lô T9-17 tại Factory dẫn tới hồ sơ P046 ở Northbridge, rồi tới kho lưu trữ E-02 ở tầng B2. Mỗi chặng kết hợp một mục tiêu điều tra với một tình huống sinh tồn. Tên chương, hồ sơ và trình tự mục tiêu lấy theo nội dung dự án tại phiên bản đã chọn \cite{ProjectCanon,ProjectBaseline}.
+\textit{Outbreak Protocol} là trò chơi bắn súng góc nhìn thứ nhất trên PC, thiết kế cho từ một đến bốn người trong cùng một phiên PvE. Người chơi thuộc đội Vanguard, được cử vào vùng cách ly để thu giữ một kiện hàng và truy tìm hồ sơ liên quan tới sự cố T-9. Ba chương nối tiếp nhau theo chuỗi chứng cứ: mã lô T9-17 tại Factory dẫn tới hồ sơ P046 ở Northbridge, rồi tới kho lưu trữ E-02 ở tầng B2. Mỗi chặng kết hợp một mục tiêu điều tra với một tình huống sinh tồn. Tên chương, hồ sơ và trình tự mục tiêu lấy theo nội dung dự án tại phiên bản đã chọn \ProjectEvidence{H02, H01}.
 
 Thiết kế dựa trên ba yêu cầu đối với người chơi. Đội phải đọc được việc cần làm ngay cả khi có địch, có lý do để hỗ trợ nhau khi một người gặp nguy hiểm, và có khoảng thời gian xử lý thông tin giữa các đợt giao tranh. Yêu cầu thứ nhất chi phối cách đặt mục tiêu và tổ chức HUD. Yêu cầu thứ hai dẫn tới hồi sức, vật phẩm hỗ trợ và tiến độ nhiệm vụ dùng chung. Yêu cầu thứ ba dẫn tới cách kết hợp các sự kiện cố định của màn chơi với bộ điều phối nhịp độ. Chương~\ref{chapter:SolutionAndContribution} giải thích cơ chế lựa chọn nhịp và mức khó.
 
 \section{Trải nghiệm đầu phiên và vòng lặp chơi}
 \label{sec:game-core-loop}
 
-Người tạo phòng chọn chế độ chiến dịch và thiết lập phiên. Đồng đội tham gia bằng mã phiên khi dùng luồng trực tuyến. Thành viên chọn nhân vật trong phòng chờ rồi vào màn chơi khi chủ phòng bắt đầu. Nếu một máy tải chậm hơn, giao diện chờ cho biết phiên đang đợi đội hình. Hình~\ref{fig:game-screen-flow} nối các màn hình theo hành động của người chơi. Tiến trình qua ba chương diễn ra bên trong cùng phiên chiến dịch. Khi quay lại từ một điểm lưu hợp lệ, đội bắt đầu ở mốc đã ghi nhận theo cơ chế phục hồi trình bày tại Chương~\ref{chapter:Experiment} \cite{ProjectSessionFlow,ProjectCampaignRecovery}.
+Người tạo phòng chọn chế độ chiến dịch và thiết lập phiên. Đồng đội tham gia bằng mã phiên khi dùng luồng trực tuyến. Thành viên chọn nhân vật trong phòng chờ rồi vào màn chơi khi chủ phòng bắt đầu. Nếu một máy tải chậm hơn, giao diện chờ cho biết phiên đang đợi đội hình. Hình~\ref{fig:game-screen-flow} nối các màn hình theo hành động của người chơi. Tiến trình qua ba chương diễn ra bên trong cùng phiên chiến dịch. Khi quay lại từ một điểm lưu hợp lệ, đội bắt đầu ở mốc đã ghi nhận theo cơ chế phục hồi trình bày tại Chương~\ref{chapter:Experiment} \ProjectEvidence{H07, H09}.
 
 \begin{figure}[htbp]
     \centering
@@ -28,16 +28,42 @@ Người tạo phòng chọn chế độ chiến dịch và thiết lập phiên
     \label{fig:game-screen-flow}
 \end{figure}
 
-Khi vào Factory, đội nhận mục tiêu mở đầu và lần theo biển chỉ dẫn tới các điểm thao tác. Mục tiêu cập nhật khi máy chủ ghi nhận điều kiện đã hoàn thành. Người đến công tắc trước có thể thực hiện thao tác trong lúc đồng đội quan sát hai hướng tiếp cận. Khi một người đọc hồ sơ, những người còn lại có thể tiếp tục di chuyển hoặc tự bảo vệ. Tình huống này cho người chơi thấy cách chia việc ngay trong màn đầu, trước khi gặp trận đánh bắt buộc ở kho lạnh \cite{ProjectCanon,ProjectCaptureJournal}.
+Khi vào Factory, đội nhận mục tiêu mở đầu và lần theo biển chỉ dẫn tới các điểm thao tác. Mục tiêu cập nhật khi máy chủ ghi nhận điều kiện đã hoàn thành. Người đến công tắc trước có thể thực hiện thao tác trong lúc đồng đội quan sát hai hướng tiếp cận. Khi một người đọc hồ sơ, những người còn lại có thể tiếp tục di chuyển hoặc tự bảo vệ. Tình huống này cho người chơi thấy cách chia việc ngay trong màn đầu, trước khi gặp trận đánh bắt buộc ở kho lạnh \ProjectEvidence{H02, H11}.
 
 Một vòng chơi thường bắt đầu bằng việc xem mục tiêu, tìm đường đến đối tượng tương tác và đọc dấu hiệu tại chỗ. Đội thực hiện nhiệm vụ trong khi xử lý địch, sử dụng tài nguyên hoặc hỗ trợ người bị gục khi cần. Khi máy chủ xác nhận mục tiêu, mục tiêu tiếp theo và đường đi liên quan được mở. Vòng lặp này áp dụng cả cho người chơi một mình. Khi chơi theo nhóm, quyết định ai tương tác, ai quan sát và khi nào dừng lại tập hợp ảnh hưởng đến khả năng hoàn thành công việc.
+
+\section{Từ lời dẫn đầu trận tới thao tác đầu tiên}
+\label{sec:first-play}
+
+Luồng ở Hình~\ref{fig:game-screen-flow} thể hiện những màn hình chính. Khi chơi lần đầu, mỗi màn hình còn phải trả lời một câu hỏi cụ thể. Trong menu, người chơi cần biết cách vào cùng một phiên. Trong phòng chờ, họ cần biết ai đã vào và đội đã sẵn sàng chưa. Trong đoạn tải cảnh, họ cần biết khi nào sẽ được điều khiển. Đến Factory, họ cần biết việc nào có thể làm trước và đối tượng nằm ở đâu. Một lời dẫn phát trước khi vào trận sẽ buộc người chơi nhớ các chỉ dẫn khi chưa nhìn thấy đối tượng liên quan.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Phản hồi ở các bước trước và sau khi vào màn}
+\label{tab:entry-decisions}
+\begin{tabularx}{\linewidth}{@{}p{0.21\linewidth}X X@{}}
+\toprule
+\textbf{Bước} & \textbf{Quyết định của người chơi} & \textbf{Thông tin và phản hồi}\\
+\midrule
+Tạo hoặc tham gia & Chủ phòng mở phiên. Thành viên nhập mã nếu vào trực tuyến. & Mã và phòng chờ xác định đội mà người chơi đang tham gia.\\
+Phòng chờ & Chọn nhân vật, báo sẵn sàng. Chủ phòng xác nhận triển khai. & Trạng thái sẵn sàng của từng thành viên được cập nhật trước khi chuyển cảnh.\\
+Tải cảnh & Đợi môi trường và đội hình được nạp. & Hình~\ref{fig:product-waiting} ghi lại thời điểm máy đã tải cảnh và đang đợi đội.\\
+Đổ bộ và bàn giao & Chờ bàn giao điều khiển rồi nhìn theo chỉ dẫn đầu màn. & Camera chuyển từ đoạn mở đầu về góc nhìn nhân vật khi phiên đã sẵn sàng.\\
+Khám phá & Tìm biển hoặc đối tượng và tiến vào tầm tương tác. & HUD giới thiệu việc cần làm. Gợi ý tại đối tượng thay đổi theo điều kiện hiện hành.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Trạng thái chờ trong Bảng~\ref{tab:entry-decisions} có ích khi tốc độ tải của các máy khác nhau. Khi quyền điều khiển được bàn giao, người chơi đã có một mục tiêu có thể làm ngay: nhận diện nhánh cấp điện hoặc đọc hồ sơ giao hàng. Thao tác đầu tiên dùng cùng phím và cùng loại phản hồi với những mục tiêu về sau. Một bước thật của chiến dịch đồng thời là lần tập tương tác đầu tiên.
+
+Khi chơi solo, một người lần lượt tiếp cận, đọc, xác nhận rồi phòng thủ. Khi chơi nhóm, các thành viên có thể làm việc song song và tiến độ vẫn dùng chung. Người đang đọc có thể nói lại một mã hoặc ghim thông tin then chốt. Người thứ hai có thể đứng ở thiết bị cần xác nhận. Khi tình hình xấu đi, cả hai có thể bỏ dở để lùi về cùng điểm. Chuỗi phản hồi cần cho họ biết phần việc vừa xong, lý do thao tác bị ngắt và vị trí có thể tiếp tục.
 
 \section{Luật chơi và phối hợp}
 \label{sec:game-cooperation}
 
 \subsection{Điều khiển, tài nguyên và trạng thái của nhân vật}
 
-Người chơi quan sát qua camera góc nhìn thứ nhất, di chuyển trong không gian 3D, chọn vũ khí, bắn và nạp đạn. Tâm ngắm còn dùng để hướng vào đối tượng tương tác. Bảng~\ref{tab:controls-game} liệt kê các thao tác phổ biến trong phiên bản mô tả. Mục điều khiển hiển thị cấu hình phím đã lưu, nên người chơi có thể đối chiếu phím tại chỗ nếu đã đổi thiết lập \cite{ProjectBaseline,ProjectCaptureGameplay}.
+Người chơi quan sát qua camera góc nhìn thứ nhất, di chuyển trong không gian 3D, chọn vũ khí, bắn và nạp đạn. Tâm ngắm còn dùng để hướng vào đối tượng tương tác. Bảng~\ref{tab:controls-game} liệt kê các thao tác phổ biến trong phiên bản mô tả. Mục điều khiển hiển thị cấu hình phím đã lưu, nên người chơi có thể đối chiếu phím tại chỗ nếu đã đổi thiết lập \ProjectEvidence{H01, H12}.
 
 \begin{table}[htbp]
     \centering
@@ -60,45 +86,228 @@ Người chơi quan sát qua camera góc nhìn thứ nhất, di chuyển trong k
     \end{tabularx}
 \end{table}
 
-Máu và mức nhiễm biểu thị hai tình trạng khác nhau trong trò chơi. Túi cứu thương phục hồi máu, còn thuốc giảm nhiễm xử lý chỉ số nhiễm. Một thao tác hỗ trợ cần đủ tài nguyên, khoảng cách và điều kiện tương tác. Khi bị gục, người chơi có một khoảng thời gian để đồng đội cứu. Nếu không được cứu kịp, họ chuyển sang trạng thái khỏi lượt giao tranh và có thể quan sát đồng đội. Đội cần quyết định có an toàn để hỗ trợ ngay hay nên xử lý địch trước. Các chỉ số và hiệu ứng này là quy ước của trò chơi hư cấu \cite{ProjectSurvival,ProjectBaseline}.
+Máu và mức nhiễm biểu thị hai tình trạng khác nhau trong trò chơi. Túi cứu thương phục hồi máu, còn thuốc giảm nhiễm xử lý chỉ số nhiễm. Một thao tác hỗ trợ cần đủ tài nguyên, khoảng cách và điều kiện tương tác. Khi bị gục, người chơi có một khoảng thời gian để đồng đội cứu. Nếu không được cứu kịp, họ chuyển sang trạng thái khỏi lượt giao tranh và có thể quan sát đồng đội. Đội cần quyết định có an toàn để hỗ trợ ngay hay nên xử lý địch trước. Các chỉ số và hiệu ứng này là quy ước của trò chơi hư cấu \ProjectEvidence{H03, H01}.
 
 \subsection{Nhiệm vụ dùng chung và điều kiện chuyển chương}
 
-Máy chủ lưu mục tiêu hiện hành, các bước đã hoàn thành và tình trạng những đối tượng liên quan. Người chơi gửi yêu cầu tương tác, còn việc đóng một mục tiêu chỉ xảy ra khi điều kiện của bước đó hợp lệ. Ví dụ, đội mở tuyến dịch vụ sau khi hoàn tất chuỗi nhiệm vụ ở Factory. Việc một client tải xong hoặc nhìn thấy hoạt ảnh cánh cửa tự nó chưa làm thay đổi tiến độ. Khi cần chuyển chương, máy chủ giải quyết trạng thái của các thành viên theo quy tắc phiên và đồng bộ tiến độ mới. Mục tiêu, trạng thái đồng đội và báo cáo cuối lượt dùng cùng tiến độ phiên. Cách xử lý cho client tham gia muộn hoặc sang chương chậm được kiểm tra riêng ở Chương~\ref{chapter:Experiment} \cite{ProjectSessionFlow,ProjectTank}.
+Máy chủ lưu mục tiêu hiện hành, các bước đã hoàn thành và tình trạng những đối tượng liên quan. Người chơi gửi yêu cầu tương tác, còn việc đóng một mục tiêu chỉ xảy ra khi điều kiện của bước đó hợp lệ. Ví dụ, đội mở tuyến dịch vụ sau khi hoàn tất chuỗi nhiệm vụ ở Factory. Việc một client tải xong hoặc nhìn thấy hoạt ảnh cánh cửa tự nó chưa làm thay đổi tiến độ. Khi cần chuyển chương, máy chủ giải quyết trạng thái của các thành viên theo quy tắc phiên và đồng bộ tiến độ mới. Mục tiêu, trạng thái đồng đội và báo cáo cuối lượt dùng cùng tiến độ phiên. Cách xử lý cho client tham gia muộn hoặc sang chương chậm được kiểm tra riêng ở Chương~\ref{chapter:Experiment} \ProjectEvidence{H07, H08}.
 
 \subsection{Vai trò của kẻ địch}
 
-Địch thường tạo áp lực lặp lại khi người chơi di chuyển hoặc đứng lâu ở một chỗ. Chúng chọn mục tiêu, tìm đường tiếp cận và tấn công trong tầm. Địch đặc biệt buộc đội đổi ưu tiên. Chẳng hạn, Screamer gây sức ép bằng việc gọi thêm địch, còn Tank chiếm không gian và buộc người chơi đổi vị trí. Mục tiêu xử lý Tank thay đổi theo chương. Trận tại kho lạnh gắn với việc mở đường đi tiếp. Ở Northbridge, đội có thể tránh Tank để tới thang B2. Trong đoạn truyền hồ sơ tại Lab, đường thắng dựa trên điều kiện nhiệm vụ trong khi Tank gây áp lực \cite{ProjectCanon,ProjectTank}.
+Địch thường tạo áp lực lặp lại khi người chơi di chuyển hoặc đứng lâu ở một chỗ. Chúng chọn mục tiêu, tìm đường tiếp cận và tấn công trong tầm. Địch đặc biệt buộc đội đổi ưu tiên. Chẳng hạn, Screamer gây sức ép bằng việc gọi thêm địch, còn Tank chiếm không gian và buộc người chơi đổi vị trí. Mục tiêu xử lý Tank thay đổi theo chương. Trận tại kho lạnh gắn với việc mở đường đi tiếp. Ở Northbridge, đội có thể tránh Tank để tới thang B2. Trong đoạn truyền hồ sơ tại Lab, đường thắng dựa trên điều kiện nhiệm vụ trong khi Tank gây áp lực \ProjectEvidence{H02, H08}.
 
 Đợt sinh địch thường chịu tác động của pha điều phối, số lượng địch đang sống và điểm sinh hợp lệ. Sự kiện nhiệm vụ có quyền quy định thời điểm tạo cao trào, trong khi quy tắc bảo vệ của Director có thể xen vào khi đội bị dồn. Cách ghép hai nguồn quyết định này duy trì tính nhận diện của từng đoạn cao trào qua các lần chơi, đồng thời cho phép điều chỉnh mức áp lực ở phần giao tranh giữa các mốc.
 
-\section{Bố trí chiến dịch}
-\label{sec:game-levels}
+\section{Thiết kế mục tiêu và cấu trúc manh mối}
+\label{sec:objective-design}
 
-Ba môi trường sử dụng cùng tập thao tác nhưng đổi trọng tâm nhiệm vụ. Factory đặt người chơi trước các thiết bị cấp điện, hồ sơ vận chuyển và một trận bắt buộc. Northbridge đưa nhóm qua khu tiếp nhận, kho bệnh án và nhà xác để ghép hai bản ghi mâu thuẫn. Laboratory B2 buộc đội chuẩn bị nguồn cho thiết bị, tìm bản lưu gốc và giữ vị trí đủ lâu để truyền dữ liệu. Bảng~\ref{tab:campaign-progression} đặt cạnh nhau việc người chơi cần làm và phần áp lực được thiết kế trong từng chương \cite{ProjectCanon,ProjectFinale}.
+\subsection{Bốn loại thao tác dùng lại giữa các chương}
+
+Tuyến chính được xây từ bốn loại thao tác. Tìm và đọc chuyển thông tin từ môi trường vào nhật ký. Thu vật phẩm nhiệm vụ ghi nhận một điều kiện dùng chung. Xác nhận kiểm tra sự phù hợp của lựa chọn với một bằng chứng đã ghi. Giữ tương tác tạo ra thời gian mà người chơi phải bảo vệ vị trí hoặc chờ thiết bị chạy. Bốn loại này dịch chuyển trọng tâm giữa quan sát, suy luận và hành động, trong khi cách điều khiển vẫn quen thuộc qua các chương.
+
+Mục tiêu đọc được thực hiện tại nguồn hồ sơ đã đặt trong màn. Hồ sơ có mã ổn định và nằm trong tiến độ đội. Một hồ sơ có thể là bằng chứng điều tra và là điều kiện để mở bước xác nhận. Người phát hiện hồ sơ và người thao tác ở thiết bị tiếp theo có thể là hai người khác nhau. Đội chia việc mà không đòi một người giữ thông tin dưới dạng vật phẩm cá nhân. Danh mục tại mốc thiết kế có chín hồ sơ bắt buộc và mười hai hồ sơ tùy chọn \ProjectEvidence{H02}.
+
+Mục tiêu xác nhận kiểm các trường có ý nghĩa với câu chuyện. Factory kiểm mã vận đơn, dấu niêm phong, nơi nhận và giờ tiếp nhận. Northbridge kiểm mã người bệnh dựa trên nhóm và thời điểm đến. Laboratory kiểm cả chuỗi mã trước khi cấp quyền lấy hồ sơ gốc. Việc dùng lại cấu trúc tìm nguồn, so trường và xác nhận giúp người chơi vận dụng một kỹ năng đã học ở hoàn cảnh khác.
+
+Mục tiêu giữ tương tác tận dụng thời gian làm yếu tố ràng buộc. Người chơi cần đặt nhân vật vào đúng tầm và giữ thao tác đủ lâu. Sát thương, hành động bắn hoặc rời tầm có thể làm gián đoạn. Đồng đội có thể giữ khoảng trống hoặc xử lý một hướng tiếp cận, nhưng chỉ một yêu cầu giữ hợp lệ được ghi cho cùng mục tiêu. Khi một người thực hiện xong, các máy nhận tiến độ cập nhật. Phần kiểm tra tầm và xác nhận trên máy chủ được trình bày tại Chương~\ref{chapter:Experiment}.
+
+\subsection{Vật phẩm đội, vật tư cá nhân và hồ sơ tùy chọn}
+
+Bốn vật phẩm nhiệm vụ có hai kiểu lưu. Kiện T9-17 và kiện E-02 được giữ tới khi kết thúc. Cầu chì dịch vụ và thẻ B2 có giá trị tới khi được dùng ở thiết bị tương ứng. Trạng thái của cả bốn gắn với cờ mục tiêu của đội. Người nhặt cầu chì ở kho có thể giao việc lắp cho người đứng ở bảng điện. Nếu người nhặt bị gục, tiến độ phần cầu chì đã ghi vẫn thuộc về đội \ProjectEvidence{H02, H01}.
+
+Vật tư sinh tồn đi theo người mang. Một nhân vật chọn giữa dùng thuốc khi có chỗ an toàn và giữ lại để giúp đồng đội về sau. Nếu thao tác bị ngắt trước khi hoàn thành, kho đồ cần phản ánh kết quả mà máy chủ đã xác nhận. Bản thử chức năng tách thời gian dùng và những trường hợp gián đoạn khỏi kiểm thử mục tiêu chiến dịch. Như vậy, vật tư cá nhân tạo quyết định trong giao tranh còn vật phẩm nhiệm vụ bảo đảm tiến độ điều tra của đội.
+
+Hồ sơ tùy chọn nằm ngoài chuỗi bắt buộc. Thư ở Factory giúp người đọc hiểu công việc của người trực ca. Ghi chú bảo trì ở Northbridge giải thích vì sao thang kỹ thuật từng xuất hiện trong hồ sơ. Các mẩu này mở rộng bối cảnh mà không đặt thêm khóa trên tuyến chính. Phần giải đố dùng các dữ kiện người chơi truy lại được từ nhật ký.
+
+\subsection{Phân công và đổi vai trong lúc làm nhiệm vụ}
+
+Nhiệm vụ đặt điều kiện lên trạng thái của đội. Một người chơi có thể tự đọc hồ sơ rồi thao tác. Khi có thêm thành viên, các việc phù hợp để chia gồm giữ khu vực, tra đầu mối và thực hiện hành động ở thiết bị. Bảng~\ref{tab:team-role-patterns} minh họa cách phân công ở một đoạn sửa nguồn và tra hồ sơ. Đây là chiến thuật mà người chơi có thể tự chọn. Các vai trò trong bảng không phải lớp nhân vật hay điều kiện máy chủ kiểm.
 
 \begin{table}[htbp]
-    \centering
-    \caption{Tiến trình nhiệm vụ và áp lực trong ba chương}
-    \label{tab:campaign-progression}
-    \begin{tabularx}{\linewidth}{@{}p{0.20\linewidth}XX@{}}
-        \toprule
-        \textbf{Khu vực} & \textbf{Tiến triển nhiệm vụ} & \textbf{Áp lực chính}\\
-        \midrule
-        Factory & Khôi phục nguồn kho lạnh, đối chiếu AL-04 và dấu niêm phong K6, thu kiện T9-17. & Đội chia việc ở các điểm thao tác, sau đó đối đầu Tank trước khi đi tiếp.\\
-        Northbridge & Khôi phục điện, nhận diện hồ sơ P046, đối chiếu nhà xác và gọi thang B2. & Nhóm phải tổ chức đường di chuyển và có thể tránh Tank.\\
-        Laboratory B2 & Chọn đường cấp điện, lấy bản gốc E-02, truyền hồ sơ và rời đi. & Tank gây áp lực trong lúc chờ truyền; thời điểm thoát gắn với tiến độ nhiệm vụ.\\
-        \bottomrule
-    \end{tabularx}
+\centering\small
+\caption{Ví dụ phân công dựa trên quy mô đội}
+\label{tab:team-role-patterns}
+\begin{tabularx}{\linewidth}{@{}p{.14\linewidth}X X@{}}
+\toprule
+\textbf{Quy mô} & \textbf{Cách tổ chức} & \textbf{Đổi ưu tiên khi bị gián đoạn}\\
+\midrule
+Một người & Tìm tài liệu, nhớ dữ kiện rồi di chuyển đến thiết bị. & Chọn lúc rảnh để xem lại Journal, tạm rời vị trí khi phải tự phòng thủ.\\
+Hai người & Một người thao tác, một người quan sát hoặc đọc đầu mối. & Người còn có thể hành động giữ đường lui rồi quay lại hỗ trợ khi phù hợp.\\
+Ba người & Một người phụ trách dữ kiện, một người thao tác và một người quan sát đường đến. & Hai người còn lại có thể che cho nhau khi đổi người làm nhiệm vụ.\\
+Bốn người & Chia hai nhóm ở hai nhánh Factory, hội tụ trước kho lạnh. & Đổi người thao tác khi phải hồi phục và dùng chung tiến độ đã ghi.\\
+\bottomrule
+\end{tabularx}
 \end{table}
 
-Hồ sơ bắt buộc đặt dọc tuyến chính và đưa ra thông tin cần cho bước kế tiếp. Hồ sơ tùy chọn thưởng cho việc khám phá, bổ sung góc nhìn của nhân sự trong khu cách ly. Chẳng hạn, mã lô ở Factory mở đầu mối đối chiếu với P046. Tại Northbridge, hai dấu thời gian của cùng một hồ sơ cho thấy dữ liệu công khai không khớp bản ghi vận chuyển. B2 dùng chính chuỗi đó để phân biệt bản lưu gốc với bản trích lược. Cấu trúc này giúp nhiệm vụ điều tra có tác dụng lên đường đi và lựa chọn của nhóm, thay vì dồn toàn bộ lời giải thích vào lời dẫn đầu màn \cite{ProjectCanon}.
+Các vai trò đổi được vì thông tin của đội thuộc trạng thái chung. Tuy nhiên, nguồn lực cá nhân và vị trí vẫn tạo chi phí khi đổi vai. Một người đang ở gần bảng điện có thể thực hiện tiếp phần đã mở, còn người giữ nhiều vật tư có thể lùi về hỗ trợ đồng đội. Nếu toàn đội cùng tụ ở một thiết bị, nhiều người có thể nhìn tiến độ nhưng chỉ một yêu cầu giữ cho mục tiêu được chấp nhận tại một thời điểm. Mục tiêu giao diện là giúp từng người biết khi nào việc mình sắp làm còn cần thiết.
 
-\section{Giao diện và phản hồi}
-\label{sec:game-ui}
+\subsection{Gợi ý theo độ cụ thể}
 
-Trong giao tranh, HUD ưu tiên máu, mức nhiễm, đạn, vật phẩm, trạng thái đồng đội và chỉ dẫn mục tiêu đang theo dõi. Chỉ báo tương tác xuất hiện theo ngữ cảnh khi người chơi nhìn vào đối tượng phù hợp. Thông tin nhiệm vụ dùng tên mục tiêu ngắn, còn nhật ký giữ mô tả và hồ sơ đầy đủ. Người chơi có thể mở nhật ký để xem lại đường dây chứng cứ. Việc mở nhật ký trong co-op không dừng máy chủ hoặc trò chơi của đồng đội \cite{ProjectCaptureJournal}.
+Với mục tiêu đang khóa, thông tin hữu ích đầu tiên là điều kiện cụ thể còn thiếu. Khi đội chưa ghi vận đơn, chỉ dẫn sẽ hướng họ về nguồn hồ sơ. Khi đã có vận đơn nhưng quên một trường, họ nhận gợi ý mở lại trang đã ghi. Mức cụ thể hơn chỉ ra nhóm trường cần so sánh. Cách tổ chức này vẫn dành phần đối chiếu dữ liệu cho người chơi. Đồng đội có thể đọc nhanh hồ sơ trên máy mình và hỗ trợ người đang nhập lựa chọn \ProjectEvidence{H02, H11}.
 
-Phản hồi xảy ra tại cả đối tượng và giao diện. Ví dụ, máy chủ ghi nhận điều kiện tương tác trước khi cập nhật bước nhiệm vụ, client phản ánh bước mới trên HUD, còn âm thanh hoặc thay đổi ở đối tượng giúp người chơi nhận ra thao tác đã có tác dụng. Khi đang tải, chỉ báo chờ đội cho biết lý do người chơi chưa thể điều khiển. Ảnh chụp có ngày và ngữ cảnh được trình bày trong Chương~\ref{chapter:Experiment}, cùng phạm vi kiểm thử của các luồng này.
+Lựa chọn thiếu một nhóm, lựa chọn đủ nhưng có nhóm sai, đứng ngoài tầm và bị ngắt khi đang giữ dẫn tới các hành động phục hồi khác nhau. Nếu cần nhả phím rồi bắt đầu lại, phản hồi phải thể hiện rõ vòng tiến độ đã dừng. Chương~\ref{chapter:Experiment} mô tả vì sao phản hồi và tiến độ cần được ghép đúng thứ tự khi tới client.
+
+\section{Thiết kế chi tiết từng chương}
+\label{sec:campaign-chapter-design}\label{sec:game-levels}
+
+\subsection{Factory: từ hai tuyến công việc đến một mục tiêu chung}
+
+Factory dùng hai nhánh phụ thuộc trước kho lạnh. Nhánh nguồn yêu cầu cô lập nhánh sản xuất, bật nguồn dự phòng của kho lạnh rồi khởi động máy phát. Hồ sơ quy trình đặt thứ tự thiết bị vào bối cảnh bảo quản hàng. Nhánh hậu cần bắt đầu ở vận đơn và kết thúc tại thiết bị xác minh. Hai nhánh hội tụ trước trận Tank và việc lấy kiện T9-17. Hình~\ref{fig:factory-dependency-design} chỉ thể hiện quan hệ mở khóa.
+
+\begin{figure}[htbp]
+\centering\small
+\newcommand{\routebox}[1]{\fbox{\parbox[c][1.25cm][c]{.25\linewidth}{\centering #1}}}
+\begin{tabular}{@{}ccc@{}}
+\routebox{Nguồn\\Cô lập $\to$ dự phòng $\to$ máy phát} & $\searrow$ & \\
+& & \routebox{Kho lạnh\\Nguồn và hậu cần đã xác nhận}\\
+\routebox{Hậu cần\\Đọc vận đơn $\to$ xác minh} & $\nearrow$ & \\
+\multicolumn{3}{r}{$\downarrow$\hspace{.115\linewidth}}\\
+\multicolumn{3}{r}{\small Xử lý Tank $\to$ lấy kiện T9-17 $\to$ mở tuyến dịch vụ}
+\end{tabular}
+\caption{Hai nhánh mục tiêu hội tụ ở kho lạnh trong Factory}
+\label{fig:factory-dependency-design}
+\end{figure}
+
+Một người chơi solo có thể lần lượt hoàn thành hai nhánh. Một đội có thể để một người tìm quy trình nguồn, một người đọc vận đơn và người khác giữ đường lui. Công việc song song kết thúc khi cả hai điều kiện đã hoàn thành, vì Tank và kiện hàng gắn với trạng thái kho lạnh. Nếu một nhánh chưa xong, giao diện cần chỉ ra nhánh đang thiếu. Người chơi có thể theo dõi bước mình đang đảm nhận.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Điểm kiểm và phản hồi thiết kế tại Factory}
+\label{tab:factory-objective-design}
+\begin{tabularx}{\linewidth}{@{}p{.19\linewidth}X X@{}}
+\toprule
+\textbf{Mốc} & \textbf{Điều kiện hoặc việc phải làm} & \textbf{Kết quả thấy được}\\
+\midrule
+Cô lập sản xuất & Đọc quy trình và nhận diện cần gạt nhánh sản xuất. & Bước dự phòng được mở.\\
+Dự phòng và máy phát & Chuyển nguồn kho lạnh rồi xác nhận ở máy phát. & Tiến độ nhánh nguồn được ghi.\\
+Vận đơn và đối chiếu & Ghi vận đơn. Chọn hai nhóm mã hàng/dấu niêm phong và nơi nhận/thời điểm. & Cả hai nhóm đúng thì hậu cần hoàn thành.\\
+Kho lạnh & Hai nhánh hoàn tất. Đội giải quyết Tank theo điều kiện của chương. & Điều kiện lấy kiện được cập nhật trên tiến độ đội.\\
+Tuyến dịch vụ & Lấy kiện T9-17 và mở lối đi tiếp. & Đội bước vào giai đoạn chuẩn bị rời Factory.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Đối chiếu vận đơn đòi cặp AL-04/K6 và cặp Northbridge/02:40. Chọn đúng mã và nhầm thời điểm mới hoàn thành một phần suy luận. Game giữ mục tiêu ở trạng thái đang thực hiện, cho biết nhóm trường còn sai và để đội mở lại hồ sơ đã ghi. Vì vậy, một lỗi đọc cần lời nhắc khác với lỗi đứng ngoài tầm. Bảng~\ref{tab:factory-objective-design} cũng cho thấy điểm chuyển từ nhiệm vụ suy luận sang tình huống buộc phải tập hợp và chiến đấu \ProjectEvidence{H02, H01}.
+
+Tín hiệu gặp Tank gắn với trạng thái hai nhánh và vị trí bố trí được kiểm. Nếu điểm sinh còn vướng, sự kiện có thể ở trạng thái chờ. Luồng này cần xét khoảng bảo vệ của bộ điều phối và có đường xử lý khi trận đánh bị trì hoãn. Lượt chạy lịch sử tại Factory kiểm một số tình huống của đường đó. Chương~\ref{chapter:Experiment} nêu điều kiện và giới hạn của bằng chứng.
+
+\subsection{Northbridge: không gian nhiều tầng và một mâu thuẫn cần xác minh}
+
+Northbridge thay một phần nhiệm vụ máy móc bằng truy vết hồ sơ. Nhật ký bàn bảo vệ gắn nhóm C12 và giờ 02:40 với lượt tiếp nhận. Khu hồ sơ tầng trên cần nguồn dịch vụ. Tuyến chính đi qua khu bảo trì lấy cầu chì rồi quay tới bảng lắp và công tắc. Khi trở lại khu hồ sơ, người chơi cần tìm bản ghi trùng cả nhóm lẫn giờ, sau đó đến nhà xác để so sánh hai mốc thời gian liên quan tới cùng người bệnh.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Các mốc phát hiện và khóa tiến độ tại Northbridge}
+\label{tab:asylum-objective-design}
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}X X@{}}
+\toprule
+\textbf{Nơi đến} & \textbf{Thông tin hoặc vật phẩm} & \textbf{Vì sao đội đi tiếp}\\
+\midrule
+Bàn bảo vệ & Nhật ký tiếp nhận có nhóm và giờ. & Xác định dữ kiện cần đối chiếu và nơi tìm nguồn điện.\\
+Kho và bảng điện & Cầu chì dịch vụ, ổ lắp và công tắc. & Nguồn dịch vụ khôi phục quyền tiếp cận tuyến hồ sơ.\\
+Khu hồ sơ tầng trên & Bản ghi P046 thuộc C12, tiếp nhận lúc 02:40. & Đội có mã để kiểm sổ nhà xác.\\
+Nhà xác & Cùng hồ sơ có mốc báo tử 03:05 và bàn giao sống tới B2 lúc 03:50. & Mâu thuẫn xác nhận đường xuống B2 và cấp thẻ cho đội.\\
+Giếng thang & Dùng thẻ tại thiết bị gọi thang. & Đủ điều kiện chuẩn bị và chuyển khu.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Hai thời điểm trong Bảng~\ref{tab:asylum-objective-design} phải được đọc cùng định danh. Nếu chỉ cho người chơi chọn một mốc, họ chưa có lý do phân biệt sai lệch từ nhầm người với sai lệch từ hai bản ghi về cùng người. Việc đặt đầu mối ở hai khu làm cho một lời trao đổi ngắn trong đội có ích. Người đọc nêu mã bệnh án và cặp giờ, người thao tác xác nhận lại ở nhà xác. Sự phối hợp diễn ra trên thông tin cần cho mục tiêu.
+
+Tank tạo áp lực trên đường tới thang. Đội có thể tránh Tank và giữ hướng di chuyển tới đích khi đủ điều kiện chuyển. Cùng một loại địch xuất hiện ở Factory và Northbridge, nhưng giá trị của việc tiếp tục đối đầu thay đổi. Tại Northbridge, giữ được đội hình và tới thang đúng lúc có thể là cách xử lý thích hợp.
+
+\subsection{Laboratory B2: tài nguyên hữu hạn, lựa chọn hồ sơ và truyền dữ liệu}
+
+Laboratory nhận các mã đã có và buộc người chơi dùng chúng. Khi đến terminal, đội lần theo đường chuyển từ Northbridge, đọc mục lục kho rồi cấu hình điện. Phân bổ điện là bài toán tài nguyên hữu hạn trong thế giới hư cấu. Cần giữ SAFETY, cấp điện cho DATA để đọc và chuyển hồ sơ, duy trì FREIGHT LIFT để rời khu. TEST RIG chiếm phần công suất cần cho các mục tiêu đó. Bảng~\ref{tab:lab-power-game} dùng đơn vị quy ước của câu đố \ProjectEvidence{H02, H01}.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Dữ kiện trên bảng phân bổ nguồn Laboratory}
+\label{tab:lab-power-game}
+\begin{tabularx}{\linewidth}{@{}p{.26\linewidth}p{.13\linewidth}X@{}}
+\toprule
+\textbf{Nhánh} & \textbf{Tải} & \textbf{Vai trò đối với bước hiện tại}\\
+\midrule
+SAFETY & 2 & Điều kiện an toàn bắt buộc.\\
+TEST RIG & 4 & Dùng cho thử nghiệm cũ trong bối cảnh của màn. Tắt để giải phóng công suất.\\
+DATA & 2 & Cho phép tiếp tục tại thiết bị lưu và truyền hồ sơ.\\
+FREIGHT LIFT & 2 & Phục vụ đường rời tầng B2.\\
+\midrule
+Giới hạn nguồn & 6 & Tổ hợp có SAFETY, DATA và FREIGHT LIFT dùng đủ sáu đơn vị.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+Khi thử một tổ hợp vượt tải, người chơi có thể kiểm lý do từ chối rồi đối chiếu lại ghi chú. Khi ô dữ liệu và đường thoát đã sẵn sàng, đội chọn bản lưu khớp T9-17, C12 và P046. E-02 là bản lưu gốc trong chuỗi đó. Bản trích lược thiếu các trường nhận dạng cần để xác minh. Câu chuyện về đề nghị che giấu hồ sơ xuất hiện trong đoạn truyền. Điều kiện hoàn thành gắn với các hành động cụ thể: giữ hai kiện, truyền bản đầy đủ và rời khu vực.
+
+Trong cao trào cuối, đội tiếp tục chống đỡ trong thời gian truyền. Tank gây sức ép lên khả năng giữ khu vực và tổ chức đường lui. Người chơi có thể hoàn thành Lab khi Tank còn sống, với điều kiện đã truyền hồ sơ và rút theo quy trình. Tại kho lạnh, rút lui có thể chỉ là tạm bỏ một điều kiện chiến đấu. Tại Lab, rút đúng lúc sau khi hoàn thành truyền là một phần của chiến thắng.
+
+\subsection{Cách tăng yêu cầu qua ba chương}
+
+Factory dạy cách tìm nguồn chỉ dẫn và làm việc qua hai nhánh. Northbridge yêu cầu nhớ quan hệ giữa dữ kiện ở nhiều tầng và đổi cách ứng phó với Tank. Laboratory tái sử dụng mã từ hai chương trước và thêm giới hạn tài nguyên điện. Độ phức tạp thông tin tăng qua từng chương, còn áp lực giao tranh thực tế trong mỗi đoạn phụ thuộc vào hành động của đội và bộ điều phối.
+
+Các đoạn yên tĩnh tạo thời điểm đọc hoặc tập hợp trước sự kiện có đếm thời gian. Các sự kiện chiến đấu được tổ chức quanh mốc kích hoạt, nên khoảng thời gian giữa hai mốc thay đổi qua từng lượt. Hình~\ref{fig:chapter-rhythm-design} biểu diễn các nhịp dự kiến theo thứ tự mục tiêu.
+
+\begin{figure}[htbp]
+\centering\small
+\setlength{\tabcolsep}{4pt}
+\begin{tabularx}{\linewidth}{@{}p{.17\linewidth}*{4}{>{\RaggedRight\arraybackslash}X}@{}}
+\toprule
+\textbf{Chương} & \textbf{Định hướng} & \textbf{Tìm và đối chiếu} & \textbf{Cao trào} & \textbf{Chuyển khu}\\
+\midrule
+Factory & Đổ bộ, nhận hai hướng làm việc & Nguồn kho lạnh và vận đơn & Đối đầu Tank, giữ tuyến đi & Lấy kiện, lên phương tiện\\
+Northbridge & Tìm bàn bảo vệ và đường dịch vụ & Phục hồi điện, ghép hồ sơ P046 & Giữ đường qua nhà xác tới thang & Dùng thẻ B2, rời tầng\\
+Laboratory & Nhận diện dữ liệu từ chương trước & Phân bổ điện, xác minh E-02 & Bảo vệ quá trình truyền & Rút qua thang với chứng cứ\\
+\bottomrule
+\end{tabularx}
+\caption{Các nhịp do tuyến nhiệm vụ tạo ra theo trình tự}
+\label{fig:chapter-rhythm-design}
+\end{figure}
+
+\subsection{Điểm giao giữa nhịp thiết kế và nhịp thực tế}
+
+Tuyến nhiệm vụ quy định thứ tự mà các mốc có thể xuất hiện. Bộ điều phối nhận trạng thái hiện tại, rồi xử lý phần áp lực có thể biến đổi trong phạm vi khu vực. Ví dụ, sau khi ghi một hồ sơ, đội cần thời gian đọc nó. Trong bản triển khai, thời gian bảo vệ đọc và khoảng nghỉ giữa các beat được cấu hình ngoài lời thoại. Khi thực hiện một bước có thể phát yêu cầu cao trào, máy chủ xem điều kiện thời gian trước khi chuyển yêu cầu tới Director. Điều đó có hai hệ quả: hai bước nhiệm vụ liên tiếp không mặc nhiên tạo hai đợt địch liền nhau, và việc một người đứng đọc không tự quyết định thời gian chính xác của cao trào \ProjectEvidence{H01}.
+
+Mốc rời chương cũng có nhịp riêng. Trong thời gian chuẩn bị, các thành viên cần biết ai đã sẵn sàng và việc phải làm trước khi cuộc đụng độ bắt đầu. Khi sang bước rời khu, thông tin đổi sang số người đã tới, điều kiện còn chờ và đếm lùi nếu phù hợp. Nếu tín hiệu chờ ghi giống nhau ở hai bước, người chơi có thể đứng đúng chỗ nhưng bỏ lỡ thao tác Ready, hoặc bấm Ready trong khi cần di chuyển. Chương~\ref{chapter:Experiment} đối chiếu cách xử lý khi người chơi đến chậm hoặc không còn trong tập đủ điều kiện.
+
+Khoảng nghỉ trong thiết kế là cơ hội cho việc tìm đường, đọc, cứu người hoặc kiểm vật tư. Chỉ số áp lực trong chương đóng góp đo từ sự kiện chiến đấu. Nếu người chơi không dùng thời gian đó để xử lý mục tiêu, hoặc một điểm sinh trong vùng kế tiếp ít khi hợp lệ, nhịp quan sát được sẽ khác nhịp dự kiến. Đây là lý do cần so đội hình, thời điểm tương tác và nhật ký Director khi kiểm màn chơi.
+
+\section{Thông tin phản hồi khi đang chơi}
+\label{sec:player-feedback-detail}\label{sec:game-ui}
+
+\subsection{Từ đối tượng trong cảnh tới trạng thái đã xác nhận}
+
+Phản hồi ngắn tại tâm ngắm trả lời câu hỏi trước mắt: người chơi đang nhìn gì và có thể thao tác ngay không. Khi một công tắc đủ điều kiện, gợi ý tương tác giúp phân biệt nó với vật trang trí. Nếu một nhiệm vụ bị khóa, giao diện cần thể hiện điều kiện liên quan. Khi làm đúng, phản hồi tại đối tượng cho người thực hiện biết tác động ngay trong môi trường. Người đứng ở phòng khác nhận tiến độ bằng dữ liệu đồng bộ và có thể mở Journal để xem lại thông tin.
+
+Các tín hiệu đồng thời có mức ưu tiên khác nhau. Một người đang giữ ở bảng điện cần ưu tiên thời gian giữ và trạng thái gián đoạn. Người cách nhóm xa cần biết đường tới mục tiêu đang theo dõi hoặc tình trạng đồng đội. Khi vào đoạn phòng thủ, bộ đếm và điều kiện thoát khu vực trở thành thông tin thường trực. Ba thời điểm dùng chung HUD nhưng nội dung thay đổi theo ngữ cảnh, giữ chỗ cho tín hiệu cấp cứu khi có giao tranh.
+
+\begin{table}[htbp]
+\centering\small
+\caption{Thông tin ưu tiên theo tình huống và quyết định của người chơi}
+\label{tab:ui-feedback-design}
+\begin{tabularx}{\linewidth}{@{}p{.23\linewidth}X X@{}}
+\toprule
+\textbf{Tình huống} & \textbf{Thông tin cần ở ngay trong trận} & \textbf{Hành động được hỗ trợ}\\
+\midrule
+Đang tìm đường & Mục tiêu đang theo dõi và chỉ dẫn theo khu vực. & Chọn hướng đi và điểm đến.\\
+Đến gần thiết bị & Tên thao tác, khóa còn thiếu, tiến độ giữ nếu có. & Làm bước đã mở hoặc quay lại lấy điều kiện.\\
+Chịu áp lực & Máu, mức nhiễm, đạn và trạng thái đồng đội. & Lùi lại, dùng vật tư, yểm trợ hoặc hồi sức.\\
+Tra một mã hồ sơ & Nội dung đã ghi trong Journal và mục tiêu liên quan. & Xác minh dữ kiện rồi trở lại trận.\\
+Chờ chuyển chương & Giải thích về việc tập hợp hoặc chờ xác nhận. & Lên phương tiện hoặc đợi điều kiện phiên.\\
+\bottomrule
+\end{tabularx}
+\end{table}
+
+\subsection{Nhật ký, kho đồ đội và chuyển tiêu điểm}
+
+Journal và kho đồ đội dùng hai lối mở khác nhau. Journal trình bày hồ sơ và nhiệm vụ, phù hợp khi người chơi cần tra dữ kiện. Kho đồ đội dành cho các vật phẩm gắn tiến độ. Một người có thể mở Journal để đọc trong khi người khác tiếp tục bảo vệ. Giao diện chặn đầu vào cục bộ thích hợp trong quá trình đọc, còn máy chủ vẫn xử lý phiên co-op. Thông báo trận tiếp tục giúp người đọc chọn thời điểm mở tài liệu.
+
+Bảng~\ref{tab:ui-feedback-design} nối thông tin với hành động. Trật tự đó cũng là cách chọn ảnh minh họa ở Chương~\ref{chapter:Experiment}. Ảnh chờ đội cho thấy tình trạng tải. Ảnh Factory cho thấy nhiệm vụ và phản hồi một vật phẩm trong trận. Ảnh Journal thể hiện việc tra một hồ sơ trong phiên có đồng đội. Ba ảnh hỗ trợ ba trường hợp sử dụng \ProjectEvidence{H12, H11}.
+
+\subsection{Gián đoạn, thất bại và thử lại}
+
+Khi một thành viên bị gục, đội có thể chuyển ưu tiên sang hồi sức. Tín hiệu trạng thái cho biết họ vẫn có thể được cứu trong tình huống phù hợp. Khi thành viên đã chết hoặc đang quan sát, máy chủ áp dụng quy tắc tham gia và rời khu tương ứng. Các trường hợp này khác với một người đang ở xa mục tiêu nhưng còn điều khiển được. Cổng nhiệm vụ có thể đòi ít nhất một thành viên còn khả năng hành động.
+
+Nếu cả đội thất bại, bước thử lại dùng mốc đã lưu và bắt đầu lần thử mới. Thông tin sau trận cần để người chơi hiểu lý do trận dừng và họ có thể trở lại mốc nào hoặc rời phiên. Khi chuyển chương, máy tải chậm và người rời phiên cũng cần phản hồi khác nhau. Các kịch bản ở Chương~\ref{chapter:Experiment} kiểm những trường hợp này theo điều kiện đã dựng, để xác định chính xác phản hồi cần có ở mỗi nhánh.
 
 \end{document}
