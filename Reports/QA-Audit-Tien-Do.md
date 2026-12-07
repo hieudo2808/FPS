@@ -27,14 +27,14 @@ Có 100 dòng. Bốn cặp là cùng một việc (D7-01 = G1, D8-01 = G2, R1-B2
 | Nhóm | Số việc | Xong | Chờ duyệt | Đang làm hoặc chờ người dùng | Còn mở hoặc tranh chấp |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 1 | 1 | 0 | 0 | 0 |
-| P1 (gồm P1/P2) | 18 | 5 | 0 | 1 | 12 |
+| P1 (gồm P1/P2) | 18 | 7 | 0 | 1 | 10 |
 | Điều kiện chặn G1–G4 | 4 | 0 | 0 | 2 | 2 |
-| P2 | 55 | 1 | 0 | 2 | 52 |
-| P3 | 18 | 0 | 0 | 0 | 18 |
-| **Tổng** | **96** | **7 (≈ 7%)** | **0** | **5** | **84** |
+| P2 | 55 | 4 | 0 | 2 | 49 |
+| P3 | 18 | 0 | 0 | 1 | 17 |
+| **Tổng** | **96** | **12 (≈ 13%)** | **0** | **6** | **78** |
 
-- **Theo số việc:** xong khoảng 7%.
-- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 5/18 mục P1 (D1-01, D1-02, R1-1, R1-4, R1-5); R1-2 xong phần server. Chưa đóng được điều kiện chặn nào.
+- **Theo số việc:** xong khoảng 13%.
+- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 7/18 mục P1 (D1-01, D1-02, D1-03, D1-04, R1-1, R1-4, R1-5); R1-2 xong phần server. Chưa đóng được điều kiện chặn nào.
 
 ## 2. Thứ tự làm tiếp
 
@@ -42,7 +42,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 1. ~~D3-01~~ xong. G1: người dùng chuyển repo sang private; một phiên khác đang gỡ các tham chiếu tới asset bên thứ ba (chưa commit).
 2. Trước buổi bảo vệ: G2, D1-04 (log CSV của Director), D8-05.
-3. Gameplay cốt lõi: ~~D1-01~~ xong, ~~D1-02~~ xong, ~~R1-1~~, ~~R1-4~~, ~~R1-5~~ xong (lô phiên co-op), lô Director (D1-03, D1-04, D1-06, D1-07, D1-08) chờ duyệt, rồi lô UI (D7-03, D6-03, phần UI của R1-2, R1-4, D6-01) cần mockup, D3-02.
+3. Gameplay cốt lõi: ~~D1-01~~ xong, ~~D1-02~~ xong, ~~R1-1~~, ~~R1-4~~, ~~R1-5~~ xong (lô phiên co-op), ~~lô Director (D1-03, D1-04, D1-06, D1-07, D1-08)~~ xong, rồi lô UI (D7-03, D6-03, phần UI của R1-2, R1-4, D6-01) cần mockup, D3-02.
 4. Ấn tượng đầu: D7-04, D2-01, productName (D3-08), mặc định đồ họa (D3-02), D7-05.
 5. Nội dung: viết lại thoại theo mục 5.2 vòng 2, D2-04, D2-06.
 6. Cân bằng (cần log ở bước 2): D1-05, D5-02, D5-03, D5-05.
@@ -94,6 +94,22 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
   - Client không xác nhận chuyển cảnh thì được miễn sau 26,8 s, và host vào Lab.
   - Chi tiết trong [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md).
 
+### Lô Director: D1-03, D1-04 (P1), D1-06, D1-07, D1-08 (P2), phần pool của D1-09
+
+- **Sửa (commit `3826b2b9`):**
+  - Người hỗ trợ được tính điểm trung tính.
+  - Server ghi trace DDA ra CSV.
+  - Relax tối đa 45 s, sau đó có cooldown bảo vệ 20 s.
+  - Medium tắt rubber-banding; warp theo chương.
+  - Anchor tách theo pha và loại địch.
+  - Telemetry không cấp phát mỗi tick.
+- **Test giữ lại:** `Assets/Tests/Director/Editor/DirectorBatchTests.cs`, 16/16 pass.
+- **Play Mode host và client:**
+  - Relax do bảo vệ kéo dài 45,0 s rồi sang BuildUp, và 15 s sau đó không quay lại Relax.
+  - File CSV được ghi.
+  - Common luôn spawn ở anchor Common. Special dùng fallback ở khu xuất phát Factory, vì 6 anchor Special ở đó đều không hợp lệ.
+  - Chi tiết trong [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md).
+
 ### R1-6: Giữ F ngoài vùng chuẩn bị bị hủy im lặng (P2)
 
 - **Sửa:**
@@ -116,14 +132,13 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | --- | --- | --- | --- | --- | --- |
 | D1-01 | P1 | Crescendo của finale bị `Reset` xóa; Peak chỉ 15 giây rồi Relax 0 spawn giữa finale | Giữ request qua lần mở nhịp mới; thêm cửa sổ finale: hết Peak thì sang Combat, chỉ Relax khi Protection | Xong | `456b6549`; Edit Mode 10/10; Play Mode host và client pass; [FinaleCrescendo-2026-12-07.md](FinaleCrescendo-2026-12-07.md) |
 | D1-02 | P1 | Người chết hoặc spectate vẫn được tính vào scaling common, special và Tank | Dùng chung một snapshot số người đang tham chiến | Xong | `e137bd56`; Edit Mode 13/13; Play Mode host và client pass; [CombatRoster-2026-12-07.md](CombatRoster-2026-12-07.md) |
-| D1-03 | P1 | Ngưỡng 20 phát / 8 kill loại người hỗ trợ khỏi điểm đội | Điểm mặc định cho người thiếu dữ liệu; tính hiệu quả theo damage/phát | Mở | |
-| D1-04 | P1 | Không có trace DDA đầu–cuối; test Director đã bị xóa | Xuất `DirectorEvaluationRecord` ra CSV/JSON phía server; overlay debug; khôi phục test trọng yếu | Mở | Ưu tiên trước buổi bảo vệ |
+| D1-03 | P1 | Ngưỡng 20 phát / 8 kill loại người hỗ trợ khỏi điểm đội | Điểm mặc định cho người thiếu dữ liệu; tính hiệu quả theo damage/phát | Xong | `3826b2b9`; người hỗ trợ có từ 20 s giao tranh tính điểm trung tính; công thức hiệu quả theo damage/phát để lại cho D1-05; Edit Mode; [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
+| D1-04 | P1 | Không có trace DDA đầu–cuối; test Director đã bị xóa | Xuất `DirectorEvaluationRecord` ra CSV/JSON phía server; overlay debug; khôi phục test trọng yếu | Xong | `3826b2b9`; CSV `DirectorTrace/<runId>.csv` phía server, đã ghi trong Play Mode; không làm overlay; [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
 | D1-05 | P1/P2 | DDA lệch về phía giảm: tăng tối đa khoảng 1,05–1,15, distress kéo xuống sàn | Chuẩn hóa ammo theo số phát cần để hạ; distress theo tỉ lệ thời gian; thêm đường hồi phục đi lên | Tranh chấp | Cần telemetry trận thật (D1-04) để phân xử |
-| D1-06 | P2 | Giữ một người ở HP thấp có zombie nhắm sẽ giữ Relax vô thời hạn | Đặt thời gian Relax tối đa rồi spawn lại ở mức nhẹ | Mở | |
-| D1-07 | P2 | Rubber-banding trên Medium luôn ×1,5; warp không biết chương | Tắt ở Medium hoặc tăng dần có giới hạn; warp qua anchor của chương hiện tại | Mở | |
-| D1-08 | P2 | Bộ lọc OR cho common dùng anchor Finale ngoài Encounter, special dùng anchor Common | Tách điều kiện theo pha và loại địch | Mở | |
-| D1-09 | P3 | Magic number ngoài policy; field legacy; telemetry cấp phát mỗi tick | Đưa hằng số vào policy asset; dùng pool | Mở | |
-
+| D1-06 | P2 | Giữ một người ở HP thấp có zombie nhắm sẽ giữ Relax vô thời hạn | Đặt thời gian Relax tối đa rồi spawn lại ở mức nhẹ | Xong | `3826b2b9`; Relax tối đa 45 s rồi BuildUp, cooldown bảo vệ 20 s; Play Mode: Relax 45,0 s; [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
+| D1-07 | P2 | Rubber-banding trên Medium luôn ×1,5; warp không biết chương | Tắt ở Medium hoặc tăng dần có giới hạn; warp qua anchor của chương hiện tại | Xong | `3826b2b9`; Medium tắt rubber-banding; warp trong campaign qua anchor của chương; [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
+| D1-08 | P2 | Bộ lọc OR cho common dùng anchor Finale ngoài Encounter, special dùng anchor Common | Tách điều kiện theo pha và loại địch | Xong | `3826b2b9`; tách loại anchor theo pha và loại địch, có fallback. Play Mode: ở khu xuất phát Factory, 6 anchor Special đều không hợp lệ nên special vẫn dùng fallback; cần thêm anchor Special (level design); [DirectorBatch1-2026-12-07.md](DirectorBatch1-2026-12-07.md) |
+| D1-09 | P3 | Magic number ngoài policy; field legacy; telemetry cấp phát mỗi tick | Đưa hằng số vào policy asset; dùng pool | Đang làm | Phần pool xong (`3826b2b9`): telemetry 0 byte mỗi tick sau warm-up. Còn magic number và field legacy |
 ## 6. D2 — Quest flow, lời thoại, text, hỗ trợ
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
@@ -223,7 +238,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D8-04 | P1 | Chưa có thí nghiệm DDA với người chơi | So m thích nghi với m cố định = 1, đảo thứ tự giữa các đội, báo cáo mô tả kèm khoảng tin cậy | Tranh chấp | Cần D1-04 trước |
 | D8-05 | P1 | Chương 3 khai sai camera, rig và post-processing | Sửa thành camera tự viết, PP chỉ ở menu, bỏ Animation Rigging | Mở | Ngày 07/12, `3_Cong_nghe.tex` vẫn mô tả Cinemachine |
 | D8-06 | P2 | Không tái lập được benchmark | Gắn số đo với build và fixture | Mở | |
-| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Mở | Đã có `DirectorFinaleCrescendoTests` (10 test nhịp finale, commit `456b6549`) và `CombatRosterTests` (13 test, commit `e137bd56`); các ca Pressure, DDA, Telemetry vẫn chưa có |
+| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Mở | Đã có `DirectorFinaleCrescendoTests` (10), `CombatRosterTests` (13) và `DirectorBatchTests` (16: DDA hỗ trợ, cap Relax, CSV, anchor, pool telemetry). Còn thiếu ca Pressure đầy đủ |
 | D8-08 | P2 | Thiếu kiến trúc mạng thật | Thêm sơ đồ server-authoritative, UGS, tối đa 4 người | Mở | |
 | D8-09 | P2 | Thư mục khóa luận và `Reports/FINAL` không nằm trong Git | Sao lưu bản nộp và gói bằng chứng có manifest | Chờ người dùng | Người dùng quyết nơi sao lưu |
 | D8-10 | P3 | Viết tắt và tham khảo còn mẫu; L4D2 chưa cite Booth 2009 | Dọn bib | Mở | |
