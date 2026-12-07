@@ -27,14 +27,14 @@ Có 100 dòng. Bốn cặp là cùng một việc (D7-01 = G1, D8-01 = G2, R1-B2
 | Nhóm | Số việc | Xong | Chờ duyệt | Đang làm hoặc chờ người dùng | Còn mở hoặc tranh chấp |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 1 | 1 | 0 | 0 | 0 |
-| P1 (gồm P1/P2) | 18 | 7 | 0 | 1 | 10 |
+| P1 (gồm P1/P2) | 18 | 7 | 0 | 2 | 9 |
 | Điều kiện chặn G1–G4 | 4 | 0 | 0 | 2 | 2 |
-| P2 | 55 | 7 | 0 | 2 | 46 |
-| P3 | 18 | 8 | 0 | 1 | 9 |
-| **Tổng** | **96** | **23 (≈ 24%)** | **0** | **6** | **67** |
+| P2 | 55 | 11 | 0 | 2 | 42 |
+| P3 | 18 | 9 | 0 | 2 | 7 |
+| **Tổng** | **96** | **28 (≈ 29%)** | **0** | **8** | **60** |
 
-- **Theo số việc:** xong khoảng 24%.
-- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 7/18 mục P1 (D1-01, D1-02, D1-03, D1-04, R1-1, R1-4, R1-5); R1-2 xong phần server. Chưa đóng được điều kiện chặn nào.
+- **Theo số việc:** xong khoảng 29%.
+- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 7/18 mục P1 (D1-01, D1-02, D1-03, D1-04, R1-1, R1-4, R1-5); R1-2 xong phần server; R1-3 xong phần giá trị 55 s. Chưa đóng được điều kiện chặn nào.
 
 ## 2. Thứ tự làm tiếp
 
@@ -45,7 +45,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 3. Gameplay cốt lõi: ~~D1-01~~ xong, ~~D1-02~~ xong, ~~R1-1~~, ~~R1-4~~, ~~R1-5~~ xong (lô phiên co-op), ~~lô Director (D1-03, D1-04, D1-06, D1-07, D1-08)~~ xong, rồi lô UI (D7-03, D6-03, phần UI của R1-2, R1-4, D6-01) cần mockup, D3-02.
 4. Ấn tượng đầu: D7-04, D2-01, productName (D3-08), mặc định đồ họa (D3-02), D7-05.
 5. Nội dung: viết lại thoại theo mục 5.2 vòng 2, D2-04, D2-06.
-6. Cân bằng (cần log ở bước 2): D1-05, D5-02, D5-03, D5-05.
+6. Cân bằng (cần log ở bước 2): D1-05, D5-02, ~~D5-03~~ xong (tắt friendly fire), D5-05.
 7. Polish: các mục P3.
 8. Cuối cùng: build có build ID (G3), rồi playtest người thật trọn campaign (G4).
 
@@ -172,9 +172,9 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| D4-01 | P2 | Trên peer, Tank có thể phát lại động tác lấy đà sau impact | Khởi tạo đúng pha khi nhận state | Tranh chấp | Claude P3, Codex P2; cần đo khi có jitter |
+| D4-01 | P2 | Trên peer, Tank có thể phát lại động tác lấy đà sau impact | Khởi tạo đúng pha khi nhận state | Xong | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): client nhận muộn vào `Slam` đúng thời điểm đã trôi qua, không phát tiếng lấy đà. Chưa thử với jitter mạng thật |
 | D4-02 | P2 | Spectator để hai AudioListener cùng bật; camera không tránh tường | Chuyển listener theo camera; SphereCast; cho xem người gục | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): một listener, camera dừng trước tường, xem được người gục; Play Mode chưa kiểm cảnh xem người gục |
-| D4-03 | P2 | Flash và tracer của người khác dùng socket góc nhìn thứ nhất; Warden thiếu hoạt ảnh bắn | Dùng socket góc nhìn thứ ba; thêm Fire theo mẫu Bucky | Mở | |
+| D4-03 | P2 | Flash và tracer của người khác dùng socket góc nhìn thứ nhất; Warden thiếu hoạt ảnh bắn | Dùng socket góc nhìn thứ ba; thêm Fire theo mẫu Bucky | Xong | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): flash và tracer của người khác ra từ `MuzzlePoint` súng góc nhìn thứ ba (lệch 0,000 m, trước là 0,403 m); Warden có trigger `Fire`. Chưa xem chuyển động bắn bằng mắt |
 | D4-04 | P2 | Screamer và Infector dùng chung clip; client không nhận báo sớm của Infector | Mỗi special một bộ clip; đồng bộ cue | Mở | |
 | D4-05 | P2 | Tiếng ho phát 2D trên bus UI, clip ho còn trống | Phát 3D tại vị trí lấy từ RPC; gắn clip ho | Mở | Trùng R1-B7. 07/12: người dùng chọn chờ clip ho có license; slot clip đang trống trên cả 4 prefab. Phần phát 3D để làm cùng lúc gắn clip |
 | D4-06 | P2 | Radio chỉ có phụ đề, không có tiếng | Phát squelch radio mỗi khi có caption | Mở | 07/12: chờ clip squelch có license. `dialogueAudio` chưa đi qua mixer (làm cùng lúc gắn clip) |
@@ -190,7 +190,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | --- | --- | --- | --- | --- | --- |
 | D5-01 | P2 | Trận mới chỉ có Vandal và Classic; bốn súng còn lại không xuất hiện | Chốt phạm vi loadout; nâng P1 nếu demo cam kết sáu súng | Tranh chấp | Cần người dùng chốt phạm vi. 07/12: người dùng chốt đủ 6 súng. Cả 6 đã có dữ liệu bắn và recoil; scene chưa có pickup súng. Còn chờ chốt lượng đạn |
 | D5-02 | P2 | Đạn để hạ Tank Factory rất sát (89–120 viên mỗi người, mang tối đa 100) | Cân lại theo telemetry; đặt thùng đạn trong arena | Tranh chấp | Cần telemetry Factory 1–4 người |
-| D5-03 | P2 | Friendly fire full damage, có hitmarker, trừ bleedout người gục | Chốt chính sách; nếu giữ thì ×0,1, bỏ hitmarker, miễn cho người gục | Mở | Cần người dùng chốt chính sách. 07/12: người dùng chốt tắt hẳn friendly fire (kể cả tự gây sát thương bằng lựu đạn, theo đề xuất). Làm ở lô sau |
+| D5-03 | P2 | Friendly fire full damage, có hitmarker, trừ bleedout người gục | Chốt chính sách; nếu giữ thì ×0,1, bỏ hitmarker, miễn cho người gục | Xong | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): tắt hẳn friendly fire, kể cả tự gây sát thương; máu và hạn gục giữ nguyên, không có hitmarker. Play Mode: bắn, lựu đạn, người gục đều không trừ; zombie vẫn trừ |
 | D5-04 | P2 | Đội 3 người ít thùng đạn nhất; kho dự phòng không có đạn | Thêm thùng cho đội 3; kho dự phòng có đạn; nạp cho súng chính | Mở | |
 | D5-05 | P2 | Frag không hạ được zombie đầy máu khi đội từ 2 người | Chốt vai trò frag; nhân theo hệ số HP | Mở | |
 | D5-06 | P2 | Cơ chế nhiễm hầu như không tạo áp lực | Đo áp lực nhiễm, rồi chỉnh liều và số antidote | Mở | |
@@ -205,11 +205,11 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D6-01 | P2 | Ghi checkpoint lỗi chỉ hiện trong log | Hiện mốc đã lưu, cho thử lại | Đang làm | Phần server xong (`0f624f62`): bắt lỗi validate để không kẹt chuyển pha. Còn thông báo kèm Retry (lô UI, cần mockup) |
 | D6-02 | P2 | Build QA không có định danh commit | Ghi build ID và protocol vào log | Tranh chấp | Chưa thống nhất có gây Overflow hay không; làm cùng G3 |
 | D6-03 | P2 | Host thoát thì client chờ reconnect 30 giây không có UI | Thống nhất một đường thoát chủ động | Mở | Khảo sát 07/12: thời gian chờ thực tế 60 s, không phải 30; "Leave match" đã báo client đúng, chỉ đóng cửa sổ host mới bị chờ. Làm ở lô UI |
-| D6-04 | P2 | Thiếu test parser kết nối, pickup ledger, party gate, quyền RPC | Bổ sung ca biên; lưu XML | Mở | |
+| D6-04 | P2 | Thiếu test parser kết nối, pickup ledger, party gate, quyền RPC | Bổ sung ca biên; lưu XML | Xong | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): thêm test Edit Mode cho parser kết nối (15), party gate (12), pickup ledger (8), quyền RPC (5) |
 | D6-05 | P3 | Hai RPC để quyền gọi Everyone; ba RPC lobby không kiểm pha | `InvokePermission.Server`; thêm guard pha | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): hai RPC feedback chỉ server gọi; ba RPC lobby bỏ qua ngoài trạng thái Lobby |
 | D6-06 | P3 | Hai fixture đã xóa vẫn trong danh sách prefab mạng | Gỡ các mục treo | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): gỡ hai mục treo; 19 mục còn lại đều hợp lệ |
-| D6-07 | P3 | Nội suy người chơi chờ nạp lại buffer khi cạn | Chỉnh đệm theo số đo | Mở | |
-| D6-08 | P3 | LINQ và cấp phát trong pha campaign; code Factory cũ đã chết | Cache danh sách; dọn nhánh cũ sau khi xác minh | Mở | |
+| D6-07 | P3 | Nội suy người chơi chờ nạp lại buffer khi cạn | Chỉnh đệm theo số đo | Xong | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): hết snapshot thì giữ tư thế cuối, chạy tiếp ngay khi có snapshot mới. Chỉ kiểm bằng Edit Mode, chưa đo với mạng thật |
+| D6-08 | P3 | LINQ và cấp phát trong pha campaign; code Factory cũ đã chết | Cache danh sách; dọn nhánh cũ sau khi xác minh | Đang làm | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): phần cấp phát xong (vòng đếm thay LINQ, dùng lại list). Còn dọn code Factory cũ |
 | D6-09 | P3 | Mỗi nấc kéo thanh độ nhạy ghi PlayerPrefs | Chỉ ghi khi kéo xong | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): lúc kéo chỉ áp dụng; ghi khi đóng Settings và khi thoát |
 
 ## 11. D7 — Front-end, bản sắc, art
@@ -249,7 +249,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | --- | --- | --- | --- | --- | --- |
 | R1-1 | P1 | Người vào muộn bị Spectating, rồi không được ghi hồ sơ; có thể chặn Northbridge ở P046 | Dùng roster đang tham chiến cho quyền ghi hồ sơ và thống kê, giữ kiểm tầm với phía server | Xong | `0f624f62`; Play Mode host và client pass; [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
 | R1-2 | P1 | Xác minh danh tính hết hạn trước khi lưu thì checkpoint ghi owner rỗng | Xác minh lại trước khi lưu; báo slot nào chưa khôi phục được | Đang làm | Phần server xong (`0f624f62`): giữ owner đã xác minh, log slot không khớp. Còn thông báo HUD (lô UI). Audit sai ở chỗ "hết hạn": xác minh chỉ chạy một lần |
-| R1-3 | P1 | Cao trào Factory và B2 chỉ là đồng hồ đếm giờ; mốc 55 giây ghi cứng | Cho vị trí và việc chia vai tạo lợi thế thật; đưa mốc 55 giây vào settings | Mở | Cần thiết kế gameplay và duyệt; D1-01 (đã xong) làm cao trào mạnh hơn nhưng không giải quyết mục này |
+| R1-3 | P1 | Cao trào Factory và B2 chỉ là đồng hồ đếm giờ; mốc 55 giây ghi cứng | Cho vị trí và việc chia vai tạo lợi thế thật; đưa mốc 55 giây vào settings | Đang làm | `1c62ebe7`, [báo cáo](TechBatch2-2026-12-07.md): mốc 55 s thành `CampaignSettings.labEvidenceTransmitSeconds`. Còn thiết kế cao trào, cần người dùng duyệt |
 | R1-4 | P1 | Một client chậm xác nhận relocate quá 26 giây làm cả đội Failed | Báo peer nào đang được chờ; cho peer chậm spectate hoặc vào sau | Xong | `0f624f62`; Play Mode host và client pass (client được miễn sau 26,8 s, đội không Failed); [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
 | R1-5 | P1 | Hết giờ boarding, người sống ngoài vùng không được dịch chuyển | Luôn có lối đi bộ để nhập đội, hoặc relocate người ở lại kèm chỉ đường | Xong | `0f624f62`; Play Mode host và client pass; [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
 | R1-6 | P2 | Giữ F ngoài vùng chuẩn bị bị hủy im lặng | Kiểm vùng ngay khi bắt đầu giữ và báo lý do | Xong | `63281d51`, `c430234e`; test 6/6; [PrepAreaHold-2026-12-05.md](PrepAreaHold-2026-12-05.md) |
