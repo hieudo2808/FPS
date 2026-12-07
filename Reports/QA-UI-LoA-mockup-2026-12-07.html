@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<title>Lô UI A · Thoát phiên và thông báo · Mockup 2026-12-07</title>
+<base href="../">
+<style>
+  @font-face { font-family: Teko; src: url('Assets/FPS/Features/UI/Content/Resources/HudSkin/Fonts/Teko-Regular.ttf'); }
+  @font-face { font-family: TekoBold; src: url('Assets/FPS/Features/UI/Content/Resources/HudSkin/Fonts/Teko-Bold.ttf'); }
+  @font-face { font-family: Lib; src: url('Assets/TextMesh Pro/Fonts/LiberationSans.ttf'); }
+  :root { --text:#f3f3f3; --muted:#aeb2b2; --accent:#e9a64c; --danger:#d84b4b; }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: #0c0d0e; color: var(--text); font-family: Lib, Arial, sans-serif; }
+  header.doc { padding: 24px 32px 8px; max-width: 1500px; }
+  header.doc h1 { font-family: Teko; font-weight: 400; font-size: 44px; letter-spacing: 1px; margin: 0; }
+  header.doc p { color: var(--muted); margin: 6px 0; line-height: 1.45; }
+  section { padding: 12px 32px 28px; }
+  section h2 { font-family: Teko; font-weight: 400; font-size: 32px; margin: 18px 0 4px; }
+  section .why { color: var(--muted); margin: 0 0 12px; max-width: 1400px; line-height: 1.45; }
+  .pair { display: flex; gap: 18px; flex-wrap: wrap; align-items: flex-start; }
+  figure { margin: 0; width: 722px; }
+  figcaption { color: var(--muted); font-size: 14px; margin: 6px 0 0; line-height: 1.4; }
+  .frame { width: 720px; height: 405px; overflow: hidden; position: relative; border: 1px solid #2a2c2e; }
+  .stage { width: 1920px; height: 1080px; transform: scale(.375); transform-origin: 0 0; position: absolute; left: 0; top: 0; }
+  .bg { position: absolute; inset: 0; background-size: cover; background-position: center; }
+  img.before { width: 720px; height: 405px; display: block; border: 1px solid #2a2c2e; }
+  .panel { position: absolute; background: rgba(29,30,31,.96); border: 18px solid transparent;
+           border-image: url('Assets/FPS/Features/UI/Content/Sprites/Survival/Curated/Surfaces/Panel.png') 40 fill / 18px stretch; }
+  .title { font-family: TekoBold; letter-spacing: 2px; }
+  .muted { color: var(--muted); } .danger { color: var(--danger); } .accent { color: var(--accent); }
+  .btn { position: absolute; height: 72px; display: flex; align-items: center; justify-content: center; font-size: 26px; background: rgba(29,29,28,.9); }
+  .btn.focus { background: rgba(70,68,64,.95); }
+  .key { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; height: 34px; padding: 0 6px;
+         border: 2px solid var(--accent); color: var(--accent); font-size: 18px; margin-right: 12px; }
+  .key.w { border-color: var(--muted); color: var(--muted); }
+  .hintbar { position: absolute; left: 123px; bottom: 52px; font-size: 22px; color: var(--muted); }
+  .hintbar .k { display: inline-block; border: 1px solid var(--muted); font-size: 16px; padding: 2px 6px; margin-right: 8px; }
+  .toast { position: absolute; left: 460px; width: 660px; top: 730px; line-height:1.35; text-align: center; font-size: 30px; text-shadow: 0 2px 6px #000; }
+  .pbtn { position:absolute; left:54px; width:166px; height:30px; font-size:14px; display:flex; align-items:center; padding-left:9px; }
+  table.spec { border-collapse: collapse; font-size: 14px; width: 722px; }
+  table.spec td, table.spec th { border: 1px solid #2a2c2e; padding: 6px 10px; text-align: left; vertical-align: top; }
+  table.spec th { color: var(--muted); font-weight: 400; }
+</style>
+</head>
+<body>
+<header class="doc">
+  <h1>Lô UI A · Thoát phiên và thông báo</h1>
+  <p>D7-03 (P1), D6-03, D3-08 (phần xác nhận khi host rời lobby), D6-01 (phần UI), R1-2 (phần HUD). Mỗi khung là màn 1920×1080 thu nhỏ.
+  Chỉ dùng panel, nút, phím và font đã có (Panel.png 9-slice, Teko cho tiêu đề, Liberation Sans cho chữ). Màu: trắng thông tin chính, cam hành động, đỏ nguy hiểm, xám phụ.</p>
+  <p>Ảnh "Trước" là ảnh chụp thật (Reports/UIUX/HudReview-2026-11-26, MenuRedesign-2026-11-26). Khung "Sau" là mockup vẽ đè lên ảnh thật, không phải Game view.</p>
+</header>
+
+<section>
+  <h2>1. D7-03 · Host thua có thêm "End session"</h2>
+  <p class="why">Hiện host thua chỉ có "Retry checkpoint", Esc bị chặn, nên chỉ thoát được bằng cách tắt game. Thêm "End session" bên trái (chữ đỏ, vì kết thúc phiên của cả đội); "Retry checkpoint" vẫn là hành động chính bên phải và được focus sẵn.
+  Esc trên debrief của host mở hộp xác nhận. Client giữ nguyên "Return to menu". Debrief thắng của host cũng hỏi xác nhận khi còn đồng đội.</p>
+  <div class="pair">
+    <figure><img class="before" src="Reports/UIUX/HudReview-2026-11-26/debrief-failed-host-1920x1080.png"><figcaption>Trước: một nút; chân trang nhắc lại nhãn nút.</figcaption></figure>
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Reports/UIUX/HudReview-2026-11-26/debrief-failed-host-1920x1080.png');"></div>
+        <div style="position:absolute; left:570px; top:752px; width:790px; height:84px; background:#1c1d1e;"></div>
+        <div style="position:absolute; left:582px; top:774px; font-size:26px; display:flex; align-items:center;">
+          <span class="key w" style="font-size:15px;">Esc</span><span class="danger">End session</span></div>
+        <div style="position:absolute; left:1158px; top:774px; font-size:26px; display:flex; align-items:center;">
+          <span class="key">&#8629;</span><span>Retry checkpoint</span></div>
+      </div></div>
+      <figcaption>Sau: trái "Esc End session" (đỏ), phải "↵ Retry checkpoint". Bỏ câu "Return to the last checkpoint." vì trùng nhãn nút. Nút thứ hai là bản sao lúc chạy của nút RetryCheckpoint đã author, nên cùng font, cùng khung phím.</figcaption>
+    </figure>
+  </div>
+  <div class="pair" style="margin-top:14px;">
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Reports/UIUX/HudReview-2026-11-26/debrief-failed-host-1920x1080.png'); filter: blur(6px) brightness(.5);"></div>
+        <div class="panel" style="left:110px; top:330px; width:760px; height:420px;">
+          <div class="title danger" style="position:absolute; left:34px; top:18px; font-size:60px;">END SESSION?</div>
+          <div style="position:absolute; left:34px; top:118px; width:656px; font-size:26px; line-height:1.35;">You are the host. Ending the session returns your teammate to the menu.</div>
+          <div class="btn focus" style="left:34px; top:292px; width:320px;">Cancel</div>
+          <div class="btn" style="left:370px; top:292px; width:320px;"><span class="danger">End session</span></div>
+        </div>
+        <div class="hintbar"><div style="margin-bottom:10px;">Stay on the debrief.</div><span class="k">Enter</span>Confirm &nbsp;&nbsp; <span class="k">Esc</span>Cancel</div>
+      </div></div>
+      <figcaption>Hộp xác nhận dùng lại đúng panel "End session?" của menu Pause (LeaveConfirmPanel trong GameScene). Cancel focus sẵn; Esc hoặc Cancel trả về debrief, focus về nút cũ.</figcaption>
+    </figure>
+    <figure>
+      <table class="spec">
+        <tr><th>Trường hợp</th><th>Trái</th><th>Phải (focus sẵn)</th></tr>
+        <tr><td>Host, thua</td><td class="danger">Esc · End session (hỏi xác nhận)</td><td>↵ Retry checkpoint</td></tr>
+        <tr><td>Host, thắng</td><td>—</td><td>↵ End session (hỏi nếu còn đồng đội)</td></tr>
+        <tr><td>Client, thua</td><td>—</td><td>↵ Return to menu; chân trang "Wait for the host to retry, or return to menu."</td></tr>
+        <tr><td>Client, thắng</td><td>—</td><td>↵ Return to menu</td></tr>
+      </table>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>2. D3-08 · Host rời lobby khi còn đồng đội thì hỏi trước</h2>
+  <p class="why">Hiện bấm "Leave room" là cả phòng bị ngắt ngay. Khi host còn ít nhất một đồng đội, mở cùng hộp "End session?" như trong trận, Cancel focus sẵn. Host một mình và client rời ngay như cũ.</p>
+  <div class="pair">
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Reports/MenuRedesign-2026-11-26/after-1080p-contact-sheet.png'); background-size: 5760px 3240px; background-position: -1920px -1080px; filter: blur(6px) brightness(.5);"></div>
+        <div class="panel" style="left:110px; top:330px; width:760px; height:420px;">
+          <div class="title danger" style="position:absolute; left:34px; top:18px; font-size:60px;">END SESSION?</div>
+          <div style="position:absolute; left:34px; top:118px; width:656px; font-size:26px; line-height:1.35;">You are the host. Leaving closes the room for your 2 teammates.</div>
+          <div class="btn focus" style="left:34px; top:292px; width:320px;">Cancel</div>
+          <div class="btn" style="left:370px; top:292px; width:320px;"><span class="danger">End session</span></div>
+        </div>
+        <div class="hintbar"><div style="margin-bottom:10px;">Stay in the lobby.</div><span class="k">Enter</span>Confirm &nbsp;&nbsp; <span class="k">Esc</span>Cancel</div>
+      </div></div>
+      <figcaption>LobbyScene: hộp này lấy từ LeaveConfirmPanel của GameScene, lưu thành prefab dùng chung (GameScene giữ nguyên). Lobby phía sau mờ như khi Pause.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>3. D6-03 · Host đóng game: client không còn chờ im lặng</h2>
+  <p class="why">(a) Host bấm X đóng cửa sổ khi còn đồng đội: game hoãn thoát tối đa khoảng 1 giây để gửi "HostEndedSession" cho từng client, rồi thoát. Client về menu ngay thay vì chờ reconnect.
+  (b) Mất kết nối không rõ lý do (host bị kill, rớt mạng): client thấy lớp "Reconnecting" có đếm ngược và bấm Esc để về menu ngay, thay vì màn hình đứng tới 60 giây.
+  (c) Về menu sau khi bị ngắt: popup Play Online mở sẵn và ghi lý do.</p>
+  <div class="pair">
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Assets/FPS/Features/UI/Content/Sprites/Background/ExperimentFacilityMenu.png');"></div>
+        <div style="position:absolute; inset:0; background: rgba(22,24,26,.6);"></div>
+        <div style="position:absolute; left:96px; bottom:150px; font-size:30px; line-height:1.4; text-shadow:0 2px 8px #16181a;">
+          Connection to the host lost<br><span class="muted">Reconnecting… 0:52</span></div>
+        <div class="hintbar" style="left:96px; bottom:70px;"><span class="k">Esc</span>Return to menu</div>
+      </div></div>
+      <figcaption>(b) Dùng lại overlay Loading có sẵn (nền, cỡ chữ, dấu … nhấp nháy). Dòng 1 trắng, dòng 2 xám có đếm ngược. Esc hủy reconnect, về menu.</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Reports/MenuRedesign-2026-11-26/after-1080p-contact-sheet.png'); background-size: 5760px 3240px; background-position: -1920px 0px;"></div>
+        <div style="position:absolute; left:165px; top:690px; width:620px; height:50px; background:#1b1c1d;"></div>
+        <div style="position:absolute; left:170px; top:698px; width:620px; font-size:24px;" class="danger">The host ended the session.</div>
+      </div></div>
+      <figcaption>(c) Dòng trạng thái có sẵn của popup Play Online ghi lý do: "The host ended the session." / "Lost connection to the host." / "Could not reconnect in time."</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>4. D6-01 và R1-2 · Báo cho host khi checkpoint không lưu được hoặc thiếu slot</h2>
+  <p class="why">Chỉ máy host ghi save, nên chỉ host thấy. Dùng dải thông báo campaign có sẵn (chữ trắng, phần hành động màu cam), giống thông báo "Not in the preparation area" đã duyệt.
+  Khi lưu lỗi, menu Pause thêm dòng trạng thái và nút "Retry save" cho tới khi lưu thành công. <b>Cần phiên nội dung (qa-content) thêm hai lời gọi trong CampaignMissionController và một hàm lưu lại</b>; lô này chỉ làm phần UI và giao diện gọi.</p>
+  <div class="pair">
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Reports/PrepAreaHold-2026-12-05-after-host-1080p.png');"></div>
+        <div style="position:absolute; left:500px; top:800px; width:580px; height:48px; background:#121314; filter: blur(4px);"></div>
+        <div class="toast">Checkpoint not saved. Last save: Factory, start.<br><span class="accent">Retry from the menu.</span></div>
+      </div></div>
+      <figcaption>D6-01: thông báo 6 giây khi lưu lỗi. "Last save" lấy từ lần ghi thành công gần nhất (chưa có thì "No save yet").</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Reports/MenuRedesign-2026-11-26/after-1080p-contact-sheet.png'); background-size: 5760px 3240px; background-position: 0px -2160px;"></div>
+        <div style="position:absolute; left:80px; top:280px; width:780px; height:780px; background:rgba(18,19,20,.0); backdrop-filter: blur(0);"></div>
+        <div class="panel" style="left:104px; top:290px; width:620px; height:700px; background:#1d1e1f;">
+          <div class="title" style="position:absolute; left:30px; top:14px; font-size:56px;">PAUSED</div>
+          <div class="muted" style="position:absolute; left:30px; top:100px; font-size:22px;">Checkpoint not saved. Last save: Factory, start.</div>
+          <div style="position:absolute; left:30px; top:160px; width:524px; height:70px; background:#55534f; font-size:30px; display:flex; align-items:center; padding-left:24px;">Resume</div>
+          <div style="position:absolute; left:30px; top:246px; width:524px; height:70px; background:#1d1d1c; font-size:30px; display:flex; align-items:center; padding-left:24px;" class="accent">Retry save</div>
+          <div style="position:absolute; left:30px; top:332px; width:524px; height:70px; background:#1d1d1c; font-size:30px; display:flex; align-items:center; padding-left:24px;">Settings</div>
+          <div style="position:absolute; left:30px; top:424px; width:524px; height:3px; background:#3a3b3c;"></div>
+          <div style="position:absolute; left:30px; top:446px; width:524px; height:70px; background:#1d1d1c; font-size:30px; display:flex; align-items:center; padding-left:24px;" class="danger">Leave match</div>
+        </div>
+      </div></div>
+      <figcaption>D6-01: menu Pause của host (thu nhỏ, góc trái). Dòng phụ đổi thành trạng thái lưu (xám). Thêm nút "Retry save" (cùng kiểu nút Settings, chữ cam) dưới Resume. Lưu lại thành công thì cả hai biến mất và hiện "Checkpoint saved."</figcaption>
+    </figure>
+    <figure>
+      <div class="frame"><div class="stage">
+        <div class="bg" style="background-image:url('Reports/PrepAreaHold-2026-12-05-after-host-1080p.png');"></div>
+        <div style="position:absolute; left:500px; top:800px; width:580px; height:48px; background:#121314; filter: blur(4px);"></div>
+        <div class="toast">Checkpoint resumed. 1 saved operator is not in this room;<br>their gear was not restored.</div>
+      </div></div>
+      <figcaption>R1-2: sau Resume, nếu có slot save không khớp người chơi nào trong phòng, host thấy số slot bị bỏ qua. Không hiện gì khi mọi slot đều khớp.</figcaption>
+    </figure>
+  </div>
+</section>
+
+<section>
+  <h2>Ngoài phạm vi lô này</h2>
+  <p class="why">Không đổi luật server, catalog, Director, vũ khí. Không thêm tay cầm. Ảnh Game view thật 1080p/4K và Play Mode host + client để sau, khi người dùng rảnh.</p>
+</section>
+</body>
+</html>
