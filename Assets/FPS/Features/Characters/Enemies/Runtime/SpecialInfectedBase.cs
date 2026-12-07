@@ -106,6 +106,9 @@ namespace FPS
         protected virtual int ResolvePlayerCountForSpawn()
         {
             NetworkManager manager = NetworkManager.Singleton;
+            int participants = CombatRoster.CountParticipants(manager);
+            if (participants >= 0)
+                return ClampSupportedPlayerCount(participants);
             if (manager != null && manager.IsListening)
                 return ClampSupportedPlayerCount(manager.ConnectedClientsList.Count);
 

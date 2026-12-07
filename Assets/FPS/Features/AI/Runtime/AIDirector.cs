@@ -464,7 +464,10 @@ namespace FPS
                 return spawnRequestPlayerCount;
 
             int currentPlayerCount;
-            if (NetworkManager != null && NetworkManager.IsListening)
+            int participants = CombatRoster.CountParticipants(NetworkManager);
+            if (participants >= 0)
+                currentPlayerCount = participants;
+            else if (NetworkManager != null && NetworkManager.IsListening)
                 currentPlayerCount = NetworkManager.ConnectedClientsList.Count;
             else
                 currentPlayerCount = PlayerProfiler.Instance?.PlayerCount ?? 1;

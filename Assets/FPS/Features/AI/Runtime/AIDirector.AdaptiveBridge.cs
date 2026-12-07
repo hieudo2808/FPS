@@ -126,8 +126,7 @@ namespace FPS
                         }
                         if (health == null || !sessions.TryGetRegisteredActor(health.StablePlayerId, out var registered)
                             || registered != health) continue;
-                        bool participating = !health.IsDead && health.LifeState != PlayerLifeState.Dead
-                            && (health.IsInputReady || health.LifeState == PlayerLifeState.Downed);
+                        bool participating = CombatRoster.IsParticipating(health);
                         int threats = 0;
                         foreach (EnemyAI enemy in EnemyAI.PressureRoster)
                         {

@@ -268,7 +268,10 @@ namespace FPS
         {
             int playerCount = 1;
 
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            int participants = CombatRoster.CountParticipants(NetworkManager.Singleton);
+            if (participants >= 0)
+                playerCount = participants;
+            else if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
                 playerCount = Mathf.Max(1, NetworkManager.Singleton.ConnectedClientsIds.Count);
             else if (PlayerProfiler.Instance != null)
                 playerCount = Mathf.Max(1, PlayerProfiler.Instance.PlayerCount);
