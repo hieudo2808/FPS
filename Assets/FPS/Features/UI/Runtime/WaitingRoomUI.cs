@@ -33,6 +33,11 @@ namespace FPS
         [SerializeField] private MenuHintBar hintBar;
         [SerializeField] private TMP_Text difficultyLabel;
 
+        [Header("Leave confirmation (QA D3-08)")]
+        [SerializeField] private ConfirmDialogView confirmDialogPrefab;
+        private ConfirmDialogView confirmDialog;
+        private CanvasGroup lobbyShellGroup;
+
         private bool isReady;
         private bool allReady;
         private bool starting;
@@ -307,7 +312,48 @@ namespace FPS
 
         private void OnLeaveClicked()
         {
+            var network = NetworkManager.Singleton;
+            bool host = network != null && network.IsServer;
+            int teammates = host ? Mathf.Max(0, network.ConnectedClientsIds.Count - 1) : 0;
+            if (LobbyLeavePolicy.NeedsConfirm(host, teammates) && OpenLeaveConfirm(teammates)) return;
             NetworkGameManager.Instance?.Disconnect();
+        }
+
+        private bool OpenLeaveConfirm(int teammates)
+        {
+            if (confirmDialogPrefab == null) return false;
+            var canvas = GetComponentInParent<Canvas>();
+            if (canvas == null) return false;
+            if (confirmDialog == null)
+            {
+                confirmDialog = Instantiate(confirmDialogPrefab, canvas.transform, false);
+                confirmDialog.name = "LeaveConfirmPanel";
+                confirmDialog.gameObject.SetActive(false);
+            }
+            confirmDialog.transform.SetAsLastSibling();
+            SetLobbyBehindDialog(true, canvas.transform);
+            confirmDialog.Show(LeaveConfirmCopy.ForLobby(teammates),
+                () => NetworkGameManager.Instance?.Disconnect(),
+                () =>
+                {
+                    SetLobbyBehindDialog(false, canvas.transform);
+                    if (leaveButton != null) EventSystem.current?.SetSelectedGameObject(leaveButton.gameObject);
+                });
+            return true;
+        }
+
+        // The dialog brings its own hint bar; the lobby's hint bar and controls step back while it is open.
+        private void SetLobbyBehindDialog(bool open, Transform canvas)
+        {
+            if (hintBar != null) hintBar.gameObject.SetActive(!open);
+            if (lobbyShellGroup == null && leaveButton != null)
+            {
+                Transform shell = leaveButton.transform;
+                while (shell.parent != null && shell.parent != canvas) shell = shell.parent;
+                lobbyShellGroup = shell.GetComponent<CanvasGroup>();
+                if (lobbyShellGroup == null) lobbyShellGroup = shell.gameObject.AddComponent<CanvasGroup>();
+            }
+            if (lobbyShellGroup != null) lobbyShellGroup.interactable = lobbyShellGroup.blocksRaycasts = !open;
         }
 
         private void CopyJoinCode()
@@ -366,6 +412,7 @@ namespace FPS
         {
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
             if (keyboard == null || !keyboard.cKey.wasPressedThisFrame) return;
+            if (confirmDialog != null && confirmDialog.IsOpen) return;
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             if (selected != null && selected.GetComponent<TMP_InputField>() != null) return;
             CopyJoinCode();

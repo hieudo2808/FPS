@@ -63,11 +63,14 @@ namespace FPS
             // Đăng ký callback MỘT LẦN DUY NHẤT
             SubscribeNetworkCallbacks();
 
-            string matchError = NetworkGameManager.Instance?.ConsumeMatchLoadError();
-            if (!string.IsNullOrEmpty(matchError))
+            // QA D6-03: say why the player is back in the menu when they did not choose to leave.
+            string matchError = DisconnectNoticeCopy.ForMatchLoadError(NetworkGameManager.Instance?.ConsumeMatchLoadError());
+            string notice = NetworkGameManager.Instance?.ConsumeMenuNotice();
+            string reason = !string.IsNullOrEmpty(matchError) ? matchError : notice;
+            if (!string.IsNullOrEmpty(reason))
             {
                 OpenPlayPopup();
-                UpdateStatus(matchError, true);
+                UpdateStatus(reason, true);
             }
             initialized = true;
         }

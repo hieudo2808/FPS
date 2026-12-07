@@ -350,7 +350,8 @@ namespace FPS
             "Not in the preparation area. <color=#" + ColorUtility.ToHtmlStringRGB(accent) + ">Step in, then hold again.</color>";
         /// <summary>The message currently shown (acceptance fixtures read this).</summary>
         public string MessageText => feedback != null ? feedback.text : null;
-        public void ShowMessage(string text){if(IsReaderOpen&&text=="New file added")return;message=text;feedback.text=text;RefreshPresentation();messageUntil=Time.unscaledTime+4;}
+        public void ShowMessage(string text) => ShowMessage(text, 4f);
+        public void ShowMessage(string text, float seconds){if(IsReaderOpen&&text=="New file added")return;message=text;feedback.text=text;RefreshPresentation();messageUntil=Time.unscaledTime+seconds;}
         // An open device screen lends its footer line to the toast; hand it back when the toast expires.
         private void ClearMessage() { message=""; feedback.text=""; if (canvas != null && IsDocumentOpen) RefreshPresentation(); }
 

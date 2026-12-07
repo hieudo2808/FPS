@@ -24,5 +24,26 @@ namespace FPS
             };
             return new LeaveConfirmCopy("End session?", body, "End session", "End the session for the whole squad.");
         }
+
+        /// <summary>QA D7-03: the host ends the session from the debrief.</summary>
+        public static LeaveConfirmCopy ForDebrief(int teammates)
+        {
+            string body = teammates switch
+            {
+                <= 0 => "You are the host. Ending the session returns you to the menu.",
+                1 => "You are the host. Ending the session returns your teammate to the menu.",
+                _ => $"You are the host. Ending the session returns all {teammates} teammates to the menu."
+            };
+            return new LeaveConfirmCopy("End session?", body, "End session", "Stay on the debrief.");
+        }
+
+        /// <summary>QA D3-08: the host closes a lobby that still has teammates.</summary>
+        public static LeaveConfirmCopy ForLobby(int teammates)
+        {
+            string body = teammates == 1
+                ? "You are the host. Leaving closes the room for your teammate."
+                : $"You are the host. Leaving closes the room for your {teammates} teammates.";
+            return new LeaveConfirmCopy("End session?", body, "End session", "Stay in the lobby.");
+        }
     }
 }

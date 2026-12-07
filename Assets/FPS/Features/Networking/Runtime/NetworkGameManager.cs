@@ -105,6 +105,13 @@ namespace FPS
         private Task leaveSessionTask;
         private bool applicationQuitting;
         private string pendingMatchLoadError;
+        // QA D6-03: the automatic reconnect can be cancelled from its overlay; a host quitting with clients tells
+        // them first; the menu explains a disconnect the player did not choose.
+        private CancellationTokenSource automaticReconnect;
+        private bool hostQuitNotified;
+        private string pendingMenuNotice;
+        /// <summary>Realtime (realtimeSinceStartupAsDouble) at which the current reconnect began.</summary>
+        public double ReconnectStartedAt { get; private set; }
 
         private async void Awake()
         {
@@ -117,6 +124,7 @@ namespace FPS
             Instance = this;
             HudSignals.NotifySourcesChanged();
             DontDestroyOnLoad(gameObject);
+            Application.wantsToQuit += OnWantsToQuit;
             settings = hardeningConfig != null ? hardeningConfig.ToSettings() : NetworkHardeningSettings.Default;
             NetworkHardeningRuntime.Apply(settings);
             sessionCoordinator = new SessionCoordinator();
@@ -395,6 +403,7 @@ namespace FPS
             using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(operation.Token, cancellationToken);
 
             double startedAt = Time.realtimeSinceStartupAsDouble;
+            ReconnectStartedAt = startedAt;
             Exception lastException = null;
             while (Time.realtimeSinceStartupAsDouble - startedAt < settings.ReconnectGraceSeconds)
             {
@@ -468,6 +477,7 @@ namespace FPS
         {
             sessionCoordinator.Complete(operation, SessionState.Failed);
             LastDisconnectMessage = "Reconnect reservation expired.";
+            pendingMenuNotice = SessionDisconnectReason.ReconnectExpired.ToString();
             OnConnectionFailed?.Invoke(LastDisconnectMessage);
             await CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
             return SessionOperationResult.Failure(SessionFailureReason.ReconnectExpired, LastDisconnectMessage);
@@ -477,6 +487,7 @@ namespace FPS
         {
             sessionCoordinator.Complete(operation, SessionState.Failed);
             LastDisconnectMessage = SessionDisconnectReason.HostUnavailable.ToString();
+            pendingMenuNotice = LastDisconnectMessage;
             OnConnectionFailed?.Invoke(LastDisconnectMessage);
             await CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
             return SessionOperationResult.Failure(SessionFailureReason.HostUnavailable, LastDisconnectMessage);
@@ -497,6 +508,7 @@ namespace FPS
                 return;
 
             intentionalShutdown = true;
+            pendingMenuNotice = null;
             sessionCoordinator.CancelActive(SessionState.ShuttingDown);
             NetworkManager manager = NetworkManager.Singleton;
             if (manager != null && manager.IsListening && manager.IsServer)
@@ -948,6 +960,7 @@ namespace FPS
 
             if (hostExplicitlyEnded)
             {
+                pendingMenuNotice = transportReason;
                 sessionCoordinator.CancelActive(SessionState.Failed);
                 OnConnectionFailed?.Invoke(LastDisconnectMessage);
                 _ = CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
@@ -958,10 +971,13 @@ namespace FPS
                 && localStablePlayerId.IsValid
                 && !string.IsNullOrEmpty(localReconnectToken))
             {
-                _ = ReconnectAsync();
+                automaticReconnect?.Dispose();
+                automaticReconnect = new CancellationTokenSource();
+                _ = ReconnectAsync(automaticReconnect.Token);
                 return;
             }
 
+            if (MatchLoading == MatchLoadingStage.Hidden) pendingMenuNotice = LastDisconnectMessage;
             sessionCoordinator.CancelActive(SessionState.Failed);
             OnConnectionFailed?.Invoke(LastDisconnectMessage);
             _ = CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
@@ -1555,11 +1571,52 @@ namespace FPS
             applicationQuitting = true;
         }
 
+        /// <summary>QA D6-03: give up the automatic reconnect and return to the menu.</summary>
+        public void CancelReconnect()
+        {
+            if (State == SessionState.Reconnecting) automaticReconnect?.Cancel();
+        }
+
+        /// <summary>The menu line for the last disconnect the player did not choose, once; null when there is none.</summary>
+        public string ConsumeMenuNotice()
+        {
+            string notice = DisconnectNoticeCopy.For(pendingMenuNotice);
+            pendingMenuNotice = null;
+            return notice;
+        }
+
+        // QA D6-03: closing the host's window with clients connected first sends each of them HostEndedSession, so
+        // they return to the menu at once instead of waiting out the reconnect window. Deferred once, briefly.
+        private bool OnWantsToQuit()
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+            bool server = manager != null && manager.IsListening && manager.IsServer;
+            int peers = server ? Mathf.Max(0, manager.ConnectedClientsIds.Count - 1) : 0;
+            if (!HostQuitPolicy.ShouldDefer(server, peers, hostQuitNotified) || !isActiveAndEnabled) return true;
+            hostQuitNotified = true;
+            StartCoroutine(NotifyClientsThenQuit(manager));
+            return false;
+        }
+
+        private IEnumerator NotifyClientsThenQuit(NetworkManager manager)
+        {
+            intentionalShutdown = true;
+            var clients = new List<ulong>(manager.ConnectedClientsIds);
+            foreach (ulong clientId in clients)
+                if (clientId != manager.LocalClientId)
+                    manager.DisconnectClient(clientId, SessionDisconnectReason.HostEndedSession.ToString());
+            yield return new WaitForSecondsRealtime(Mathf.Min(HostQuitPolicy.NotifySeconds, HostQuitPolicy.MaxDeferSeconds));
+            Application.Quit();
+        }
+
         private void OnDestroy()
         {
             if (Instance != this)
                 return;
 
+            Application.wantsToQuit -= OnWantsToQuit;
+            automaticReconnect?.Dispose();
+            automaticReconnect = null;
             UnregisterCustomMessageHandler();
             UnregisterNetworkCallbacks();
             Task cleanup = applicationQuitting

@@ -27,9 +27,13 @@ namespace FPS
         [SerializeField] private Button cancelLeaveButton;
         [SerializeField] private MenuHint leaveMatchHint;
 
+        private const string StayInMatch = "Stay in the match.";
         private bool initialized;
+        public static InGameMenuUI Instance { get; private set; }
         public static bool IsMenuOpen => UiStateStack.Contains(UiScreen.Pause) || UiStateStack.Contains(UiScreen.Settings)
             || UiStateStack.Contains(UiScreen.ConfirmLeave);
+
+        private void Awake() => Instance = this;
 
         private void Start()
         {
@@ -57,12 +61,15 @@ namespace FPS
 
         private void RegisterUiListeners()
         {
+            UnregisterUiListeners();
             resumeButton?.onClick.AddListener(ResumeGame);
             settingsButton?.onClick.AddListener(OpenSettings);
             leaveMatchButton?.onClick.AddListener(OpenLeaveConfirm);
             closeSettingsButton?.onClick.AddListener(CloseSettings);
             confirmLeaveButton?.onClick.AddListener(LeaveMatch);
             cancelLeaveButton?.onClick.AddListener(CloseLeaveConfirm);
+            CampaignSaveNotice.Changed += RefreshSaveStatus;
+            RefreshSaveStatus();
         }
 
         private void UnregisterUiListeners()
@@ -73,6 +80,7 @@ namespace FPS
             closeSettingsButton?.onClick.RemoveListener(CloseSettings);
             confirmLeaveButton?.onClick.RemoveListener(LeaveMatch);
             cancelLeaveButton?.onClick.RemoveListener(CloseLeaveConfirm);
+            CampaignSaveNotice.Changed -= RefreshSaveStatus;
         }
 
         private void Update()
@@ -90,6 +98,7 @@ namespace FPS
             else if (UiStateStack.Top == UiScreen.Gameplay)
             {
                 RefreshLeaveCopy();
+                RefreshSaveStatus();
                 UiStateStack.Push(UiScreen.Pause, pausePanel, ResumeGame);
             }
         }
@@ -121,9 +130,15 @@ namespace FPS
         {
             var copy = CurrentCopy();
             if (leaveMatchHint != null) leaveMatchHint.Text = copy.Hint;
+            ApplyConfirmCopy(copy, StayInMatch);
+        }
+
+        private void ApplyConfirmCopy(LeaveConfirmCopy copy, string stayHint)
+        {
             if (confirmTitle != null) confirmTitle.text = copy.Title;
             if (confirmBody != null) confirmBody.text = copy.Body;
             if (confirmLeaveLabel != null) confirmLeaveLabel.text = copy.Confirm;
+            if (cancelLeaveButton != null && cancelLeaveButton.TryGetComponent<MenuHint>(out var hint)) hint.Text = stayHint;
         }
 
         private void OpenLeaveConfirm()
@@ -132,12 +147,96 @@ namespace FPS
             if (confirmPanel == null) { LeaveMatch(); return; }
             if (!UiStateStack.Contains(UiScreen.Pause)) return;
             RefreshLeaveCopy();
+            PushConfirm();
+        }
+
+        /// <summary>
+        /// QA D7-03: the host ends the session from the debrief. Opens the same confirmation as Pause > Leave match;
+        /// Cancel (focused) or Esc returns to the debrief. Returns false when there is no confirmation to show.
+        /// </summary>
+        public bool OpenEndSessionConfirm(LeaveConfirmCopy copy)
+        {
+            if (confirmPanel == null || UiStateStack.Top != UiScreen.Debrief) return false;
+            ApplyConfirmCopy(copy, copy.Hint);
+            PushConfirm();
+            return true;
+        }
+
+        private void PushConfirm()
+        {
             UiStateStack.Push(UiScreen.ConfirmLeave, confirmPanel, CloseLeaveConfirm);
-            // Cancel is the safe default for keyboard and gamepad.
+            // Cancel is the safe default for the keyboard.
             if (cancelLeaveButton != null) EventSystem.current?.SetSelectedGameObject(cancelLeaveButton.gameObject);
         }
 
         private void CloseLeaveConfirm() => UiStateStack.Remove(UiScreen.ConfirmLeave);
+
+        // QA D6-01 (UI part): while the host's checkpoint is not saved, Pause shows the status and a Retry save entry.
+        private Button retrySaveButton;
+        private TMP_Text onlineNotice;
+        private string onlineNoticeText;
+        private RectTransform[] shiftedRows;
+        private Vector2[] shiftedRowPositions;
+        private RectTransform pauseShell;
+        private Vector2 pauseShellSize;
+        private bool saveRowShown;
+
+        private void RefreshSaveStatus()
+        {
+            if (pausePanel == null || resumeButton == null || settingsButton == null) return;
+            var network = NetworkManager.Singleton;
+            bool show = CampaignSaveNotice.SaveFailing && (network == null || network.IsServer);
+            if (show) EnsureRetrySaveRow();
+            if (onlineNotice != null) onlineNotice.text = show ? CampaignSaveNotice.FailedText : onlineNoticeText;
+            if (retrySaveButton != null) retrySaveButton.gameObject.SetActive(show && CampaignSaveNotice.CanRetry);
+            bool rowShown = show && CampaignSaveNotice.CanRetry;
+            if (rowShown == saveRowShown || shiftedRows == null) return;
+            saveRowShown = rowShown;
+            float step = RowStep();
+            for (int i = 0; i < shiftedRows.Length; i++)
+                if (shiftedRows[i] != null) shiftedRows[i].anchoredPosition = shiftedRowPositions[i] + (rowShown ? new Vector2(0, -step) : Vector2.zero);
+            if (pauseShell != null) pauseShell.sizeDelta = pauseShellSize + (rowShown ? new Vector2(0, step) : Vector2.zero);
+            if (!rowShown && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == retrySaveButton?.gameObject)
+                EventSystem.current.SetSelectedGameObject(resumeButton.gameObject);
+        }
+
+        private float RowStep()
+        {
+            var resume = (RectTransform)resumeButton.transform;
+            var settings = (RectTransform)settingsButton.transform;
+            return Mathf.Abs(resume.anchoredPosition.y - settings.anchoredPosition.y);
+        }
+
+        private void EnsureRetrySaveRow()
+        {
+            if (retrySaveButton != null) return;
+            var shell = settingsButton.transform.parent;
+            pauseShell = shell as RectTransform;
+            if (pauseShell != null) pauseShellSize = pauseShell.sizeDelta;
+            var notice = shell.Find("OnlineNotice");
+            onlineNotice = notice != null ? notice.GetComponent<TMP_Text>() : null;
+            onlineNoticeText = onlineNotice != null ? onlineNotice.text : null;
+            // Everything at or below Settings moves down one row while the extra entry is shown.
+            float settingsY = ((RectTransform)settingsButton.transform).anchoredPosition.y;
+            var rows = new System.Collections.Generic.List<RectTransform>();
+            foreach (RectTransform child in shell)
+                if (child.anchoredPosition.y <= settingsY + .5f) rows.Add(child);
+            shiftedRows = rows.ToArray();
+            shiftedRowPositions = new Vector2[shiftedRows.Length];
+            for (int i = 0; i < shiftedRows.Length; i++) shiftedRowPositions[i] = shiftedRows[i].anchoredPosition;
+
+            // A runtime copy of the authored Settings entry keeps its plate, focus smear and font.
+            retrySaveButton = Instantiate(settingsButton, shell);
+            retrySaveButton.name = "RetrySaveButton";
+            retrySaveButton.onClick = new Button.ButtonClickedEvent();
+            retrySaveButton.onClick.AddListener(() => CampaignSaveNotice.Retry());
+            retrySaveButton.transform.SetSiblingIndex(settingsButton.transform.GetSiblingIndex());
+            ((RectTransform)retrySaveButton.transform).anchoredPosition = shiftedRowPositions[rows.IndexOf((RectTransform)settingsButton.transform)];
+            var label = retrySaveButton.GetComponentInChildren<TMP_Text>(true);
+            if (label != null) label.text = "Retry save";
+            if (retrySaveButton.TryGetComponent<SurvivalMenuItem>(out var item)) item.Tone = MenuTone.Primary;
+            if (retrySaveButton.TryGetComponent<MenuHint>(out var hint)) hint.Text = "Write the checkpoint again.";
+        }
 
         private void CloseAll()
         {
@@ -150,6 +249,7 @@ namespace FPS
         {
             UnregisterUiListeners();
             CloseAll();
+            if (Instance == this) Instance = null;
         }
 
         private static void ClearUiSelection()

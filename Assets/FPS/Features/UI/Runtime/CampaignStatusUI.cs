@@ -26,6 +26,11 @@ namespace FPS
         [SerializeField] private Button retryButton;
         [SerializeField] private TMP_Text retryLabel;
         [SerializeField] private RectTransform retryKey;
+        // QA D7-03: the host's "End session" action is a runtime copy of the authored RetryCheckpoint button.
+        private Button endButton;
+        private TMP_Text endLabel, endKeyText;
+        private RectTransform endKey;
+        private DebriefActions actions;
         private TMP_Text[] debriefTexts;
         private float[] debriefBaseSizes;
         private float debriefScale;
@@ -142,10 +147,11 @@ namespace FPS
             finished &= campaign.State.phase != CampaignPhase.Completed || (CampaignHUD.Instance?.HasEndingDialogue != true
                 && campaign.Now - campaign.PhaseStarted >= campaign.settings.endingSeconds);
             finished &= campaign.RunSummary != null;
-            if (finished) UiStateStack.Push(UiScreen.Debrief, debriefPanel, () => {});
+            if (finished) UiStateStack.Push(UiScreen.Debrief, debriefPanel, () => {}, OnDebriefBack);
             else UiStateStack.Remove(UiScreen.Debrief);
             HideFirstPersonRig(finished);
             retryButton.gameObject.SetActive(finished);
+            if (!finished && endButton != null) endButton.gameObject.SetActive(false);
             if (finished) UiStateStack.RefreshFocus(UiScreen.Debrief);
             if (finished)
             {
@@ -175,14 +181,96 @@ namespace FPS
             debriefDiscoveryValues.text = $"{summary.optionalFilesFound} / {optionalTotal}\n"
                 + $"{(summary.factoryCaseSecured ? "Secured" : "Not secured")}\n"
                 + $"{(summary.labCaseSecured ? "Secured" : "Not secured")}";
-            // Only the host can retry; a client may wait for that or leave on its own.
+            // Only the host can retry or end the session; a client may wait for that or leave on its own.
             bool host = campaign != null && campaign.IsServer;
-            debriefFooter.text = !failed ? "Return to menu." : host ? "Return to the last checkpoint." : "Wait for the host to retry, or return to menu.";
-            retryLabel.text = !host ? "Return to menu" : failed ? "Retry checkpoint" : "End session";
+            actions = DebriefActions.For(host, failed, Teammates());
+            debriefFooter.text = actions.Footer;
+            debriefFooter.gameObject.SetActive(!actions.ShowEndSession);
+            retryLabel.text = actions.Primary;
             // The key icon sits against the label, whose width changes with the text.
             retryKey.anchoredPosition = new Vector2(-retryLabel.GetPreferredValues(retryLabel.text).x - 12, 0);
             debriefEnd.gameObject.SetActive(false);
             retryButton.gameObject.SetActive(true);
+            if (actions.ShowEndSession) EnsureEndButton();
+            if (endButton != null)
+            {
+                endButton.gameObject.SetActive(actions.ShowEndSession);
+                if (actions.ShowEndSession) RefreshEndKey();
+            }
+        }
+
+        private static int Teammates()
+        {
+            var network = Unity.Netcode.NetworkManager.Singleton;
+            return network != null && network.IsServer ? Mathf.Max(0, network.ConnectedClientsIds.Count - 1) : 0;
+        }
+
+        private void EnsureEndButton()
+        {
+            if (endButton != null || retryButton == null) return;
+            endButton = Instantiate(retryButton, retryButton.transform.parent);
+            endButton.name = "EndSession";
+            // The copy must not keep RetryCheckpoint's persistent OnDebriefAction listener.
+            endButton.onClick = new Button.ButtonClickedEvent();
+            endButton.onClick.AddListener(OnEndSession);
+            var rect = (RectTransform)endButton.transform;
+            var source = (RectTransform)retryButton.transform;
+            // Mirror the authored slot (0.55..0.94) onto the footer's left side (0.06..0.45).
+            float width = source.anchorMax.x - source.anchorMin.x;
+            rect.anchorMin = new Vector2(.06f, source.anchorMin.y);
+            rect.anchorMax = new Vector2(.06f + width, source.anchorMax.y);
+            rect.offsetMin = source.offsetMin; rect.offsetMax = source.offsetMax;
+            endLabel = endButton.GetComponentInChildren<TMP_Text>(true);
+            endKey = endButton.transform.Find(retryKey != null ? retryKey.name : "ReturnKey") as RectTransform;
+            if (endLabel != null)
+            {
+                endLabel.text = "End session";
+                endLabel.color = Theme.Danger;
+                endLabel.alignment = TextAlignmentOptions.Left;
+            }
+            if (endKey != null && endLabel != null)
+            {
+                // Keycap with the Pause binding (Esc) instead of the return-key icon.
+                if (endKey.TryGetComponent<Image>(out var cap))
+                {
+                    if (Theme.Keycap != null) { cap.sprite = Theme.Keycap; cap.type = Image.Type.Sliced; }
+                    cap.color = Theme.Muted;
+                }
+                endKey.anchorMin = endKey.anchorMax = endKey.pivot = new Vector2(0, .5f);
+                endKey.anchoredPosition = Vector2.zero;
+                endKeyText = Instantiate(endLabel, endKey);
+                endKeyText.name = "Key";
+                endKeyText.rectTransform.anchorMin = Vector2.zero; endKeyText.rectTransform.anchorMax = Vector2.one;
+                endKeyText.rectTransform.offsetMin = endKeyText.rectTransform.offsetMax = Vector2.zero;
+                endKeyText.alignment = TextAlignmentOptions.Center;
+                endKeyText.color = Theme.Muted;
+                endKeyText.fontSize = Mathf.Max(10, endLabel.fontSize * .62f);
+            }
+        }
+
+        private void RefreshEndKey()
+        {
+            if (endKey == null || endLabel == null || endKeyText == null) return;
+            endKeyText.text = InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName("Pause") : "Esc";
+            float keyWidth = Mathf.Max(retryKey != null ? retryKey.sizeDelta.x : 34, endKeyText.GetPreferredValues(endKeyText.text).x + 14);
+            endKey.sizeDelta = new Vector2(keyWidth, endKey.sizeDelta.y);
+            endLabel.rectTransform.offsetMin = new Vector2(keyWidth + 12, endLabel.rectTransform.offsetMin.y);
+        }
+
+        /// <summary>Esc on the debrief (UiStateStack back action): the host is always asked before the session ends.</summary>
+        private void OnDebriefBack()
+        {
+            if (campaign == null || !campaign.IsServer) return;
+            InGameMenuUI.Instance?.OpenEndSessionConfirm(LeaveConfirmCopy.ForDebrief(Teammates()));
+        }
+
+        /// <summary>End session from the debrief: asks first when the policy says so (D7-03).</summary>
+        private void OnEndSession()
+        {
+            if (campaign == null || !campaign.IsServer) return;
+            if (actions.EndAsksFirst && InGameMenuUI.Instance != null
+                && InGameMenuUI.Instance.OpenEndSessionConfirm(LeaveConfirmCopy.ForDebrief(Teammates()))) return;
+            NetworkGameManager.Instance?.Disconnect();
         }
 
         /// <summary>Retry / end-session button (persistent listener on RetryCheckpoint).</summary>
@@ -190,6 +278,7 @@ namespace FPS
         {
             if (campaign == null) return;
             if (campaign.State.phase == CampaignPhase.Failed && campaign.IsServer) campaign.RequestRetry();
+            else if (campaign.State.phase == CampaignPhase.Completed && campaign.IsServer) OnEndSession();
             else if (campaign.State.phase is CampaignPhase.Failed or CampaignPhase.Completed) NetworkGameManager.Instance?.Disconnect();
         }
 

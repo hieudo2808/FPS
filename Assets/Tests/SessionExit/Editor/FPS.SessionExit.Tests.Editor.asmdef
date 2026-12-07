@@ -1,0 +1,7 @@
+{
+    "name": "FPS.SessionExit.Tests.Editor",
+    "references": ["FPS"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

@@ -6626,6 +6626,7 @@ MonoBehaviour:
   statusText: {fileID: 1715945170}
   hintBar: {fileID: 408240174}
   difficultyLabel: {fileID: 262781998}
+  confirmDialogPrefab: {fileID: 7682685222460578103, guid: c86df55f6b577b64a9e284341d8cb462, type: 3}
 --- !u!1 &1551105463
 GameObject:
   m_ObjectHideFlags: 0

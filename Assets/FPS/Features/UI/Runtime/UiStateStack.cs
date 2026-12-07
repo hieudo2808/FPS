@@ -15,7 +15,7 @@ namespace FPS
         {
             public UiScreen screen;
             public GameObject root, selection;
-            public Action close;
+            public Action close, back;
         }
         private static readonly List<Entry> entries = new();
         private static bool cursorVisible;
@@ -43,7 +43,7 @@ namespace FPS
         }
         private static void OnSceneChanged(Scene before, Scene after) => Clear();
 
-        public static void Push(UiScreen screen, GameObject root, Action close)
+        public static void Push(UiScreen screen, GameObject root, Action close, Action back = null)
         {
             if (root == null || screen == UiScreen.Gameplay || changing || clearing) return;
             if (Contains(screen)) return;
@@ -62,7 +62,7 @@ namespace FPS
             }
             else if (entries.Count > 0) entries[^1].selection = EventSystem.current?.currentSelectedGameObject;
             root.SetActive(true);
-            entries.Add(new Entry { screen = screen, root = root, close = close });
+            entries.Add(new Entry { screen = screen, root = root, close = close, back = back });
             changing = false;
             Apply();
         }
@@ -92,7 +92,9 @@ namespace FPS
             if (BackConsumed) return true;
             if (Top == UiScreen.Gameplay) return false;
             backFrame = Time.frameCount;
-            if (Top != UiScreen.Debrief) Pop();
+            // The debrief cannot be dismissed; Esc runs its own back action instead (QA D7-03: the host's End session).
+            if (Top == UiScreen.Debrief) entries[^1].back?.Invoke();
+            else Pop();
             return true;
         }
 
