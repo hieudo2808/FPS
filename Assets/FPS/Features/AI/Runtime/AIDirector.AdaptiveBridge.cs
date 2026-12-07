@@ -84,7 +84,9 @@ namespace FPS
             }
             if (nextState == DirectorRunState.Active && needsFreshWindow)
             {
-                adaptiveStateMachine.Reset(now);
+                // Keep a crescendo requested since the last window ended: the campaign finale
+                // asks for one on the frame its Encounter starts.
+                adaptiveStateMachine.Reset(now, keepPendingCrescendo: true);
                 needsFreshWindow = false;
                 if (enableAdaptiveDirector && !adaptiveObserveOnly)
                 {

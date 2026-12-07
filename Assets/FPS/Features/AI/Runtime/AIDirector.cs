@@ -247,7 +247,9 @@ namespace FPS
                 GameLog.Info(() => $"[AIDirector] Phase -> {newPhase}");
         }
 
-        public void RequestCrescendo(string reason, float minimumDurationSeconds)
+        /// <param name="sustainUntilExpiry">Keep pressure on until the request expires (the
+        /// campaign finale): Peak then Combat, with Relax only through Protection.</param>
+        public void RequestCrescendo(string reason, float minimumDurationSeconds, bool sustainUntilExpiry = false)
         {
             if (!CanRunServerLogic())
                 return;
@@ -255,7 +257,7 @@ namespace FPS
             if (enableAdaptiveDirector)
             {
                 InitializeAdaptiveSystems();
-                adaptiveStateMachine.RequestCrescendo(GetDirectorTime() + Mathf.Max(1f, minimumDurationSeconds));
+                adaptiveStateMachine.RequestCrescendo(GetDirectorTime() + Mathf.Max(1f, minimumDurationSeconds), sustainUntilExpiry);
                 if (!adaptiveObserveOnly) return;
             }
 

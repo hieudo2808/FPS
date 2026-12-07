@@ -450,7 +450,7 @@ namespace FPS
             SaveCheckpoint((int)state.chapter * 2 + 1, preparing: true);
             ready.Clear(); readyCount.Value = 0;
             SetPhase(CampaignPhase.Encounter);
-            AIDirector.Instance?.RequestCrescendo("campaign finale", settings.Duration(state.chapter));
+            AIDirector.Instance?.RequestCrescendo("campaign finale", settings.Duration(state.chapter), sustainUntilExpiry: true);
         }
         private void UpdateEncounter()
         {

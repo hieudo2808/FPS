@@ -176,6 +176,7 @@ namespace FPS
         private float recoveryElapsed;
         private double now;
         private double crescendoExpiresAt = double.NegativeInfinity;
+        private double finaleUntil = double.NegativeInfinity;
         private DirectorRunState runState = DirectorRunState.Active;
         private bool ended;
         public DirectorDecisionReason Reason { get; private set; }
@@ -189,12 +190,20 @@ namespace FPS
 
         public DirectorPhase Phase => phase;
         public float PhaseElapsedSeconds => phaseElapsed;
+        /// <summary>True while a sustained (finale) crescendo window is open.</summary>
+        public bool FinaleWindowOpen => finaleUntil > now;
 
-        public void Reset(double serverTime = 0)
+        /// <param name="keepPendingCrescendo">Keep a crescendo, and its finale window, that
+        /// has not expired yet. The bridge passes true only when it opens a fresh window for an
+        /// active run, so the finale request made at the start of that window survives.</param>
+        public void Reset(double serverTime = 0, bool keepPendingCrescendo = false)
         {
             phase = DirectorPhase.Calm;
             phaseElapsed = recoveryElapsed = 0;
-            crescendoExpiresAt = double.NegativeInfinity;
+            if (!keepPendingCrescendo || crescendoExpiresAt < serverTime)
+                crescendoExpiresAt = double.NegativeInfinity;
+            if (!keepPendingCrescendo || finaleUntil <= serverTime)
+                finaleUntil = double.NegativeInfinity;
             now = serverTime;
             lastInput = default;
             runState = DirectorRunState.Suspended;
@@ -211,10 +220,14 @@ namespace FPS
             Reason = DirectorDecisionReason.Terminal;
         }
 
-        public void RequestCrescendo(double expiresAt)
+        /// <param name="sustain">Also open a finale window until <paramref name="expiresAt"/>:
+        /// inside it Peak hands over to Combat instead of Relax, and a Relax forced by
+        /// Protection exits to Combat instead of Calm. Protection still overrides it.</param>
+        public void RequestCrescendo(double expiresAt, bool sustain = false)
         {
-            if (!double.IsNaN(expiresAt) && !double.IsInfinity(expiresAt))
-                crescendoExpiresAt = Math.Max(crescendoExpiresAt, expiresAt);
+            if (double.IsNaN(expiresAt) || double.IsInfinity(expiresAt)) return;
+            crescendoExpiresAt = Math.Max(crescendoExpiresAt, expiresAt);
+            if (sustain) finaleUntil = Math.Max(finaleUntil, expiresAt);
         }
 
         public DirectorStepResult Advance(float deltaSeconds, DirectorInput input,
@@ -228,7 +241,6 @@ namespace FPS
             {
                 Reason = runState == DirectorRunState.Ended ? DirectorDecisionReason.Terminal
                     : input.ParticipantCount == 0 ? DirectorDecisionReason.NoActors : DirectorDecisionReason.CampaignSuspended;
-                if (runState == DirectorRunState.Ended) crescendoExpiresAt = double.NegativeInfinity;
                 return new DirectorStepResult(phase, false, false, GetDecision(), Reason);
             }
             phaseElapsed += elapsed;
@@ -289,8 +301,17 @@ namespace FPS
                         if (phaseElapsed >= policy.PeakDurationSeconds)
                         {
                             phaseChanged = true;
-                            enteredRelax = true;
-                            TransitionTo(DirectorPhase.Relax);
+                            if (FinaleWindowOpen)
+                            {
+                                // The finale keeps the pressure on: no zero-spawn lull unless
+                                // Protection asks for one.
+                                TransitionTo(DirectorPhase.Combat);
+                            }
+                            else
+                            {
+                                enteredRelax = true;
+                                TransitionTo(DirectorPhase.Relax);
+                            }
                         }
                         break;
 
@@ -302,7 +323,8 @@ namespace FPS
                         {
                             phaseChanged = true;
                             bool pendingCrescendo = crescendoExpiresAt >= now;
-                            TransitionTo(pendingCrescendo ? DirectorPhase.Peak : DirectorPhase.Calm);
+                            TransitionTo(pendingCrescendo ? DirectorPhase.Peak
+                                : FinaleWindowOpen ? DirectorPhase.Combat : DirectorPhase.Calm);
                             if (pendingCrescendo)
                             {
                                 crescendoExpiresAt = double.NegativeInfinity;
