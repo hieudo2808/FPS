@@ -258,6 +258,12 @@ namespace FPS
             magazineAmmo += bulletsToReload;
         }
 
+        internal void SetCarriedAmmo(int magazine, int reserve)
+        {
+            magazineAmmo = magazine;
+            reserveAmmo = reserve;
+        }
+
         public bool CanReceiveAmmo(int amount, int capacity)
         {
             return amount > 0 && capacity >= reserveAmmo && amount <= capacity - reserveAmmo;

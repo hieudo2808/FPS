@@ -17,6 +17,9 @@ namespace FPS
             }
             return true;
         }
+        public static float FragDamage(float distance, float partyHealthScale) =>
+            SurvivalRules.FragDamage(distance) * partyHealthScale;
+
         public static void Apply(Vector3 center, float radius, ulong attacker, bool fire, HashSet<Component> damaged = null)
         {
             var seen = damaged ?? new HashSet<Component>();
@@ -41,7 +44,17 @@ namespace FPS
                 var target = victim.Key;
                 var point = victim.Value;
                 seen.Add(target);
-                float damage = fire ? (target is PlayerHealth ? 4f : 12f) : SurvivalRules.FragDamage(Vector3.Distance(center, point));
+                float damage;
+                if (fire)
+                {
+                    damage = target is PlayerHealth ? 4f : 12f;
+                }
+                else
+                {
+                    float partyHealthScale = target is EnemyHealth enemy && !enemy.TryGetComponent<SpecialInfectedBase>(out _)
+                        ? enemy.PartyHealthScale : 1f;
+                    damage = FragDamage(Vector3.Distance(center, point), partyHealthScale);
+                }
                 ((IAttributedDamageable)target).TakeDamage(new DamageInfo(damage, attacker, -1, point,
                     damageType: fire ? DamageType.Environment : DamageType.Explosion, sourcePosition: center));
             }

@@ -95,7 +95,7 @@ namespace FPS
                 float damageTakenNorm = counter.DamageTaken / Math.Max(100f, counter.Kills * 100f);
                 float downedCountNorm = counter.Downed / 3f;
                 float ammoEfficiency = counter.ShotsFired > 0
-                    ? (float)counter.Kills / counter.ShotsFired
+                    ? (float)counter.ShotsHit / counter.ShotsFired
                     : 0f;
 
                 samples.Add(PlayerPerformanceSample.Create(

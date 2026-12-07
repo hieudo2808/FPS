@@ -26,16 +26,17 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void OneWeakThreeStrong_CannotIncreaseDifficulty()
+        public void OneDistressedWithoutPerformanceEvidence_DoesNotCapStrongTeammates()
         {
             var strongOnly = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
             var strong = new[] { Strong(2), Strong(3), Strong(4) };
-            Assert.That(strongOnly.Evaluate(DifficultyLevel.Medium, strong, true).Multiplier, Is.GreaterThan(1f));
+            var strongResult = strongOnly.Evaluate(DifficultyLevel.Medium, strong, true);
+            Assert.That(strongResult.Multiplier, Is.GreaterThan(1f));
 
             var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
             var result = evaluator.Evaluate(DifficultyLevel.Medium,
                 new[] { Down(1), Strong(2), Strong(3), Strong(4) }, true);
-            Assert.That(result.Multiplier, Is.EqualTo(.95f).Within(.00001f));
+            Assert.That(result.Multiplier, Is.EqualTo(strongResult.Multiplier).Within(.00001f));
             Assert.That(result.HasEvidence, Is.True);
             Assert.That(result.HasPerformanceScore, Is.True);
         }

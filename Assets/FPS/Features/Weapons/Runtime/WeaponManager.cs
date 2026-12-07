@@ -49,6 +49,7 @@ namespace FPS
             NetworkVariableWritePermission.Server);
         private bool networkCallbacksRegistered;
         private bool primaryWeaponSelectionPrepared;
+        private (int Magazine, int Reserve)? pendingPrimaryPickupAmmo;
         private bool thirdPersonReloadActive;
         private double thirdPersonReloadCompleteTime = -1d;
         private WeaponReloadTimeline thirdPersonReloadTimeline;
@@ -197,22 +198,54 @@ namespace FPS
         /// </summary>
         public bool TryReplacePrimaryWeaponServer(PrimaryWeaponId weaponId)
         {
-            if (IsSpawned && !IsServer)
+            return TryReplacePrimaryWeaponServer(weaponId, carryOverAmmo: false);
+        }
+
+        internal bool TryReplacePrimaryWeaponServer(PrimaryWeaponId weaponId, bool carryOverAmmo)
+        {
+            if ((IsSpawned || carryOverAmmo) && !IsServer)
                 return false;
-            if (!TryGetPrimaryCandidate(weaponId, out GameObject candidate))
+            PrimaryWeaponId previous = networkedPrimaryWeapon.Value;
+            if (carryOverAmmo && previous == weaponId)
                 return false;
-            if (candidate == null || candidate.GetComponent<Weapon>()?.Data == null)
+            if (!TryGetPrimaryCandidate(weaponId, out GameObject candidate) || candidate == null)
                 return false;
+            WeaponData newData = candidate.GetComponent<Weapon>()?.Data;
+            if (newData == null)
+                return false;
+
+            int roundsBefore = 0;
+            int roundsAfter = 0;
+            if (carryOverAmmo)
+            {
+                WeaponFireHandler fireHandler = GetComponent<WeaponFireHandler>();
+                if (fireHandler == null)
+                    return false;
+
+                WeaponData oldData = GetWeapon(PrimarySlotIndex)?.Data;
+                WeaponRuntimeSnapshot oldAmmo = oldData != null
+                    ? fireHandler.CaptureWeaponSnapshot(PrimarySlotIndex)
+                    : default;
+                WeaponAmmoRules.CarryOver(oldAmmo.magazineAmmo, oldAmmo.reserveAmmo,
+                    oldData != null ? oldData.magazineSize : 0, oldData != null ? oldData.ReserveCapacity : 0,
+                    newData.magazineSize, newData.ReserveCapacity, out int magazine, out int reserve);
+                // The server's NetworkVariable callback consumes this before publishing owner ammo.
+                pendingPrimaryPickupAmmo = (magazine, reserve);
+                roundsBefore = oldAmmo.magazineAmmo + oldAmmo.reserveAmmo;
+                roundsAfter = magazine + reserve;
+            }
+
             // Snapshot restoration may run in a sibling's OnNetworkSpawn before
             // this manager. Preserve that selection instead of applying defaults.
             primaryWeaponSelectionPrepared = true;
-            if (networkedPrimaryWeapon.Value == weaponId && GetWeapon(PrimarySlotIndex) == candidate)
+            if (previous == weaponId && GetWeapon(PrimarySlotIndex) == candidate)
                 return true;
 
-            PrimaryWeaponId previous = networkedPrimaryWeapon.Value;
             networkedPrimaryWeapon.Value = weaponId;
             if (!networkCallbacksRegistered)
                 OnPrimaryWeaponChanged(previous, weaponId);
+            if (carryOverAmmo)
+                BalanceTrace.WeaponSwap(playerHealth?.StablePlayerId.Value ?? 0, previous, weaponId, roundsBefore, roundsAfter);
             return true;
         }
 
@@ -245,6 +278,8 @@ namespace FPS
 
         private void OnPrimaryWeaponChanged(PrimaryWeaponId previous, PrimaryWeaponId current)
         {
+            var pickupAmmo = pendingPrimaryPickupAmmo;
+            pendingPrimaryPickupAmmo = null;
             if (!ApplyPrimaryWeapon(current))
                 return;
 
@@ -264,7 +299,7 @@ namespace FPS
             // Reset the old pose before publishing Equip: the host applies the
             // NetworkVariable callback synchronously during this publication.
             if (IsServer)
-                GetComponent<WeaponFireHandler>()?.HandleServerPrimaryWeaponReplaced(primaryIsEquipped);
+                GetComponent<WeaponFireHandler>()?.HandleServerPrimaryWeaponReplaced(primaryIsEquipped, pickupAmmo);
             ReportCurrentWeaponTelemetry();
         }
 

@@ -224,9 +224,10 @@ namespace FPS
     /// <summary>Deterministic chapter and puzzle rules. No scene, timer or networking dependencies.</summary>
     public static class CampaignRules
     {
-        /// <summary>One ammo crate refills half the held weapon's reserve, never less than a magazine or more than it can carry.</summary>
+        /// <summary>One ammo crate refills half the weapon's reserve capacity, rounded up (balance-batch-1: Vandal 38,
+        /// Classic 12, Warden 23, Operator 8, Bucky 13, Odin 50). The magazine size no longer raises the pack.</summary>
         public static int SupplyAmmo(int magazineSize, int reserveCapacity) => reserveCapacity <= 0 ? 0
-            : Math.Min(reserveCapacity, Math.Max(Math.Min(magazineSize, reserveCapacity), (reserveCapacity + 1) / 2));
+            : (reserveCapacity + 1) / 2;
 
         /// <summary>Station index encoded in a supply id: "Factory_1_2" and "survival-Factory_1_3-0" are both station 1.</summary>
         public static int SupplyStation(string supplyId)
@@ -240,9 +241,9 @@ namespace FPS
         public static bool SquadNeedsReserve(float averageHealth01, int downed, float secondsSinceLastDown, float averageReserveAmmo01) =>
             downed > 0 || secondsSinceLastDown >= 0f && secondsSinceLastDown <= 30f || averageHealth01 < .5f || averageReserveAmmo01 < .25f;
 
-        /// <summary>Base supplies scale with party size; reserve supplies appear only where the Director released their station.</summary>
-        public static bool SupplyWanted(bool reserve, int minimumPartySize, int partySize, bool stationReleased) =>
-            reserve ? stationReleased : partySize >= minimumPartySize;
+        /// <summary>Base and Tank supplies scale with party size. Tank supplies require an active Tank, and Director reserves require a released station.</summary>
+        public static bool SupplyWanted(bool reserve, bool tank, int minimumPartySize, int partySize, bool stationReleased, bool tankActive) =>
+            tank ? tankActive && partySize >= minimumPartySize : reserve ? stationReleased : partySize >= minimumPartySize;
 
         public static int HintTier(float seconds) => seconds >= 75 ? 3 : seconds >= 45 ? 2 : seconds >= 25 ? 1 : 0;
         public static string HintText(CampaignState state, CampaignObjectiveDefinition definition, float seconds)

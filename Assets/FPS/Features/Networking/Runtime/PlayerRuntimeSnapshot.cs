@@ -106,7 +106,7 @@ namespace FPS
                 lifeState = PlayerLifeState.Alive,
                 inventorySchemaVersion = 5,
                 survivalInventoryVersion = 1,
-                fragCount = 3, incendiaryCount = 3, medkitCount = 2, antidoteCount = 2,
+                fragCount = 3, incendiaryCount = 3, medkitCount = 2, antidoteCount = 1,
                 medicineCount = 0
             };
         }

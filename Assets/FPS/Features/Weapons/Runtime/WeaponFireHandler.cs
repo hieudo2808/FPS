@@ -494,11 +494,18 @@ namespace FPS
 
         public void HandleServerPrimaryWeaponReplaced(bool primaryIsEquipped)
         {
+            HandleServerPrimaryWeaponReplaced(primaryIsEquipped, null);
+        }
+
+        internal void HandleServerPrimaryWeaponReplaced(bool primaryIsEquipped, (int Magazine, int Reserve)? pickupAmmo)
+        {
             if (!IsServer)
                 return;
 
             GetServerState(0, false)?.CancelReload();
             serverStates.Remove(0);
+            if (pickupAmmo.HasValue)
+                GetServerState(0, true).SetCarriedAmmo(pickupAmmo.Value.Magazine, pickupAmmo.Value.Reserve);
             if (primaryIsEquipped)
                 BeginEquipForSlot(0, true);
             PublishOwnerState(FireRejectReason.None, 0, GetServerTick());
@@ -677,6 +684,27 @@ namespace FPS
             PublishOwnerState(FireRejectReason.None, 0, GetServerTick());
             UpdateServerTelemetry();
             return true;
+        }
+
+        public bool AddPrimaryFirstAmmoServer(out int granted)
+        {
+            granted = 0;
+            if (!IsServer || !CanUseCombat()) return false;
+
+            WeaponData primary = GetWeapon(0)?.Data;
+            if (primary != null)
+            {
+                int capacity = primary.ReserveCapacity;
+                int pack = CampaignRules.SupplyAmmo(primary.magazineSize, capacity);
+                if (GetServerState(0, true).AddReserveAmmo(pack, capacity))
+                {
+                    granted = pack;
+                    PublishOwnerState(FireRejectReason.None, 0, GetServerTick());
+                    UpdateServerTelemetry();
+                    return true;
+                }
+            }
+            return AddHeldWeaponAmmoServer(out granted);
         }
 
         public bool AddReserveAmmoServer(WeaponData ammoWeapon, int amount)

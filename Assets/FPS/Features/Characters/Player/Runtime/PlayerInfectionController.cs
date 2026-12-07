@@ -24,7 +24,7 @@ namespace FPS
 
         [Header("Infection Settings")]
         [SerializeField, Range(0f, 100f)] private float initialInfection = 0f;
-        [SerializeField] private float passiveProgressionPerSecond = 0f; // Mặc định không tự tăng để tránh death spiral ngẫu nhiên
+        [SerializeField] private float passiveProgressionPerSecond = 0.1f; // Tăng 0,1 điểm nhiễm mỗi giây khi đã nhiễm và chưa vào Sepsis
 
         [Header("Critical Stage Settings")]
         [SerializeField] private float coughInterval = 9f;
@@ -402,6 +402,9 @@ namespace FPS
                     networkStage.Value = newStage;
                 }
             }
+
+            if (IsServer && prevStage != newStage && cachedHealth != null && cachedHealth.StablePlayerId.IsValid)
+                BalanceTrace.InfectionStage(cachedHealth.StablePlayerId.Value, newStage, clamped);
 
             if (!HasBoundNetworkState)
             {

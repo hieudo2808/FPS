@@ -9,21 +9,26 @@ namespace FPS
         public CampaignChapter chapter;
         public bool medicineOnly;
         public bool chooseReward;
+        [Tooltip("Ammo crate of a Director reserve station. Appears with that station's reserve.")]
+        public bool directorAmmoReserve;
+        [Tooltip("Factory Tank crate. Shown only while the Factory Tank is active.")]
+        public bool tankReserve;
         [Range(1,4)] public int minimumPartySize = 1;
-        [Tooltip("Authored pack size. Kept for the crate's art and audits; the amount granted follows the held weapon.")]
+        [Tooltip("Authored pack size for art and audits. The granted pack follows the primary weapon first, then the held weapon.")]
         public int ammo = 30;
-        [Tooltip("Selects the crate model only. Every ammo crate refills the weapon its taker is holding.")]
+        [Tooltip("Selects the crate model. The granted pack follows the primary weapon first, then the held weapon.")]
         public WeaponData ammoWeapon;
-        public string AmmoLabel => "HELD WEAPON AMMO";
-        public bool TryGiveAmmoServer(WeaponFireHandler handler) => handler != null && handler.AddHeldWeaponAmmoServer(out _);
+        public string AmmoLabel => "PRIMARY AMMO";
+        public bool TryGiveAmmoServer(WeaponFireHandler handler) => handler != null && handler.AddPrimaryFirstAmmoServer(out _);
         public PickupType survivalReward = PickupType.Ammo;
         private Renderer[] visuals;
         private Collider[] colliders;
         private SurvivalPickupPresentation presentation;
         private bool hidden;
-        /// <summary>The second set of consumables at a station. The Director opens it when the squad is struggling.</summary>
-        public bool IsDirectorReserve => !medicineOnly && !chooseReward && minimumPartySize >= 3 && SurvivalRules.Capacity(survivalReward) > 0;
-        // The server decides, and only flips this while nobody can see the supply.
+        /// <summary>Station reserve supplies the Director reveals when the squad is struggling.</summary>
+        public bool IsDirectorReserve => !medicineOnly && !chooseReward
+            && ((directorAmmoReserve && !tankReserve) || (minimumPartySize >= 3 && SurvivalRules.Capacity(survivalReward) > 0));
+        // The server decides when the supply is revealed.
         public bool IsAvailable => CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsSupplyRevealed(this);
         public bool CanInteract => IsAvailable && CampaignMissionController.Instance.State.chapter == chapter
             && !CampaignMissionController.Instance.IsSupplyClaimed(supplyId);
@@ -40,7 +45,7 @@ namespace FPS
                 PickupType.Antidote => "ANTIDOTE +1",
                 _ => AmmoLabel
             };
-            return chooseReward ? $"[{SurvivalHotbar.Key("Interact", "F")}] Take held weapon ammo{ChoiceNote}"
+            return chooseReward ? $"[{SurvivalHotbar.Key("Interact", "F")}] Take primary ammo{ChoiceNote}"
                 : $"[{SurvivalHotbar.Key("Interact", "F")}] {item}";
         }
         /// <summary>Second prompt line shared by both objects of a pick-one cache.</summary>

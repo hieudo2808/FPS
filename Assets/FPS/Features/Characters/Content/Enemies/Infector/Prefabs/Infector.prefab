@@ -2944,7 +2944,7 @@ MonoBehaviour:
   specialHPMultiplier: 1
   scalingProfile: {fileID: 11400000, guid: a71739baab611864e9dffaa534f3b5eb, type: 2}
   implantDamage: 15
-  implantInfectionAmount: 30
+  implantInfectionAmount: 35
   implantRange: 2.2
   implantWindup: 0.5
   implantCooldown: 12

@@ -29,7 +29,7 @@ namespace FPS
 
         [Header("Infector Combat Settings")]
         [SerializeField] private float implantDamage = 15f;
-        [SerializeField] private float implantInfectionAmount = 30f;
+        [SerializeField] private float implantInfectionAmount = 35f;
         [SerializeField] private float implantRange = 2.2f;
         [SerializeField] private float implantWindup = 0.5f;
         [SerializeField] private float implantCooldown = 12f;
@@ -248,7 +248,13 @@ namespace FPS
             PlayerInfectionController infection = currentTargetProfile?.cachedInfection;
             if (infection == null)
                 currentTargetTransform.TryGetComponent(out infection);
-            infection?.AddInfectionServer(infectionAmount);
+            if (infection != null)
+            {
+                float before = infection.CurrentInfection;
+                infection.AddInfectionServer(infectionAmount);
+                if (IsServer && playerHealth != null && playerHealth.StablePlayerId.IsValid)
+                    BalanceTrace.Implant(playerHealth.StablePlayerId.Value, infectionAmount, before, infection.CurrentInfection);
+            }
             GameLog.Info(() => $"[Infector] Implant hit: damage={damage:F1}, infection={infectionAmount:F1}");
         }
 

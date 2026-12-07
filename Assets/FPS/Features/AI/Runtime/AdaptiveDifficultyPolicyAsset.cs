@@ -10,7 +10,7 @@ namespace FPS
         [SerializeField, Range(0f, 1f)] private float downedWeight = 0.30f;
         [SerializeField, Range(0f, 1f)] private float ammoEfficiencyWeight = 0.25f;
         [SerializeField, Range(0f, 1f)] private float neutralScore = 0.5f;
-        [SerializeField] private float gain = 0.30f;
+        [SerializeField] private float gain = 0.50f;
         [SerializeField] private float globalMinMultiplier = 0.6f;
         [SerializeField] private float globalMaxMultiplier = 1.5f;
         [SerializeField] private float maxStepPerRelax = 0.10f;
@@ -23,6 +23,7 @@ namespace FPS
         [SerializeField, Min(0f)] private float distressMinExposureSeconds = 5f;
         [SerializeField, Min(0f)] private float distressMinDamageMaxHealth = 0.30f;
         [SerializeField, Min(0f)] private float distressTargetDrop = 0.05f;
+        [SerializeField, Min(0f)] private float relaxRecoveryDrift = 0.025f;
         [SerializeField, Min(0f)] private float easyMinMultiplier = 0.6f;
         [SerializeField, Min(0f)] private float easyMaxMultiplier = 1f;
         [SerializeField, Min(0f)] private float mediumMinMultiplier = 0.85f;
@@ -60,7 +61,8 @@ namespace FPS
                 hardMinMultiplier,
                 hardMaxMultiplier,
                 pandemoniumMinMultiplier,
-                pandemoniumMaxMultiplier);
+                pandemoniumMaxMultiplier,
+                relaxRecoveryDrift);
         }
     }
 }

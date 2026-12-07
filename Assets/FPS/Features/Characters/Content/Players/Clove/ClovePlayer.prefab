@@ -8902,7 +8902,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.PlayerInfectionController
   ShowTopMostFoldoutHeaderGroup: 1
   initialInfection: 0
-  passiveProgressionPerSecond: 0
+  passiveProgressionPerSecond: 0.1
   coughInterval: 9
   coughNoiseRadius: 15
   enableContagion: 0

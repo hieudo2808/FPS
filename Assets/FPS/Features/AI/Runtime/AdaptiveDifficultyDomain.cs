@@ -592,6 +592,7 @@ namespace FPS
         public readonly float DistressMinExposureSeconds;
         public readonly float DistressMinDamageMaxHealth;
         public readonly float DistressTargetDrop;
+        public readonly float RelaxRecoveryDrift;
         public readonly float EasyMinMultiplier;
         public readonly float EasyMaxMultiplier;
         public readonly float MediumMinMultiplier;
@@ -627,7 +628,8 @@ namespace FPS
             float hardMinMultiplier = 0.9f,
             float hardMaxMultiplier = 1.25f,
             float pandemoniumMinMultiplier = 1f,
-            float pandemoniumMaxMultiplier = 1.5f)
+            float pandemoniumMaxMultiplier = 1.5f,
+            float relaxRecoveryDrift = 0.025f)
         {
             HeadshotWeight = Math.Max(0f, headshotWeight);
             DamageTakenWeight = Math.Max(0f, damageTakenWeight);
@@ -647,6 +649,7 @@ namespace FPS
             DistressMinExposureSeconds = Math.Max(0f, distressMinExposureSeconds);
             DistressMinDamageMaxHealth = Math.Max(0f, distressMinDamageMaxHealth);
             DistressTargetDrop = Math.Max(0f, distressTargetDrop);
+            RelaxRecoveryDrift = Math.Max(0f, relaxRecoveryDrift);
             EasyMinMultiplier = Math.Min(easyMinMultiplier, easyMaxMultiplier);
             EasyMaxMultiplier = Math.Max(easyMinMultiplier, easyMaxMultiplier);
             MediumMinMultiplier = Math.Min(mediumMinMultiplier, mediumMaxMultiplier);
@@ -663,7 +666,7 @@ namespace FPS
             downedWeight: 0.30f,
             ammoEfficiencyWeight: 0.25f,
             neutralScore: 0.5f,
-            gain: 0.30f,
+            gain: 0.50f,
             globalMinMultiplier: 0.6f,
             globalMaxMultiplier: 1.5f,
             maxStepPerRelax: 0.10f,
@@ -726,17 +729,20 @@ namespace FPS
                 return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, policy.NeutralScore, false, false);
 
             List<float> playerScores = new List<float>();
-            bool hasDistress = false;
+            int distressed = 0;
+            int sampled = 0;
             int supportPlayers = 0;
             if (samples != null)
             {
                 for (int i = 0; i < samples.Count; i++)
                 {
                     PlayerPerformanceSample sample = samples[i];
-                    hasDistress |= sample.MeetsDistressThreshold(policy);
+                    if (!sample.IsFinite) continue;
+                    sampled++;
+                    if (sample.MeetsDistressThreshold(policy)) distressed++;
                     if (sample.HasEvidence(policy))
                         playerScores.Add(GetPlayerScore(sample));
-                    else if (sample.IsFinite && policy.MinimumExposureSeconds > 0f
+                    else if (policy.MinimumExposureSeconds > 0f
                         && sample.CombatExposureSeconds >= policy.MinimumExposureSeconds)
                         supportPlayers++;
                 }
@@ -746,8 +752,18 @@ namespace FPS
             if (playerScores.Count > 0)
                 for (int i = 0; i < supportPlayers; i++) playerScores.Add(policy.NeutralScore);
 
-            if (playerScores.Count == 0 && !hasDistress)
+            bool hasTeamDistress = distressed > 0 && 2 * distressed >= sampled;
+            if (playerScores.Count == 0 && !hasTeamDistress)
+            {
+                if (currentMultiplier < 1f && policy.RelaxRecoveryDrift > 0f)
+                {
+                    currentMultiplier = Math.Min(1f, currentMultiplier + policy.RelaxRecoveryDrift);
+                    return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, policy.NeutralScore,
+                        hasEvidence: true, updated: true, hasPerformanceScore: false);
+                }
+
                 return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, policy.NeutralScore, false, false);
+            }
 
             playerScores.Sort();
             float weakest = playerScores.Count > 0 ? playerScores[0] : policy.NeutralScore;
@@ -765,7 +781,7 @@ namespace FPS
                 Math.Max(policy.GlobalMinMultiplier, tierMin),
                 Math.Min(policy.GlobalMaxMultiplier, tierMax));
 
-            if (hasDistress)
+            if (hasTeamDistress)
                 target = Math.Min(playerScores.Count > 0 ? target : float.MaxValue,
                     Math.Max(Math.Max(policy.GlobalMinMultiplier, tierMin), currentMultiplier - policy.DistressTargetDrop));
 

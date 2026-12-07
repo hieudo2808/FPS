@@ -54,6 +54,7 @@ namespace FPS
         public float MaxHealth => HasBoundNetworkState ? networkMaxHealth.Value : maxHealth;
         public float AuthoredMaxHealth => originalMaxHealth > 0f ? originalMaxHealth : maxHealth;
         public bool IsDead => HasBoundNetworkState ? isDead.Value : localIsDead;
+        public float PartyHealthScale { get; private set; } = 1f;
 
         // Event để UI hoặc các script khác subscribe
         public event System.Action<float, float> OnHealthChanged; // (current, max)
@@ -98,6 +99,7 @@ namespace FPS
             currentHealth.OnValueChanged -= HandleHealthChanged;
             networkMaxHealth.OnValueChanged -= HandleMaxHealthChanged;
             isDead.OnValueChanged -= HandleDeathChanged;
+            PartyHealthScale = 1f;
         }
 
         // ==========================================
@@ -189,6 +191,12 @@ namespace FPS
         // SET MAX HEALTH — FIX 1: Chỉ server được scale HP
         // ==========================================
 
+        internal void SetPartyHealthScale(float partyHealthScale)
+        {
+            if (CanMutateAuthoritativeState)
+                PartyHealthScale = partyHealthScale;
+        }
+
         public void SetMaxHealth(float newMaxHealth)
         {
             if (!CanMutateAuthoritativeState) return;
@@ -273,6 +281,7 @@ namespace FPS
         {
             if (!CanMutateAuthoritativeState) return;
 
+            PartyHealthScale = 1f;
             SetDead(false);
             maxHealth = originalMaxHealth;
             if (HasBoundNetworkState)

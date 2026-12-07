@@ -35,7 +35,7 @@ MonoBehaviour:
   fireLoopStartFrame: 0
   fireLoopEndFrame: 0
   magazineSize: 5
-  totalAmmo: 45
+  totalAmmo: 30
   maxReserveAmmo: 0
   reloadMode: 1
   reloadAmmoCommitFrame: 0

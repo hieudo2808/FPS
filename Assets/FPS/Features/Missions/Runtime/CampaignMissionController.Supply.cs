@@ -8,8 +8,8 @@ namespace FPS
 {
     /// <summary>
     /// Server-owned supply visibility. One replicated bit per supply of the current chapter says whether it is on the
-    /// table; clients only display it. A bit flips while no operator has a line of sight to the supply, so nothing
-    /// appears or vanishes in front of anyone. Taking a supply is the one change players are meant to see.
+    /// table; clients only display it. Visibility changes wait until the supply is unobserved, except when
+    /// revealing Tank crates or removing claimed supplies.
     /// </summary>
     public sealed partial class CampaignMissionController
     {
@@ -21,6 +21,7 @@ namespace FPS
         private CampaignSupply[] chapterSupplies = Array.Empty<CampaignSupply>();
         private CampaignChapter supplyIndexChapter;
         private bool supplyIndexBuilt;
+        private bool supplyTankWasActive;
         private byte releasedReserveStations;
         private ushort supplyDownBaseline;
         private double nextSupplyEvaluation, nextReserveReleaseAt, lastSquadDownAt = -1;
@@ -54,7 +55,10 @@ namespace FPS
         private void UpdateSupplies()
         {
             EnsureSupplyIndex();
-            if (Now < nextSupplyEvaluation) return;
+            bool tankActive = state.chapter == CampaignChapter.Factory && state.tankStage == CampaignTankStage.Active;
+            bool tankJustActivated = tankActive && !supplyTankWasActive;
+            supplyTankWasActive = tankActive;
+            if (!tankJustActivated && Now < nextSupplyEvaluation) return;
             nextSupplyEvaluation = Now + SupplyEvaluationInterval;
 
             supplyWatchers.Clear();
@@ -74,10 +78,11 @@ namespace FPS
                 ulong bit = 1UL << i;
                 bool shown = (mask & bit) != 0;
                 bool claimed = IsSupplyClaimed(supply.supplyId);
-                bool wanted = !claimed && CampaignRules.SupplyWanted(supply.IsDirectorReserve, supply.minimumPartySize,
-                    state.supplyPartySize, IsReserveStationReleased(CampaignRules.SupplyStation(supply.supplyId)));
+                bool wanted = !claimed && CampaignRules.SupplyWanted(supply.IsDirectorReserve, supply.tankReserve,
+                    supply.minimumPartySize, state.supplyPartySize,
+                    IsReserveStationReleased(CampaignRules.SupplyStation(supply.supplyId)), tankActive);
                 if (wanted == shown) continue;
-                if (claimed || !IsSupplyObserved(supply)) mask ^= bit;
+                if (claimed || (supply.tankReserve && wanted) || !IsSupplyObserved(supply)) mask ^= bit;
             }
             revealedSupplyMask.Value = mask;
         }

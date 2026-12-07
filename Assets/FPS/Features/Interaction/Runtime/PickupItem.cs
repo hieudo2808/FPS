@@ -18,10 +18,12 @@ namespace FPS
         [SerializeField, Min(1)] private byte itemAmount = 1;
 
         [Header("After Pickup")]
+        [SerializeField, Tooltip("Weapon rack, never consumed.")] private bool reusable;
         [SerializeField] private float despawnDelay = 0f;
 
         private bool canInteract = true;
         public bool CanInteract => canInteract;
+        internal bool IsReusable => reusable;
         public PickupType Type => pickupType;
         public byte ItemAmount => itemAmount;
         public PrimaryWeaponId PrimaryWeapon => primaryWeaponId;
@@ -35,6 +37,7 @@ namespace FPS
             {
                 PickupType.Ammo   => $"[{interactKey}] {(ammoWeapon != null ? ammoWeapon.weaponName : "UNCONFIGURED")} AMMO +{ammoAmount}",
                 PickupType.Health => $"[{interactKey}] Pick up {displayName} (+{healthAmount} HP)",
+                PickupType.Weapon when reusable => $"[{interactKey}] Take {primaryWeaponId}",
                 PickupType.Weapon => $"[{interactKey}] Pick up {displayName} ({primaryWeaponId})",
                 PickupType.FragGrenade => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
                 PickupType.IncendiaryGrenade => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
@@ -83,12 +86,13 @@ namespace FPS
             if (!CanApply(interactorObject))
                 return pickupType == PickupType.Ammo ? PickupResultCode.AmmoUnavailable : PickupResultCode.InventoryFull;
 
-            // Unity gameplay and RPC callbacks run on the main thread. Set this before mutating
-            // inventory so a second request can never observe the item as available.
-            canInteract = false;
+            // Mark one-use pickups unavailable before mutating inventory on the server.
+            if (!reusable)
+                canInteract = false;
             if (!ApplyPickup(interactorObject))
             {
-                canInteract = true;
+                if (!reusable)
+                    canInteract = true;
                 return PickupResultCode.InventoryFull;
             }
 
@@ -98,10 +102,13 @@ namespace FPS
                 playerHealth != null ? playerHealth.StablePlayerId : default,
                 NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Tick : 0);
 
-            if (despawnDelay <= 0f)
-                DespawnItem();
-            else
-                Invoke(nameof(DespawnItem), despawnDelay);
+            if (!reusable)
+            {
+                if (despawnDelay <= 0f)
+                    DespawnItem();
+                else
+                    Invoke(nameof(DespawnItem), despawnDelay);
+            }
 
             return PickupResultCode.Accepted;
         }
@@ -174,7 +181,7 @@ namespace FPS
             WeaponManager manager = player.GetComponent<WeaponManager>();
             return manager != null
                 && manager.ActivePrimaryWeaponId != primaryWeaponId
-                && manager.TryReplacePrimaryWeaponServer(primaryWeaponId);
+                && manager.TryReplacePrimaryWeaponServer(primaryWeaponId, carryOverAmmo: true);
         }
 
         private bool GiveInventory(NetworkObject player, PickupType type)
@@ -195,7 +202,7 @@ namespace FPS
 
         private void DespawnItem()
         {
-            if (!IsServer) return;
+            if (!IsServer || reusable) return;
 
             NetworkObject netObj = GetComponent<NetworkObject>();
             if (netObj != null && netObj.IsSpawned)

@@ -221,7 +221,11 @@ namespace FPS
                     requestSequence,
                     targetNetworkObjectId,
                     GetServerTime(),
-                    () => ValidateAndApplyPickup(targetNetworkObjectId))
+                    () =>
+                    {
+                        PickupResultCode code = ValidateAndApplyPickup(targetNetworkObjectId, out bool reusable);
+                        return (code, reusable);
+                    })
                 : new PickupTransactionResult(
                     targetNetworkObjectId,
                     requestSequence,
@@ -232,8 +236,9 @@ namespace FPS
 
         }
 
-        private PickupResultCode ValidateAndApplyPickup(ulong targetNetworkObjectId)
+        private PickupResultCode ValidateAndApplyPickup(ulong targetNetworkObjectId, out bool reusable)
         {
+            reusable = false;
             PlayerHealth playerHealth = GetComponent<PlayerHealth>();
             if (playerHealth == null || playerHealth.IsDead || !playerHealth.IsInputReady)
                 return PickupResultCode.InvalidPlayer;
@@ -260,6 +265,7 @@ namespace FPS
             if (requireLineOfSight && !HasLineOfSight(targetNetObj))
                 return PickupResultCode.LineOfSightBlocked;
 
+            reusable = pickup.IsReusable;
             return pickup.TryClaimServer(GetComponent<NetworkObject>());
         }
 

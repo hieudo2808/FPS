@@ -22,7 +22,7 @@ namespace FPS
         public readonly NetworkVariable<byte> FragGrenadeCount = new(3);
         public readonly NetworkVariable<byte> IncendiaryGrenadeCount = new(3);
         public readonly NetworkVariable<byte> MedkitCount = new(2);
-        public readonly NetworkVariable<byte> AntidoteCount = new(2);
+        public readonly NetworkVariable<byte> AntidoteCount = new(1);
         public readonly NetworkVariable<ThrowableKind> SelectedThrowable = new(ThrowableKind.Frag);
         private readonly NetworkVariable<byte> activeUse = new();
         private readonly NetworkVariable<double> useStarted = new();
@@ -286,7 +286,14 @@ namespace FPS
             if (ServerNow < useDeadline.Value) return;
             ConsumableKind kind = ActiveConsumable;
             if (kind == ConsumableKind.Medkit) { useTarget.health.Heal(50f); MedkitCount.Value--; }
-            else { useTarget.infection.TreatInfectionServer(40f); AntidoteCount.Value--; }
+            else
+            {
+                float before = useTarget.infection.CurrentInfection;
+                useTarget.infection.TreatInfectionServer(40f);
+                if (useTarget.health.StablePlayerId.IsValid)
+                    BalanceTrace.Antidote(useTarget.health.StablePlayerId.Value, before, useTarget.infection.CurrentInfection);
+                AntidoteCount.Value--;
+            }
             CompleteUseClientRpc(useTarget.transform.position + Vector3.up, kind);
             CancelUseServer();
         }

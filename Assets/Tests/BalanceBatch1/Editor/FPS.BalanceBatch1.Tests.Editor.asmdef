@@ -1,0 +1,15 @@
+{
+    "name": "FPS.BalanceBatch1.Tests.Editor",
+    "rootNamespace": "FPS.Tests",
+    "references": [
+        "FPS",
+        "Unity.Netcode.Runtime"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false,
+    "includePlatforms": [
+        "Editor"
+    ]
+}

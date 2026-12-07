@@ -68,6 +68,17 @@ namespace FPS
             double now,
             Func<PickupResultCode> validateAndApply)
         {
+            return Execute(clientId, requestSequence, targetNetworkObjectId, now,
+                () => (validateAndApply?.Invoke() ?? PickupResultCode.TargetMissing, false));
+        }
+
+        internal PickupTransactionResult Execute(
+            ulong clientId,
+            uint requestSequence,
+            ulong targetNetworkObjectId,
+            double now,
+            Func<(PickupResultCode Code, bool Reusable)> validateAndApply)
+        {
             ClientLedger ledger = GetClientLedger(clientId);
             if (ledger.Results.TryGetValue(requestSequence, out PickupTransactionResult cached))
                 return cached;
@@ -92,11 +103,9 @@ namespace FPS
                 return Cache(ledger, new PickupTransactionResult(
                     targetNetworkObjectId, requestSequence, PickupResultCode.AlreadyClaimed));
 
-            PickupResultCode code = validateAndApply != null
-                ? validateAndApply()
-                : PickupResultCode.TargetMissing;
+            (PickupResultCode code, bool reusable) = validateAndApply();
 
-            if (code == PickupResultCode.Accepted)
+            if (code == PickupResultCode.Accepted && !reusable)
                 claimedObjects.Add(targetNetworkObjectId);
 
             return Cache(ledger, new PickupTransactionResult(targetNetworkObjectId, requestSequence, code));

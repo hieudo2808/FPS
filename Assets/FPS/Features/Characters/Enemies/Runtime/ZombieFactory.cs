@@ -251,7 +251,10 @@ namespace FPS
 
             EnemyHealth health = zombie.GetComponent<EnemyHealth>();
             if (health != null)
+            {
+                health.SetPartyHealthScale(healthScale);
                 health.SetMaxHealth(data.baseHP * hpMod * healthScale);
+            }
 
             EnemyAI ai = zombie.GetComponent<EnemyAI>();
             if (ai != null)
