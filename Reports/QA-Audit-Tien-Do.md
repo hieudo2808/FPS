@@ -1,6 +1,6 @@
 # Theo dõi tiến độ sửa lỗi audit QA (Claude × Codex)
 
-Cập nhật lần cuối: 2026-12-07, mốc Git `cacbfe7d`.
+Cập nhật lần cuối: 2026-12-07, mốc Git `456b6549`.
 
 File này là bảng theo dõi sống cho hai báo cáo audit, mỗi phát hiện có đúng một dòng. Hai báo cáo gốc giữ nguyên làm hồ sơ lịch sử:
 
@@ -27,14 +27,14 @@ Có 100 dòng. Bốn cặp là cùng một việc (D7-01 = G1, D8-01 = G2, R1-B2
 | Nhóm | Số việc | Xong | Chờ duyệt | Đang làm hoặc chờ người dùng | Còn mở hoặc tranh chấp |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 1 | 1 | 0 | 0 | 0 |
-| P1 (gồm P1/P2) | 18 | 0 | 1 | 0 | 17 |
+| P1 (gồm P1/P2) | 18 | 1 | 0 | 0 | 17 |
 | Điều kiện chặn G1–G4 | 4 | 0 | 0 | 2 | 2 |
 | P2 | 55 | 1 | 0 | 1 | 53 |
 | P3 | 18 | 0 | 0 | 0 | 18 |
-| **Tổng** | **96** | **2 (≈ 2%)** | **1** | **3** | **90** |
+| **Tổng** | **96** | **3 (≈ 3%)** | **0** | **3** | **90** |
 
-- **Theo số việc:** xong khoảng 2%.
-- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Chưa đóng được mục P1 hay điều kiện chặn nào.
+- **Theo số việc:** xong khoảng 3%.
+- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 1/18 mục P1 (D1-01). Chưa đóng được điều kiện chặn nào.
 
 ## 2. Thứ tự làm tiếp
 
@@ -42,7 +42,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 1. ~~D3-01~~ xong. G1: người dùng chuyển repo sang private; một phiên khác đang gỡ các tham chiếu tới asset bên thứ ba (chưa commit).
 2. Trước buổi bảo vệ: G2, D1-04 (log CSV của Director), D8-05.
-3. Gameplay cốt lõi: **D1-01 (chờ duyệt)**, D1-02, D7-03, D3-02, rồi R1-1, R1-2, R1-4, R1-5.
+3. Gameplay cốt lõi: ~~D1-01~~ xong, D1-02, D7-03, D3-02, rồi R1-1, R1-2, R1-4, R1-5.
 4. Ấn tượng đầu: D7-04, D2-01, productName (D3-08), mặc định đồ họa (D3-02), D7-05.
 5. Nội dung: viết lại thoại theo mục 5.2 vòng 2, D2-04, D2-06.
 6. Cân bằng (cần log ở bước 2): D1-05, D5-02, D5-03, D5-05.
@@ -60,6 +60,15 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
   - Client giữ F ở (129,60; 0,02; 94,45) và server chuyển sang Preparing.
   - Host giữ F lại và cũng sang Preparing.
   - Cả hai bấm ready và Encounter bắt đầu trên cả hai peer. Lượt chạy pass, 84,6 giây. Script kiểm tạm đã xóa sau khi chạy.
+
+### D1-01: Finale mất crescendo (P1)
+
+- **Nguyên nhân:** khi Encounter bắt đầu, Director mở nhịp mới bằng `Reset`, và `Reset` xóa yêu cầu crescendo mà finale vừa gửi. Kể cả khi Peak được kích hoạt, sau 15 giây Director vẫn vào Relax 0 spawn ngay giữa finale.
+- **Sửa (commit `456b6549`):**
+  - Nhịp mới giữ lại yêu cầu crescendo chưa hết hạn.
+  - Finale mở một cửa sổ kéo dài tới hết Encounter. Trong cửa sổ đó, hết Peak thì sang Combat, và chỉ vào Relax khi có Protection.
+- **Test giữ lại:** `Assets/Tests/Director/Editor/DirectorFinaleCrescendoTests.cs`, 10/10 pass.
+- **Play Mode host và client ở Factory:** Peak từ giây 0, Combat từ giây 15,1 (giờ game), không có Relax, tối đa 30 zombie. Chi tiết trong [FinaleCrescendo-2026-12-07.md](FinaleCrescendo-2026-12-07.md).
 
 ### R1-6: Giữ F ngoài vùng chuẩn bị bị hủy im lặng (P2)
 
@@ -81,7 +90,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| D1-01 | P1 | Crescendo của finale bị `Reset` xóa; Peak chỉ 15 giây rồi Relax 0 spawn giữa finale | Giữ request qua lần mở nhịp mới; thêm cửa sổ finale: hết Peak thì sang Combat, chỉ Relax khi Protection | Chờ duyệt | Spec `fast-track/finale-crescendo`, mã A3CD5E. Đã kiểm chuỗi lời gọi trong code ngày 07/12 |
+| D1-01 | P1 | Crescendo của finale bị `Reset` xóa; Peak chỉ 15 giây rồi Relax 0 spawn giữa finale | Giữ request qua lần mở nhịp mới; thêm cửa sổ finale: hết Peak thì sang Combat, chỉ Relax khi Protection | Xong | `456b6549`; Edit Mode 10/10; Play Mode host và client pass; [FinaleCrescendo-2026-12-07.md](FinaleCrescendo-2026-12-07.md) |
 | D1-02 | P1 | Người chết hoặc spectate vẫn được tính vào scaling common, special và Tank | Dùng chung một snapshot số người đang tham chiến | Mở | |
 | D1-03 | P1 | Ngưỡng 20 phát / 8 kill loại người hỗ trợ khỏi điểm đội | Điểm mặc định cho người thiếu dữ liệu; tính hiệu quả theo damage/phát | Mở | |
 | D1-04 | P1 | Không có trace DDA đầu–cuối; test Director đã bị xóa | Xuất `DirectorEvaluationRecord` ra CSV/JSON phía server; overlay debug; khôi phục test trọng yếu | Mở | Ưu tiên trước buổi bảo vệ |
@@ -190,7 +199,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D8-04 | P1 | Chưa có thí nghiệm DDA với người chơi | So m thích nghi với m cố định = 1, đảo thứ tự giữa các đội, báo cáo mô tả kèm khoảng tin cậy | Tranh chấp | Cần D1-04 trước |
 | D8-05 | P1 | Chương 3 khai sai camera, rig và post-processing | Sửa thành camera tự viết, PP chỉ ở menu, bỏ Animation Rigging | Mở | Ngày 07/12, `3_Cong_nghe.tex` vẫn mô tả Cinemachine |
 | D8-06 | P2 | Không tái lập được benchmark | Gắn số đo với build và fixture | Mở | |
-| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Mở | Spec D1-01 thêm bộ test Edit Mode cho state machine của Director |
+| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Mở | Đã có `DirectorFinaleCrescendoTests` (10 test nhịp finale, commit `456b6549`); các ca Pressure, DDA, Telemetry vẫn chưa có |
 | D8-08 | P2 | Thiếu kiến trúc mạng thật | Thêm sơ đồ server-authoritative, UGS, tối đa 4 người | Mở | |
 | D8-09 | P2 | Thư mục khóa luận và `Reports/FINAL` không nằm trong Git | Sao lưu bản nộp và gói bằng chứng có manifest | Chờ người dùng | Người dùng quyết nơi sao lưu |
 | D8-10 | P3 | Viết tắt và tham khảo còn mẫu; L4D2 chưa cite Booth 2009 | Dọn bib | Mở | |
@@ -201,7 +210,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | --- | --- | --- | --- | --- | --- |
 | R1-1 | P1 | Người vào muộn bị Spectating, rồi không được ghi hồ sơ; có thể chặn Northbridge ở P046 | Dùng roster đang tham chiến cho quyền ghi hồ sơ và thống kê, giữ kiểm tầm với phía server | Mở | Tác động P0 nhưng điều kiện hẹp |
 | R1-2 | P1 | Xác minh danh tính hết hạn trước khi lưu thì checkpoint ghi owner rỗng | Xác minh lại trước khi lưu; báo slot nào chưa khôi phục được | Mở | |
-| R1-3 | P1 | Cao trào Factory và B2 chỉ là đồng hồ đếm giờ; mốc 55 giây ghi cứng | Cho vị trí và việc chia vai tạo lợi thế thật; đưa mốc 55 giây vào settings | Mở | Cần thiết kế gameplay và duyệt; D1-01 làm cao trào mạnh hơn nhưng không giải quyết mục này |
+| R1-3 | P1 | Cao trào Factory và B2 chỉ là đồng hồ đếm giờ; mốc 55 giây ghi cứng | Cho vị trí và việc chia vai tạo lợi thế thật; đưa mốc 55 giây vào settings | Mở | Cần thiết kế gameplay và duyệt; D1-01 (đã xong) làm cao trào mạnh hơn nhưng không giải quyết mục này |
 | R1-4 | P1 | Một client chậm xác nhận relocate quá 26 giây làm cả đội Failed | Báo peer nào đang được chờ; cho peer chậm spectate hoặc vào sau | Mở | |
 | R1-5 | P1 | Hết giờ boarding, người sống ngoài vùng không được dịch chuyển | Luôn có lối đi bộ để nhập đội, hoặc relocate người ở lại kèm chỉ đường | Mở | |
 | R1-6 | P2 | Giữ F ngoài vùng chuẩn bị bị hủy im lặng | Kiểm vùng ngay khi bắt đầu giữ và báo lý do | Xong | `63281d51`, `c430234e`; test 6/6; [PrepAreaHold-2026-12-05.md](PrepAreaHold-2026-12-05.md) |
