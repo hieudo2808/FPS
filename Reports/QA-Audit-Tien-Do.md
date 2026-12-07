@@ -27,14 +27,14 @@ Có 100 dòng. Bốn cặp là cùng một việc (D7-01 = G1, D8-01 = G2, R1-B2
 | Nhóm | Số việc | Xong | Chờ duyệt | Đang làm hoặc chờ người dùng | Còn mở hoặc tranh chấp |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 1 | 1 | 0 | 0 | 0 |
-| P1 (gồm P1/P2) | 18 | 1 | 0 | 0 | 17 |
+| P1 (gồm P1/P2) | 18 | 2 | 0 | 0 | 16 |
 | Điều kiện chặn G1–G4 | 4 | 0 | 0 | 2 | 2 |
 | P2 | 55 | 1 | 0 | 1 | 53 |
 | P3 | 18 | 0 | 0 | 0 | 18 |
-| **Tổng** | **96** | **3 (≈ 3%)** | **0** | **3** | **90** |
+| **Tổng** | **96** | **4 (≈ 4%)** | **0** | **3** | **89** |
 
-- **Theo số việc:** xong khoảng 3%.
-- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 1/18 mục P1 (D1-01). Chưa đóng được điều kiện chặn nào.
+- **Theo số việc:** xong khoảng 4%.
+- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 2/18 mục P1 (D1-01, D1-02). Chưa đóng được điều kiện chặn nào.
 
 ## 2. Thứ tự làm tiếp
 
@@ -42,7 +42,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 1. ~~D3-01~~ xong. G1: người dùng chuyển repo sang private; một phiên khác đang gỡ các tham chiếu tới asset bên thứ ba (chưa commit).
 2. Trước buổi bảo vệ: G2, D1-04 (log CSV của Director), D8-05.
-3. Gameplay cốt lõi: ~~D1-01~~ xong, D1-02, D7-03, D3-02, rồi R1-1, R1-2, R1-4, R1-5.
+3. Gameplay cốt lõi: ~~D1-01~~ xong, ~~D1-02~~ xong, D7-03, D3-02, rồi R1-1, R1-2, R1-4, R1-5.
 4. Ấn tượng đầu: D7-04, D2-01, productName (D3-08), mặc định đồ họa (D3-02), D7-05.
 5. Nội dung: viết lại thoại theo mục 5.2 vòng 2, D2-04, D2-06.
 6. Cân bằng (cần log ở bước 2): D1-05, D5-02, D5-03, D5-05.
@@ -70,6 +70,15 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 - **Test giữ lại:** `Assets/Tests/Director/Editor/DirectorFinaleCrescendoTests.cs`, 10/10 pass.
 - **Play Mode host và client ở Factory:** Peak từ giây 0, Combat từ giây 15,1 (giờ game), không có Relax, tối đa 30 zombie. Chi tiết trong [FinaleCrescendo-2026-12-07.md](FinaleCrescendo-2026-12-07.md).
 
+### D1-02: Người chết hoặc spectate vẫn làm kẻ địch trâu hơn (P1)
+
+- **Nguyên nhân:** ba snapshot phía server đếm mọi client đang kết nối, gồm cả người chết và người spectate. Ba snapshot đó là nhịp spawn của Director, HP/sát thương zombie thường, và HP special/Tank.
+- **Sửa (commit `e137bd56`):**
+  - Thêm `CombatRoster`. Một người được tính khi còn sống và điều khiển được nhân vật, hoặc khi đang Downed. Số đếm kẹp 1–4.
+  - Cả ba snapshot dùng quy tắc này. Quy tắc trùng với quy tắc Director vẫn dùng để lấy mẫu áp lực.
+- **Test giữ lại:** `Assets/Tests/Director/Editor/CombatRosterTests.cs`, 13/13 pass.
+- **Play Mode host và client:** cả hai sống thì mọi snapshot là 2. Client spectate thì cả bốn giá trị là 1, HP special giảm từ 200 xuống 150. Client hồi sinh thì trở lại 2. Chi tiết trong [CombatRoster-2026-12-07.md](CombatRoster-2026-12-07.md).
+
 ### R1-6: Giữ F ngoài vùng chuẩn bị bị hủy im lặng (P2)
 
 - **Sửa:**
@@ -91,7 +100,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
 | D1-01 | P1 | Crescendo của finale bị `Reset` xóa; Peak chỉ 15 giây rồi Relax 0 spawn giữa finale | Giữ request qua lần mở nhịp mới; thêm cửa sổ finale: hết Peak thì sang Combat, chỉ Relax khi Protection | Xong | `456b6549`; Edit Mode 10/10; Play Mode host và client pass; [FinaleCrescendo-2026-12-07.md](FinaleCrescendo-2026-12-07.md) |
-| D1-02 | P1 | Người chết hoặc spectate vẫn được tính vào scaling common, special và Tank | Dùng chung một snapshot số người đang tham chiến | Mở | |
+| D1-02 | P1 | Người chết hoặc spectate vẫn được tính vào scaling common, special và Tank | Dùng chung một snapshot số người đang tham chiến | Xong | `e137bd56`; Edit Mode 13/13; Play Mode host và client pass; [CombatRoster-2026-12-07.md](CombatRoster-2026-12-07.md) |
 | D1-03 | P1 | Ngưỡng 20 phát / 8 kill loại người hỗ trợ khỏi điểm đội | Điểm mặc định cho người thiếu dữ liệu; tính hiệu quả theo damage/phát | Mở | |
 | D1-04 | P1 | Không có trace DDA đầu–cuối; test Director đã bị xóa | Xuất `DirectorEvaluationRecord` ra CSV/JSON phía server; overlay debug; khôi phục test trọng yếu | Mở | Ưu tiên trước buổi bảo vệ |
 | D1-05 | P1/P2 | DDA lệch về phía giảm: tăng tối đa khoảng 1,05–1,15, distress kéo xuống sàn | Chuẩn hóa ammo theo số phát cần để hạ; distress theo tỉ lệ thời gian; thêm đường hồi phục đi lên | Tranh chấp | Cần telemetry trận thật (D1-04) để phân xử |
@@ -199,7 +208,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D8-04 | P1 | Chưa có thí nghiệm DDA với người chơi | So m thích nghi với m cố định = 1, đảo thứ tự giữa các đội, báo cáo mô tả kèm khoảng tin cậy | Tranh chấp | Cần D1-04 trước |
 | D8-05 | P1 | Chương 3 khai sai camera, rig và post-processing | Sửa thành camera tự viết, PP chỉ ở menu, bỏ Animation Rigging | Mở | Ngày 07/12, `3_Cong_nghe.tex` vẫn mô tả Cinemachine |
 | D8-06 | P2 | Không tái lập được benchmark | Gắn số đo với build và fixture | Mở | |
-| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Mở | Đã có `DirectorFinaleCrescendoTests` (10 test nhịp finale, commit `456b6549`); các ca Pressure, DDA, Telemetry vẫn chưa có |
+| D8-07 | P2 | Không có regression test Director | Khôi phục các ca trọng yếu, lưu XML | Mở | Đã có `DirectorFinaleCrescendoTests` (10 test nhịp finale, commit `456b6549`) và `CombatRosterTests` (13 test, commit `e137bd56`); các ca Pressure, DDA, Telemetry vẫn chưa có |
 | D8-08 | P2 | Thiếu kiến trúc mạng thật | Thêm sơ đồ server-authoritative, UGS, tối đa 4 người | Mở | |
 | D8-09 | P2 | Thư mục khóa luận và `Reports/FINAL` không nằm trong Git | Sao lưu bản nộp và gói bằng chứng có manifest | Chờ người dùng | Người dùng quyết nơi sao lưu |
 | D8-10 | P3 | Viết tắt và tham khảo còn mẫu; L4D2 chưa cite Booth 2009 | Dọn bib | Mở | |
