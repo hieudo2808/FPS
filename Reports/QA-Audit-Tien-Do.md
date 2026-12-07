@@ -27,14 +27,14 @@ Có 100 dòng. Bốn cặp là cùng một việc (D7-01 = G1, D8-01 = G2, R1-B2
 | Nhóm | Số việc | Xong | Chờ duyệt | Đang làm hoặc chờ người dùng | Còn mở hoặc tranh chấp |
 | --- | --- | --- | --- | --- | --- |
 | P0 | 1 | 1 | 0 | 0 | 0 |
-| P1 (gồm P1/P2) | 18 | 2 | 0 | 0 | 16 |
+| P1 (gồm P1/P2) | 18 | 5 | 0 | 1 | 12 |
 | Điều kiện chặn G1–G4 | 4 | 0 | 0 | 2 | 2 |
-| P2 | 55 | 1 | 0 | 1 | 53 |
+| P2 | 55 | 1 | 0 | 2 | 52 |
 | P3 | 18 | 0 | 0 | 0 | 18 |
-| **Tổng** | **96** | **4 (≈ 4%)** | **0** | **3** | **89** |
+| **Tổng** | **96** | **7 (≈ 7%)** | **0** | **5** | **84** |
 
-- **Theo số việc:** xong khoảng 4%.
-- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 2/18 mục P1 (D1-01, D1-02). Chưa đóng được điều kiện chặn nào.
+- **Theo số việc:** xong khoảng 7%.
+- **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 5/18 mục P1 (D1-01, D1-02, R1-1, R1-4, R1-5); R1-2 xong phần server. Chưa đóng được điều kiện chặn nào.
 
 ## 2. Thứ tự làm tiếp
 
@@ -42,7 +42,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 1. ~~D3-01~~ xong. G1: người dùng chuyển repo sang private; một phiên khác đang gỡ các tham chiếu tới asset bên thứ ba (chưa commit).
 2. Trước buổi bảo vệ: G2, D1-04 (log CSV của Director), D8-05.
-3. Gameplay cốt lõi: ~~D1-01~~ xong, ~~D1-02~~ xong, D7-03, D3-02, rồi R1-1, R1-2, R1-4, R1-5.
+3. Gameplay cốt lõi: ~~D1-01~~ xong, ~~D1-02~~ xong, ~~R1-1~~, ~~R1-4~~, ~~R1-5~~ xong (lô phiên co-op), lô Director (D1-03, D1-04, D1-06, D1-07, D1-08) chờ duyệt, rồi lô UI (D7-03, D6-03, phần UI của R1-2, R1-4, D6-01) cần mockup, D3-02.
 4. Ấn tượng đầu: D7-04, D2-01, productName (D3-08), mặc định đồ họa (D3-02), D7-05.
 5. Nội dung: viết lại thoại theo mục 5.2 vòng 2, D2-04, D2-06.
 6. Cân bằng (cần log ở bước 2): D1-05, D5-02, D5-03, D5-05.
@@ -78,6 +78,21 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
   - Cả ba snapshot dùng quy tắc này. Quy tắc trùng với quy tắc Director vẫn dùng để lấy mẫu áp lực.
 - **Test giữ lại:** `Assets/Tests/Director/Editor/CombatRosterTests.cs`, 13/13 pass.
 - **Play Mode host và client:** cả hai sống thì mọi snapshot là 2. Client spectate thì cả bốn giá trị là 1, HP special giảm từ 200 xuống 150. Client hồi sinh thì trở lại 2. Chi tiết trong [CombatRoster-2026-12-07.md](CombatRoster-2026-12-07.md).
+
+### Lô phiên co-op: R1-1, R1-4, R1-5 (P1), phần server của R1-2 và D6-01
+
+- **Sửa (commit `0f624f62`):**
+  - Người đang tham chiến, kể cả người vào muộn, được ghi hồ sơ.
+  - Client chậm xác nhận chuyển cảnh thì chuyển sang Spectating, đội không Failed.
+  - Người bị bỏ lại ngoài xe được đưa tới chương sau.
+  - Checkpoint giữ owner đã xác minh.
+  - Lỗi validate khi lưu không còn làm kẹt chuyển pha.
+- **Test giữ lại:** `Assets/Tests/CampaignRadio/Editor/SessionFlowRulesTests.cs`, 14/14 pass.
+- **Play Mode host và client (một lượt, 193 s):**
+  - Người vào muộn ghi `FactoryProcedure` khi host đã chết.
+  - Client bị bỏ lại tới Northbridge đúng điểm đến.
+  - Client không xác nhận chuyển cảnh thì được miễn sau 26,8 s, và host vào Lab.
+  - Chi tiết trong [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md).
 
 ### R1-6: Giữ F ngoài vùng chuẩn bị bị hủy im lặng (P2)
 
@@ -172,9 +187,9 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| D6-01 | P2 | Ghi checkpoint lỗi chỉ hiện trong log | Hiện mốc đã lưu, cho thử lại | Mở | |
+| D6-01 | P2 | Ghi checkpoint lỗi chỉ hiện trong log | Hiện mốc đã lưu, cho thử lại | Đang làm | Phần server xong (`0f624f62`): bắt lỗi validate để không kẹt chuyển pha. Còn thông báo kèm Retry (lô UI, cần mockup) |
 | D6-02 | P2 | Build QA không có định danh commit | Ghi build ID và protocol vào log | Tranh chấp | Chưa thống nhất có gây Overflow hay không; làm cùng G3 |
-| D6-03 | P2 | Host thoát thì client chờ reconnect 30 giây không có UI | Thống nhất một đường thoát chủ động | Mở | |
+| D6-03 | P2 | Host thoát thì client chờ reconnect 30 giây không có UI | Thống nhất một đường thoát chủ động | Mở | Khảo sát 07/12: thời gian chờ thực tế 60 s, không phải 30; "Leave match" đã báo client đúng, chỉ đóng cửa sổ host mới bị chờ. Làm ở lô UI |
 | D6-04 | P2 | Thiếu test parser kết nối, pickup ledger, party gate, quyền RPC | Bổ sung ca biên; lưu XML | Mở | |
 | D6-05 | P3 | Hai RPC để quyền gọi Everyone; ba RPC lobby không kiểm pha | `InvokePermission.Server`; thêm guard pha | Mở | |
 | D6-06 | P3 | Hai fixture đã xóa vẫn trong danh sách prefab mạng | Gỡ các mục treo | Mở | |
@@ -217,11 +232,11 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| R1-1 | P1 | Người vào muộn bị Spectating, rồi không được ghi hồ sơ; có thể chặn Northbridge ở P046 | Dùng roster đang tham chiến cho quyền ghi hồ sơ và thống kê, giữ kiểm tầm với phía server | Mở | Tác động P0 nhưng điều kiện hẹp |
-| R1-2 | P1 | Xác minh danh tính hết hạn trước khi lưu thì checkpoint ghi owner rỗng | Xác minh lại trước khi lưu; báo slot nào chưa khôi phục được | Mở | |
+| R1-1 | P1 | Người vào muộn bị Spectating, rồi không được ghi hồ sơ; có thể chặn Northbridge ở P046 | Dùng roster đang tham chiến cho quyền ghi hồ sơ và thống kê, giữ kiểm tầm với phía server | Xong | `0f624f62`; Play Mode host và client pass; [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
+| R1-2 | P1 | Xác minh danh tính hết hạn trước khi lưu thì checkpoint ghi owner rỗng | Xác minh lại trước khi lưu; báo slot nào chưa khôi phục được | Đang làm | Phần server xong (`0f624f62`): giữ owner đã xác minh, log slot không khớp. Còn thông báo HUD (lô UI). Audit sai ở chỗ "hết hạn": xác minh chỉ chạy một lần |
 | R1-3 | P1 | Cao trào Factory và B2 chỉ là đồng hồ đếm giờ; mốc 55 giây ghi cứng | Cho vị trí và việc chia vai tạo lợi thế thật; đưa mốc 55 giây vào settings | Mở | Cần thiết kế gameplay và duyệt; D1-01 (đã xong) làm cao trào mạnh hơn nhưng không giải quyết mục này |
-| R1-4 | P1 | Một client chậm xác nhận relocate quá 26 giây làm cả đội Failed | Báo peer nào đang được chờ; cho peer chậm spectate hoặc vào sau | Mở | |
-| R1-5 | P1 | Hết giờ boarding, người sống ngoài vùng không được dịch chuyển | Luôn có lối đi bộ để nhập đội, hoặc relocate người ở lại kèm chỉ đường | Mở | |
+| R1-4 | P1 | Một client chậm xác nhận relocate quá 26 giây làm cả đội Failed | Báo peer nào đang được chờ; cho peer chậm spectate hoặc vào sau | Xong | `0f624f62`; Play Mode host và client pass (client được miễn sau 26,8 s, đội không Failed); [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
+| R1-5 | P1 | Hết giờ boarding, người sống ngoài vùng không được dịch chuyển | Luôn có lối đi bộ để nhập đội, hoặc relocate người ở lại kèm chỉ đường | Xong | `0f624f62`; Play Mode host và client pass; [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
 | R1-6 | P2 | Giữ F ngoài vùng chuẩn bị bị hủy im lặng | Kiểm vùng ngay khi bắt đầu giữ và báo lý do | Xong | `63281d51`, `c430234e`; test 6/6; [PrepAreaHold-2026-12-05.md](PrepAreaHold-2026-12-05.md) |
 | R1-7 | P2 | Giải đố thực chất là so chuỗi; đáp án lộ ở mô tả và nhãn | Yêu cầu đối chiếu hai nguồn ở bước điều tra; bỏ chỗ lặp đáp án | Mở | Đổi nội dung câu đố cần duyệt |
 | R1-8 | P2 | Đòn vung tay của Tank không kiểm vật cản | Linecast che chắn tại thời điểm đòn trúng | Mở | |
