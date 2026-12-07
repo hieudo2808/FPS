@@ -72,6 +72,11 @@ namespace FPS
         public readonly float SpecialCooldownSeconds;
         public readonly float IdleBuildUpDelay;
         public readonly float SeparationBuildUpDelay;
+        /// <summary>Longest Relax before the Director resumes at BuildUp; 0 disables the cap (QA D1-06).</summary>
+        public readonly float MaxRelaxSeconds;
+        /// <summary>After a capped Relax, how long protection from low health or intensity is ignored.
+        /// A player going down still protects.</summary>
+        public readonly float ProtectionCooldownSeconds;
 
         public DirectorPolicy(
             float calmDurationSeconds,
@@ -84,7 +89,9 @@ namespace FPS
             float recentDownedGraceSeconds,
             float specialCooldownSeconds,
             float idleBuildUpDelay,
-            float separationBuildUpDelay)
+            float separationBuildUpDelay,
+            float maxRelaxSeconds = 45f,
+            float protectionCooldownSeconds = 20f)
         {
             CalmDurationSeconds = Math.Max(0f, calmDurationSeconds);
             BuildUpDurationSeconds = Math.Max(0f, buildUpDurationSeconds);
@@ -97,6 +104,8 @@ namespace FPS
             SpecialCooldownSeconds = Math.Max(0f, specialCooldownSeconds);
             IdleBuildUpDelay = Math.Max(0f, idleBuildUpDelay);
             SeparationBuildUpDelay = Math.Max(0f, separationBuildUpDelay);
+            MaxRelaxSeconds = Math.Max(0f, maxRelaxSeconds);
+            ProtectionCooldownSeconds = Math.Max(0f, protectionCooldownSeconds);
         }
 
         public static DirectorPolicy Default => new DirectorPolicy(
@@ -110,7 +119,9 @@ namespace FPS
             recentDownedGraceSeconds: 20f,
             specialCooldownSeconds: 5f,
             idleBuildUpDelay: 0.25f,
-            separationBuildUpDelay: 0.25f);
+            separationBuildUpDelay: 0.25f,
+            maxRelaxSeconds: 45f,
+            protectionCooldownSeconds: 20f);
 
         private static float Clamp01(float value)
         {
@@ -177,6 +188,7 @@ namespace FPS
         private double now;
         private double crescendoExpiresAt = double.NegativeInfinity;
         private double finaleUntil = double.NegativeInfinity;
+        private double protectionSuppressedUntil = double.NegativeInfinity;
         private DirectorRunState runState = DirectorRunState.Active;
         private bool ended;
         public DirectorDecisionReason Reason { get; private set; }
@@ -205,6 +217,7 @@ namespace FPS
             if (!keepPendingCrescendo || finaleUntil <= serverTime)
                 finaleUntil = double.NegativeInfinity;
             now = serverTime;
+            protectionSuppressedUntil = double.NegativeInfinity;
             lastInput = default;
             runState = DirectorRunState.Suspended;
             ended = false;
@@ -319,7 +332,15 @@ namespace FPS
                         Reason = protect ? DirectorDecisionReason.Protection : DirectorDecisionReason.Recovery;
                         recoveryElapsed = !protect && input.RecoverySafe && input.Intensity <= 35f
                             ? recoveryElapsed + elapsed : 0;
-                        if (phaseElapsed >= policy.RelaxDurationSeconds && recoveryElapsed >= 3f)
+                        if (policy.MaxRelaxSeconds > 0f && phaseElapsed >= policy.MaxRelaxSeconds)
+                        {
+                            // One player held at low health must not freeze spawning forever (QA D1-06).
+                            phaseChanged = true;
+                            protectionSuppressedUntil = now + policy.ProtectionCooldownSeconds;
+                            TransitionTo(FinaleWindowOpen ? DirectorPhase.Combat : DirectorPhase.BuildUp);
+                            Reason = DirectorDecisionReason.Pacing;
+                        }
+                        else if (phaseElapsed >= policy.RelaxDurationSeconds && recoveryElapsed >= 3f)
                         {
                             phaseChanged = true;
                             bool pendingCrescendo = crescendoExpiresAt >= now;
@@ -377,9 +398,10 @@ namespace FPS
 
         private bool ShouldProtectTeam(DirectorInput input)
         {
-            return input.ProtectionRequired || input.Intensity >= policy.PeakIntensityThreshold
-                || (input.RecentDownedSeconds >= 0f
-                    && input.RecentDownedSeconds <= policy.RecentDownedGraceSeconds);
+            if (input.RecentDownedSeconds >= 0f && input.RecentDownedSeconds <= policy.RecentDownedGraceSeconds)
+                return true;
+            if (now < protectionSuppressedUntil) return false;
+            return input.ProtectionRequired || input.Intensity >= policy.PeakIntensityThreshold;
         }
 
         private float GetBuildUpDuration(DirectorInput input)
@@ -494,6 +516,9 @@ namespace FPS
         public readonly float WeakestPlayerWeight;
         public readonly float MedianPlayerWeight;
         public readonly float WeakestPlayerCeilingOffset;
+        /// <summary>Combat exposure after which a participant without kill evidence counts as
+        /// <see cref="NeutralScore"/> instead of being left out (QA D1-03). 0 disables it.</summary>
+        public readonly float MinimumExposureSeconds;
 
         public DynamicDifficultyPolicy(
             float headshotWeight,
@@ -509,7 +534,8 @@ namespace FPS
             int minimumKills,
             float weakestPlayerWeight,
             float medianPlayerWeight,
-            float weakestPlayerCeilingOffset = 0.25f)
+            float weakestPlayerCeilingOffset = 0.25f,
+            float minimumExposureSeconds = 20f)
         {
             HeadshotWeight = Math.Max(0f, headshotWeight);
             DamageTakenWeight = Math.Max(0f, damageTakenWeight);
@@ -525,6 +551,7 @@ namespace FPS
             WeakestPlayerWeight = Clamp01(weakestPlayerWeight);
             MedianPlayerWeight = Clamp01(medianPlayerWeight);
             WeakestPlayerCeilingOffset = Math.Max(0f, weakestPlayerCeilingOffset);
+            MinimumExposureSeconds = Math.Max(0f, minimumExposureSeconds);
         }
 
         public static DynamicDifficultyPolicy Default => new DynamicDifficultyPolicy(
@@ -541,7 +568,8 @@ namespace FPS
             minimumKills: 8,
             weakestPlayerWeight: 0.40f,
             medianPlayerWeight: 0.60f,
-            weakestPlayerCeilingOffset: 0.25f);
+            weakestPlayerCeilingOffset: 0.25f,
+            minimumExposureSeconds: 20f);
 
         private static float Clamp01(float value)
         {
@@ -596,6 +624,7 @@ namespace FPS
 
             List<float> playerScores = new List<float>();
             bool hasDistress = false;
+            int supportPlayers = 0;
             if (samples != null)
             {
                 for (int i = 0; i < samples.Count; i++)
@@ -604,8 +633,15 @@ namespace FPS
                     hasDistress |= sample.HasDistress;
                     if (sample.HasEvidence(policy))
                         playerScores.Add(GetPlayerScore(sample));
+                    else if (sample.IsFinite && policy.MinimumExposureSeconds > 0f
+                        && sample.CombatExposureSeconds >= policy.MinimumExposureSeconds)
+                        supportPlayers++;
                 }
             }
+            // Players who fought without the kill evidence (support, revivers) count as neutral
+            // instead of vanishing from the team score. They never create evidence on their own.
+            if (playerScores.Count > 0)
+                for (int i = 0; i < supportPlayers; i++) playerScores.Add(policy.NeutralScore);
 
             if (playerScores.Count == 0 && !hasDistress)
                 return new DynamicDifficultyEvaluation(currentMultiplier, currentMultiplier, 0.5f, false, false);

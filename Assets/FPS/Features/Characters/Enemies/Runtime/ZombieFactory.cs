@@ -130,8 +130,10 @@ namespace FPS
         {
             if (CampaignMissionController.Instance != null)
             {
-                if (DirectorSpawnService.Instance != null && DirectorSpawnService.Instance.TryGetSpawnPosition(
-                    DirectorSpawnAnchorType.Common | DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale, out var campaignPosition))
+                var service = DirectorSpawnService.Instance;
+                if (service != null && (service.TryGetCampaignSpawnPosition(special: false, out var campaignPosition)
+                    || service.TryGetSpawnPosition(
+                        DirectorSpawnAnchorType.Common | DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale, out campaignPosition)))
                     return SpawnZombie(campaignPosition, Quaternion.identity, hpMod, speedMod, damageMod);
                 return null;
             }

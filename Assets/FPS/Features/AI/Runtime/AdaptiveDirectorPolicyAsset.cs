@@ -16,6 +16,8 @@ namespace FPS
         [SerializeField] private float specialCooldownSeconds = 5f;
         [SerializeField] private float idleBuildUpDelay = 0.25f;
         [SerializeField] private float separationBuildUpDelay = 0.25f;
+        [SerializeField, Min(0f)] private float maxRelaxSeconds = 45f;
+        [SerializeField, Min(0f)] private float protectionCooldownSeconds = 20f;
 
         public DirectorPolicy ToPolicy()
         {
@@ -30,7 +32,9 @@ namespace FPS
                 recentDownedGraceSeconds,
                 specialCooldownSeconds,
                 idleBuildUpDelay,
-                separationBuildUpDelay);
+                separationBuildUpDelay,
+                maxRelaxSeconds,
+                protectionCooldownSeconds);
         }
     }
 }

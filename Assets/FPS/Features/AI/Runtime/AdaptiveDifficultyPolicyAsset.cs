@@ -19,6 +19,7 @@ namespace FPS
         [SerializeField, Range(0f, 1f)] private float weakestPlayerWeight = 0.40f;
         [SerializeField, Range(0f, 1f)] private float medianPlayerWeight = 0.60f;
         [SerializeField] private float weakestPlayerCeilingOffset = 0.25f;
+        [SerializeField, Min(0f)] private float minimumExposureSeconds = 20f;
 
         public DynamicDifficultyPolicy ToPolicy()
         {
@@ -36,7 +37,8 @@ namespace FPS
                 minimumKills,
                 weakestPlayerWeight,
                 medianPlayerWeight,
-                weakestPlayerCeilingOffset);
+                weakestPlayerCeilingOffset,
+                minimumExposureSeconds);
         }
     }
 }

@@ -2,7 +2,8 @@
     "name": "FPS.Director.Tests.Editor",
     "rootNamespace": "FPS.Tests",
     "references": [
-        "FPS"
+        "FPS",
+        "Unity.Netcode.Runtime"
     ],
     "optionalUnityReferences": [
         "TestAssemblies"

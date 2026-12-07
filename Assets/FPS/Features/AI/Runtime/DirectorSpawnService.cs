@@ -66,7 +66,31 @@ namespace FPS
             maximumPlayerDistance = maximum;
         }
 
-        public bool TryGetSpawnPosition(DirectorSpawnAnchorType requestedTypes, out Vector3 position)
+        public bool TryGetSpawnPosition(DirectorSpawnAnchorType requestedTypes, out Vector3 position) =>
+            TryGetAnchorPosition(ResolveMissionSpawnTypes(requestedTypes), out position);
+
+        /// <summary>
+        /// Anchor types a campaign spawn asks for (QA audit D1-08): specials use Special anchors only;
+        /// commons use Common anchors, plus Horde and Finale anchors during the Encounter.
+        /// </summary>
+        public static DirectorSpawnAnchorType ResolveAnchorTypes(bool encounter, bool special)
+        {
+            if (special) return DirectorSpawnAnchorType.Special;
+            return encounter
+                ? DirectorSpawnAnchorType.Common | DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale
+                : DirectorSpawnAnchorType.Common;
+        }
+
+        /// <summary>A campaign position matching <see cref="ResolveAnchorTypes"/> exactly. Callers fall back to
+        /// their previous request when the current chapter has no such anchor, so spawning never stops.</summary>
+        public bool TryGetCampaignSpawnPosition(bool special, out Vector3 position)
+        {
+            position = Vector3.zero;
+            var campaign = CampaignMissionController.Instance;
+            return campaign != null && TryGetAnchorPosition(ResolveAnchorTypes(campaign.IsFinale, special), out position);
+        }
+
+        private bool TryGetAnchorPosition(DirectorSpawnAnchorType requestedTypes, out Vector3 position)
         {
             position = Vector3.zero;
             if (anchors.Count == 0)
@@ -74,7 +98,6 @@ namespace FPS
             if (anchors.Count == 0 || IsDirectorSuppressed())
                 return false;
 
-            requestedTypes = ResolveMissionSpawnTypes(requestedTypes);
             validAnchorIndices.Clear();
             float totalWeight = 0f;
 

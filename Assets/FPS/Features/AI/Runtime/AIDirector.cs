@@ -168,6 +168,7 @@ namespace FPS
             networkZombiesAlive.OnValueChanged += UpdateZombieCountUI;
             networkTotalKills.OnValueChanged += UpdateZombieCountUI;
             EnsureSpawnEventSubscriptions();
+            SubscribeTrace();
 
             UpdatePhaseUI(CurrentPhase);
             UpdateZombieCountUI(0, 0);
@@ -181,6 +182,7 @@ namespace FPS
             networkPhase.OnValueChanged -= OnPhaseChanged;
             networkZombiesAlive.OnValueChanged -= UpdateZombieCountUI;
             networkTotalKills.OnValueChanged -= UpdateZombieCountUI;
+            UnsubscribeTrace();
         }
 
         private void Update()
@@ -551,10 +553,10 @@ namespace FPS
         {
             position = Vector3.zero;
 
-            if (DirectorSpawnService.Instance != null
-                && DirectorSpawnService.Instance.TryGetSpawnPosition(
-                    DirectorSpawnAnchorType.Special | CurrentSpawnAnchorTypes,
-                    out position))
+            var service = DirectorSpawnService.Instance;
+            if (service != null
+                && ((CampaignMissionController.Instance != null && service.TryGetCampaignSpawnPosition(special: true, out position))
+                    || service.TryGetSpawnPosition(DirectorSpawnAnchorType.Special | CurrentSpawnAnchorTypes, out position)))
             {
                 return true;
             }

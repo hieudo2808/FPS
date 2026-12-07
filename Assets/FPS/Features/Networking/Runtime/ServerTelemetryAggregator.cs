@@ -77,14 +77,26 @@ namespace FPS
             public int ShotsHit;
             public int HeadshotHitCount;
             public int DownedCount;
+
+            public void Reset()
+            {
+                HasWeapon = IsReloading = false;
+                MagazineAmmo = MagazineSize = PickupCount = KillCount = HeadshotCount = 0;
+                ShotsFired = ShotsHit = HeadshotHitCount = DownedCount = 0;
+                Health = DamageTaken = 0f;
+            }
         }
 
-        private readonly SortedDictionary<int, Dictionary<ulong, Accumulator>> pending = new();
-        private readonly List<int> ticksToSeal = new();
+        // Ticks are kept in ascending order beside the lookup. Per-tick maps and accumulators are
+        // pooled, so a warmed-up session records and seals telemetry without allocating (QA D1-09).
+        private readonly Dictionary<int, Dictionary<ulong, Accumulator>> pending = new();
+        private readonly List<int> pendingTicks = new();
         private readonly List<ulong> playersToSeal = new();
+        private readonly Stack<Dictionary<ulong, Accumulator>> tickPool = new();
+        private readonly Stack<Accumulator> accumulatorPool = new();
         public int SealedThroughTick { get; private set; } = int.MinValue;
 
-        public int PendingTickCount => pending.Count;
+        public int PendingTickCount => pendingTicks.Count;
 
         public void RecordWeapon(
             SessionPlayerId playerId,
@@ -157,17 +169,13 @@ namespace FPS
 
         public void SealBefore(int exclusiveServerTick, Action<ServerTelemetrySnapshot> publish)
         {
-            ticksToSeal.Clear();
-            foreach (int tick in pending.Keys)
-            {
-                if (tick >= exclusiveServerTick)
-                    break;
-                ticksToSeal.Add(tick);
-            }
+            int sealCount = 0;
+            while (sealCount < pendingTicks.Count && pendingTicks[sealCount] < exclusiveServerTick)
+                sealCount++;
 
-            for (int tickIndex = 0; tickIndex < ticksToSeal.Count; tickIndex++)
+            for (int tickIndex = 0; tickIndex < sealCount; tickIndex++)
             {
-                int tick = ticksToSeal[tickIndex];
+                int tick = pendingTicks[tickIndex];
                 Dictionary<ulong, Accumulator> byPlayer = pending[tick];
                 playersToSeal.Clear();
                 foreach (ulong playerId in byPlayer.Keys)
@@ -197,14 +205,18 @@ namespace FPS
                 }
 
                 pending.Remove(tick);
+                Recycle(byPlayer);
             }
+            pendingTicks.RemoveRange(0, sealCount);
             SealedThroughTick = Math.Max(SealedThroughTick, exclusiveServerTick - 1);
         }
 
         public void Clear()
         {
+            foreach (Dictionary<ulong, Accumulator> byPlayer in pending.Values)
+                Recycle(byPlayer);
             pending.Clear();
-            ticksToSeal.Clear();
+            pendingTicks.Clear();
             playersToSeal.Clear();
             SealedThroughTick = int.MinValue;
         }
@@ -213,17 +225,30 @@ namespace FPS
         {
             if (!pending.TryGetValue(serverTick, out Dictionary<ulong, Accumulator> byPlayer))
             {
-                byPlayer = new Dictionary<ulong, Accumulator>();
+                byPlayer = tickPool.Count > 0 ? tickPool.Pop() : new Dictionary<ulong, Accumulator>();
                 pending.Add(serverTick, byPlayer);
+                int index = pendingTicks.BinarySearch(serverTick);
+                pendingTicks.Insert(index < 0 ? ~index : index, serverTick);
             }
 
             if (!byPlayer.TryGetValue(playerId.Value, out Accumulator accumulator))
             {
-                accumulator = new Accumulator();
+                accumulator = accumulatorPool.Count > 0 ? accumulatorPool.Pop() : new Accumulator();
                 byPlayer.Add(playerId.Value, accumulator);
             }
 
             return accumulator;
+        }
+
+        private void Recycle(Dictionary<ulong, Accumulator> byPlayer)
+        {
+            foreach (Accumulator accumulator in byPlayer.Values)
+            {
+                accumulator.Reset();
+                accumulatorPool.Push(accumulator);
+            }
+            byPlayer.Clear();
+            tickPool.Push(byPlayer);
         }
     }
 }

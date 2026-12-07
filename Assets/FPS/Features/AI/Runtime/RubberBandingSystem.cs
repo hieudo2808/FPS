@@ -7,6 +7,7 @@ namespace FPS
 {
     public class RubberBandingSystem : SceneSingleton<RubberBandingSystem>
     {
+        private readonly List<EnemyAI> removalBuffer = new List<EnemyAI>();
         [Header("Teleport Settings")]
         [SerializeField] private float maxDistanceFromPlayer = 50f;
         [SerializeField] private float teleportCheckInterval = 2f;
@@ -100,7 +101,8 @@ namespace FPS
             Transform nearestPlayer = GetNearestPlayerToCenter();
             if (nearestPlayer == null) return;
 
-            List<EnemyAI> toRemove = new List<EnemyAI>();
+            List<EnemyAI> toRemove = removalBuffer;
+            toRemove.Clear();
 
             foreach (var kvp in trackedZombies)
             {
@@ -156,6 +158,13 @@ namespace FPS
 
         private Vector3 GetTeleportPosition()
         {
+            // The influence map knows nothing about chapters; in campaign a warp stays on the
+            // current chapter's anchors (QA audit D1-07).
+            if (CampaignMissionController.Instance != null)
+                return DirectorSpawnService.Instance != null
+                    && DirectorSpawnService.Instance.TryGetCampaignSpawnPosition(special: false, out Vector3 campaignPosition)
+                    ? campaignPosition
+                    : Vector3.zero;
             if (InfluenceMapManager.Instance != null)
             {
                 return InfluenceMapManager.Instance.TryGetBestSpawnPosition(out Vector3 smartPosition)
