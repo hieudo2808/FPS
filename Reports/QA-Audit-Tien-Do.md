@@ -29,11 +29,11 @@ Có 100 dòng. Bốn cặp là cùng một việc (D7-01 = G1, D8-01 = G2, R1-B2
 | P0 | 1 | 1 | 0 | 0 | 0 |
 | P1 (gồm P1/P2) | 18 | 7 | 0 | 1 | 10 |
 | Điều kiện chặn G1–G4 | 4 | 0 | 0 | 2 | 2 |
-| P2 | 55 | 4 | 0 | 2 | 49 |
-| P3 | 18 | 0 | 0 | 1 | 17 |
-| **Tổng** | **96** | **12 (≈ 13%)** | **0** | **6** | **78** |
+| P2 | 55 | 7 | 0 | 2 | 46 |
+| P3 | 18 | 8 | 0 | 1 | 9 |
+| **Tổng** | **96** | **23 (≈ 24%)** | **0** | **6** | **67** |
 
-- **Theo số việc:** xong khoảng 13%.
+- **Theo số việc:** xong khoảng 24%.
 - **Theo mức nghiêm trọng:** lỗi duy nhất làm kẹt tiến trình (P0, D3-01) đã sửa và kiểm trên host lẫn client. Đã đóng 7/18 mục P1 (D1-01, D1-02, D1-03, D1-04, R1-1, R1-4, R1-5); R1-2 xong phần server. Chưa đóng được điều kiện chặn nào.
 
 ## 2. Thứ tự làm tiếp
@@ -164,8 +164,8 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D3-03 | P2 | Cầu chì và hộp chứng cứ vẫn nằm trên map sau khi nhặt | Ẩn/hiện theo trạng thái key item do server phát | Mở | |
 | D3-04 | P2 | Cụm vũ khí/túi đồ chiếm khoảng 1/3 bề ngang màn hình | Thu gọn; chỉ hiện đạn dự trữ khi cần | Mở | Cần mockup |
 | D3-05 | P2 | Màu và cỡ chữ lệch quy tắc dự án | Gợi ý dùng trắng/xám trên plate 9-slice; gom về 3 bậc cỡ chữ | Mở | Cần mockup |
-| D3-06 | P2 | Gamepad chỉ có Move, Look, Fire; focus mất sau khi đóng popup | Bổ sung binding nếu cam kết tay cầm; khôi phục focus | Mở | Cần chốt có hỗ trợ tay cầm hay không |
-| D3-07 | P3 | Độ nhạy hiện 0,1 do migration nhân sai | Chỉ migrate khi key cũ do build cũ ghi | Mở | |
+| D3-06 | P2 | Gamepad chỉ có Move, Look, Fire; focus mất sau khi đóng popup | Bổ sung binding nếu cam kết tay cầm; khôi phục focus | Mở | Cần chốt có hỗ trợ tay cầm hay không. 07/12: người dùng chốt chỉ hỗ trợ bàn phím và chuột. Còn phần khôi phục focus sau khi đóng popup |
+| D3-07 | P3 | Độ nhạy hiện 0,1 do migration nhân sai | Chỉ migrate khi key cũ do build cũ ghi | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): migrate theo hai đoạn (0,1–2 → 0,1–0,35; 2–10 → 0,35–2), xóa key cũ. Nguyên nhân khác audit: build hiện tại không ghi key cũ |
 | D3-08 | P3 | Tiêu đề cửa sổ "FPS"; màu cũ còn serialized; Enter click hai lần; host rời lobby không hỏi | productName "Outbreak Protocol" kèm migrate đường dẫn save; dọn token màu; hỏi xác nhận khi host rời | Mở | |
 
 ## 8. D4 — Hoạt ảnh, camera, âm thanh
@@ -173,30 +173,30 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
 | D4-01 | P2 | Trên peer, Tank có thể phát lại động tác lấy đà sau impact | Khởi tạo đúng pha khi nhận state | Tranh chấp | Claude P3, Codex P2; cần đo khi có jitter |
-| D4-02 | P2 | Spectator để hai AudioListener cùng bật; camera không tránh tường | Chuyển listener theo camera; SphereCast; cho xem người gục | Mở | |
+| D4-02 | P2 | Spectator để hai AudioListener cùng bật; camera không tránh tường | Chuyển listener theo camera; SphereCast; cho xem người gục | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): một listener, camera dừng trước tường, xem được người gục; Play Mode chưa kiểm cảnh xem người gục |
 | D4-03 | P2 | Flash và tracer của người khác dùng socket góc nhìn thứ nhất; Warden thiếu hoạt ảnh bắn | Dùng socket góc nhìn thứ ba; thêm Fire theo mẫu Bucky | Mở | |
 | D4-04 | P2 | Screamer và Infector dùng chung clip; client không nhận báo sớm của Infector | Mỗi special một bộ clip; đồng bộ cue | Mở | |
-| D4-05 | P2 | Tiếng ho phát 2D trên bus UI, clip ho còn trống | Phát 3D tại vị trí lấy từ RPC; gắn clip ho | Mở | Trùng R1-B7 |
-| D4-06 | P2 | Radio chỉ có phụ đề, không có tiếng | Phát squelch radio mỗi khi có caption | Mở | |
+| D4-05 | P2 | Tiếng ho phát 2D trên bus UI, clip ho còn trống | Phát 3D tại vị trí lấy từ RPC; gắn clip ho | Mở | Trùng R1-B7. 07/12: người dùng chọn chờ clip ho có license; slot clip đang trống trên cả 4 prefab. Phần phát 3D để làm cùng lúc gắn clip |
+| D4-06 | P2 | Radio chỉ có phụ đề, không có tiếng | Phát squelch radio mỗi khi có caption | Mở | 07/12: chờ clip squelch có license. `dialogueAudio` chưa đi qua mixer (làm cùng lúc gắn clip) |
 | D4-07 | P2 | Cảnh insertion không có tiếng rotor và tiếng cửa | Gắn cue theo timeline của cảnh | Mở | Task `helicopter-rappel-sequence` đang sửa chuyển động cảnh này nhưng không gồm âm thanh |
-| D4-08 | P3 | Tốc độ quay bằng gamepad phụ thuộc FPS | Nhân theo thời gian | Mở | |
-| D4-09 | P3 | Sepsis tick dùng cue giống khi bị đánh | Tách cue cho Sepsis | Mở | |
-| D4-10 | P3 | Hitmarker không tiếng; một impact cho mọi súng; bước chân không theo bề mặt | Bổ sung theo thứ tự: hit-tick, ambience theo chương, limiter | Mở | |
-| D4-11 | P3 | Client vào muộn có thể thấy hoạt ảnh chết phát lại | Nhảy thẳng tới khung cuối Death | Mở | |
+| D4-08 | P3 | Tốc độ quay bằng gamepad phụ thuộc FPS | Nhân theo thời gian | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): stick nhân theo thời gian, giữ cảm giác 60 FPS |
+| D4-09 | P3 | Sepsis tick dùng cue giống khi bị đánh | Tách cue cho Sepsis | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): `DamageType.Infection`, flash 0,08, không rung camera, không tiếng rên |
+| D4-10 | P3 | Hitmarker không tiếng; một impact cho mọi súng; bước chân không theo bề mặt | Bổ sung theo thứ tự: hit-tick, ambience theo chương, limiter | Mở | 07/12: chờ clip hit-tick có license |
+| D4-11 | P3 | Client vào muộn có thể thấy hoạt ảnh chết phát lại | Nhảy thẳng tới khung cuối Death | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): client vào muộn nhảy thẳng tới khung cuối Death, không phát tiếng; chưa thử với client vào muộn thật |
 
 ## 9. D5 — Chiến đấu và sinh tồn
 
 | ID | Mức | Vấn đề | Cách giải | Trạng thái | Commit / bằng chứng / ghi chú |
 | --- | --- | --- | --- | --- | --- |
-| D5-01 | P2 | Trận mới chỉ có Vandal và Classic; bốn súng còn lại không xuất hiện | Chốt phạm vi loadout; nâng P1 nếu demo cam kết sáu súng | Tranh chấp | Cần người dùng chốt phạm vi |
+| D5-01 | P2 | Trận mới chỉ có Vandal và Classic; bốn súng còn lại không xuất hiện | Chốt phạm vi loadout; nâng P1 nếu demo cam kết sáu súng | Tranh chấp | Cần người dùng chốt phạm vi. 07/12: người dùng chốt đủ 6 súng. Cả 6 đã có dữ liệu bắn và recoil; scene chưa có pickup súng. Còn chờ chốt lượng đạn |
 | D5-02 | P2 | Đạn để hạ Tank Factory rất sát (89–120 viên mỗi người, mang tối đa 100) | Cân lại theo telemetry; đặt thùng đạn trong arena | Tranh chấp | Cần telemetry Factory 1–4 người |
-| D5-03 | P2 | Friendly fire full damage, có hitmarker, trừ bleedout người gục | Chốt chính sách; nếu giữ thì ×0,1, bỏ hitmarker, miễn cho người gục | Mở | Cần người dùng chốt chính sách |
+| D5-03 | P2 | Friendly fire full damage, có hitmarker, trừ bleedout người gục | Chốt chính sách; nếu giữ thì ×0,1, bỏ hitmarker, miễn cho người gục | Mở | Cần người dùng chốt chính sách. 07/12: người dùng chốt tắt hẳn friendly fire (kể cả tự gây sát thương bằng lựu đạn, theo đề xuất). Làm ở lô sau |
 | D5-04 | P2 | Đội 3 người ít thùng đạn nhất; kho dự phòng không có đạn | Thêm thùng cho đội 3; kho dự phòng có đạn; nạp cho súng chính | Mở | |
 | D5-05 | P2 | Frag không hạ được zombie đầy máu khi đội từ 2 người | Chốt vai trò frag; nhân theo hệ số HP | Mở | |
 | D5-06 | P2 | Cơ chế nhiễm hầu như không tạo áp lực | Đo áp lực nhiễm, rồi chỉnh liều và số antidote | Mở | |
 | D5-07 | P2 | Co-op không có chỉ hướng sát thương; người gục không có tín hiệu | Đo khả năng định hướng ở co-op trước khi đổi HUD | Mở | |
 | D5-08 | P2 | Zombie mất đường tiếp cận ở gờ cao và đường đứt | Sửa các điểm tái hiện được | Mở | |
-| D5-09 | P3 | Trường spread trong WeaponData không được dùng | Ẩn trường hoặc ghi rõ | Mở | |
+| D5-09 | P3 | Trường spread trong WeaponData không được dùng | Ẩn trường hoặc ghi rõ | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): tooltip ghi rõ là giá trị dự phòng |
 
 ## 10. D6 — Netcode, kỹ thuật, build
 
@@ -206,11 +206,11 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | D6-02 | P2 | Build QA không có định danh commit | Ghi build ID và protocol vào log | Tranh chấp | Chưa thống nhất có gây Overflow hay không; làm cùng G3 |
 | D6-03 | P2 | Host thoát thì client chờ reconnect 30 giây không có UI | Thống nhất một đường thoát chủ động | Mở | Khảo sát 07/12: thời gian chờ thực tế 60 s, không phải 30; "Leave match" đã báo client đúng, chỉ đóng cửa sổ host mới bị chờ. Làm ở lô UI |
 | D6-04 | P2 | Thiếu test parser kết nối, pickup ledger, party gate, quyền RPC | Bổ sung ca biên; lưu XML | Mở | |
-| D6-05 | P3 | Hai RPC để quyền gọi Everyone; ba RPC lobby không kiểm pha | `InvokePermission.Server`; thêm guard pha | Mở | |
-| D6-06 | P3 | Hai fixture đã xóa vẫn trong danh sách prefab mạng | Gỡ các mục treo | Mở | |
+| D6-05 | P3 | Hai RPC để quyền gọi Everyone; ba RPC lobby không kiểm pha | `InvokePermission.Server`; thêm guard pha | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): hai RPC feedback chỉ server gọi; ba RPC lobby bỏ qua ngoài trạng thái Lobby |
+| D6-06 | P3 | Hai fixture đã xóa vẫn trong danh sách prefab mạng | Gỡ các mục treo | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): gỡ hai mục treo; 19 mục còn lại đều hợp lệ |
 | D6-07 | P3 | Nội suy người chơi chờ nạp lại buffer khi cạn | Chỉnh đệm theo số đo | Mở | |
 | D6-08 | P3 | LINQ và cấp phát trong pha campaign; code Factory cũ đã chết | Cache danh sách; dọn nhánh cũ sau khi xác minh | Mở | |
-| D6-09 | P3 | Mỗi nấc kéo thanh độ nhạy ghi PlayerPrefs | Chỉ ghi khi kéo xong | Mở | |
+| D6-09 | P3 | Mỗi nấc kéo thanh độ nhạy ghi PlayerPrefs | Chỉ ghi khi kéo xong | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): lúc kéo chỉ áp dụng; ghi khi đóng Settings và khi thoát |
 
 ## 11. D7 — Front-end, bản sắc, art
 
@@ -254,7 +254,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | R1-5 | P1 | Hết giờ boarding, người sống ngoài vùng không được dịch chuyển | Luôn có lối đi bộ để nhập đội, hoặc relocate người ở lại kèm chỉ đường | Xong | `0f624f62`; Play Mode host và client pass; [SessionFlowBatch1-2026-12-07.md](SessionFlowBatch1-2026-12-07.md) |
 | R1-6 | P2 | Giữ F ngoài vùng chuẩn bị bị hủy im lặng | Kiểm vùng ngay khi bắt đầu giữ và báo lý do | Xong | `63281d51`, `c430234e`; test 6/6; [PrepAreaHold-2026-12-05.md](PrepAreaHold-2026-12-05.md) |
 | R1-7 | P2 | Giải đố thực chất là so chuỗi; đáp án lộ ở mô tả và nhãn | Yêu cầu đối chiếu hai nguồn ở bước điều tra; bỏ chỗ lặp đáp án | Mở | Đổi nội dung câu đố cần duyệt |
-| R1-8 | P2 | Đòn vung tay của Tank không kiểm vật cản | Linecast che chắn tại thời điểm đòn trúng | Mở | |
+| R1-8 | P2 | Đòn vung tay của Tank không kiểm vật cản | Linecast che chắn tại thời điểm đòn trúng | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): đòn vung tay chỉ trúng người Tank nhìn thấy; Play Mode: có tường giữ 100 HP, gỡ tường còn 46 |
 | R1-9 | P2 | Không đổi được phím di chuyển; không có tùy chọn giảm chuyển động, FOV, colorblind | Rebind di chuyển, tùy chọn giảm chuyển động và FOV; action riêng cho reader | Mở | Một phần trùng D3-02 (FOV) và D3-06 |
 | R1-10 | P2 | Prompt chỉ hiện "Hold" sau khi đã bắt đầu giữ | Hiện yêu cầu giữ ngay khi nhìn vào thiết bị | Mở | |
 
@@ -267,7 +267,7 @@ Theo mục 16 của báo cáo vòng 2, cập nhật trạng thái:
 | R1-B3 | P2 | FILE_06 và FILE_09 nói thẳng thông điệp với người đọc | Viết lại theo giọng người viết trong truyện, bỏ câu nói với người đọc | Mở | Đề xuất mới; đổi nội dung cần duyệt |
 | R1-B4 | P2 | Thoại operative gắn với vị trí trong đội, không gắn cá tính | Viết biến thể theo người nói, giữ ý của từng cue | Mở | Đề xuất mới; gần mục 5.2 #4 của vòng 2 |
 | R1-B5 | P2 | Chấm waypoint Factory sát tracker biến mất ở ca host (test fail) | Tái hiện bằng test host, sửa điều kiện hiển thị, chạy lại cả ca host lẫn client | Mở | Đề xuất mới |
-| R1-B6 | P2 | Zombie Factory chuyển sang Chase xuyên vách ở 19 m | Thêm kiểm tầm nhìn hoặc đường đi khi chuyển Idle sang Chase | Mở | Đề xuất mới |
+| R1-B6 | P2 | Zombie Factory chuyển sang Chase xuyên vách ở 19 m | Thêm kiểm tầm nhìn hoặc đường đi khi chuyển Idle sang Chase | Xong | `175df893`, [báo cáo](TechBatch1-2026-12-07.md): Idle chỉ chuyển Chase khi trong tầm và nhìn thấy; Play Mode: có tường vẫn Idle ở 12 m, gỡ tường thì Chase |
 | R1-B7 | P2 | Clip ho ở mức nhiễm Critical/Sepsis để trống trên 4 prefab | Xem D4-05 | Mở | Trùng D4-05 |
 | R1-B8 | P3 | Fallback chống softlock Tank đặt `factoryTankDefeated` như đã hạ | Thêm trạng thái hoặc telemetry riêng cho "bỏ qua" | Mở | Đề xuất mới; giữ hành vi fallback |
 
