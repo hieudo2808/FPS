@@ -7,12 +7,15 @@ namespace FPS
     /// <summary>Owner-only spectator camera for campaign players after death.</summary>
     public sealed class SpectatorController : MonoBehaviour
     {
+        private const float CameraCollisionRadius = 0.25f;
         private readonly List<PlayerHealth> targets = new();
+        private readonly RaycastHit[] cameraHits = new RaycastHit[16];
         private CampaignMissionController campaign;
         private PlayerHealth owner;
         private Camera localBodyCamera;
         [Tooltip("Authored child camera (disabled, FOV 70) with a disabled AudioListener.")]
         [SerializeField] private Camera spectatorCamera;
+        private AudioListener spectatorListener;
         private int targetIndex;
         private float nextTargetRefresh;
 
@@ -22,7 +25,9 @@ namespace FPS
             {
                 Debug.LogError("[SpectatorController] Assign the authored SpectatorCamera child.", this);
                 enabled = false;
+                return;
             }
+            spectatorListener = spectatorCamera.GetComponent<AudioListener>();
         }
 
         private void Update()
@@ -44,12 +49,8 @@ namespace FPS
                 nextTargetRefresh = Time.unscaledTime + .5f;
                 RefreshTargets();
             }
-            if (targets.Count == 0)
-            {
-                spectatorCamera.enabled = false;
-                return;
-            }
             if (!spectatorCamera.enabled) StartSpectating();
+            if (targets.Count == 0) return;
 
             InputAction fire = InputManager.Instance?.ActionsAsset?.FindAction("Fire");
             InputAction aim = InputManager.Instance?.ActionsAsset?.FindAction("Aim");
@@ -57,27 +58,84 @@ namespace FPS
             if (aim?.WasPressedThisFrame() == true) targetIndex = (targetIndex + targets.Count - 1) % targets.Count;
 
             PlayerHealth target = targets[Mathf.Clamp(targetIndex, 0, targets.Count - 1)];
-            if (target == null) return;
-            Vector3 desired = target.transform.position + target.transform.right * 2.2f + Vector3.up * 1.8f - target.transform.forward * .8f;
-            spectatorCamera.transform.position = Vector3.Lerp(spectatorCamera.transform.position, desired, 8f * Time.unscaledDeltaTime);
-            spectatorCamera.transform.rotation = Quaternion.Slerp(spectatorCamera.transform.rotation,
-                Quaternion.LookRotation(target.transform.position + Vector3.up * 1.3f - spectatorCamera.transform.position, Vector3.up), 8f * Time.unscaledDeltaTime);
+            if (!IsValidTarget(target)) return;
+
+            Transform targetTransform = target.transform;
+            Vector3 head = targetTransform.position + Vector3.up * 1.3f;
+            Vector3 followPosition = targetTransform.position + targetTransform.right * 2.2f + Vector3.up * 1.8f - targetTransform.forward * .8f;
+            Transform cameraTransform = spectatorCamera.transform;
+            float blend = 8f * Time.unscaledDeltaTime;
+            // Sweep to the smoothed position so the final camera pose stays on the near side of an obstacle.
+            Vector3 desired = Vector3.Lerp(cameraTransform.position, followPosition, blend);
+            Vector3 offset = desired - head;
+            float distance = offset.magnitude;
+            if (distance <= .0001f) return;
+
+            Vector3 direction = offset / distance;
+            bool hit = TryGetCameraObstacle(head, direction, distance, targetTransform, out float hitDistance);
+            cameraTransform.position = head + direction * ClampCameraDistance(distance, hit, hitDistance);
+            cameraTransform.rotation = Quaternion.Slerp(cameraTransform.rotation, Quaternion.LookRotation(-direction, Vector3.up), blend);
         }
+
+        public static float ClampCameraDistance(float desired, bool hit, float hitDistance) =>
+            hit ? Mathf.Min(desired, Mathf.Max(0.2f, hitDistance - 0.1f)) : desired;
+
+        private bool TryGetCameraObstacle(Vector3 origin, Vector3 direction, float distance, Transform target, out float hitDistance)
+        {
+            hitDistance = 0f;
+            if (!Physics.SphereCast(origin, CameraCollisionRadius, direction, out RaycastHit hit,
+                    distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
+
+            if (!hit.collider.transform.IsChildOf(target))
+            {
+                hitDistance = hit.distance;
+                return true;
+            }
+
+            RaycastHit[] hits = cameraHits;
+            int count = Physics.SphereCastNonAlloc(origin, CameraCollisionRadius, direction, hits,
+                distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            if (count == hits.Length)
+            {
+                hits = Physics.SphereCastAll(origin, CameraCollisionRadius, direction,
+                    distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
+            }
+
+            hitDistance = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                RaycastHit candidate = hits[i];
+                if (candidate.collider == null || candidate.collider.transform.IsChildOf(target)) continue;
+                hitDistance = Mathf.Min(hitDistance, candidate.distance);
+            }
+            return hitDistance < float.PositiveInfinity;
+        }
+
+        private bool IsValidTarget(PlayerHealth player) =>
+            player != null && player != owner && player.IsInputReady
+            && (player.LifeState is PlayerLifeState.Alive or PlayerLifeState.Downed);
 
         private void RefreshTargets()
         {
             targets.Clear();
             foreach (PlayerHealth player in campaign.Players)
-                if (player != null && player != owner && player.LifeState == PlayerLifeState.Alive && player.IsInputReady)
+                if (IsValidTarget(player))
                     targets.Add(player);
             targetIndex = Mathf.Clamp(targetIndex, 0, Mathf.Max(0, targets.Count - 1));
         }
 
         private void StartSpectating()
         {
-            if (localBodyCamera != null) localBodyCamera.enabled = false;
+            if (localBodyCamera != null)
+            {
+                spectatorCamera.transform.SetPositionAndRotation(localBodyCamera.transform.position, localBodyCamera.transform.rotation);
+                localBodyCamera.enabled = false;
+                AudioListener bodyListener = localBodyCamera.GetComponent<AudioListener>();
+                if (bodyListener != null) bodyListener.enabled = false;
+            }
             spectatorCamera.enabled = true;
-            spectatorCamera.GetComponent<AudioListener>().enabled = true;
+            if (spectatorListener != null) spectatorListener.enabled = true;
             Cursor.visible = false;
             Cursor.lockState = CursorLockMode.Locked;
         }
@@ -85,8 +143,13 @@ namespace FPS
         private void StopSpectating()
         {
             spectatorCamera.enabled = false;
-            spectatorCamera.GetComponent<AudioListener>().enabled = false;
-            if (localBodyCamera != null) localBodyCamera.enabled = true;
+            if (spectatorListener != null) spectatorListener.enabled = false;
+            if (localBodyCamera != null)
+            {
+                localBodyCamera.enabled = true;
+                AudioListener bodyListener = localBodyCamera.GetComponent<AudioListener>();
+                if (bodyListener != null) bodyListener.enabled = true;
+            }
         }
     }
 }

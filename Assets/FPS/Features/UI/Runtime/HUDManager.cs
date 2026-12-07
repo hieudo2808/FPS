@@ -983,10 +983,15 @@ namespace FPS
         {
             if (!LocalPlayerAlive || amount <= 0f) return;
             // Keep the hit readable across several captured/rendered frames while still returning quickly.
-            damageFlashAlpha = Mathf.Max(damageFlashAlpha,
-                NetworkMatchStateManager.IsSoloSession && hasSource && TryDamageBearing(source, out _) ? 0.08f : 0.22f);
-            MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource);
+            var (flashAlpha, applyKick) = DamageFeedbackFor(damageType);
+            if (applyKick && NetworkMatchStateManager.IsSoloSession && hasSource && TryDamageBearing(source, out _))
+                flashAlpha = 0.08f;
+            damageFlashAlpha = Mathf.Max(damageFlashAlpha, flashAlpha);
+            if (applyKick) MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource);
         }
+
+        public static (float flashAlpha, bool applyKick) DamageFeedbackFor(DamageType damageType) =>
+            damageType == DamageType.Infection ? (0.08f, false) : (0.22f, true);
 
         private void UpdateCombatFeedback()
         {

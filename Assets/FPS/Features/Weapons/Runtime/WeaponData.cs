@@ -41,9 +41,9 @@ namespace FPS
         public int burstCount = 3;
         public FireMode fireMode = FireMode.Single;
         [Min(1)] public int projectileCount = 1;
-        [Min(0f), Tooltip("Hip-fire cone half-angle in degrees.")]
+        [Min(0f), Tooltip("Fallback hip-fire cone half-angle in degrees. Ignored when the recoil pattern uses stability curves.")]
         public float hipSpreadAngle;
-        [Min(0f), Tooltip("Aimed cone half-angle in degrees. Used only by weapons that support aim.")]
+        [Min(0f), Tooltip("Fallback cone half-angle in degrees for weapons that support aim. Ignored when the recoil pattern uses stability curves.")]
         public float aimedSpreadAngle;
         [Min(0f)] public float falloffStartDistance = 100f;
         [Min(0f)] public float falloffEndDistance = 100f;

@@ -160,6 +160,7 @@ namespace FPS
         public event System.Action<PlayerLifeState, PlayerLifeState> LifeStateChanged;
         public event System.Action<Vector3> DirectionalDamageReceived;
         public event System.Action<float, Vector3, bool, DamageType> DamageFeedbackReceived;
+        internal event System.Action<float, DamageType> DamageAudioReceived;
         public event System.Action CombatFeedbackReset;
 
         public override void OnNetworkSpawn()
@@ -272,7 +273,8 @@ namespace FPS
             ApplyDamage(damageInfo.amount, true, damageInfo.sourcePosition, damageInfo.hitZone, damageInfo.damageType);
 
         // Sepsis drains health but must not make the five-second antidote impossible to finish.
-        public void TakeInfectionDamage(float damage) => ApplyDamage(damage, interruptTreatment: false);
+        public void TakeInfectionDamage(float damage) =>
+            ApplyDamage(damage, interruptTreatment: false, damageType: DamageType.Infection);
 
         private void ApplyDamage(float damage, bool interruptTreatment, Vector3? sourcePosition = null,
             HitboxZone zone = HitboxZone.Body, DamageType damageType = DamageType.Unspecified)
@@ -298,7 +300,8 @@ namespace FPS
             Vector3 source = sourcePosition ?? Vector3.zero;
             bool hasSource = sourcePosition.HasValue
                 && float.IsFinite(source.x) && float.IsFinite(source.y) && float.IsFinite(source.z);
-            DamageFeedbackClientRpc(actualDamage, hasSource ? source : Vector3.zero, hasSource, damageType, CreateOwnerRpcParams());
+            bool depletedHealth = networkHealth.Value <= 0f;
+            DamageFeedbackClientRpc(actualDamage, hasSource ? source : Vector3.zero, hasSource, damageType, depletedHealth);
             NetworkGameManager.Instance?.NotifyDirectorDamage(this, actualDamage);
 
             NetworkGameManager.Instance?.Telemetry?.RecordHealth(
@@ -309,7 +312,7 @@ namespace FPS
 
             GameLog.Info(() => $"Player took {damage} damage. HP: {networkHealth.Value}/{maxHealth}");
 
-            if (networkHealth.Value <= 0)
+            if (depletedHealth)
             {
                 // Record the finishing hit before the state change so peers see both together.
                 networkLifeHit.Value = PlayerLifeHit.From(transform.position, transform.forward, sourcePosition, zone,
@@ -325,8 +328,10 @@ namespace FPS
 
         [ClientRpc]
         private void DamageFeedbackClientRpc(float amount, Vector3 source, bool hasSource, DamageType damageType,
-            ClientRpcParams rpcParams = default)
+            bool depletedHealth)
         {
+            // Teammates hear nonlethal hits in 3D, while the HUD feedback is owner-only.
+            if (!depletedHealth) DamageAudioReceived?.Invoke(amount, damageType);
             if (!IsOwner) return;
             DamageFeedbackReceived?.Invoke(amount, source, hasSource, damageType);
             if (hasSource) DirectionalDamageReceived?.Invoke(source);

@@ -10,7 +10,8 @@ namespace FPS
         Explosion = 1 << 1,
         Melee = 1 << 2,
         Environment = 1 << 3,
-        All = Bullet | Explosion | Melee | Environment
+        All = Bullet | Explosion | Melee | Environment,
+        Infection = 1 << 4
     }
 
     public readonly struct DamageInfo

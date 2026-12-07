@@ -76,6 +76,7 @@ namespace FPS
         private static readonly int AnimLocomotionRate = Animator.StringToHash("LocomotionRate");
         private static readonly int AnimAttack = Animator.StringToHash("Attack");
         private static readonly int AnimDead = Animator.StringToHash("Die");
+        private static readonly int DeathStateHash = Animator.StringToHash("Death");
         private static readonly Dictionary<int, AnimatorParameterSupport> AnimatorParameterSupportByController = new();
         private static readonly HashSet<long> WarnedMissingAnimatorParameters = new();
 
@@ -101,6 +102,9 @@ namespace FPS
 
         private readonly EnemyMeleeAttack meleeAttack = new EnemyMeleeAttack();
         private Transform player;
+        private Transform checkedDetectionTarget;
+        private float nextDetectionSightCheck;
+        private bool cachedDetectionSight;
         private float lastTargetSwitchTime;
         private int currentTargetIndex = -1;
         private int brainTickCount;
@@ -340,7 +344,7 @@ namespace FPS
             switch (currentState)
             {
                 case State.Idle:
-                    if (distToPlayer <= detectionRange)
+                    if (distToPlayer <= detectionRange && HasDetectionLineOfSight(player))
                         SwitchState(State.Chase);
                     break;
 
@@ -371,6 +375,20 @@ namespace FPS
             UpdateAnimation();
             SmoothLookAtMovementOrTarget();
             PublishReplicatedState();
+        }
+
+        private bool HasDetectionLineOfSight(Transform target)
+        {
+            float now = Time.time;
+            if (now >= nextDetectionSightCheck)
+            {
+                nextDetectionSightCheck = now + 0.25f;
+                checkedDetectionTarget = target;
+                cachedDetectionSight = CombatLineOfSight.IsClear(
+                    transform.position + Vector3.up * 1.6f, target.position + Vector3.up, transform, target);
+            }
+
+            return checkedDetectionTarget == target && cachedDetectionSight;
         }
 
         protected virtual void TickCustomServerBrain()
@@ -771,6 +789,9 @@ namespace FPS
             lastTargetSwitchTime = 0f;
             currentTargetIndex = -1;
             player = null;
+            checkedDetectionTarget = null;
+            nextDetectionSightCheck = 0f;
+            cachedDetectionSight = false;
             meleeAttack.Reset();
             CancelMotionLock();
             brainTickCount = 0;
@@ -1003,8 +1024,18 @@ namespace FPS
             if ((current.actionFlags & EnemyActionFlags.Dead) != 0
                 && (force || (previous.actionFlags & EnemyActionFlags.Dead) == 0))
             {
-                TrySetAnimatorTrigger(AnimDead);
-                PlayDeathVoice();
+                if (force && animator != null && animator.HasState(0, DeathStateHash))
+                {
+                    animator.Play(DeathStateHash, 0, 1f);
+                    animator.Update(0f);
+                }
+                else
+                {
+                    TrySetAnimatorTrigger(AnimDead);
+                }
+
+                if (!force)
+                    PlayDeathVoice();
             }
             else if (newAction
                 && (current.actionFlags & EnemyActionFlags.Attack) != 0

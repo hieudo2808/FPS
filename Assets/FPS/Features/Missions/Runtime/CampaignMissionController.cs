@@ -820,7 +820,7 @@ namespace FPS
             player = c.PlayerObject.GetComponent<PlayerHealth>(); return player != null;
         }
         private void Feedback(ulong target, CampaignResult result) => FeedbackRpc(target, (byte)result);
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void FeedbackRpc(ulong target, byte result)
         { if (NetworkManager.LocalClientId == target) CampaignHUD.Instance?.ShowResult((CampaignResult)result); }
 
@@ -860,7 +860,7 @@ namespace FPS
             else if (reward == PickupType.Ammo)
                 Feedback(rpc.Receive.SenderClientId, CampaignResult.AmmoUnavailable);
         }
-        [Rpc(SendTo.ClientsAndHost)]
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void SupplyFeedbackRpc(Vector3 point, int index)
         {
             var catalog = SurvivalCatalog.Load();

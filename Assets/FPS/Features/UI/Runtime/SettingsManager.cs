@@ -91,6 +91,13 @@ namespace FPS
                 EnsureSettingsLoaded();
         }
 
+        protected override void OnApplicationQuit()
+        {
+            if (settingsLoaded)
+                SaveMouseSensitivity();
+            base.OnApplicationQuit();
+        }
+
         private void EnsureSettingsLoaded()
         {
             if (settingsLoaded)
@@ -134,16 +141,23 @@ namespace FPS
             ApplyResolution();
         }
 
-        public void SetMouseSensitivity(float sensitivity)
+        public void SetMouseSensitivity(float sensitivity, bool persist = true)
         {
             EnsureSettingsLoaded();
             float normalized = NormalizeSensitivity(sensitivity);
-            if (Mathf.Approximately(mouseSensitivity, normalized))
-                return;
+            bool changed = !Mathf.Approximately(mouseSensitivity, normalized);
+            if (changed)
+                mouseSensitivity = normalized;
+            if (persist)
+                SaveMouseSensitivity();
+            if (changed)
+                OnSensitivityChanged?.Invoke(mouseSensitivity);
+        }
 
-            mouseSensitivity = normalized;
+        public void SaveMouseSensitivity()
+        {
+            EnsureSettingsLoaded();
             WriteMouseSensitivity(mouseSensitivity);
-            OnSensitivityChanged?.Invoke(mouseSensitivity);
         }
 
         public void SetGraphicsQuality(int qualityIndex)
@@ -190,6 +204,22 @@ namespace FPS
             return Mathf.Round(clamped / MouseSensitivityStep) * MouseSensitivityStep;
         }
 
+        public static float MigrateLegacySensitivity(float legacy)
+        {
+            const float legacyMin = 0.1f;
+            const float legacyMax = 10f;
+            if (float.IsNaN(legacy))
+                return DefaultMouseSensitivity;
+
+            float clamped = Mathf.Clamp(legacy, legacyMin, legacyMax);
+            if (clamped <= LegacyDefaultMouseSensitivity)
+                return Mathf.Lerp(MinMouseSensitivity, DefaultMouseSensitivity,
+                    Mathf.InverseLerp(legacyMin, LegacyDefaultMouseSensitivity, clamped));
+
+            return Mathf.Lerp(DefaultMouseSensitivity, MaxMouseSensitivity,
+                Mathf.InverseLerp(LegacyDefaultMouseSensitivity, legacyMax, clamped));
+        }
+
         internal static float ReadMouseSensitivity()
         {
             if (PlayerPrefs.HasKey(MouseSensitivityKey))
@@ -198,14 +228,18 @@ namespace FPS
             float legacy = PlayerPrefs.GetFloat(LegacySensitivityKey, LegacyDefaultMouseSensitivity);
             if (legacy > 10f)
                 legacy = Mathf.Lerp(0.1f, 10f, Mathf.InverseLerp(10f, 500f, legacy));
-            return WriteMouseSensitivity(legacy * (DefaultMouseSensitivity / LegacyDefaultMouseSensitivity));
+            float calibrated = WriteMouseSensitivity(MigrateLegacySensitivity(legacy), save: false);
+            PlayerPrefs.DeleteKey(LegacySensitivityKey);
+            PlayerPrefs.Save();
+            return calibrated;
         }
 
-        internal static float WriteMouseSensitivity(float value)
+        internal static float WriteMouseSensitivity(float value, bool save = true)
         {
             float calibrated = NormalizeSensitivity(value);
             PlayerPrefs.SetFloat(MouseSensitivityKey, calibrated);
-            PlayerPrefs.Save();
+            if (save)
+                PlayerPrefs.Save();
             return calibrated;
         }
 

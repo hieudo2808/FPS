@@ -187,9 +187,18 @@ namespace FPS
             }
         }
 
+        private static bool IsLobbyOpen()
+        {
+            var sessions = NetworkGameManager.Instance;
+            return sessions != null && sessions.IsInLobby && sessions.State == SessionState.Lobby;
+        }
+
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void SetCharacterServerRpc(PlayerCharacterId characterId, RpcParams rpcParams = default)
         {
+            if (!IsLobbyOpen())
+                return;
+
             ulong senderId = rpcParams.Receive.SenderClientId;
             if (!Enum.IsDefined(typeof(PlayerCharacterId), characterId))
                 return;
@@ -248,6 +257,9 @@ namespace FPS
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ToggleReadyServerRpc(RpcParams rpcParams = default)
         {
+            if (!IsLobbyOpen())
+                return;
+
             ulong senderId = rpcParams.Receive.SenderClientId;
 
             for (int i = 0; i < Players.Count; i++)
@@ -279,6 +291,9 @@ namespace FPS
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void SetDifficultyServerRpc(DifficultyLevel level, RpcParams rpcParams = default)
         {
+            if (!IsLobbyOpen())
+                return;
+
             // Only host can change difficulty (Assuming Host is LocalClientId 0 or just check if sender is Host)
             if (rpcParams.Receive.SenderClientId != NetworkManager.Singleton.LocalClientId) return; 
             LobbyDifficulty.Value = level;

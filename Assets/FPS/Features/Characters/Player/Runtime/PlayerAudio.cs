@@ -4,7 +4,7 @@ using UnityEngine;
 namespace FPS
 {
     /// <summary>
-    /// Player body sounds on every peer, from replicated motion and life state only: footsteps paced by
+    /// Player body sounds on every peer, from replicated motion, damage and life state: footsteps paced by
     /// stride, landings, pain on real damage, the downed call and breathing loop, and the death call.
     /// The owner hears itself in 2D; teammates hear it in 3D.
     /// </summary>
@@ -30,7 +30,6 @@ namespace FPS
         private float stride;
         private bool grounded = true;
         private float airTime;
-        private float lastHealth = -1f;
         private float nextHurt;
         private bool breathing;
         private AudioVoice voiceHandle;
@@ -58,7 +57,7 @@ namespace FPS
         {
             hasLastPosition = false;
             if (health == null) return;
-            health.HealthChangedEvent += OnHealthChanged;
+            health.DamageAudioReceived += OnDamageAudioReceived;
             health.LifeStateChanged += OnLifeStateChanged;
         }
 
@@ -66,7 +65,7 @@ namespace FPS
         {
             if (health != null)
             {
-                health.HealthChangedEvent -= OnHealthChanged;
+                health.DamageAudioReceived -= OnDamageAudioReceived;
                 health.LifeStateChanged -= OnLifeStateChanged;
             }
             StopBreath();
@@ -153,18 +152,15 @@ namespace FPS
             else GameAudio.Play(land, transform.position, volume);
         }
 
-        private void OnHealthChanged(float current, float max)
+        private void OnDamageAudioReceived(float amount, DamageType damageType)
         {
-            float previous = lastHealth;
-            lastHealth = current;
-            if (previous < 0f || current <= 0f || previous - current < minimumHurtDamage || !Alive || Time.time < nextHurt) return;
+            if (damageType == DamageType.Infection || amount < minimumHurtDamage || !Alive || Time.time < nextHurt) return;
             nextHurt = Time.time + hurtCooldown;
             Say(voice != null ? voice.hurt : null);
         }
 
         private void OnLifeStateChanged(PlayerLifeState from, PlayerLifeState to)
         {
-            if (health != null) lastHealth = health.CurrentHealth;
             if (to == PlayerLifeState.Downed && from != PlayerLifeState.Downed) Say(voice != null ? voice.downed : null);
             else if (to == PlayerLifeState.Dead && from != PlayerLifeState.Dead) Say(voice != null ? voice.death : null);
         }

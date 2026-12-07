@@ -350,6 +350,7 @@ namespace FPS
             PlayerHealth closest = null;
             float closestDistanceSqr = float.MaxValue;
             float minimumDot = Mathf.Cos(heavySwingArcDegrees * 0.5f * Mathf.Deg2Rad);
+            Vector3 swingOrigin = transform.position + Vector3.up * 1.2f;
 
             for (int i = 0; i < hits.Length; i++)
             {
@@ -357,7 +358,8 @@ namespace FPS
                 if (candidate == null || candidate.IsDead || candidate.LifeState != PlayerLifeState.Alive)
                     continue;
 
-                Vector3 offset = candidate.transform.position - transform.position;
+                Transform target = candidate.transform;
+                Vector3 offset = target.position - transform.position;
                 Vector3 planarOffset = Vector3.ProjectOnPlane(offset, Vector3.up);
                 if (planarOffset.sqrMagnitude <= 0.0001f
                     || Vector3.Dot(transform.forward, planarOffset.normalized) < minimumDot)
@@ -365,11 +367,15 @@ namespace FPS
                     continue;
                 }
 
-                if (offset.sqrMagnitude < closestDistanceSqr)
+                float distanceSqr = offset.sqrMagnitude;
+                if (distanceSqr >= closestDistanceSqr
+                    || !CombatLineOfSight.IsClear(swingOrigin, target.position + Vector3.up, transform, target))
                 {
-                    closest = candidate;
-                    closestDistanceSqr = offset.sqrMagnitude;
+                    continue;
                 }
+
+                closest = candidate;
+                closestDistanceSqr = distanceSqr;
             }
 
             if (closest == null)

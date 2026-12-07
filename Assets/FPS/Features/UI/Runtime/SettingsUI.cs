@@ -64,6 +64,7 @@ namespace FPS
         private Button currentRebindBtn = null;
         private TextMeshProUGUI currentRebindText = null;
         private bool initialized;
+        private float? pendingMouseSensitivity;
         private int backBlockedThroughFrame = -1;
         public bool BlocksBack => actionToRebind != null || Time.frameCount <= backBlockedThroughFrame;
 
@@ -309,17 +310,19 @@ namespace FPS
                 sensitivitySlider.SetValueWithoutNotify(sensitivity);
                 UpdateSensitivityText(sensitivity);
 
-                sensitivitySlider.onValueChanged.AddListener(ApplyMouseSensitivity);
+                sensitivitySlider.onValueChanged.AddListener(value => ApplyMouseSensitivity(value, persist: false));
             }
         }
 
-        private void ApplyMouseSensitivity(float value)
+        private void ApplyMouseSensitivity(float value, bool persist)
         {
             float calibrated = SettingsManager.NormalizeSensitivity(value);
-            if (SettingsManager.Instance != null)
-                SettingsManager.Instance.SetMouseSensitivity(calibrated);
-            else
+            var settings = SettingsManager.Instance;
+            if (settings != null)
+                settings.SetMouseSensitivity(calibrated, persist);
+            else if (persist)
                 SettingsManager.WriteMouseSensitivity(calibrated);
+            pendingMouseSensitivity = settings == null && !persist ? calibrated : null;
 
             sensitivitySlider?.SetValueWithoutNotify(calibrated);
             UpdateSensitivityText(calibrated);
@@ -397,7 +400,7 @@ namespace FPS
                 qualityDropdown.RefreshShownValue();
             }
 
-            ApplyMouseSensitivity(SettingsManager.DefaultMouseSensitivity);
+            ApplyMouseSensitivity(SettingsManager.DefaultMouseSensitivity, persist: true);
 
             SetSliderWithoutNotify(masterVolumeSlider, masterVolumeValueText, AudioManager.DefaultVolume);
             SetSliderWithoutNotify(musicVolumeSlider, musicVolumeValueText, AudioManager.DefaultVolume);
@@ -491,6 +494,18 @@ namespace FPS
         {
             UnregisterRuntimeListeners();
             // Lưu thiết lập khi đóng bảng Settings
+            var settings = SettingsManager.HasInstance ? SettingsManager.Instance : null;
+            if (settings != null)
+            {
+                if (pendingMouseSensitivity.HasValue)
+                    settings.SetMouseSensitivity(pendingMouseSensitivity.Value, persist: false);
+                settings.SaveMouseSensitivity();
+            }
+            else if (pendingMouseSensitivity.HasValue)
+            {
+                SettingsManager.WriteMouseSensitivity(pendingMouseSensitivity.Value);
+            }
+            pendingMouseSensitivity = null;
             if (AudioManager.Instance != null)
             {
                 AudioManager.Instance.SaveSettings();

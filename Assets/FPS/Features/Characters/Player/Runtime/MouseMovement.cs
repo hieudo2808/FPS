@@ -266,13 +266,11 @@ namespace FPS
             Vector2 lookDelta = InputManager.Instance != null
                 ? InputManager.Instance.GetLookDelta(out fromStick)
                 : Vector2.zero;
-            // Mouse motion is a per-update delta. Keep the existing stick turn rate
-            // independent of the new mouse scale.
-            float baseSensitivity = fromStick ? SettingsManager.LegacyDefaultMouseSensitivity
-                : mouseSensitivity * MouseDegreesPerUnit;
-            float effectiveSensitivity = baseSensitivity * lookSensitivityMultiplier;
-            float mouseX = lookDelta.x * effectiveSensitivity;
-            float mouseY = lookDelta.y * effectiveSensitivity;
+            Vector2 rotationDelta = fromStick
+                ? StickLookDelta(lookDelta, Time.deltaTime) * lookSensitivityMultiplier
+                : lookDelta * (mouseSensitivity * MouseDegreesPerUnit * lookSensitivityMultiplier);
+            float mouseX = rotationDelta.x;
+            float mouseY = rotationDelta.y;
 
             float beforePitch = xRotation;
             xRotation -= mouseY;
@@ -283,6 +281,11 @@ namespace FPS
             recoilController?.ConsumeLookCompensation(new Vector2(beforePitch - xRotation, mouseX));
 
             RenderRotation();
+        }
+
+        public static Vector2 StickLookDelta(Vector2 axis, float dt)
+        {
+            return axis * SettingsManager.LegacyDefaultMouseSensitivity * dt * 60f;
         }
 
         public Vector2 ApplyRecoil(float pitchOffset, float yawOffset)
