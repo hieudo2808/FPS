@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEngine;
 using static FPS.CampaignRadioVoice;
 
 namespace FPS.Tests
@@ -125,6 +126,36 @@ namespace FPS.Tests
             Add(CampaignDialogueId.Revived, 12, 12);
             Assert.That(At(12), Does.StartWith("Vega: Vanguard, I'm down!"));
             Assert.That(At(16), Is.EqualTo("Mason: Copy! Moving to you now."));
+        }
+
+        [Test]
+        public void InsertionFocusStartsOnTheMarkedCaptionAndDoesNotRestartAfterAnAlert()
+        {
+            var catalog = Load();
+            var radio = new CampaignRadioPlayback();
+            var briefing = catalog.FindDialogue(CampaignDialogueId.InsertionBriefing);
+            radio.Enqueue(briefing, null, Mason, None, 0, CampaignChapter.Factory, 0);
+            float now = 0;
+            for (int i = 0; i <= 4; i++)
+            {
+                Assert.That(radio.Advance(now, CampaignChapter.Factory, CampaignPhase.Insertion, out var caption, out _), Is.True);
+                Assert.That(radio.StartsInsertionSquadFocus, Is.EqualTo(i == 4));
+                if (i == 4)
+                {
+                    Assert.That(caption, Does.StartWith("Command: Bring it with the case."));
+                    Assert.That(now, Is.InRange(12f, 14f));
+                    TestContext.WriteLine($"Squad focus at {now:F3}s for Mason.");
+                }
+                else now += Mathf.Max(1.6f, .25f + caption.Length / 19f);
+            }
+
+            radio.Enqueue(catalog.FindDialogue(CampaignDialogueId.OperatorDowned), null,
+                Doc, None, 1, CampaignChapter.Factory, now + .1f);
+            Assert.That(radio.Advance(now + .1f, CampaignChapter.Factory, CampaignPhase.Insertion, out _, out _), Is.True);
+            Assert.That(radio.StartsInsertionSquadFocus, Is.False);
+            Assert.That(radio.Advance(now + 9f, CampaignChapter.Factory, CampaignPhase.Insertion, out var resumed, out _), Is.True);
+            Assert.That(resumed, Does.StartWith("Command: Bring it with the case."));
+            Assert.That(radio.StartsInsertionSquadFocus, Is.False);
         }
 
         [Test]

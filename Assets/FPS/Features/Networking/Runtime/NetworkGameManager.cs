@@ -128,6 +128,7 @@ namespace FPS
             HudSignals.NotifySourcesChanged();
             DontDestroyOnLoad(gameObject);
             Application.wantsToQuit += OnWantsToQuit;
+            HudSignals.SourcesChanged += RefreshMatchLoading;
             settings = hardeningConfig != null ? hardeningConfig.ToSettings() : NetworkHardeningSettings.Default;
             NetworkHardeningRuntime.Apply(settings);
             sessionCoordinator = new SessionCoordinator();
@@ -293,6 +294,7 @@ namespace FPS
             using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(operation.Token, cancellationToken);
             try
             {
+                ShowSceneLoading(LoadingDestination.Lobby);
                 PrepareNetworkManager(ConnectionIntent.NewPlayer);
                 RegisterNetworkCallbacks();
                 playerRegistry.Clear();
@@ -355,6 +357,7 @@ namespace FPS
             using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(operation.Token, cancellationToken);
             try
             {
+                ShowSceneLoading(LoadingDestination.Synchronizing);
                 CurrentJoinCode = joinCode.Trim();
                 intentionalShutdown = false;
                 PrepareNetworkManager(ConnectionIntent.NewPlayer);
@@ -405,6 +408,7 @@ namespace FPS
 
             using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(operation.Token, cancellationToken);
 
+            ShowSceneLoading(LoadingDestination.Synchronizing);
             double startedAt = Time.realtimeSinceStartupAsDouble;
             ReconnectStartedAt = startedAt;
             Exception lastException = null;
@@ -512,6 +516,7 @@ namespace FPS
 
             intentionalShutdown = true;
             pendingMenuNotice = null;
+            BeginMenuLoading();
             sessionCoordinator.CancelActive(SessionState.ShuttingDown);
             NetworkManager manager = NetworkManager.Singleton;
             if (manager != null && manager.IsListening && manager.IsServer)
@@ -619,6 +624,12 @@ namespace FPS
                 return SessionOperationResult.Failure(SessionFailureReason.Busy, "Another session operation is already running.");
             }
 
+            if (cancellationToken.IsCancellationRequested)
+                return await FailOperationAsync(matchLoadOperation, SessionFailureReason.Cancelled, "Match loading was cancelled.");
+            ShowSceneLoading(LoadingDestination.Match);
+            await Awaitable.NextFrameAsync();
+            if (cancellationToken.IsCancellationRequested || matchLoadOperation.Token.IsCancellationRequested)
+                return await FailOperationAsync(matchLoadOperation, SessionFailureReason.Cancelled, "Match loading was cancelled.");
             NetworkManager manager = NetworkManager.Singleton;
             if (manager?.SceneManager == null)
             {
@@ -852,17 +863,21 @@ namespace FPS
             manager.OnClientConnectedCallback += HandleClientConnected;
             manager.OnClientDisconnectCallback += HandleClientDisconnected;
             manager.OnClientStarted += ObserveMatchSceneEvents;
+            manager.OnClientStarted += BindLoadingSceneEvents;
+            BindLoadingSceneEvents();
             callbacksRegistered = true;
         }
 
         private void UnregisterNetworkCallbacks()
         {
+            UnbindLoadingSceneEvents();
             NetworkManager manager = NetworkManager.Singleton;
             if (manager != null && callbacksRegistered)
             {
                 manager.OnClientConnectedCallback -= HandleClientConnected;
                 manager.OnClientDisconnectCallback -= HandleClientDisconnected;
                 manager.OnClientStarted -= ObserveMatchSceneEvents;
+                manager.OnClientStarted -= BindLoadingSceneEvents;
             }
             if (observedSceneManager != null) observedSceneManager.OnSceneEvent -= HandleMatchSceneEvent;
             observedSceneManager = null;
@@ -1479,16 +1494,34 @@ namespace FPS
             sessionCoordinator.Complete(operation, SessionState.Failed);
             LastDisconnectMessage = message;
             OnConnectionFailed?.Invoke(message);
-            await CleanupTransportAsync(clearReconnectCredentials: reason != SessionFailureReason.OperationTimedOut);
+            try
+            {
+                await CleanupTransportAsync(clearReconnectCredentials: reason != SessionFailureReason.OperationTimedOut);
+            }
+            finally
+            {
+                if (loadingDestination != LoadingDestination.Menu) HideSceneLoading();
+            }
             return SessionOperationResult.Failure(reason, message);
         }
 
         private async Task CleanupAndReturnToMenuAsync(bool clearReconnectCredentials)
         {
-            await CleanupTransportAsync(clearReconnectCredentials);
-            sessionCoordinator.CancelActive(SessionState.Offline);
-            if (!string.IsNullOrEmpty(mainMenuScene) && SceneManager.GetActiveScene().name != mainMenuScene)
-                SceneManager.LoadScene(mainMenuScene);
+            if (returnToMenuTask != null)
+            {
+                await returnToMenuTask;
+                return;
+            }
+
+            returnToMenuTask = ReturnToMenuCoreAsync(clearReconnectCredentials);
+            try
+            {
+                await returnToMenuTask;
+            }
+            finally
+            {
+                returnToMenuTask = null;
+            }
         }
 
         private async Task CleanupTransportAsync(bool clearReconnectCredentials)
@@ -1745,6 +1778,8 @@ namespace FPS
             Application.wantsToQuit -= OnWantsToQuit;
             automaticReconnect?.Dispose();
             automaticReconnect = null;
+            HudSignals.SourcesChanged -= RefreshMatchLoading;
+            HideSceneLoading();
             UnregisterCustomMessageHandler();
             UnregisterNetworkCallbacks();
             Task cleanup = applicationQuitting

@@ -662,6 +662,7 @@ MonoBehaviour:
         Mang cả kiện và giấy tờ về.'
       variants: []
     - role: 0
+      focusInsertionSquad: 1
       english: 'Shutters sealed behind us.
 
         Nobody leaves without that case.'

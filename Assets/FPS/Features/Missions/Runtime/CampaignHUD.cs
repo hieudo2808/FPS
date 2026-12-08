@@ -64,6 +64,7 @@ namespace FPS
         [SerializeField] private SelectedUiTypography selectedTypography;
         public float InteractionBandBottom { get; private set; } = HudLayout.InteractionBottom;
         public bool HasEndingDialogue => radio.HasEnding;
+        internal float? InsertionSquadFocusSeconds { get; private set; }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         internal string RadioCaption => CampaignTextHighlight.StripRichText(subtitle != null ? subtitle.text : string.Empty);
 #endif
@@ -414,6 +415,7 @@ namespace FPS
                 nearbyThreat = false;
                 nextThreatCheck = combatUntil = 0;
             }
+            InsertionSquadFocusSeconds = null;
             if (subtitle != null) subtitle.text = string.Empty;
             RefreshPresentation();
             radioAudio.Stop();
@@ -569,6 +571,9 @@ namespace FPS
         {
             int previousCueCount = radio.Transcript.Count;
             if (!radio.Advance((float)GameplayClock.Now(), Campaign.State.chapter, Campaign.State.phase, out string text, out var clip)) return;
+            if (radio.StartsInsertionSquadFocus && Campaign.State.chapter == CampaignChapter.Factory
+                && Campaign.State.phase == CampaignPhase.Insertion)
+                InsertionSquadFocusSeconds = (float)(Campaign.Now - Campaign.PhaseStarted);
             subtitle.text = CampaignTextHighlight.Format(text, Theme);
             RefreshPresentation();
             radioAudio.Present(text, clip);

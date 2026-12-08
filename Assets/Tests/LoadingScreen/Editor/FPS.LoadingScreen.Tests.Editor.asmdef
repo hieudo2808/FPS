@@ -1,0 +1,6 @@
+{
+    "name": "FPS.LoadingScreen.Tests.Editor",
+    "references": ["FPS", "Unity.TextMeshPro", "Unity.ugui"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"]
+}
