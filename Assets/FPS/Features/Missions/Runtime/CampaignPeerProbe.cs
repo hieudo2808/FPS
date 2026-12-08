@@ -236,7 +236,8 @@ namespace FPS
                 var weapons = player.GetComponent<WeaponManager>();
                 var weapon = weapons != null ? weapons.GetWeapon(weapons.CurrentWeaponIndex) : null;
                 status.reserveAmmo = weapon != null ? weapon.ReservedAmmo : -1;
-                status.heldWeapon = weapon != null && weapon.Data != null ? weapon.Data.weaponName : string.Empty;
+                // Keep the probe's weapon key stable across display-name changes.
+                status.heldWeapon = weapon != null && weapon.Data != null ? weapon.Data.name : string.Empty;
                 status.sidearmUsable = weapons != null && weapons.FindDownedWeaponSlot() >= 0 && player.CanUseWeapon(weapons.GetWeapon(weapons.FindDownedWeaponSlot()).Data);
                 status.primaryUsable = weapons != null && player.CanUseWeapon(weapons.GetWeapon(0)?.Data);
                 status.eyeDrop = player.GetComponent<PlayerLifePresenter>()?.EyeDrop ?? 0f;

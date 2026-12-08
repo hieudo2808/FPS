@@ -693,9 +693,7 @@ namespace FPS
         {
             if (target == null) return;
 
-            Sprite icon = weapon != null && weapon.Data != null ? weapon.Data.weaponIcon : null;
-            if (icon == null && weapon != null && weapon.Data != null && weapon.Data.weaponName == "Warden") icon = Theme.WardenIcon;
-            if (weapon != null && weapon.Data != null && weapon.Data.weaponName == "Classic") icon = HudSkin.Get("Selected/Classic");
+            Sprite icon = weapon != null ? weapon.WeaponIcon : null;
             target.sprite = icon;
             target.enabled = icon != null;
             target.color = target == weaponIcon ? TextColor : MutedColor;

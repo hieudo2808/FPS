@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62c8b7e004fa79d4d8b2a9f3e4fc1289, type: 3}
   m_Name: Operator
   m_EditorClassIdentifier: FPS::FPS.WeaponData
-  weaponName: Operator
+  weaponName: Longwatch SR
   weaponIcon: {fileID: 21300000, guid: 3dc82dd9a87b58344ad2561536eb2dbb, type: 3}
   damage: 150
   damageType: 1

@@ -1,0 +1,16 @@
+{
+    "name": "FPS.IpCredits.Tests.Editor",
+    "references": [
+        "FPS",
+        "Unity.Netcode.Runtime",
+        "Unity.Collections",
+        "UnityEngine.UI"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "optionalUnityReferences": [
+        "TestAssemblies"
+    ],
+    "autoReferenced": false
+}

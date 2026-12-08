@@ -12,8 +12,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 62c8b7e004fa79d4d8b2a9f3e4fc1289, type: 3}
   m_Name: Classic
   m_EditorClassIdentifier: FPS::FPS.WeaponData
-  weaponName: Classic
-  weaponIcon: {fileID: 21300000, guid: 906220621d0a77a40a89c6838f951c0c, type: 3}
+  weaponName: Relay 9
+  weaponIcon: {fileID: 21300000, guid: d7982d1af62cb554d888debc042e110e, type: 3}
   damage: 20
   damageType: 1
   usableWhileDowned: 1

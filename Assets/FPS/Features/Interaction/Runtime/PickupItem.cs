@@ -29,7 +29,9 @@ namespace FPS
         public PrimaryWeaponId PrimaryWeapon => primaryWeaponId;
         public WeaponData AmmoWeapon => ammoWeapon;
 
-        public string GetInteractText()
+        public string GetInteractText() => GetInteractText(WeaponManager.LocalInstance);
+
+        internal string GetInteractText(WeaponManager weapons)
         {
             string interactKey = SurvivalHotbar.Key("Interact", "F");
 
@@ -37,14 +39,24 @@ namespace FPS
             {
                 PickupType.Ammo   => $"[{interactKey}] {(ammoWeapon != null ? ammoWeapon.weaponName : "UNCONFIGURED")} AMMO +{ammoAmount}",
                 PickupType.Health => $"[{interactKey}] Pick up {displayName} (+{healthAmount} HP)",
-                PickupType.Weapon when reusable => $"[{interactKey}] Take {primaryWeaponId}",
-                PickupType.Weapon => $"[{interactKey}] Pick up {displayName} ({primaryWeaponId})",
+                PickupType.Weapon when reusable => $"[{interactKey}] Take {GetWeaponDisplayName(weapons)}",
+                PickupType.Weapon => $"[{interactKey}] Pick up {GetWeaponDisplayName(weapons)}",
                 PickupType.FragGrenade => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
                 PickupType.IncendiaryGrenade => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
                 PickupType.Medkit => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
                 PickupType.Antidote => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
                 _                 => $"[{interactKey}] Pick up {displayName}"
             };
+        }
+
+        private string GetWeaponDisplayName(WeaponManager weapons)
+        {
+            if (weapons != null && weapons.TryGetPrimaryCandidate(primaryWeaponId, out GameObject candidate)
+                && candidate.TryGetComponent(out Weapon weapon) && weapon.Data != null
+                && !string.IsNullOrWhiteSpace(weapon.Data.weaponName))
+                return weapon.Data.weaponName;
+
+            return "weapon";
         }
 
         private static string FormatKeyName(KeyCode key)
