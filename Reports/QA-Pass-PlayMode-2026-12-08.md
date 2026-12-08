@@ -98,3 +98,44 @@ Kiểm tra sáu task đã duyệt trên Unity 6000.5.6f1. Host chạy trong Edit
 - Sau khi xóa harness, probe và hai tệp meta, Editor refresh với 0 lỗi C# mới. Một lượt Edit Mode filter `FPS.Tests` đạt 624/625, không skip, job `5b3bfd3f`. Ca trượt duy nhất là `AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote` do `Assets/FPS/Features/Audio/Content/Weapons/SOURCE.md` đã bị xóa trong working tree trước đợt QA. XML cùng lượt ghi 256/256 ca thuộc 14 suite liên quan, gồm Balance 55/55, Tech 18/18, Benchmark Config 9/9, Hud Guidance 21/21, Hud Layout 55/55 và hai suite Session Exit 38/38.
 - Save Gate của Unity Skills chạy trước và sau kiểm thử. Các fixture phục hồi checkpoint, bản `.previous`, `.tmp` và lựa chọn độ phân giải Game View. `GameScene` sạch trong Editor; Git vẫn có đúng hunk 7 dòng xóa đã tồn tại trước đợt QA. `ProjectSettings` và `UserSettings` không có thay đổi Git. Bản peer trong `Builds/` là build kiểm tra có probe opt-in.
 - Đã đánh dấu ca waypoint host ở lô C và mục ghi nhận các kiểm tra thủ công ở lô A. Các mục cần lượt chơi thật hoặc ảnh trước thay đổi vẫn mở. Đợt này chỉ commit báo cáo và ảnh QA.
+
+## Lượt sửa
+
+Lượt Play Mode `33b7b66e` đạt **1/1 harness, 4/4 ca hồi quy**. Host dùng bản Windows Development `bd40b711655d-dirty`, build lúc 06:03:16 UTC, client chạy trong Editor. Cả hai ở cùng phiên GameScene qua loopback và dùng callback duyệt kết nối của game. Fixture khởi tạo các vị trí, nhân vật và trạng thái cần thiết cho bốn ca.
+
+| Ca | Kết quả | Commit | Bằng chứng |
+| --- | --- | --- | --- |
+| Đổi Odin tại giá | PASS | `9ff231f2` | Host thấy 100+0. Server ghi 100+0 cho client. Mẫu client trong Update đầu là 100+100. Khung HUD đầu tiên vẽ Odin đã hiện 100+0, sau đó ổn định ở 100+0, không cần đổi súng lại. |
+| D6-03, host đóng cửa sổ | PASS | `2222af67` | `PostMessageW(WM_CLOSE)` thành công. Host ghi “Window close: notifying 1 client(s) before quitting.” Client đóng kết nối, về MainMenu, ghi `HostEndedSession` và hiện “The host ended the session.” mà không đổi sang Reconnecting. Editor lần đầu quan sát tiến trình host đã thoát tại 2,62 giây. Mốc quan sát này có thể gồm thời gian client tải MainMenu. Mã chờ gửi 0,5 giây theo thời gian thực. |
+| D2-02, điều khiển khi đọc giấy | PASS | `e830ccce` | Cả hai peer di chuyển, xoay góc nhìn, nhận đầu vào ngắm và bắn giảm đạn trong lúc giấy vẫn mở. Sát thương do server áp dụng đóng giấy và hiện “Document lowered.” trên cả hai peer. Giấy dùng chế độ cho gameplay đi qua. Terminal vận hành giữ focus theo cơ chế của thiết bị. |
+| Nhãn quick-use | PASS | `bd40b711` | Cả hai ảnh client cho thấy “Equip” và “Switch” đầy đủ, tách khỏi keycap 8 đơn vị canvas. Ở cả hai độ phân giải, Equip dùng 61,4/65,0 và Switch dùng 70,3/74,0 đơn vị chiều rộng. [1080p](QA-Pass-2026-12-08/quick-use-fixed-1080.png) · [4K](QA-Pass-2026-12-08/quick-use-fixed-2160.png) |
+
+Hai lượt chẩn đoán dùng helper `Process.CloseMainWindow()` thấy host thoát ngay và log thiếu dấu mốc quit gate. Lượt chốt gửi thông điệp Windows trực tiếp và quan sát cả gate lẫn kết quả ở client. Bản cuối chạy đường `Application.wantsToQuit` của game, gửi thông báo tin cậy trong lúc kết nối còn hoạt động và giữ lý do disconnect NGO cho peer còn kết nối. [Xử lý đóng host](../Assets/FPS/Features/Networking/Runtime/NetworkGameManager.cs#L1611) · [Client xử lý thông báo](../Assets/FPS/Features/Networking/Runtime/NetworkGameManager.cs#L987)
+
+### Kiểm chứng và dọn dẹp
+
+| Task | Lỗi C# | Edit Mode `FPS.Tests` | Suite trong phạm vi | Exit của `verify --allow-dirty` |
+| --- | ---: | ---: | ---: | --- |
+| `qa-ui-session-exits` | 0 | 628/629 (`d2b260b1`) | 50/50 | 0 |
+| `qa-ui-hud-guidance` | 0 | 629/630 (`dda94d19`) | 36/36 | 1, còn 3.2 và 3.3 |
+| `qa-ui-hud-layout` | 0 | 631/632 (`1d404aaf`) | 57/57 | 1, còn 3.3 |
+
+- Lượt `verify` của lô A chạy lại Edit Mode `c55a8f7f`, đạt 631/632 và 50/50 ca thuộc phạm vi. Ba xác nhận thủ công của lô A vẫn chờ người dùng.
+- Ca trượt duy nhất trong các lượt Edit Mode là `AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote`, do `Assets/FPS/Features/Audio/Content/Weapons/SOURCE.md` đã bị xóa trước lượt này.
+- Bản Development cuối build trong 58 giây với 0 lỗi và 27 warning. Hai PNG đã được xem, kiểm kích thước và CRC. Ảnh chụp sau ca Reader nên súng còn 99+0 sau phát bắn, khác thời điểm đo đổi giá.
+- Đã xóa hai tệp harness và probe cùng meta, compile sạch và chạy Save Gate. SHA-256 của GameScene khớp giá trị trước lượt chạy. Fixture khôi phục checkpoint, bản `.previous`, `.tmp` và lựa chọn Game View.
+- Các mục thủ công ngoài bốn ca vẫn mở, gồm lượt Relay, các nhánh debrief/lobby và Retry save, chuỗi hướng dẫn/Journal, và toàn bộ ma trận HUD ở hai vai trò khi ít đạn, nạp đạn và đổi súng.
+- Quy trình áp dụng gồm Universal Dev Kit, Unity-Skills, Unity Build Pipeline, Netcode Programmer, Game QA Tester, Unity C# Scripting và Unity UI Specialist. Dùng chung khóa Editor, giữ máy chủ quyết định trạng thái, biên dịch và lưu bằng chứng theo từng task.
+
+### Hunk bàn giao cho mã đầu vào
+
+Khi giấy mở, phím Interact thô vẫn điều khiển thao tác trên giấy. Suy luận từ mã: nếu đang nhìn vật thể trong tầm, cùng lần nhấn có thể đến cả tương tác thế giới. Hunk ngoài phạm vi các tệp đã sửa dành phím Interact cho tài liệu trong lúc mở. HUD vẫn đọc action trực tiếp để xử lý đặt giấy xuống. [InputManager](../Assets/FPS/Features/Input/Runtime/InputManager.cs#L302)
+
+```diff
+--- a/Assets/FPS/Features/Input/Runtime/InputManager.cs
++++ b/Assets/FPS/Features/Input/Runtime/InputManager.cs
+@@ -302,1 +302,2 @@
+-        public bool GetInteractInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Interact");
++        public bool GetInteractInputDown() =>
++            !GameplayInputBlocked && !CampaignHUD.IsDocumentOpen && WasPressedThisFrame("Interact");
+```
