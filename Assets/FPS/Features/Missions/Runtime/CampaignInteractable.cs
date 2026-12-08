@@ -55,10 +55,12 @@ namespace FPS
             && CampaignMissionController.Instance.State.phase == CampaignPhase.Exploring
             && (documentOnly
                 ? !CampaignMissionController.Instance.State.HasFile(fileId)
+                    && CampaignRules.FileUnlocked(CampaignMissionController.Instance.State, fileId)
                     && CampaignMissionController.Instance.ContentCatalog?.FindFile(fileId)?.chapter == CampaignMissionController.Instance.State.chapter
                 : CampaignMissionController.Instance.State.chapter == CampaignRules.ChapterOf(objectiveId)
                     && (CampaignRules.CanUse(CampaignMissionController.Instance.State, objectiveId) == CampaignResult.Accepted
                         || CampaignRules.CanReadComparisonSource(CampaignMissionController.Instance.State, objectiveId)));
+        // A locked, unrecorded document still needs to show its locked prompt.
         public bool CanInspect => documentOnly
             ? CampaignMissionController.Instance != null && !CampaignMissionController.Instance.State.HasFile(fileId)
             : CampaignObjectiveSelection.CanInspect(CampaignMissionController.Instance?.State, objectiveId)
@@ -118,17 +120,23 @@ namespace FPS
             string action = ActionPrompt(objectiveId);
             return holding ? $"[{Key}] Hold to {char.ToLowerInvariant(action[0])}{action.Substring(1)}" : $"[{Key}] {action}";
         }
-        public string GetLockedText() => $"\U0001F512[{Key}] {(documentOnly ? Title : ActionPrompt(objectiveId))}"
-            + $"\nRequires: {CampaignRules.LockReason(CampaignMissionController.Instance?.State, objectiveId)}"
-            + (CampaignMissionController.Instance?.State.chapter == CampaignChapter.Factory
-                ? ""
-                : $"\n[{SurvivalHotbar.Key("Track", "T")}] Track");
+        public string GetLockedText()
+        {
+            var state = CampaignMissionController.Instance?.State;
+            bool fileLocked = documentOnly && !CampaignRules.FileUnlocked(state, fileId);
+            string reason = fileLocked ? CampaignRules.FileLockReason(fileId) : CampaignRules.LockReason(state, objectiveId);
+            return $"\U0001F512[{Key}] {(documentOnly ? Title : ActionPrompt(objectiveId))}\nRequires: {reason}"
+                + (fileLocked || state?.chapter == CampaignChapter.Factory
+                    ? ""
+                    : $"\n[{SurvivalHotbar.Key("Track", "T")}] Track");
+        }
         public void TrackLockedObjective() => CampaignHUD.Instance?.TryTrackObjective(objectiveId, true);
         public void Interact(NetworkObject interactorObject) => RequestNetworkInteraction(interactorObject);
         public void RequestNetworkInteraction(NetworkObject interactorObject)
         {
             if (documentOnly)
             {
+                if (!CampaignRules.FileUnlocked(CampaignMissionController.Instance?.State, fileId)) return;
                 if (CampaignHUD.Instance != null) CampaignHUD.Instance.OpenPaperFile(this);
                 else CampaignMissionController.Instance?.RequestDiscoverFile(fileId);
                 return;

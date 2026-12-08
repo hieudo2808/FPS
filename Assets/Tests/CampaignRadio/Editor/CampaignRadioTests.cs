@@ -15,10 +15,10 @@ namespace FPS.Tests
         public void CatalogHasAllScenesAndFitsBothLanguagesForEveryCast()
         {
             var catalog = Load();
-            Assert.That(catalog.dialogue.Select(scene => (int)scene.id), Is.EquivalentTo(Enumerable.Range(1, 28)));
+            Assert.That(catalog.dialogue.Select(scene => (int)scene.id), Is.EquivalentTo(Enumerable.Range(1, 30)));
             Assert.That(catalog.dialogue.Where(scene => scene.soloCues.Length > 0).Select(scene => (int)scene.id),
-                Is.EquivalentTo(new[] { 5, 8, 12, 15, 19, 24, 25, 26, 27, 28 }));
-            Assert.That(catalog.dialogue.Sum(scene => scene.cues.Length + scene.soloCues.Length), Is.EqualTo(132));
+                Is.EquivalentTo(new[] { 24, 25, 26, 27, 28 }));
+            Assert.That(catalog.dialogue.Sum(scene => scene.cues.Length + scene.soloCues.Length), Is.EqualTo(68));
             var operators = new[] { Mason, Doc, Vega, Raven };
             Assert.That(SubtitleLines(string.Join(" ", Enumerable.Repeat("Command, this is Vanguard.", 8))), Is.GreaterThan(2),
                 "The subtitle measurement must wrap long text.");
@@ -31,6 +31,12 @@ namespace FPS.Tests
                 var body = vietnamese ? cue.vietnamese : cue.english;
                 Assert.That(body, Is.Not.Null.And.Not.Empty);
                 string caption = cue.Format(first, second, vietnamese);
+                if (!vietnamese && second == None && (int)scene.id <= 23 && cue.role == CampaignRadioRole.First)
+                {
+                    Assert.That(cue.variants.Select(variant => variant.voice), Is.EqualTo(operators), scene.id.ToString());
+                    var variant = cue.variants.Single(entry => entry.voice == first);
+                    Assert.That(caption, Is.EqualTo($"{first}: {variant.english}"));
+                }
                 Assert.That(caption, Does.Not.Contain("{").And.Not.Contain(";"));
                 Assert.That(SubtitleLines(caption), Is.InRange(1, 2), caption);
             }
@@ -68,13 +74,22 @@ namespace FPS.Tests
         {
             var catalog = Load();
             var power = catalog.FindDialogue(CampaignDialogueId.FactoryGenerator);
-            Assert.That(CampaignDialogue.Cast(power, new[] { Raven, Mason }), Is.EqualTo((Mason, Raven)));
-            Assert.That(CampaignDialogue.Cast(power, new[] { Raven, Raven }), Is.EqualTo((Raven, None)));
-            Assert.That(power.CuesFor(None)[0].Format(Raven, None), Does.StartWith("Raven: Command, cold store"));
+            Assert.That(CampaignDialogue.Cast(power, new[] { Raven, Vega }), Is.EqualTo((Vega, None)));
+            var cast = CampaignDialogue.Cast(power, new[] { Raven, Mason });
+            Assert.That(cast, Is.EqualTo((Raven, None)));
+            Assert.That(power.CuesFor(cast.second)[0].Format(cast.first, cast.second),
+                Is.EqualTo("Raven: Lamp lit before the lever moved.\nEven the lights here cover up."));
             var records = catalog.FindDialogue(CampaignDialogueId.AsylumPower);
-            Assert.That(records.CuesFor(None)[1].Format(Doc, None), Does.StartWith("Command: Watch the intake time"));
+            Assert.That(records.CuesFor(None)[0].Format(Doc, None),
+                Is.EqualTo("Doc: Records room has power. Let's\nsee who came in at 02:40."));
             var door = catalog.FindDialogue(CampaignDialogueId.FactoryEncounter);
-            Assert.That(door.cues[0].Format(Doc, Raven), Does.StartWith("Doc: I hit the service release."));
+            Assert.That(door.cues[0].Format(Doc, Raven),
+                Is.EqualTo("Doc: Door's cycling. Stay in the room,\nstay close so I can reach you."));
+            var tank = catalog.FindDialogue(CampaignDialogueId.TankWarning);
+            var warningCast = CampaignDialogue.Cast(tank, new[] { Raven, Mason });
+            Assert.That(warningCast, Is.EqualTo((Raven, Mason)));
+            Assert.That(tank.CuesFor(warningCast.second)[0].Format(warningCast.first, warningCast.second),
+                Is.EqualTo("Raven: Tank! Mason, give me room\nto back out of this lane!"));
             var down = catalog.FindDialogue(CampaignDialogueId.OperatorDowned);
             Assert.That(CampaignDialogue.Cast(down, new[] { Vega, Doc }, Doc), Is.EqualTo((Doc, Vega)));
             Assert.That(CampaignDialogue.Cast(down, new[] { Doc }, Doc), Is.EqualTo((Doc, None)));
@@ -95,6 +110,7 @@ namespace FPS.Tests
 
             Add(CampaignDialogueId.FactoryGenerator, 0, 0);
             string interrupted = At(0);
+            Assert.That(interrupted, Is.EqualTo("Doc: Cold store's humming again.\nThat case stays cold now."));
             Add(CampaignDialogueId.OperatorDowned, 12, .1f);
             Assert.That(At(.1f), Does.StartWith("Doc: Vanguard, I'm down!"));
             Add(CampaignDialogueId.Revived, 12, 1);
@@ -102,6 +118,13 @@ namespace FPS.Tests
             Assert.That(At(12), Is.EqualTo(interrupted), "Expired alert replies must not carry into the resumed scene");
             radio.Clear();
             Assert.That(radio.Advance(12, CampaignChapter.Factory, CampaignPhase.Exploring, out _, out _), Is.False);
+
+            Add(CampaignDialogueId.OperatorDowned, 12, 12);
+            radio.Enqueue(catalog.FindDialogue(CampaignDialogueId.OperatorDowned), null,
+                Vega, Mason, 34, CampaignChapter.Factory, 12);
+            Add(CampaignDialogueId.Revived, 12, 12);
+            Assert.That(At(12), Does.StartWith("Vega: Vanguard, I'm down!"));
+            Assert.That(At(16), Is.EqualTo("Mason: Copy! Moving to you now."));
         }
 
         [Test]
@@ -118,10 +141,16 @@ namespace FPS.Tests
             for (int time = 0; time < 120; time += 5)
                 if (radio.Advance(time, CampaignChapter.Laboratory, CampaignPhase.Encounter, out var text, out _) && text.Length > 0)
                     played.Add(text);
-            Assert.That(played.Count, Is.EqualTo(12));
-            Assert.That(played[3], Does.StartWith("Client: We track by lot number only."));
-            Assert.That(played[4], Does.StartWith("Command: Vanguard, ignore that order."));
-            Assert.That(played[8], Does.StartWith("Command: Vanguard, BRT station has"));
+            Assert.That(played, Is.EqualTo(new[]
+            {
+                "Client: Strip the names. Nobody needs to\nknow who those numbers were.",
+                "Client: Send sample data only. Leave\nE-02 where it is.",
+                "Command: They had names. Send every one.\nOn my authority. Not theirs.",
+                "Client: Then we refuse receipt.",
+                "Command: BRT receives it. Not you.\nStart the upload at the console.",
+                "Command: BRT has the full copy.\nGet both cases to the lift.",
+                "Raven: Let them try to delete it now."
+            }));
         }
     }
 }

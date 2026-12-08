@@ -187,7 +187,9 @@ namespace FPS
         TankWarning,
         ScreamerWarning,
         InfectorWarning,
-        Revived
+        Revived,
+        FactoryEncounterStalled,
+        LabEncounterStalled
     }
 
     [Serializable]
@@ -255,11 +257,18 @@ namespace FPS
             var available = state != null ? Availability(state, definition.id) : default;
             return available.IsLocked && state != null ? "Requires: " + available.Reason + ". " + text : text;
         }
+        public static bool FileUnlocked(CampaignState state, CampaignFileId id) =>
+            id != CampaignFileId.LabOriginalArchive || state?.Has(CampaignObjectiveId.LabArchive) == true;
+
+        public static string FileLockReason(CampaignFileId id) =>
+            id == CampaignFileId.LabOriginalArchive ? "verify the original archive" : string.Empty;
+
         public static CampaignResult CanDiscover(CampaignState state, CampaignFileDefinition file, bool actorAlive,
             bool sourceBound, bool sourceReachable)
         {
             if (state == null || file == null || file.id == CampaignFileId.None || !Enum.IsDefined(typeof(CampaignFileId), file.id)) return CampaignResult.Prerequisite;
             if (file.chapter != state.chapter) return CampaignResult.WrongChapter;
+            if (!FileUnlocked(state, file.id)) return CampaignResult.Prerequisite;
             if (state.phase != CampaignPhase.Exploring) return CampaignResult.WrongPhase;
             if (!actorAlive) return CampaignResult.InvalidActor;
             if (!sourceBound) return CampaignResult.Prerequisite;
@@ -285,6 +294,9 @@ namespace FPS
             };
         }
         public static bool IsEncounter(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryRoute or CampaignObjectiveId.AsylumLift or CampaignObjectiveId.LabTransmit;
+        public static bool EncounterNeedsHolder(CampaignChapter chapter, bool evidenceTransmitted) =>
+            chapter == CampaignChapter.Factory || chapter == CampaignChapter.Laboratory && !evidenceTransmitted;
+        public static bool IsRetired(CampaignObjectiveId id) => id is CampaignObjectiveId.LabTrace or CampaignObjectiveId.AsylumInstall;
         // An encounter starts the squad gate, so its trigger is only accepted from inside the preparation area (QA round 1 #6).
         public static CampaignResult CheckPreparationPosition(CampaignObjectiveId id, bool insidePreparation) =>
             IsEncounter(id) && !insidePreparation ? CampaignResult.OutsidePreparation : CampaignResult.Accepted;
@@ -293,7 +305,8 @@ namespace FPS
         public static bool UtilitiesReady(CampaignState s) => s.Has(CampaignObjectiveId.FactoryGenerator);
         public static bool LogisticsReady(CampaignState s) => s.Has(CampaignObjectiveId.FactoryShipping);
         public static bool IsObjectiveComplete(CampaignState s, CampaignObjectiveId id) => s != null
-            && (id == CampaignObjectiveId.FactoryManifest ? s.HasFile(CampaignFileId.FactoryManifest) : s.Has(id));
+            && (id == CampaignObjectiveId.FactoryManifest ? s.HasFile(CampaignFileId.FactoryManifest)
+                : s.Has(id) || id == CampaignObjectiveId.LabIndex && s.HasFile(CampaignFileId.LabIndex));
         public static CampaignFactoryBranch FactoryBranchOf(CampaignObjectiveId id) => id switch
         {
             CampaignObjectiveId.FactoryIsolate or CampaignObjectiveId.FactoryBackup or CampaignObjectiveId.FactoryGenerator => CampaignFactoryBranch.Power,
@@ -325,6 +338,8 @@ namespace FPS
             var restored = snapshot.Copy();
             restored.revision = Math.Max(previousRevision, restored.revision);
             restored.partyGate = default;
+            if (!FileUnlocked(restored, CampaignFileId.LabOriginalArchive))
+                restored.discoveredFiles &= ~CampaignState.FileBit(CampaignFileId.LabOriginalArchive);
             return restored;
         }
         public static CampaignPartyGateStatus EvaluatePartyGate(bool preparation, int eligible, int inside, int ready, int qualified,
@@ -441,7 +456,6 @@ namespace FPS
             CampaignObjectiveId.AsylumPatient => CampaignFileId.AsylumPatientRecord,
             CampaignObjectiveId.AsylumTransfer => CampaignFileId.AsylumMortuaryTransfer,
             CampaignObjectiveId.LabPower => CampaignFileId.LabPowerRecord,
-            CampaignObjectiveId.LabArchive => CampaignFileId.LabOriginalArchive,
             _ => CampaignFileId.None
         };
         public static bool CanReadComparisonSource(CampaignState state, CampaignObjectiveId id) => state != null
@@ -461,6 +475,8 @@ namespace FPS
             if (s == null) return CampaignResult.Prerequisite;
             if (id == CampaignObjectiveId.None || !Enum.IsDefined(typeof(CampaignObjectiveId), id)) return CampaignResult.Prerequisite;
             if (ChapterOf(id) != s.chapter) return CampaignResult.WrongChapter;
+            if (IsRetired(id)) return CampaignResult.AlreadyDone;
+            if (id == CampaignObjectiveId.LabIndex && s.HasFile(CampaignFileId.LabIndex)) return CampaignResult.AlreadyDone;
             if (id == CampaignObjectiveId.FactoryManifest && s.HasFile(CampaignFileId.FactoryManifest)) return CampaignResult.AlreadyDone;
             if (s.Has(id)) return CampaignResult.AlreadyDone;
             if (s.phase != CampaignPhase.Exploring) return CampaignResult.WrongPhase;
@@ -471,8 +487,7 @@ namespace FPS
                 CampaignObjectiveId.FactoryShipping => s.HasFile(CampaignFileId.FactoryManifest),
                 CampaignObjectiveId.FactoryCase => UtilitiesReady(s) && LogisticsReady(s) && FactoryTankResolved(s),
                 CampaignObjectiveId.FactoryRoute => s.Has(CampaignObjectiveId.FactoryCase),
-                CampaignObjectiveId.AsylumInstall => s.Has(CampaignObjectiveId.AsylumAccess) && s.Has(CampaignObjectiveId.AsylumFuse),
-                CampaignObjectiveId.AsylumPower => s.Has(CampaignObjectiveId.AsylumInstall),
+                CampaignObjectiveId.AsylumPower => s.Has(CampaignObjectiveId.AsylumAccess) && s.Has(CampaignObjectiveId.AsylumFuse),
                 CampaignObjectiveId.AsylumPatient => s.Has(CampaignObjectiveId.AsylumPower) && s.Has(CampaignObjectiveId.AsylumAccess)
                     && s.HasFile(CampaignFileId.AsylumDeskLog),
                 CampaignObjectiveId.AsylumTransfer => s.Has(CampaignObjectiveId.AsylumPatient),
@@ -532,8 +547,7 @@ namespace FPS
 
         private static string OtherLockReason(CampaignObjectiveId id)
         {
-            if (id == CampaignObjectiveId.AsylumInstall) return "recover the service fuse and access log";
-            if (id == CampaignObjectiveId.AsylumPower) return "install the service fuse";
+            if (id == CampaignObjectiveId.AsylumPower) return "recover the service fuse and access log";
             if (id == CampaignObjectiveId.AsylumPatient) return "power the records room";
             if (id == CampaignObjectiveId.AsylumTransfer) return "record the patient entry first";
             if (id == CampaignObjectiveId.AsylumLift) return "complete the transfer and take the lift card";
@@ -564,7 +578,7 @@ namespace FPS
             if (branch != CampaignFactoryBranch.None) s.lastFactoryBranch = branch;
             s.completed |= CampaignState.Bit(id);
             if (id == CampaignObjectiveId.FactoryShipping) s.completed |= CampaignState.Bit(CampaignObjectiveId.FactoryManifest);
-            if (id == CampaignObjectiveId.LabArchive) s.completed |= CampaignState.Bit(CampaignObjectiveId.LabTrace) | CampaignState.Bit(CampaignObjectiveId.LabIndex);
+            if (id == CampaignObjectiveId.AsylumPower) s.completed |= CampaignState.Bit(CampaignObjectiveId.AsylumInstall);
             if (IsEncounter(id)) s.phase = CampaignPhase.Preparing;
             s.revision++;
             return CampaignResult.Accepted;

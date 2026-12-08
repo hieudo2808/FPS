@@ -89,11 +89,19 @@ namespace FPS
     public enum CampaignRadioRole : byte { First, Second, Command, Client }
 
     [Serializable]
+    public sealed class CampaignRadioVariant
+    {
+        public CampaignRadioVoice voice;
+        [TextArea(2, 2)] public string english;
+    }
+
+    [Serializable]
     public sealed class CampaignRadioCue
     {
         public CampaignRadioRole role;
         [TextArea(2, 2)] public string english;
         [TextArea(2, 2)] public string vietnamese;
+        public CampaignRadioVariant[] variants = Array.Empty<CampaignRadioVariant>();
 
         public string Format(CampaignRadioVoice first, CampaignRadioVoice second, bool useVietnamese = false)
         {
@@ -108,6 +116,19 @@ namespace FPS
                 _ => command
             };
             string text = useVietnamese ? vietnamese : english;
+            var voice = role switch
+            {
+                CampaignRadioRole.First => first,
+                CampaignRadioRole.Second => second,
+                _ => CampaignRadioVoice.None
+            };
+            if (!useVietnamese && variants != null)
+                foreach (var variant in variants)
+                    if (variant != null && variant.voice == voice && !string.IsNullOrEmpty(variant.english))
+                    {
+                        text = variant.english;
+                        break;
+                    }
             return speaker + ": " + text.Replace("{1}", firstName).Replace("{2}", secondName);
         }
     }

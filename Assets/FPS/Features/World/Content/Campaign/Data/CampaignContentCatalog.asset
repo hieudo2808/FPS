@@ -113,21 +113,18 @@ MonoBehaviour:
       • Next Target: Upper Records Room — requires lower service power
 
       • Spare Fuse: **Ground-floor Maintenance Storage**'
-    body: '**02:40** — Received **AL-04** under seal **K6** for group **C12**. Public
-      admissions are suspended; technical intake continues through the service entrance.
-      Record the intake against the receiving time (**02:40**), not the earlier appointment
-      time. The upper records room holds the intake sheet. Access requires lower service
-      power; the replacement fuse is in ground-floor maintenance storage. No patient
-      has been discharged through this desk tonight. Staff asking for the public lift
-      must be redirected to security. Marcus Hale instructed us to keep both the public
-      log and technical supplement. The contractor asked for only the public log.'
-    bodyVietnamese: 02:40 — Nhận AL-04, niêm phong K6 cho nhóm C12. Ngừng tiếp nhận
-      công khai; tiếp nhận kỹ thuật vẫn tiếp tục qua cửa dịch vụ. Ghi P046 theo giờ
-      nhận thực tế, không theo giờ hẹn trước đó. Phiếu tiếp nhận nằm trong phòng hồ
-      sơ tầng trên. Cần nguồn dịch vụ tầng dưới để vào; cầu chì thay thế ở kho bảo
-      trì tầng trệt. Đêm nay không bệnh nhân nào được xuất viện qua quầy. Nhân viên
-      hỏi thang công cộng phải tới an ninh. Marcus Hale yêu cầu giữ cả sổ công khai
-      và phụ lục kỹ thuật. Nhà thầu chỉ yêu cầu sổ công khai.
+    body: '**02:40** — Received **AL-04**, seal **K6**, group **C12**, service entrance.
+      Logged against receiving time, not appointment time. — Public admissions suspended.
+      Technical intake continues through service. — Intake sheets: upper records room. Needs
+      lower service power. Replacement fuse: ground-floor maintenance storage. — No
+      discharges through this desk tonight. — M. Hale: keep the public log and technical
+      supplement together. Contractor asked for the public log only.'
+    bodyVietnamese: '**02:40** — Nhận **AL-04**, niêm phong **K6**, nhóm **C12**, qua cửa
+      dịch vụ. Ghi theo giờ nhận, không theo giờ hẹn. — Tạm dừng tiếp nhận công khai. Bộ
+      phận kỹ thuật vẫn tiếp nhận qua cửa dịch vụ. — Phiếu tiếp nhận: phòng hồ sơ tầng trên.
+      Cần điện dịch vụ tầng dưới. Cầu chì dự phòng: kho bảo trì tầng trệt. — Đêm nay không
+      ai xuất viện qua quầy này. — M. Hale: giữ sổ công khai cùng phụ lục kỹ thuật. Nhà thầu
+      chỉ hỏi lấy sổ công khai.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -136,29 +133,29 @@ MonoBehaviour:
   - id: 5
     chapter: 1
     required: 1
-    title: P046 Intake Record
-    summary: '• Match target: patient **P046** in **Group C12**, admitted at **02:40** (Lot **T9-17**, Shipment **AL-04**)
+    title: Upper Records Intake Sheet
+    summary: '• Night intakes: **P041** (Group **C08**, **01:20**) · **P046** (Group
+      **C12**, **02:40**) · **P064** (Group **C12**, **04:20**)
 
-      • Public vs Internal: Public says *Recovery Transfer*; Internal says **B2 Technical
-      Observation**
+      • Wristbands: P041 **W-0241** · P046 **W-0246** · P064 **W-0264**
 
-      • Ignore: patient P041 in group C08, admitted at 01:20'
-    body: 'Patient reference **P046**. Intake group **C12**. Receiving time **02:40**.
-      Linked consignment **AL-04**, lot **T9-17**. Observation status: fever and disorientation
-      following the T-9 exposure protocol. **Dr. Adrian Cole** has requested immediate
-      suspension of further exposure; approval remains unsigned. The public status
-      reads *RECOVERY TRANSFER*. The internal destination reads **B2 TECHNICAL OBSERVATION**.
-      Do not substitute P041, whose C08 intake was logged at 01:20. Family contact
-      requests are held by administration. This sheet must accompany any movement
-      order so the receiving team can reconcile the patient reference with the original
-      identity register.'
-    bodyVietnamese: 'Mã bệnh nhân P046. Nhóm C12. Giờ nhận 02:40. Chuyến liên quan
-      AL-04, lô T9-17. Theo dõi: sốt và mất định hướng sau quy trình phơi nhiễm T-9.
-      Dr. Adrian Cole yêu cầu dừng ngay việc phơi nhiễm bổ sung; phê duyệt chưa được
-      ký. Trạng thái công khai ghi CHUYỂN PHỤC HỒI. Địa chỉ nội bộ ghi THEO DÕI KỸ
-      THUẬT B2. Không nhầm với P041 thuộc C08, tiếp nhận lúc 01:20. Yêu cầu liên hệ
-      gia đình do hành chính giữ. Phiếu này phải đi cùng lệnh chuyển để nơi nhận đối
-      chiếu mã bệnh nhân với danh tính gốc.'
+      • Public status vs internal destination recorded per patient'
+    body: 'Upper records — night intake sheet, service entrance. **P041**: group **C08**,
+      received **01:20**, wristband **W-0241**. Ward 3, stable. **P046**: group **C12**,
+      received **02:40**, wristband **W-0246**. Fever and disorientation after the T-9
+      exposure protocol. Public status: *recovery transfer*. Internal destination: **B2
+      technical observation**. **P064**: group **C12**, received **04:20**, wristband
+      **W-0264**. Ward 5, awaiting assessment. Attached: **Dr. Adrian Cole**''s request to
+      suspend further exposure, unsigned by administration. Family contact requests held at
+      the desk.'
+    bodyVietnamese: 'Phòng hồ sơ tầng trên — phiếu tiếp nhận ban đêm qua cửa dịch vụ.
+      **P041**: nhóm **C08**, nhận lúc **01:20**, vòng tay **W-0241**. Khu 3, ổn định.
+      **P046**: nhóm **C12**, nhận lúc **02:40**, vòng tay **W-0246**. Sốt và mất định hướng
+      sau quy trình phơi nhiễm T-9. Trạng thái công khai: *chuyển đi hồi phục*. Nơi đến theo
+      hồ sơ nội bộ: **khu theo dõi kỹ thuật B2**. **P064**: nhóm **C12**, nhận lúc
+      **04:20**, vòng tay **W-0264**. Khu 5, chờ đánh giá. Đính kèm: yêu cầu của **Bác sĩ
+      Adrian Cole** về việc ngừng cho phơi nhiễm thêm. Ban quản lý chưa ký. Yêu cầu liên hệ
+      thân nhân được giữ tại quầy.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -167,28 +164,27 @@ MonoBehaviour:
   - id: 6
     chapter: 1
     required: 1
-    title: Mortuary Transfer Discrepancy
-    summary: '• Mortuary entry: patient **P046** of **Group C12** logged **DECEASED at 03:05** (drawer
-      empty)
+    title: Mortuary and Freight Lift Entries
+    summary: '• Mortuary register: **P046**, Group **C12**, wristband **W-0246**, *deceased*
+      **03:05**
 
-      • Freight Entry: Same wristband logged **ALIVE TRANSFER to B2 at 03:50**
+      • Freight lift log: wristband **W-0246** to **B2** at **03:50**, *vitals monitored*
 
-      • Attachment: **B2 Lift Access Card** retained with this report'
-    body: 'Patient **P046**, **Group C12**. Mortuary entry: **deceased, 03:05**. Freight movement entry:
-      **living subject for B2 observation, 03:50**. Both entries use the same patient
-      reference and receiving wristband; this is not a second patient. The assigned
-      mortuary drawer is empty. Maya Reed''s lift note confirms the later trip carried
-      an occupied observation trolley. The **B2 access card** is retained with this
-      discrepancy report for an independent check. Do not resolve the conflict by
-      deleting either entry. Whoever examines the records must see that a live transfer
-      was logged after the reported death. — Security review copy.'
-    bodyVietnamese: 'Bệnh nhân P046, nhóm C12. Sổ nhà xác: tử vong, 03:05. Sổ vận chuyển: đối tượng
-      còn sống đi theo dõi tại B2, 03:50. Hai mục dùng cùng mã bệnh nhân và vòng nhận
-      dạng, không phải hai người. Ngăn nhà xác được chỉ định đang trống. Ghi chú thang
-      của Maya Reed xác nhận chuyến sau chở xe theo dõi có người. Thẻ B2 được giữ
-      cùng báo cáo để kiểm tra độc lập. Không giải quyết mâu thuẫn bằng cách xóa một
-      mục. Người xem phải biết lần chuyển còn sống được ghi sau giờ tử vong. — Bản
-      thẩm tra an ninh.'
+      • Attached: **B2 Lift Access Card**'
+    body: 'Security review copy. Mortuary register: patient **P046**, group **C12**,
+      wristband **W-0246**. Status *deceased*, entered **03:05**. Drawer 7 assigned; found
+      empty at audit. Freight lift log, B2 service car: wristband **W-0246**, departed
+      **03:50** for **B2**. Load: one observation trolley, *vitals monitored*, security
+      escort. Lift operator: M. Reed. Both entries were made from the ward terminal under
+      the same night account. The **B2 access card** used for the 03:50 trip is held with
+      this copy pending review. — M. Hale, Security.'
+    bodyVietnamese: 'Bản dành cho an ninh thẩm tra. Sổ nhà xác: bệnh nhân **P046**, nhóm
+      **C12**, vòng tay **W-0246**. Trạng thái *đã tử vong*, ghi lúc **03:05**. Được xếp vào
+      ngăn số 7. Khi kiểm tra, ngăn trống. Nhật ký thang hàng xuống B2: vòng tay **W-0246**,
+      khởi hành lúc **03:50** đến **B2**. Tải: một xe cáng theo dõi, *có theo dõi dấu hiệu
+      sinh tồn*, an ninh hộ tống. Người vận hành thang: M. Reed. Cả hai mục được nhập tại
+      máy của khu bệnh bằng cùng một tài khoản ca đêm. **Thẻ ra vào B2** dùng cho chuyến
+      03:50 được giữ kèm bản sao này để chờ thẩm tra. — M. Hale, an ninh.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -198,27 +194,26 @@ MonoBehaviour:
     chapter: 2
     required: 1
     title: B2 Archive Index
-    summary: '• Target Archive: **E-02** (linked to lot **T9-17**, **Group C12** and patient **P046**)
+    summary: '• **E-01**: lot **T9-03**, Group **C08** · **E-02**: lot **T9-17**, Group
+      **C12** · **E-03**: lot **T9-17**, equipment only
 
-      • Ignore: **E-01** (earlier lot) & **E-03** (equipment only)
+      • Patient identity tables: E-01 and E-02 only
 
-      • Requirement: Power **DATA** circuit before opening archive terminal'
-    body: Restricted index, revision before contractor export. Trace lot **T9-17**
-      to intake group **C12** and patient **P046**. The corresponding original archive
-      is **E-02**. E-01 belongs to an earlier shipment and cannot establish this chain.
-      E-03 is an equipment record without patient identities. The contractor export
-      of E-02 excludes the identity table and **Adrian Cole's** stop-work request.
-      Preserve the original directory, not just its export. Power the **DATA** path
-      before opening the archive terminal. Security has placed the original under
-      hold so an outside investigator can compare what was recorded with what the
-      client intended to receive.
-    bodyVietnamese: Chỉ mục hạn chế, phiên bản trước khi xuất cho nhà thầu. Đối chiếu
-      lô T9-17 với nhóm C12 và bệnh nhân P046. Hồ sơ gốc tương ứng là E-02. E-01 thuộc
-      lô trước, không chứng minh chuỗi này. E-03 là hồ sơ thiết bị không có danh tính
-      bệnh nhân. Bản E-02 của nhà thầu loại bảng danh tính và yêu cầu dừng của Adrian
-      Cole. Phải giữ thư mục gốc, không chỉ bản xuất. Cấp nguồn đường dữ liệu trước
-      khi mở máy lưu trữ. An ninh giữ bản gốc để điều tra viên bên ngoài so sánh dữ
-      liệu thực tế với thứ khách hàng định nhận.
+      • Archive terminal runs on the **DATA** circuit'
+    body: 'Restricted index, revision before contractor export. **E-01**: lot **T9-03**,
+      intake group **C08**, identity table attached. **E-02**: lot **T9-17**, intake group
+      **C12**, identity table and stop-work request attached. **E-03**: lot **T9-17**,
+      equipment and calibration log only, no patient identities. The contractor export of
+      E-02 omits its identity table and **Adrian Cole''s** stop-work request. Originals are
+      held at the archive terminal, which runs on the **DATA** circuit. Security hold: no
+      original may be deleted or replaced by an export.'
+    bodyVietnamese: 'Chỉ mục hạn chế, phiên bản trước khi xuất dữ liệu cho nhà thầu.
+      **E-01**: lô **T9-03**, nhóm tiếp nhận **C08**, có kèm bảng danh tính. **E-02**: lô
+      **T9-17**, nhóm tiếp nhận **C12**, có kèm bảng danh tính và yêu cầu dừng công việc.
+      **E-03**: lô **T9-17**, chỉ có nhật ký thiết bị và hiệu chuẩn, không có danh tính bệnh
+      nhân. Bản E-02 xuất cho nhà thầu bỏ bảng danh tính và yêu cầu dừng của **Adrian
+      Cole**. Bản gốc được lưu tại máy lưu trữ, chạy bằng mạch **DATA**. Lệnh bảo toàn của
+      an ninh: cấm xóa hoặc dùng bản xuất thay cho bản gốc.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -228,27 +223,25 @@ MonoBehaviour:
     chapter: 2
     required: 1
     title: Emergency Power Allocation
-    summary: '• Max Capacity: **6 Units** (SAFETY 2 · TEST RIG 4 · DATA 2 · FREIGHT
-      LIFT 2)
+    summary: '• Capacity: **6 units** · Loads: **SAFETY 2** · **TEST RIG 4** · **DATA 2** ·
+      **FREIGHT LIFT 2**
 
-      • Required ON: **SAFETY (2) + DATA (2) + FREIGHT LIFT (2) = 6**
-
-      • Required OFF: **TEST RIG (4)**'
-    body: 'Maya Reed — B2 maintenance. Available emergency capacity: **six units**.
-      **SAFETY** uses two, **TEST RIG** uses four, **DATA** uses two, and **FREIGHT
-      LIFT** uses two. **SAFETY** must remain online throughout any switch. For records
-      recovery, turn **TEST RIG OFF**, then enable **DATA** and **FREIGHT LIFT**.
-      The resulting load is **six**; no reserve remains for experiments. The test
-      indicator is not a safety interlock. An overload refuses the selection without
-      damaging the archive. If interrupted, return to the panel and check its actual
-      switches. Keep the escape lift powered until the last occupied trip is clear.'
-    bodyVietnamese: 'Maya Reed — bảo trì B2. Công suất khẩn cấp: sáu đơn vị. SAFETY
-      dùng hai, TEST RIG bốn, DATA hai, FREIGHT LIFT hai. SAFETY phải luôn bật khi
-      chuyển mạch. Để thu hồi hồ sơ, tắt TEST RIG rồi bật DATA và FREIGHT LIFT. Tổng
-      tải là sáu, không còn công suất cho thử nghiệm. Đèn thử nghiệm không phải khóa
-      an toàn. Hệ thống từ chối lựa chọn quá tải mà không làm hỏng hồ sơ. Nếu bị gián
-      đoạn, quay lại bảng và kiểm tra công tắc thực tế. Giữ nguồn thang thoát cho
-      tới khi chuyến có người cuối cùng ra ngoài.'
+      • **SAFETY** always on · Archive terminal runs on **DATA** · Only exit: **FREIGHT
+      LIFT**'
+    body: 'Maya Reed — B2 maintenance. Emergency capacity: **six units**. Loads: **SAFETY
+      2**, **TEST RIG 4**, **DATA 2**, **FREIGHT LIFT 2**. SAFETY stays online through any
+      switch; the panel will not drop it. The archive terminal runs on DATA. With the
+      shutters closed, the freight lift is the only way out of B2: keep it powered until the
+      last occupied trip is clear. The test indicator is not a safety interlock. An overload
+      refuses the selection without damaging the archive. If interrupted, check the actual
+      switches before trusting the lamps.'
+    bodyVietnamese: 'Maya Reed — bảo trì B2. Công suất khẩn cấp: **sáu đơn vị**. Tải:
+      **SAFETY 2**, **TEST RIG 4**, **DATA 2**, **FREIGHT LIFT 2**. SAFETY luôn có điện khi
+      gạt bất kỳ công tắc nào. Bảng điện không cho ngắt mạch này. Máy lưu trữ chạy bằng mạch
+      DATA. Khi cửa chắn đóng, thang hàng là lối duy nhất ra khỏi B2. Giữ nguồn cho thang
+      đến khi chuyến cuối có người đã ra ngoài. Đèn báo thử nghiệm không phải khóa liên động
+      an toàn. Khi quá tải, bảng điện từ chối cấu hình đã chọn và hồ sơ vẫn nguyên vẹn. Nếu
+      bị gián đoạn, kiểm tra vị trí công tắc trước khi tin đèn báo.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -258,30 +251,28 @@ MonoBehaviour:
     chapter: 2
     required: 1
     title: E-02 Original Incident Archive
-    summary: '• Verified chain: archive **E-02**, lot **T9-17**, **Group C12**, patient **P046** (unredacted names +
-      Cole''s halt order)
+    summary: '• Verified chain: archive **E-02**, lot **T9-17**, **Group C12**, patient
+      **P046** (unredacted names + Cole''s halt order)
 
       • Confirmed Dead: **Dr. Adrian Cole**, **Marcus Hale**, **Maya Reed**
 
-      • Order: Transmit **COMPLETE** archive to BRT; do not strip patient identities'
-    body: 'Original **E-02**: lot **T9-17**, group **C12**, patient **P046**. The
-      identity table, movement history, and stop-work request are retained without
-      redaction. **Adrian Cole** suspended the trial before containment failed. The
-      later sample-only export was prepared under the client''s instruction, not medical
-      authority. Final incident ledger confirms the deaths of **Dr. Adrian Cole**,
-      security chief **Marcus Hale**, and technician **Maya Reed** during the breach;
-      their signed records remain attached. Patient outcomes beyond the documented
-      transfers are unresolved. Copy this complete archive to independent custody.
-      Removing the identity fields would erase the link between the material and the
-      people exposed.'
-    bodyVietnamese: 'Bản gốc E-02: lô T9-17, nhóm C12, bệnh nhân P046. Giữ nguyên
-      bảng danh tính, lịch sử chuyển và yêu cầu dừng. Adrian Cole đình chỉ thử nghiệm
-      trước khi phong tỏa thất bại. Bản xuất chỉ có mẫu sau đó được lập theo khách
-      hàng, không phải chỉ thị y tế. Sổ sự cố cuối xác nhận Dr. Adrian Cole, trưởng
-      an ninh Marcus Hale và kỹ thuật viên Maya Reed tử vong trong vụ mất kiểm soát;
-      hồ sơ họ ký được đính kèm. Số phận bệnh nhân ngoài các lần chuyển có chứng từ
-      chưa được xác định. Sao chép đầy đủ cho bên độc lập. Xóa danh tính sẽ xóa liên
-      hệ giữa vật liệu và người phơi nhiễm.'
+      • Export: sample-only copy prepared for the client, identity table removed'
+    body: 'Original **E-02**: lot **T9-17**, group **C12**, patient **P046**. Identity
+      table, movement history and stop-work request retained without redaction. Stop-work
+      request: **Dr. Adrian Cole**, filed before containment failed; administration did not
+      countersign. Sample-only export: prepared at the client''s instruction, not under
+      medical authority. Incident ledger, final entries: **Dr. Adrian Cole**, deceased.
+      Security chief **Marcus Hale**, deceased. Technician **Maya Reed**, deceased. Signed
+      statements attached. Patient outcomes beyond the documented transfers: unresolved.
+      Custody: original under security hold pending independent review.'
+    bodyVietnamese: 'Bản gốc **E-02**: lô **T9-17**, nhóm **C12**, bệnh nhân **P046**. Bảng
+      danh tính, lịch sử di chuyển và yêu cầu dừng công việc được giữ nguyên, không lược bỏ.
+      Yêu cầu dừng: **Bác sĩ Adrian Cole** nộp trước khi hệ thống phong tỏa mất tác dụng.
+      Ban quản lý không ký xác nhận. Bản xuất chỉ có dữ liệu mẫu: lập theo lệnh bên thuê,
+      không có chỉ thị y tế. Các mục cuối trong sổ sự cố: **Bác sĩ Adrian Cole**, đã tử
+      vong. Trưởng an ninh **Marcus Hale**, đã tử vong. Kỹ thuật viên **Maya Reed**, đã tử
+      vong. Có đính kèm bản tường trình đã ký. Chưa rõ số phận bệnh nhân sau những lần
+      chuyển đã ghi nhận. Lưu giữ: an ninh niêm giữ bản gốc để chờ thẩm tra độc lập.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -347,20 +338,19 @@ MonoBehaviour:
 
       • Detail: An outside caller asked to destroy the temperature strip on returned
       **T9-17**; Hale refused'
-    body: Security desk — **Marcus Hale**. The returned **T9-17** case remains sealed.
+    body: 'Security desk — **Marcus Hale**. The returned **T9-17** case remains sealed.
       Photograph the seal before storage and attach the failed delivery receipt; do
       not classify it as unused stock. A caller asked whether destroying the temperature
       strip would simplify the return. I declined and recorded the call reference.
       Refrigeration is a custody requirement, not proof that the contents are safe.
       No factory employee is authorized to inspect the sample. If the client sends
-      a replacement manifest, keep both versions. A cleaner document is not necessarily
-      a more truthful one.
-    bodyVietnamese: Bàn an ninh — Marcus Hale. Kiện T9-17 trả về vẫn niêm phong. Chụp
+      a replacement manifest, keep both versions. Call reference logged: C-0417.'
+    bodyVietnamese: 'Bàn an ninh — Marcus Hale. Kiện T9-17 trả về vẫn niêm phong. Chụp
       niêm phong trước khi lưu kho, kèm biên nhận giao thất bại; không xếp vào hàng
       chưa dùng. Có người hỏi hủy dải nhiệt có đơn giản hóa việc trả hàng không. Tôi
       từ chối và ghi mã cuộc gọi. Giữ lạnh là yêu cầu bảo quản chứng cứ, không chứng
       minh nội dung an toàn. Nhân viên nhà máy không được kiểm tra mẫu. Nếu khách
-      gửi vận đơn thay thế, giữ cả hai. Hồ sơ sạch hơn chưa chắc thật hơn.
+      gửi vận đơn thay thế, giữ cả hai. Mã cuộc gọi đã ghi: C-0417.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -540,14 +530,13 @@ MonoBehaviour:
       This is a display problem, not evidence that containment is operating. I have
       tagged the affected unit and attached yesterday's reading so nobody has to reconstruct
       the comparison from memory. If the archive later shows a perfect sequence with
-      no interruptions, compare it with the paper sheet. The instruments did not become
-      more reliable when the reporting template changed.
+      no interruptions, compare it with the paper sheet.
+      Yesterday's paper sheet is clipped to the unit.
     bodyVietnamese: Ghi tại bàn — không vứt cùng vật tư. Màn thay thế để độ sáng tối
       đa khiến đèn cảnh báo tắt trông như bật qua lớp phủ xước. Kiểm tra trang chẩn
       đoán trước khi ghi lỗi. Đây là lỗi hiển thị, không chứng minh hệ phong tỏa hoạt
       động. Tôi đánh dấu máy và đính số đo hôm qua để không phải nhớ lại. Nếu hồ sơ
-      sau này cho chuỗi hoàn hảo không gián đoạn, so với giấy. Thiết bị không đáng
-      tin hơn chỉ vì mẫu báo cáo đổi.
+      sau này cho chuỗi hoàn hảo không gián đoạn, so với giấy. Phiếu giấy hôm qua được kẹp vào thiết bị.
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -559,22 +548,21 @@ MonoBehaviour:
     title: Emergency Drill Review
     summary: '• Author: **Marcus Hale** (Security Copy)
 
-      • Detail: Confirms why **BRT** requires off-site receipt confirmation (D21)
-      instead of trusting a local progress bar'
+      • Detail: Drill showed a local progress bar is not proof of receipt; Hale asked
+      for off-site confirmation'
     body: 'Drill review, security copy. Staff reached the freight landing, but two
       teams waited for contradictory clearance messages while the lift stood open.
       A local alarm did not reach the outside coordinator. Corrective action: confirm
       receipt beyond the facility before describing a transmission as delivered. A
       progress bar is not an acknowledgement. **Marcus Hale** requested an independent
       receiving contact and a printed boarding roster. The client declined the additional
-      reporting step as unnecessary delay. This review remains open. Do not close
-      it simply because the next drill has been removed from the calendar.'
+      reporting step as unnecessary delay. This review remains open. Status: open. Next drill: removed from the calendar.'
     bodyVietnamese: 'Bản an ninh, đánh giá diễn tập. Nhân viên tới sảnh thang hàng
       nhưng hai đội đợi chỉ thị trái nhau khi cửa mở. Báo động cục bộ không tới điều
       phối ngoài. Khắc phục: xác nhận bên ngoài đã nhận trước khi báo truyền thành
       công. Thanh tiến trình không phải xác nhận. Marcus Hale yêu cầu đầu nhận độc
       lập và danh sách lên thang bản in. Khách từ chối vì cho là chậm trễ không cần
-      thiết. Đánh giá vẫn mở. Không đóng chỉ vì buổi diễn tập sau bị xóa khỏi lịch.'
+      thiết. Đánh giá vẫn mở. Trạng thái: mở. Buổi diễn tập sau: đã xóa khỏi lịch.'
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
@@ -651,12 +639,12 @@ MonoBehaviour:
   dialogue:
   - id: 1
     speaker: Command
-    english: 'Vanguard, get the sealed case
+    english: 'T9-17 is in the cold store.
 
-      and its records.'
-    vietnamese: 'Vanguard, get the sealed case
+      Bring the case and its paperwork.'
+    vietnamese: 'T9-17 ở trong kho lạnh.
 
-      and its records.'
+      Mang cả kiện và giấy tờ về.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -665,53 +653,47 @@ MonoBehaviour:
     firstVoice: 1
     secondVoice: 0
     cues:
-    - role: 0
-      english: 'Command, Vanguard is inside.
-
-        Quarantine shutters are sealed.'
-      vietnamese: 'Command, Vanguard is inside.
-
-        Quarantine shutters are sealed.'
     - role: 2
-      english: 'Copy. T-9 came from lot T9-17.
+      english: 'T9-17 is in the cold store.
 
-        Pull that case from cold storage.'
-      vietnamese: 'Copy. T-9 came from lot T9-17.
+        Bring the case and its paperwork.'
+      vietnamese: 'T9-17 ở trong kho lạnh.
 
-        Pull that case from cold storage.'
-    - role: 2
-      english: Keep the security seal intact.
-      vietnamese: Keep the security seal intact.
+        Mang cả kiện và giấy tờ về.'
+      variants: []
     - role: 0
-      english: 'What about the manifest?
+      english: 'Shutters sealed behind us.
 
-        Bring it or read the numbers?'
-      vietnamese: 'What about the manifest?
+        Nobody leaves without that case.'
+      vietnamese: 'Cửa chắn đã khóa sau lưng ta.
 
-        Bring it or read the numbers?'
-    - role: 2
-      english: 'Bring it with the case.
+        Chưa có kiện thì chưa ai rời đi.'
+      variants:
+      - voice: 1
+        english: 'Shutters sealed behind us.
 
-        We need where T9-17 went next.'
-      vietnamese: 'Bring it with the case.
+          Nobody leaves without that case.'
+      - voice: 2
+        english: 'Shutters are down. Whoever was
 
-        We need where T9-17 went next.'
-    - role: 0
-      english: 'Roger. Both items, seal intact.
+          in here when they closed stayed.'
+      - voice: 3
+        english: 'Shutters sealed, power''s dead.
 
-        Vanguard out.'
-      vietnamese: 'Roger. Both items, seal intact.
+          Lights first, then the case.'
+      - voice: 4
+        english: 'A sealed case and its paperwork.
 
-        Vanguard out.'
+          Someone wanted both kept.'
     soloCues: []
   - id: 2
     speaker: Command
-    english: 'Cold store needs power.
+    english: 'Keep T9-17 cold. Find out where
 
-      Check that shipping manifest.'
-    vietnamese: 'Cold store needs power.
+      it was meant to go.'
+    vietnamese: 'Giữ lạnh T9-17. Tìm xem
 
-      Check that shipping manifest.'
+      kiện hàng được gửi đi đâu.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -721,38 +703,46 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Cold storage is dead.
+      english: 'Cold store''s dark. Breakers first,
 
-        Grab the case or fix power first?'
-      vietnamese: 'Cold storage is dead.
+        then the generator. In that order.'
+      vietnamese: 'Kho lạnh tối om. Gạt cầu dao,
 
-        Grab the case or fix power first?'
+        rồi mới bật máy phát. Đúng thứ tự.'
+      variants:
+      - voice: 1
+        english: 'Cold store''s dark. Power first.
+
+          Someone grab the manifest.'
+      - voice: 2
+        english: 'Cold store''s dead. If that seal
+
+          warms up, we lose the evidence.'
+      - voice: 3
+        english: 'Cold store''s dark. Breakers first,
+
+          then the generator. In that order.'
+      - voice: 4
+        english: 'Dispatch desk has a manifest.
+
+          Paper remembers what people won''t.'
     - role: 2
-      english: 'Fix power first.
+      english: 'Keep T9-17 cold. Find out where
 
-        Keep T9-17 refrigerated.'
-      vietnamese: 'Fix power first.
+        it was meant to go.'
+      vietnamese: 'Giữ lạnh T9-17. Tìm xem
 
-        Keep T9-17 refrigerated.'
-    - role: 2
-      english: 'Check the manifest in parallel.
-
-        Match its seal at the terminal.'
-      vietnamese: 'Check the manifest in parallel.
-
-        Match its seal at the terminal.'
-    - role: 0
-      english: Copy. Reading the breaker manual.
-      vietnamese: Copy. Reading the breaker manual.
+        kiện hàng được gửi đi đâu.'
+      variants: []
     soloCues: []
   - id: 3
     speaker: Command
-    english: 'Northbridge received it.
+    english: 'AL-04 was delivered here.
 
-      Check their security desk.'
-    vietnamese: 'Northbridge received it.
+      Find out who it was for.'
+    vietnamese: 'AL-04 đã được giao tới đây.
 
-      Check their security desk.'
+      Tìm xem hàng được gửi cho ai.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -762,38 +752,46 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 2
-      english: 'Vanguard, AL-04 arrived here.
+      english: 'AL-04 was delivered here.
 
-        Find who it was delivered for.'
-      vietnamese: 'Vanguard, AL-04 arrived here.
+        Find out who it was for.'
+      vietnamese: 'AL-04 đã được giao tới đây.
 
-        Find who it was delivered for.'
+        Tìm xem hàng được gửi cho ai.'
+      variants: []
     - role: 0
-      english: 'Manifest only lists Group C12.
+      english: 'Security keeps the real log.
 
-        Where do we find a name?'
-      vietnamese: 'Manifest only lists Group C12.
+        The public one is for visitors.'
+      vietnamese: 'Sổ thật nằm ở quầy an ninh.
 
-        Where do we find a name?'
-    - role: 2
-      english: 'Start at the security desk.
+        Sổ công khai chỉ để khách xem.'
+      variants:
+      - voice: 1
+        english: 'Security desk first. Stay tight.
 
-        Match 02:40 to their intake log.'
-      vietnamese: 'Start at the security desk.
+          This place isn''t empty.'
+      - voice: 2
+        english: 'A care home. They sent a sealed
 
-        Match 02:40 to their intake log.'
-    - role: 0
-      english: Copy. Heading to security.
-      vietnamese: Copy. Heading to security.
+          sample to a care home.'
+      - voice: 3
+        english: 'Half the wings still have power.
+
+          Someone kept this place running.'
+      - voice: 4
+        english: 'Security keeps the real log.
+
+          The public one is for visitors.'
     soloCues: []
   - id: 4
     speaker: Command
-    english: 'An unlisted floor.
+    english: 'The original archive is here.
 
-      The original records should be here.'
-    vietnamese: 'An unlisted floor.
+      Find their index at operations.'
+    vietnamese: 'Hồ sơ gốc nằm ở đây.
 
-      The original records should be here.'
+      Tìm chỉ mục ở phòng điều hành.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -803,93 +801,95 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Command, Vanguard is on B2.
+      english: 'No floor plan, emergency power
 
-        Any blueprint on your map?'
-      vietnamese: 'Command, Vanguard is on B2.
+        only, and it''s rationed.'
+      vietnamese: 'Không có trên sơ đồ. Chỉ có
 
-        Any blueprint on your map?'
+        điện dự phòng, lại còn hạn chế.'
+      variants:
+      - voice: 1
+        english: 'B2. Not on any floor plan.
+
+          Eyes up. It''s too quiet.'
+      - voice: 2
+        english: 'No windows, no visitors. They
+
+          built this floor not to be seen.'
+      - voice: 3
+        english: 'No floor plan, emergency power
+
+          only, and it''s rationed.'
+      - voice: 4
+        english: 'Unlisted floor, unlisted files.
+
+          There''ll be an index somewhere.'
     - role: 2
-      english: 'Negative. B2 is unlisted.
+      english: 'The original archive is here.
 
-        Check the receiving terminal.'
-      vietnamese: 'Negative. B2 is unlisted.
+        Find their index at operations.'
+      vietnamese: 'Hồ sơ gốc nằm ở đây.
 
-        Check the receiving terminal.'
-    - role: 0
-      english: 'Copy. Tracing the B2 transfer
-
-        to find their archive index.'
-      vietnamese: 'Copy. Tracing the B2 transfer
-
-        to find their archive index.'
+        Tìm chỉ mục ở phòng điều hành.'
+      variants: []
     soloCues: []
   - id: 5
     speaker: Command
-    english: 'Power''s back.
+    english: 'Good. Whoever sealed that case
 
-      Keep that case sealed.'
-    vietnamese: 'Power''s back.
+      wanted it kept.'
+    vietnamese: 'Tốt. Người niêm phong muốn
 
-      Keep that case sealed.'
+      giữ lại kiện hàng đó.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: FactoryGenerator
     audio: {fileID: 0}
     firstVoice: 3
-    secondVoice: 4
+    secondVoice: 0
     cues:
     - role: 0
-      english: 'Generator''s up.
+      english: 'Lamp lied, lever didn''t. Cold
 
-        Cold storage has power.'
-      vietnamese: 'Generator''s up.
+        store runs on the generator now.'
+      vietnamese: 'Đèn báo sai, cần gạt thì không.
 
-        Cold storage has power.'
-    - role: 1
-      english: 'That green lamp was lit early.
+        Kho lạnh đã chạy bằng máy phát.'
+      variants:
+      - voice: 1
+        english: 'Generator''s on. Lever, not lamp.
 
-        It wasn''t powered then?'
-      vietnamese: 'That green lamp was lit early.
+          Cold store has power.'
+      - voice: 2
+        english: 'Cold store''s humming again.
 
-        It wasn''t powered then?'
-    - role: 0
-      english: 'Shares the alarm return.
+          That case stays cold now.'
+      - voice: 3
+        english: 'Lamp lied, lever didn''t. Cold
 
-        Lit before I threw the switch.'
-      vietnamese: 'Shares the alarm return.
+          store runs on the generator now.'
+      - voice: 4
+        english: 'Lamp lit before the lever moved.
 
-        Lit before I threw the switch.'
-    - role: 1
-      english: 'Got it. Make sure Logistics
-
-        checks out so we can grab T9-17.'
-      vietnamese: 'Got it. Make sure Logistics
-
-        checks out so we can grab T9-17.'
-    soloCues:
-    - role: 0
-      english: Command, cold store has power.
-      vietnamese: Command, cold store has power.
+          Even the lights here cover up.'
     - role: 2
-      english: 'Did the generator engage,
+      english: 'Good. Whoever sealed that case
 
-        or just the green lamp?'
-      vietnamese: 'Did the generator engage,
+        wanted it kept.'
+      vietnamese: 'Tốt. Người niêm phong muốn
 
-        or just the green lamp?'
-    - role: 0
-      english: Lever engaged. Lamp lit early.
-      vietnamese: Lever engaged. Lamp lit early.
+        giữ lại kiện hàng đó.'
+      variants: []
+    soloCues: []
   - id: 6
     speaker: Command
-    english: 'Northbridge took it.
+    english: 'Then 02:40 is our only thread.
 
-      Keep that manifest.'
-    vietnamese: 'Northbridge took it.
+      The vault''s next. Expect company.'
+    vietnamese: 'Vậy chỉ còn manh mối 02:40.
 
-      Keep that manifest.'
+      Đến kho. Coi chừng có địch.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -899,38 +899,46 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Command, manifest matches.
+      english: 'Hale signed it out. Nobody
 
-        Destination is Northbridge.'
-      vietnamese: 'Command, manifest matches.
+        signed it in. Just 02:40.'
+      vietnamese: 'Hale ký xuất. Không ai ký nhận.
 
-        Destination is Northbridge.'
+        Chỉ có giờ 02:40.'
+      variants:
+      - voice: 1
+        english: 'Release checks out. AL-04 went
+
+          to Northbridge at 02:40.'
+      - voice: 2
+        english: 'AL-04 went to Northbridge. A care
+
+          home, at twenty to three at night.'
+      - voice: 3
+        english: 'Release matches. Northbridge,
+
+          02:40, seal K6.'
+      - voice: 4
+        english: 'Hale signed it out. Nobody
+
+          signed it in. Just 02:40.'
     - role: 2
-      english: Did anyone sign for it there?
-      vietnamese: Did anyone sign for it there?
-    - role: 0
-      english: 'No. Just intake time 02:40.
+      english: 'Then 02:40 is our only thread.
 
-        Only dispatch signed off.'
-      vietnamese: 'No. Just intake time 02:40.
+        The vault''s next. Expect company.'
+      vietnamese: 'Vậy chỉ còn manh mối 02:40.
 
-        Only dispatch signed off.'
-    - role: 2
-      english: 'Copy. Keep that manifest.
-
-        Kill any Tank blocking the vault.'
-      vietnamese: 'Copy. Keep that manifest.
-
-        Kill any Tank blocking the vault.'
+        Đến kho. Coi chừng có địch.'
+      variants: []
     soloCues: []
   - id: 7
     speaker: Command
-    english: 'You''ve got the case.
+    english: 'Bring both. The trail runs back
 
-      Open the service route.'
-    vietnamese: 'You''ve got the case.
+      to Northbridge. Open the route.'
+    vietnamese: 'Mang cả hai. Dấu vết dẫn về
 
-      Open the service route.'
+      Northbridge. Mở lối đi.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -940,191 +948,185 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Command, we''ve got T9-17.
+      english: 'Case secured, seal intact.
 
-        Tank is down, seal intact.'
-      vietnamese: 'Command, we''ve got T9-17.
+        There''s an addendum with it.'
+      vietnamese: 'Đã giữ kiện, niêm phong còn tốt.
 
-        Tank is down, seal intact.'
+        Có phụ lục đi kèm.'
+      variants:
+      - voice: 1
+        english: 'Case secured, seal intact.
+
+          There''s an addendum with it.'
+      - voice: 2
+        english: 'Seal''s intact. The addendum says
+
+          the patient files never left.'
+      - voice: 3
+        english: 'Case is ours, seal K6 intact.
+
+          There''s a route sheet taped on.'
+      - voice: 4
+        english: 'Case came back unopened. Its
+
+          records stayed at Northbridge.'
     - role: 2
-      english: Copy. Why was it returned?
-      vietnamese: Copy. Why was it returned?
-    - role: 0
-      english: 'Addendum says shutters closed.
+      english: 'Bring both. The trail runs back
 
-        Patient files stayed at Northbridge.'
-      vietnamese: 'Addendum says shutters closed.
+        to Northbridge. Open the route.'
+      vietnamese: 'Mang cả hai. Dấu vết dẫn về
 
-        Patient files stayed at Northbridge.'
-    - role: 2
-      english: 'Keep the addendum attached.
-
-        Open the service exit now.'
-      vietnamese: 'Keep the addendum attached.
-
-        Open the service exit now.'
+        Northbridge. Mở lối đi.'
+      variants: []
     soloCues: []
   - id: 8
     speaker: Command
-    english: 'Another intake log, upstairs.
+    english: 'Someone kept this quiet.
 
-      Get the power back on.'
-    vietnamese: 'Another intake log, upstairs.
+      Get upstairs. Find who it was for.'
+    vietnamese: 'Có người giấu việc này.
 
-      Get the power back on.'
+      Lên lầu xem hàng gửi cho ai.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: AsylumAccess
     audio: {fileID: 0}
     firstVoice: 4
-    secondVoice: 3
+    secondVoice: 0
     cues:
     - role: 0
-      english: 'Public admissions stopped.
+      english: 'Front desk was shut. They still
 
-        Yet a 02:40 intake slipped in.'
-      vietnamese: 'Public admissions stopped.
+        took AL-04 at the back door.'
+      vietnamese: 'Quầy trước đóng. Họ vẫn nhận
 
-        Yet a 02:40 intake slipped in.'
-    - role: 1
-      english: They reopened the main gate?
-      vietnamese: They reopened the main gate?
-    - role: 0
-      english: 'No. Service entrance, Group C12.
+        AL-04 qua cửa sau.'
+      variants:
+      - voice: 1
+        english: 'Front gate shut, back door open.
 
-        Intake sheets are upstairs.'
-      vietnamese: 'No. Service entrance, Group C12.
+          AL-04 came in through service.'
+      - voice: 2
+        english: 'They turned visitors away, then
 
-        Intake sheets are upstairs.'
-    - role: 1
-      english: 'Records needs lower power.
+          took a sealed case in at 02:40.'
+      - voice: 3
+        english: 'Records upstairs need power.
 
-        Log says spare fuse is nearby.'
-      vietnamese: 'Records needs lower power.
+          Spare fuse is in maintenance.'
+      - voice: 4
+        english: 'Front desk was shut. They still
 
-        Log says spare fuse is nearby.'
-    - role: 0
-      english: 'Grab it from maintenance.
-
-        I''ll keep the desk log open.'
-      vietnamese: 'Grab it from maintenance.
-
-        I''ll keep the desk log open.'
-    soloCues:
-    - role: 0
-      english: 'Main admissions closed.
-
-        Service intake still logged C12.'
-      vietnamese: 'Main admissions closed.
-
-        Service intake still logged C12.'
+          took AL-04 at the back door.'
     - role: 2
-      english: 'Does it say where the intake
+      english: 'Someone kept this quiet.
 
-        sheets are stored?'
-      vietnamese: 'Does it say where the intake
+        Get upstairs. Find who it was for.'
+      vietnamese: 'Có người giấu việc này.
 
-        sheets are stored?'
-    - role: 0
-      english: 'Upstairs. Needs power.
-
-        Spare fuse is in maintenance.'
-      vietnamese: 'Upstairs. Needs power.
-
-        Spare fuse is in maintenance.'
-    - role: 2
-      english: 'Grab the fuse on this floor.
-
-        Keep the desk log recorded.'
-      vietnamese: 'Grab the fuse on this floor.
-
-        Keep the desk log recorded.'
+        Lên lầu xem hàng gửi cho ai.'
+      variants: []
+    soloCues: []
   - id: 9
-    speaker: Command
-    english: 'Power''s back.
+    speaker: Vega
+    english: 'Fuse is in, breaker''s closed.
 
-      Match upstairs intake to the desk log.'
-    vietnamese: 'Power''s back.
+      Records room is live.'
+    vietnamese: 'Đã lắp cầu chì, đóng cầu dao.
 
-      Match upstairs intake to the desk log.'
+      Phòng hồ sơ có điện rồi.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: AsylumPower
     audio: {fileID: 0}
     firstVoice: 3
-    secondVoice: 4
+    secondVoice: 0
     cues:
     - role: 0
-      english: 'Records room has power.
+      english: 'Fuse is in, breaker''s closed.
 
-        Heading upstairs for Group C12.'
-      vietnamese: 'Records room has power.
+        Records room is live.'
+      vietnamese: 'Đã lắp cầu chì, đóng cầu dao.
 
-        Heading upstairs for Group C12.'
-    - role: 1
-      english: 'Watch the intake time.
+        Phòng hồ sơ có điện rồi.'
+      variants:
+      - voice: 1
+        english: 'Records room is live.
 
-        Could be multiple sheets.'
-      vietnamese: 'Watch the intake time.
+          Moving upstairs.'
+      - voice: 2
+        english: 'Records room has power. Let''s
 
-        Could be multiple sheets.'
-    - role: 0
-      english: Zero two forty, Group C12.
-      vietnamese: Zero two forty, Group C12.
-    - role: 1
-      english: Right. Match both fields.
-      vietnamese: Right. Match both fields.
+          see who came in at 02:40.'
+      - voice: 3
+        english: 'Fuse is in, breaker''s closed.
+
+          Records room is live.'
+      - voice: 4
+        english: 'Records room''s live. Intake
+
+          sheets don''t lie. They get filed.'
     soloCues: []
   - id: 10
     speaker: Command
-    english: 'P046.
+    english: 'Check the mortuary register.
 
-      Check that patient''s mortuary transfer.'
-    vietnamese: 'P046.
+      See where P046 ended up.'
+    vietnamese: 'Kiểm tra sổ nhà xác.
 
-      Check that patient''s mortuary transfer.'
+      Xem P046 đã được đưa đi đâu.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: AsylumPatient
     audio: {fileID: 0}
     firstVoice: 2
-    secondVoice: 4
+    secondVoice: 0
     cues:
     - role: 0
-      english: 'It''s P046. Public sheet
+      english: 'P046. Fever, confusion, exposure.
 
-        reads "recovery transfer."'
-      vietnamese: 'It''s P046. Public sheet
+        And they called it recovery.'
+      vietnamese: 'P046. Sốt, lú lẫn, phơi nhiễm.
 
-        reads "recovery transfer."'
-    - role: 1
-      english: Transferred where?
-      vietnamese: Transferred where?
-    - role: 0
-      english: 'Internal note says Level B2.
+        Thế mà họ ghi là hồi phục.'
+      variants:
+      - voice: 1
+        english: 'P046. Group C12, in at 02:40.
 
-        Technical observation.'
-      vietnamese: 'Internal note says Level B2.
+          Public sheet says recovery.'
+      - voice: 2
+        english: 'P046. Fever, confusion, exposure.
 
-        Technical observation.'
-    - role: 1
-      english: Did they move the patient?
-      vietnamese: Did they move the patient?
-    - role: 0
-      english: Checking the mortuary log next.
-      vietnamese: Checking the mortuary log next.
+          And they called it recovery.'
+      - voice: 3
+        english: 'P046 matches C12 and 02:40.
+
+          Internal tag says B2.'
+      - voice: 4
+        english: 'P046. Public sheet says recovery.
+
+          Internal says B2. One of them lies.'
+    - role: 2
+      english: 'Check the mortuary register.
+
+        See where P046 ended up.'
+      vietnamese: 'Kiểm tra sổ nhà xác.
+
+        Xem P046 đã được đưa đi đâu.'
+      variants: []
     soloCues: []
   - id: 11
     speaker: Command
-    english: 'Logged dead at 03:05.
+    english: 'Then P046 was alive at 03:50.
 
-      Transferred alive at 03:50.'
-    vietnamese: 'Logged dead at 03:05.
+      Take the card. Call the B2 lift.'
+    vietnamese: 'Vậy 03:50 P046 vẫn còn sống.
 
-      Transferred alive at 03:50.'
+      Lấy thẻ. Gọi thang xuống B2.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -1134,140 +1136,136 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Command, mortuary logged
-
-        P046 dead at 03:05.'
-      vietnamese: 'Command, mortuary logged
-
-        P046 dead at 03:05.'
-    - role: 2
-      english: Then who went down to B2?
-      vietnamese: Then who went down to B2?
-    - role: 0
       english: 'Same wristband, same P046.
 
-        Transferred alive at 03:50.'
-      vietnamese: 'Same wristband, same P046.
+        Dead at 03:05. Breathing at 03:50.'
+      vietnamese: 'Cùng vòng tay, cùng mã P046.
 
-        Transferred alive at 03:50.'
+        03:05 ghi chết. 03:50 vẫn thở.'
+      variants:
+      - voice: 1
+        english: 'Logged dead at 03:05. Moved
+
+          to B2 at 03:50. Same wristband.'
+      - voice: 2
+        english: 'Same wristband, same P046.
+
+          Dead at 03:05. Breathing at 03:50.'
+      - voice: 3
+        english: 'Same band on both entries. Dead
+
+          at 03:05, on the lift at 03:50.'
+      - voice: 4
+        english: 'Dead at 03:05, moved alive at
+
+          03:50. Someone wrote the first.'
     - role: 2
-      english: 'Keep both records and the card.
+      english: 'Then P046 was alive at 03:50.
 
-        Call the B2 freight lift now.'
-      vietnamese: 'Keep both records and the card.
+        Take the card. Call the B2 lift.'
+      vietnamese: 'Vậy 03:50 P046 vẫn còn sống.
 
-        Call the B2 freight lift now.'
+        Lấy thẻ. Gọi thang xuống B2.'
+      variants: []
     soloCues: []
   - id: 12
-    speaker: Command
-    english: 'Power''s holding.
+    speaker: Vega
+    english: 'Six of six. Safety, data, lift.
 
-      Find the original archive.'
-    vietnamese: 'Power''s holding.
+      Test rig''s dark. Leave it.'
+    vietnamese: 'Sáu trên sáu. An toàn, DATA,
 
-      Find the original archive.'
+      thang hàng. Giàn thử cứ để tắt.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: LabPower
     audio: {fileID: 0}
     firstVoice: 3
-    secondVoice: 4
+    secondVoice: 0
     cues:
     - role: 0
-      english: 'Data path is powered.
+      english: 'Six of six. Safety, data, lift.
 
-        {2}, is the terminal up?'
-      vietnamese: 'Data path is powered.
+        Test rig''s dark. Leave it.'
+      vietnamese: 'Sáu trên sáu. An toàn, DATA,
 
-        {2}, is the terminal up?'
-    - role: 1
-      english: 'It''s up. Thought we''d have
+        thang hàng. Giàn thử cứ để tắt.'
+      variants:
+      - voice: 1
+        english: 'Data''s up, lift''s live.
 
-        to cut lift power for this.'
-      vietnamese: 'It''s up. Thought we''d have
+          Test rig stays dark.'
+      - voice: 2
+        english: 'Lift and data on. Whatever that
 
-        to cut lift power for this.'
-    - role: 0
-      english: 'Lift is still live.
+          test rig ran, it''s off now.'
+      - voice: 3
+        english: 'Six of six. Safety, data, lift.
 
-        I killed the test rig instead.'
-      vietnamese: 'Lift is still live.
+          Test rig''s dark. Leave it.'
+      - voice: 4
+        english: 'Archive terminal''s live. Now we
 
-        I killed the test rig instead.'
-    - role: 1
-      english: Good. Pulling up P046 now.
-      vietnamese: Good. Pulling up P046 now.
-    soloCues:
-    - role: 0
-      english: 'Data circuit is powered.
-
-        Opening the archive terminal.'
-      vietnamese: 'Data circuit is powered.
-
-        Opening the archive terminal.'
-    - role: 2
-      english: 'Does the freight lift still
-
-        have emergency power?'
-      vietnamese: 'Does the freight lift still
-
-        have emergency power?'
-    - role: 0
-      english: Both stay live. Test rig off.
-      vietnamese: Both stay live. Test rig off.
+          see what the export left out.'
+    soloCues: []
   - id: 13
     speaker: Command
-    english: 'E-02.
+    english: 'Grab the E-02 case. Keep names
 
-      Get the original records, names and all.'
-    vietnamese: 'E-02.
+      off open comms.'
+    vietnamese: 'Lấy kiện E-02. Đừng đọc tên
 
-      Get the original records, names and all.'
+      qua kênh mở.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: LabArchive
     audio: {fileID: 0}
     firstVoice: 4
-    secondVoice: 2
+    secondVoice: 0
     cues:
     - role: 0
-      english: 'Found original E-02.
+      english: 'E-02 original. Their export cut
 
-        Names and P046 match up.'
-      vietnamese: 'Found original E-02.
+        the names and Cole''s order.'
+      vietnamese: 'E-02 gốc. Bản xuất đã bỏ tên
 
-        Names and P046 match up.'
-    - role: 1
-      english: Anything from Dr. Cole?
-      vietnamese: Anything from Dr. Cole?
-    - role: 0
-      english: 'His halt order is still here.
+        và yêu cầu dừng của Cole.'
+      variants:
+      - voice: 1
+        english: 'E-02. Names, P046, Cole''s halt
 
-        Client export scrubbed both out.'
-      vietnamese: 'His halt order is still here.
+          order. All of it''s here.'
+      - voice: 2
+        english: 'Cole tried to stop it. Before
 
-        Client export scrubbed both out.'
-    - role: 1
-      english: 'Grab the physical E-02 case.
+          the breach. In writing.'
+      - voice: 3
+        english: 'Original E-02. Identity table
 
-        Don''t read names on open comms.'
-      vietnamese: 'Grab the physical E-02 case.
+          intact, nothing stripped.'
+      - voice: 4
+        english: 'E-02 original. Their export cut
 
-        Don''t read names on open comms.'
-    - role: 0
-      english: Copy. Securing E-02 case now.
-      vietnamese: Copy. Securing E-02 case now.
+          the names and Cole''s order.'
+    - role: 2
+      english: 'Grab the E-02 case. Keep names
+
+        off open comms.'
+      vietnamese: 'Lấy kiện E-02. Đừng đọc tên
+
+        qua kênh mở.'
+      variants: []
     soloCues: []
   - id: 14
-    speaker: Command
+    speaker: Mason
     english: 'Both cases secured.
 
-      Send the full archive before you leave.'
-    vietnamese: 'Both cases secured.
+      Ready to move.'
+    vietnamese: 'Đã giữ cả hai kiện.
 
-      Send the full archive before you leave.'
+      Sẵn sàng di chuyển.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -1277,93 +1275,87 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Command, we have both cases.
+      english: 'Both cases secured.
 
-        Request clearance to extract.'
-      vietnamese: 'Command, we have both cases.
+        Ready to move.'
+      vietnamese: 'Đã giữ cả hai kiện.
 
-        Request clearance to extract.'
-    - role: 2
-      english: 'Negative. Transmit full E-02
+        Sẵn sàng di chuyển.'
+      variants:
+      - voice: 1
+        english: 'Both cases secured.
 
-        off-site before you leave.'
-      vietnamese: 'Negative. Transmit full E-02
+          Ready to move.'
+      - voice: 2
+        english: 'Both cases. Every name in them
 
-        off-site before you leave.'
-    - role: 0
-      english: Who's receiving the upload?
-      vietnamese: Who's receiving the upload?
-    - role: 2
-      english: 'BRT''s off-site station.
+          leaves with us.'
+      - voice: 3
+        english: 'Both cases secured. Lift has
 
-        Start the upload at the console.'
-      vietnamese: 'BRT''s off-site station.
+          power. We can go.'
+      - voice: 4
+        english: 'Both cases. Now somebody''s going
 
-        Start the upload at the console.'
+          to want them back.'
     soloCues: []
   - id: 15
     speaker: Command
-    english: 'Interlock''s cycling.
+    english: 'Guard the case. Let them come.
 
-      Hold the control room.'
-    vietnamese: 'Interlock''s cycling.
+      Keep someone in that room.'
+    vietnamese: 'Giữ kiện. Cứ để chúng tới.
 
-      Hold the control room.'
+      Luôn để một người trong phòng đó.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: Factory/Encounter
     audio: {fileID: 0}
     firstVoice: 1
-    secondVoice: 3
+    secondVoice: 0
     cues:
     - role: 0
-      english: 'I hit the service release.
+      english: 'Release thrown. Door''s cycling.
 
-        Door''s not budging.'
-      vietnamese: 'I hit the service release.
+        Hold this room till it opens.'
+      vietnamese: 'Đã gạt cần. Cửa đang mở.
 
-        Door''s not budging.'
-    - role: 1
-      english: 'Interlock is still cycling.
+        Giữ phòng này đến khi cửa mở hẳn.'
+      variants:
+      - voice: 1
+        english: 'Release thrown. Door''s cycling.
 
-        Hold the control room.'
-      vietnamese: 'Interlock is still cycling.
+          Hold this room till it opens.'
+      - voice: 2
+        english: 'Door''s cycling. Stay in the room,
 
-        Hold the control room.'
-    - role: 0
-      english: 'Copy. Protecting the case.
+          stay close so I can reach you.'
+      - voice: 3
+        english: 'Interlock only counts with someone
 
-        Call me when it clears.'
-      vietnamese: 'Copy. Protecting the case.
+          in the control room. Stay in here.'
+      - voice: 4
+        english: 'It''s cycling. Leave the room and
 
-        Call me when it clears.'
-    soloCues:
-    - role: 0
-      english: 'I hit the service release.
-
-        Door''s not moving yet.'
-      vietnamese: 'I hit the service release.
-
-        Door''s not moving yet.'
+          the interlock stops counting.'
     - role: 2
-      english: 'Interlock is still cycling.
+      english: 'Guard the case. Let them come.
 
-        Hold inside the control room.'
-      vietnamese: 'Interlock is still cycling.
+        Keep someone in that room.'
+      vietnamese: 'Giữ kiện. Cứ để chúng tới.
 
-        Hold inside the control room.'
-    - role: 0
-      english: Copy. Holding with the case.
-      vietnamese: Copy. Holding with the case.
+        Luôn để một người trong phòng đó.'
+      variants: []
+    soloCues: []
   - id: 16
-    speaker: Command
-    english: 'Lift''s coming.
+    speaker: Mason
+    english: 'Lift''s called. We don''t fight
 
-      Leave the Tank behind.'
-    vietnamese: 'Lift''s coming.
+      that thing. We get on the lift.'
+    vietnamese: 'Đã gọi thang. Tránh con đó.
 
-      Leave the Tank behind.'
+      Chỉ cần lên được thang.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -1373,37 +1365,38 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Command, B2 lift is called.
+      english: 'Lift''s called. We don''t fight
 
-        Squad''s holding at the doors.'
-      vietnamese: 'Command, B2 lift is called.
+        that thing. We get on the lift.'
+      vietnamese: 'Đã gọi thang. Tránh con đó.
 
-        Squad''s holding at the doors.'
-    - role: 2
-      english: Copy. Priority is reaching B2.
-      vietnamese: Copy. Priority is reaching B2.
-    - role: 0
-      english: What if a Tank blocks us here?
-      vietnamese: What if a Tank blocks us here?
-    - role: 2
-      english: 'Don''t waste ammo fighting it.
+        Chỉ cần lên được thang.'
+      variants:
+      - voice: 1
+        english: 'Lift''s called. We don''t fight
 
-        Evade the Tank, board the lift.'
-      vietnamese: 'Don''t waste ammo fighting it.
+          that thing. We get on the lift.'
+      - voice: 2
+        english: 'Lift''s coming. Nobody plays hero
 
-        Evade the Tank, board the lift.'
-    - role: 0
-      english: Roger. Waiting for the doors.
-      vietnamese: Roger. Waiting for the doors.
+          with the Tank. Just stay up.'
+      - voice: 3
+        english: 'Lift''s on its way down. Keep
+
+          moving, it''s slow.'
+      - voice: 4
+        english: 'Lift''s called. The Tank doesn''t
+
+          need to die. We need to leave.'
     soloCues: []
   - id: 17
     speaker: Command
-    english: 'Keep moving.
+    english: 'Keep someone on that console.
 
-      You don''t need to kill the Tank.'
-    vietnamese: 'Keep moving.
+      The rest of you, keep moving.'
+    vietnamese: 'Cử người giữ bàn điều khiển.
 
-      You don''t need to kill the Tank.'
+      Những người còn lại cứ di chuyển.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -1413,31 +1406,46 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Upload''s running.
+      english: 'Uplink stalls if nobody''s on the
 
-        Do I need to guard the console?'
-      vietnamese: 'Upload''s running.
+        console. Someone stay with it.'
+      vietnamese: 'Rời bàn điều khiển là ngừng gửi.
 
-        Do I need to guard the console?'
+        Cần một người bám bàn.'
+      variants:
+      - voice: 1
+        english: 'Upload''s running. One stays on
+
+          the console, the rest keep moving.'
+      - voice: 2
+        english: 'It''s sending. One of us on the
+
+          console, everyone else stays up.'
+      - voice: 3
+        english: 'Uplink stalls if nobody''s on the
+
+          console. Someone stay with it.'
+      - voice: 4
+        english: 'Uplink''s running. It stalls the
+
+          second the console''s left alone.'
     - role: 2
-      english: 'No, it transmits on its own.
+      english: 'Keep someone on that console.
 
-        Stay mobile. Evade any Tank.'
-      vietnamese: 'No, it transmits on its own.
+        The rest of you, keep moving.'
+      vietnamese: 'Cử người giữ bàn điều khiển.
 
-        Stay mobile. Evade any Tank.'
-    - role: 0
-      english: Copy. Ping us when BRT confirms.
-      vietnamese: Copy. Ping us when BRT confirms.
+        Những người còn lại cứ di chuyển.'
+      variants: []
     soloCues: []
   - id: 18
     speaker: Command
     english: 'Exit''s open.
 
-      Get your people there.'
-    vietnamese: 'Exit''s open.
+      Get everyone through.'
+    vietnamese: 'Lối ra mở rồi.
 
-      Get your people there.'
+      Đưa mọi người qua.'
     priority: 2
     cooldown: 0
     oncePerRun: 0
@@ -1447,78 +1455,87 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 2
-      english: 'Vanguard, exit''s open.
+      english: 'Exit''s open.
 
-        Get the squad to the boarding zone.'
-      vietnamese: 'Vanguard, exit''s open.
+        Get everyone through.'
+      vietnamese: 'Lối ra mở rồi.
 
-        Get the squad to the boarding zone.'
+        Đưa mọi người qua.'
+      variants: []
     - role: 0
-      english: Moving now. Calling once clear.
-      vietnamese: Moving now. Calling once clear.
-    - role: 2
-      english: Copy. Channel clear.
-      vietnamese: Copy. Channel clear.
+      english: Moving. Nobody gets left.
+      vietnamese: Đi thôi. Đừng bỏ ai lại.
+      variants:
+      - voice: 1
+        english: Moving. Nobody gets left.
+      - voice: 2
+        english: 'Moving. I''m counting heads.'
+      - voice: 3
+        english: 'Moving. Doors won''t stay open
+
+          forever.'
+      - voice: 4
+        english: 'Moving. Don''t stop to read
+
+          anything.'
     soloCues: []
   - id: 19
     speaker: Command
-    english: 'B2 next.
+    english: 'Find their index first.
 
-      Wait till the door''s fully open.'
-    vietnamese: 'B2 next.
+      It''ll point you to the archive.'
+    vietnamese: 'Tìm chỉ mục trước.
 
-      Wait till the door''s fully open.'
+      Nó sẽ chỉ chỗ lưu hồ sơ.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
     trigger: Asylum/Transitioning
     audio: {fileID: 0}
     firstVoice: 1
-    secondVoice: 2
+    secondVoice: 0
     cues:
     - role: 0
-      english: '{2}, what do we check
+      english: 'Going down. Wait for the doors
 
-        first once we reach B2?'
-      vietnamese: '{2}, what do we check
+        to open all the way.'
+      vietnamese: 'Đang xuống. Chờ cửa
 
-        first once we reach B2?'
-    - role: 1
-      english: 'The B2 transfer console.
+        mở hẳn rồi hãy ra.'
+      variants:
+      - voice: 1
+        english: 'Going down. Wait for the doors
 
-        See where they routed P046.'
-      vietnamese: 'The B2 transfer console.
+          to open all the way.'
+      - voice: 2
+        english: 'Going down to where they took
 
-        See where they routed P046.'
-    - role: 0
-      english: Fair. Wait till doors clear.
-      vietnamese: Fair. Wait till doors clear.
-    soloCues:
-    - role: 0
-      english: 'Heading down to Level B2.
+          P046. Stay together.'
+      - voice: 3
+        english: 'Cabin''s slow. Wait till the doors
 
-        Checking transfer console first.'
-      vietnamese: 'Heading down to Level B2.
+          are fully open, then step out.'
+      - voice: 4
+        english: 'B2. The floor that isn''t in
 
-        Checking transfer console first.'
+          the directory.'
     - role: 2
-      english: 'Good. Wait till lift doors
+      english: 'Find their index first.
 
-        clear before stepping out.'
-      vietnamese: 'Good. Wait till lift doors
+        It''ll point you to the archive.'
+      vietnamese: 'Tìm chỉ mục trước.
 
-        clear before stepping out.'
-    - role: 0
-      english: Copy. Calling in any P046 lead.
-      vietnamese: Copy. Calling in any P046 lead.
+        Nó sẽ chỉ chỗ lưu hồ sơ.'
+      variants: []
+    soloCues: []
   - id: 20
     speaker: Command
-    english: 'Both cases out.
+    english: 'BRT holds the full archive.
 
-      BRT has the full copy. Quarantine holds.'
-    vietnamese: 'Both cases out.
+      Quarantine stays. Investigators next.'
+    vietnamese: 'BRT giữ đủ hồ sơ rồi.
 
-      BRT has the full copy. Quarantine holds.'
+      Vẫn phong tỏa. Sẽ có điều tra.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -1527,42 +1544,47 @@ MonoBehaviour:
     firstVoice: 1
     secondVoice: 0
     cues:
+    - role: 2
+      english: 'BRT holds the full archive.
+
+        Quarantine stays. Investigators next.'
+      vietnamese: 'BRT giữ đủ hồ sơ rồi.
+
+        Vẫn phong tỏa. Sẽ có điều tra.'
+      variants: []
     - role: 0
-      english: 'Command, Vanguard is clear.
+      english: Both cases out. Vanguard clear.
+      vietnamese: Hai kiện đã ra. Vanguard an toàn.
+      variants:
+      - voice: 1
+        english: Both cases out. Vanguard clear.
+      - voice: 2
+        english: 'Both cases out. Make sure they
 
-        Both cases accounted for.'
-      vietnamese: 'Command, Vanguard is clear.
+          read the names first.'
+      - voice: 3
+        english: Both cases out. Lift did its job.
+      - voice: 4
+        english: 'Make sure they read the names
 
-        Both cases accounted for.'
+          before the numbers.'
     - role: 2
-      english: 'Roger. BRT holds the archive.
+      english: 'P046 stays unresolved.
 
-        Mark P046 status unknown.'
-      vietnamese: 'Roger. BRT holds the archive.
+        Command out.'
+      vietnamese: 'P046 vẫn chưa rõ tung tích.
 
-        Mark P046 status unknown.'
-    - role: 2
-      english: 'Quarantine stays in effect.
-
-        Investigators take it from here.'
-      vietnamese: 'Quarantine stays in effect.
-
-        Investigators take it from here.'
-    - role: 0
-      english: Copy. Briefing on debrief.
-      vietnamese: Copy. Briefing on debrief.
-    - role: 2
-      english: Command out.
-      vietnamese: Command out.
+        Hết liên lạc.'
+      variants: []
     soloCues: []
   - id: 21
     speaker: Command
-    english: 'Full copy received off-site.
+    english: 'BRT has the full copy.
 
-      Take both cases to the lift and wait.'
-    vietnamese: 'Full copy received off-site.
+      Get both cases to the lift.'
+    vietnamese: 'BRT đã nhận đủ bản sao.
 
-      Take both cases to the lift and wait.'
+      Đưa cả hai kiện tới thang.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
@@ -1572,115 +1594,95 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 2
-      english: 'Vanguard, BRT station has
+      english: 'BRT has the full copy.
 
-        the full E-02 archive.'
-      vietnamese: 'Vanguard, BRT station has
+        Get both cases to the lift.'
+      vietnamese: 'BRT đã nhận đủ bản sao.
 
-        the full E-02 archive.'
+        Đưa cả hai kiện tới thang.'
+      variants: []
     - role: 0
-      english: Copy. What about both cases?
-      vietnamese: Copy. What about both cases?
-    - role: 2
-      english: 'Bring both cases to the lift
-
-        and hold for extraction.'
-      vietnamese: 'Bring both cases to the lift
-
-        and hold for extraction.'
-    - role: 0
-      english: Roger. Moving to the lift now.
-      vietnamese: Roger. Moving to the lift now.
+      english: Let them try to delete it now.
+      vietnamese: Giờ để xem họ xóa kiểu gì.
+      variants:
+      - voice: 1
+        english: Moving to the lift.
+      - voice: 2
+        english: Every name. Good. Moving.
+      - voice: 3
+        english: 'Uplink''s done. Moving to the lift.'
+      - voice: 4
+        english: Let them try to delete it now.
     soloCues: []
   - id: 22
     speaker: Anonymous Client
-    english: 'Keep the sample.
+    english: 'Strip the names. Nobody needs to
 
-      No names or staff objections go out.'
-    vietnamese: 'Keep the sample.
+      know who those numbers were.'
+    vietnamese: 'Xóa tên đi. Chẳng ai cần biết
 
-      No names or staff objections go out.'
+      những mã đó là ai.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
-    trigger: LabTransmit
+    trigger: LabCase
     audio: {fileID: 0}
     firstVoice: 4
     secondVoice: 0
     cues:
     - role: 3
-      english: 'Vanguard, the export is
+      english: 'Strip the names. Nobody needs to
 
-        for sample data only.'
-      vietnamese: 'Vanguard, the export is
+        know who those numbers were.'
+      vietnamese: 'Xóa tên đi. Chẳng ai cần biết
 
-        for sample data only.'
+        những mã đó là ai.'
+      variants: []
     - role: 3
-      english: 'Strip out patient identities
+      english: 'Send sample data only. Leave
 
-        and all staff objections.'
-      vietnamese: 'Strip out patient identities
+        E-02 where it is.'
+      vietnamese: 'Chỉ gửi dữ liệu mẫu. Để lại
 
-        and all staff objections.'
-    - role: 0
-      english: 'Wipe the names and how do
-
-        you trace who was exposed?'
-      vietnamese: 'Wipe the names and how do
-
-        you trace who was exposed?'
-    - role: 3
-      english: 'We track by lot number only.
-
-        Leave original E-02 on site.'
-      vietnamese: 'We track by lot number only.
-
-        Leave original E-02 on site.'
+        E-02 tại chỗ.'
+      variants: []
     soloCues: []
   - id: 23
     speaker: Command
-    english: 'Ignore that.
+    english: 'They had names. Send every one.
 
-      Send it all. Names and objections too.'
-    vietnamese: 'Ignore that.
+      On my authority. Not theirs.'
+    vietnamese: 'Họ có tên. Gửi đủ mọi tên.
 
-      Send it all. Names and objections too.'
+      Tôi ra lệnh. Họ không có quyền.'
     priority: 2
     cooldown: 0
     oncePerRun: 1
-    trigger: LabTransmit/AfterClientOrder
+    trigger: LabCase/AfterClientOrder
     audio: {fileID: 0}
     firstVoice: 4
     secondVoice: 0
     cues:
     - role: 2
-      english: 'Vanguard, ignore that order.
+      english: 'They had names. Send every one.
 
-        Send the full E-02 copy to BRT.'
-      vietnamese: 'Vanguard, ignore that order.
+        On my authority. Not theirs.'
+      vietnamese: 'Họ có tên. Gửi đủ mọi tên.
 
-        Send the full E-02 copy to BRT.'
+        Tôi ra lệnh. Họ không có quyền.'
+      variants: []
     - role: 3
-      english: 'We refuse receipt if names
-
-        remain in the export.'
-      vietnamese: 'We refuse receipt if names
-
-        remain in the export.'
+      english: Then we refuse receipt.
+      vietnamese: Vậy chúng tôi từ chối nhận.
+      variants: []
     - role: 2
-      english: 'BRT will receive it directly.
+      english: 'BRT receives it. Not you.
 
-        I''m authorizing the upload.'
-      vietnamese: 'BRT will receive it directly.
+        Start the upload at the console.'
+      vietnamese: 'BRT nhận. Các anh thì không.
 
-        I''m authorizing the upload.'
-    - role: 0
-      english: 'Confirmed. Names and Cole''s
-
-        objections stay in. Sending now.'
-      vietnamese: 'Confirmed. Names and Cole''s
-
-        objections stay in. Sending now.'
+        Bắt đầu gửi ở bàn điều khiển.'
+      variants: []
     soloCues: []
   - id: 24
     speaker: Command
@@ -1705,9 +1707,11 @@ MonoBehaviour:
       vietnamese: 'Vanguard, I''m down!
 
         Need cover and a revive!'
+      variants: []
     - role: 1
       english: Copy! Moving to you now.
       vietnamese: Copy! Moving to you now.
+      variants: []
     soloCues:
     - role: 0
       english: 'Command, I''m down!
@@ -1716,6 +1720,7 @@ MonoBehaviour:
       vietnamese: 'Command, I''m down!
 
         Do you read me?'
+      variants: []
     - role: 2
       english: 'Loud and clear.
 
@@ -1723,6 +1728,7 @@ MonoBehaviour:
       vietnamese: 'Loud and clear.
 
         Stay on the line with me.'
+      variants: []
   - id: 25
     speaker: Command
     english: 'Tank!
@@ -1746,9 +1752,11 @@ MonoBehaviour:
       vietnamese: 'Tank! {2}, give me room
 
         to back out of this lane!'
+      variants: []
     - role: 1
       english: Copy! Vanguard, clear space!
       vietnamese: Copy! Vanguard, clear space!
+      variants: []
     soloCues:
     - role: 2
       english: 'Tank alert!
@@ -1757,9 +1765,11 @@ MonoBehaviour:
       vietnamese: 'Tank alert!
 
         Keep an exit route open.'
+      variants: []
     - role: 0
       english: Copy! Keeping my distance.
       vietnamese: Copy! Keeping my distance.
+      variants: []
   - id: 26
     speaker: Command
     english: Screamer! Watch your flanks.
@@ -1779,9 +1789,11 @@ MonoBehaviour:
       vietnamese: 'Screamer! Hold the comms.
 
         Let me locate its cry.'
+      variants: []
     - role: 1
       english: Copy. Staying off air.
       vietnamese: Copy. Staying off air.
+      variants: []
     soloCues:
     - role: 0
       english: 'Screamer! Command, hold air
@@ -1790,6 +1802,7 @@ MonoBehaviour:
       vietnamese: 'Screamer! Command, hold air
 
         so I can track its sound.'
+      variants: []
     - role: 2
       english: 'Staying off the air.
 
@@ -1797,6 +1810,7 @@ MonoBehaviour:
       vietnamese: 'Staying off the air.
 
         Call if you spot it.'
+      variants: []
   - id: 27
     speaker: Command
     english: Infector! Keep your distance.
@@ -1816,9 +1830,11 @@ MonoBehaviour:
       vietnamese: 'Infector! Backing off!
 
         {2}, keep your spacing!'
+      variants: []
     - role: 1
       english: Copy. Giving you room.
       vietnamese: Copy. Giving you room.
+      variants: []
     soloCues:
     - role: 2
       english: 'Infector alert!
@@ -1827,9 +1843,11 @@ MonoBehaviour:
       vietnamese: 'Infector alert!
 
         Keep your distance.'
+      variants: []
     - role: 0
       english: Copy. Backing off.
       vietnamese: Copy. Backing off.
+      variants: []
   - id: 28
     speaker: Command
     english: They're up. Regroup.
@@ -1845,22 +1863,78 @@ MonoBehaviour:
     - role: 0
       english: Command, back on my feet.
       vietnamese: Command, back on my feet.
+      variants: []
     - role: 2
       english: Copy. Can you keep moving?
       vietnamese: Copy. Can you keep moving?
+      variants: []
     - role: 0
       english: Yeah. Regrouping with squad.
       vietnamese: Yeah. Regrouping with squad.
+      variants: []
     soloCues:
     - role: 0
       english: Command, back on my feet.
       vietnamese: Command, back on my feet.
+      variants: []
     - role: 2
       english: Copy. Can you move on your own?
       vietnamese: Copy. Can you move on your own?
+      variants: []
     - role: 0
       english: Yeah. Pushing forward now.
       vietnamese: Yeah. Pushing forward now.
+      variants: []
+  - id: 29
+    speaker: Command
+    english: 'Interlock stalled. Get someone
+
+      back in the control room.'
+    vietnamese: 'Khóa liên động đã dừng. Cử
+
+      người trở lại phòng điều khiển.'
+    priority: 1
+    cooldown: 15
+    oncePerRun: 0
+    trigger: Factory/EncounterStalled
+    audio: {fileID: 0}
+    firstVoice: 1
+    secondVoice: 0
+    cues:
+    - role: 2
+      english: 'Interlock stalled. Get someone
+
+        back in the control room.'
+      vietnamese: 'Khóa liên động đã dừng. Cử
+
+        người trở lại phòng điều khiển.'
+      variants: []
+    soloCues: []
+  - id: 30
+    speaker: Command
+    english: 'Uplink''s stalled. Get someone
+
+      back on the console.'
+    vietnamese: 'Đường truyền đã dừng. Cử
+
+      người trở lại bàn điều khiển.'
+    priority: 1
+    cooldown: 15
+    oncePerRun: 0
+    trigger: Laboratory/EncounterStalled
+    audio: {fileID: 0}
+    firstVoice: 1
+    secondVoice: 0
+    cues:
+    - role: 2
+      english: 'Uplink''s stalled. Get someone
+
+        back on the console.'
+      vietnamese: 'Đường truyền đã dừng. Cử
+
+        người trở lại bàn điều khiển.'
+      variants: []
+    soloCues: []
   objectives:
   - id: 1
     title: Pull the production lever
@@ -1982,38 +2056,26 @@ MonoBehaviour:
     choices: []
     secondaryChoices: []
     file: 0
-  - id: 10
-    title: Install the service fuse
-    targetLabel: Fuse panel
-    instructions: Fit the replacement fuse into the lower service breaker box so power
-      can be restored to the upper records room.
-    result: Service fuse installed.
-    hint: Bring the spare fuse to the lower service electrical panel.
-    hint2: Follow the waypoint to the lower service panel near the maintenance corridor.
-    hint3: Hold [F] at the fuse box to install the Service Fuse.
-    choices: []
-    secondaryChoices: []
-    file: 0
   - id: 11
-    title: Restore service power
-    targetLabel: Service power switch
-    instructions: Throw the lower service breaker to bring the upper records room
-      terminal online.
-    result: Upper records room powered.
-    hint: The fuse is fitted. Flip the lower service power switch.
-    hint2: Use the power lever right next to the newly installed fuse box.
-    hint3: Hold [F] on the Lower Service Breaker to restore power upstairs.
+    title: Fit the fuse and restore power
+    targetLabel: Service fuse box
+    instructions: Fit the replacement fuse in the lower service box and close its breaker to
+      power the upper records room.
+    result: Fuse fitted. Upper records room powered.
+    hint: Bring the spare fuse to the lower service box.
+    hint2: Follow the waypoint to the fuse box near the maintenance corridor.
+    hint3: Hold [F] at the lower service box to fit the fuse and restore power.
     choices: []
     secondaryChoices: []
     file: 0
   - id: 12
     title: Identify the patient
     targetLabel: Intake record
-    instructions: Read the Intake Record (FILE_05) and select the patient entry that
-      matches Group C12 and receiving time 02:40 from the desk log.
+    instructions: Read the intake sheet and select the patient received with shipment AL-04,
+      as logged at the security desk.
     result: Patient P046 confirmed under Group C12 (02:40).
-    hint: Go upstairs to the powered records room and read the Intake Record first.
-    hint2: Cross-check the Intake Record against Group C12 and time 02:40 in FILE_04.
+    hint: Go upstairs to the powered records room and read the intake sheet.
+    hint2: 'Two patients share Group C12. The desk log''s receiving time tells them apart.'
     hint3: Select the entry matching Patient P046, Group C12, receiving time 02:40.
     choices:
     - Patient P041, group C08, admitted 01:20
@@ -2024,18 +2086,18 @@ MonoBehaviour:
   - id: 13
     title: Verify the mortuary transfer
     targetLabel: Mortuary transfer form
-    instructions: Inspect the Mortuary Transfer Discrepancy (FILE_06) and log the
-      contradiction between the death entry and the B2 freight transfer.
+    instructions: Compare the mortuary register with the freight lift log and the intake
+      sheet, then record what the entries show.
     result: Contradiction logged. B2 Access Card acquired.
-    hint: Follow the waypoint to the mortuary desk and read the discrepancy report.
-    hint2: Compare the mortuary time (03:05) with the living B2 transfer time (03:50)
-      for P046.
+    hint: Read the mortuary and freight lift entries at the mortuary desk.
+    hint2: Match the wristband on the intake sheet to the entries, then compare the
+      recorded times and conditions.
     hint3: Confirm the contradiction (Death 03:05 vs Live Transfer 03:50) to claim
       the B2 Access Card.
     choices:
-    - 'Contradiction: dead at 03:05, moved alive at 03:50'
-    - 'CONSISTENT: DEATH FOLLOWED BY BODY COLLECTION'
-    - UNRELATED PATIENTS WITH SIMILAR REFERENCES
+    - P046 was moved alive after being logged dead
+    - 'P046''s body was moved to B2 after death'
+    - Two patients were logged under one wristband
     secondaryChoices: []
     file: 6
   - id: 14
@@ -2050,40 +2112,27 @@ MonoBehaviour:
     choices: []
     secondaryChoices: []
     file: 0
-  - id: 15
-    title: Trace the B2 transfer
-    targetLabel: Laboratory terminal
-    instructions: Check the B2 receiving terminal to link Northbridge shipment AL-04
-      and patient P046 to the underground lab directory.
-    result: B2 transfer traced to archive directory.
-    hint: Check the B2 receiving terminal near the freight lift landing.
-    hint2: Follow the waypoint to the B2 intake console to trace where P046 was logged.
-    hint3: Hold [F] at the B2 Transfer Console to unlock the archive trail.
-    choices: []
-    secondaryChoices: []
-    file: 7
   - id: 16
     title: Read the archive index
     targetLabel: Archive index
-    instructions: Inspect the restricted B2 Archive Index to identify which original
-      archive connects T9-17, Group C12, and Patient P046.
+    instructions: Read the restricted B2 Archive Index to record the directory and
+      locate the original records.
     result: B2 Archive Index recorded.
     hint: Locate the B2 Archive Index before opening the main archive terminal.
     hint2: Follow the waypoint to the operations desk and inspect the archive directory.
-    hint3: Hold [F] on the B2 Archive Index to record the original archive ID (E-02).
+    hint3: Hold [F] on the B2 Archive Index to record the archive directory.
     choices: []
     secondaryChoices: []
     file: 7
   - id: 17
     title: Allocate emergency power
     targetLabel: Power console
-    instructions: 'Read Maya''s Emergency Power note (FILE_08). Total capacity is
-      6 units: keep SAFETY (2) online, turn TEST RIG (4) OFF, and enable DATA (2)
-      + FREIGHT LIFT (2).'
+    instructions: Set the emergency panel so the archive terminal and the exit lift both run
+      within capacity.
     result: 'Emergency power balanced: SAFETY, DATA, and FREIGHT LIFT online.'
     hint: Read Emergency Power Allocation (FILE_08) at the power panel.
-    hint2: Total load cannot exceed 6 units. TEST RIG (4) leaves no room for DATA
-      and LIFT.
+    hint2: Add the loads for the circuits the squad needs and check them against
+      the available capacity.
     hint3: Turn TEST RIG off, then switch DATA and FREIGHT LIFT on alongside SAFETY
       (6/6).
     choices: []
@@ -2092,19 +2141,19 @@ MonoBehaviour:
   - id: 18
     title: Verify the original archive
     targetLabel: Archive workstation
-    instructions: Search the powered archive terminal and select the unredacted original
-      archive matching T9-17, Group C12, and Patient P046 (FILE_07).
+    instructions: Select the original archive that ties lot T9-17 to the patient you traced
+      at Northbridge (FILE_07).
     result: Original E-02 archive verified with full patient table and Cole's halt
       order.
     hint: With DATA powered, open the Archive Terminal and check FILE_07 in your Journal.
-    hint2: Reject sample-only or earlier logs. Match T9-17, Group C12, and P046.
+    hint2: Reject the earlier lot and the archive without patient identities.
     hint3: Select archive E-02 (lot T9-17, group C12, patient P046) to recover the unredacted archive.
     choices:
-    - Archive E-01, lot T9-03, group C08
-    - Archive E-02, lot T9-17, group C12, patient P046
-    - Archive E-03, equipment only
+    - 'Archive E-01: lot T9-03, group C08'
+    - 'Archive E-02: lot T9-17, group C12'
+    - 'Archive E-03: lot T9-17, equipment log'
     secondaryChoices: []
-    file: 9
+    file: 0
   - id: 19
     title: Secure the E-02 case
     targetLabel: E-02 case

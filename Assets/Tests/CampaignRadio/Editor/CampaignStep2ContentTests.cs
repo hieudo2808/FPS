@@ -84,8 +84,8 @@ namespace FPS.Tests
             Assert.That(catalog, Is.Not.Null);
             Assert.That(catalog.files.Select(f => (int)f.id), Is.EquivalentTo(Enumerable.Range(1, 21)));
             Assert.That(catalog.keyItems.Select(k => (int)k.id), Is.EquivalentTo(Enumerable.Range(1, 4)));
-            Assert.That(catalog.objectives.Select(o => (int)o.id), Is.EquivalentTo(Enumerable.Range(1, 20)));
-            Assert.That(catalog.dialogue.Select(d => (int)d.id), Is.EquivalentTo(Enumerable.Range(1, 28)));
+            Assert.That(catalog.objectives.Select(o => (int)o.id), Is.EquivalentTo(Enumerable.Range(1, 20).Where(id => id != 10 && id != 15)));
+            Assert.That(catalog.dialogue.Select(d => (int)d.id), Is.EquivalentTo(Enumerable.Range(1, 30)));
 
             foreach (var file in catalog.files)
             {

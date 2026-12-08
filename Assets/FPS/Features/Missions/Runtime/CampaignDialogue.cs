@@ -15,7 +15,6 @@ namespace FPS
             return Format(line);
         }
 
-        // The field journal keeps its existing short transmission summaries.
         private static string Format(CampaignDialogueDefinition line) => line == null || string.IsNullOrWhiteSpace(line.english)
             ? string.Empty : string.IsNullOrWhiteSpace(line.speaker) ? line.english : line.speaker + ": " + line.english;
 
@@ -44,7 +43,8 @@ namespace FPS
         }
 
         public static bool IsAlert(CampaignDialogueId id) => id is CampaignDialogueId.OperatorDowned or CampaignDialogueId.Revived
-            or CampaignDialogueId.TankWarning or CampaignDialogueId.ScreamerWarning or CampaignDialogueId.InfectorWarning;
+            or CampaignDialogueId.TankWarning or CampaignDialogueId.ScreamerWarning or CampaignDialogueId.InfectorWarning
+            or CampaignDialogueId.FactoryEncounterStalled or CampaignDialogueId.LabEncounterStalled;
 
         public static CampaignDialogueId ForObjective(CampaignObjectiveId id) => id switch
         {
@@ -77,19 +77,11 @@ namespace FPS
             _ => CampaignDialogueId.LaboratoryChapter
         });
 
-        public static string Journal(CampaignState state)
+        public static string Journal(CampaignState state, IReadOnlyList<string> transcript = null)
         {
             var text = new StringBuilder("\n\nRECORDED TRANSMISSIONS\n");
-            text.AppendLine(InsertionBriefing);
-            for (int i = 0; i <= (int)state.chapter; i++) text.AppendLine(ChapterLine((CampaignChapter)i));
-            foreach (CampaignObjectiveId id in Enum.GetValues(typeof(CampaignObjectiveId)))
-                if (state.Has(id))
-                {
-                    string line = ObjectiveLine(id);
-                    if (line.Length > 0) text.AppendLine(line);
-                }
-            if (state.evidenceTransmitted)
-                text.AppendLine(Catalog(CampaignDialogueId.EvidenceTransmitted));
+            if (transcript == null || transcript.Count == 0) text.AppendLine("No transmissions received yet.");
+            else foreach (string caption in transcript) text.AppendLine(caption);
             return text.ToString();
         }
     }
@@ -99,6 +91,8 @@ namespace FPS
         private const float AlertLifetime = 8f;
         private readonly Queue<Call> story = new();
         private readonly Queue<Call> alerts = new();
+        private readonly List<string> transcript = new();
+        public IReadOnlyList<string> Transcript => transcript;
         private string text = string.Empty;
         private string interrupted;
         private float until, remaining;
@@ -191,9 +185,10 @@ namespace FPS
                 until = now + Mathf.Max(1.2f, remaining);
                 return true;
             }
-            else
+            else if (story.Count > 0)
             {
-                if (story.Count > 0) (caption, clip) = story.Peek().Take();
+                (caption, clip) = story.Peek().Take();
+                transcript.Add(caption);
             }
 
             if (caption.Length == 0 && text.Length == 0) return false;
@@ -202,6 +197,8 @@ namespace FPS
             until = caption.Length == 0 ? now : now + Mathf.Max(1.6f, .25f + caption.Length / 19f, clip != null ? clip.length : 0f);
             return true;
         }
+
+        public void ResetTranscript() => transcript.Clear();
 
         public void Clear()
         {

@@ -44,6 +44,8 @@ namespace FPS
         private readonly Dictionary<ulong, PlayerRuntimeSnapshot> rosterSnapshots = new();
         private double boardingSince = -1, closingSince = -1, countdownSince = -1, readingUntil, nextBeatAt;
         private double insertionDurationSeconds;
+        private double holderMissingSince, encounterUpdatedAt;
+        private bool encounterStalled;
         private float updateBudget;
         private bool initialized;
         private bool transferred;
@@ -99,7 +101,7 @@ namespace FPS
         public override void OnNetworkSpawn()
         {
             feedbackBuffer.Reset();
-            CampaignHUD.Instance?.ResetDialogue();
+            CampaignHUD.Instance?.ResetDialogue(newSession: true);
             readyCount.OnValueChanged += OnReadyCount;
             transferLocked.OnValueChanged += OnTransferLock;
             replicatedState.OnValueChanged += OnState;
@@ -195,6 +197,13 @@ namespace FPS
             if (!IsServer) return;
             var definition = Dialogue(id);
             if (definition == null) return;
+            if (id is CampaignDialogueId.FactoryEncounterStalled or CampaignDialogueId.LabEncounterStalled)
+            {
+                if (CampaignDialogue.TryRecord(definition, Now, dialogueHistory))
+                    DialogueRpc(id, CampaignRadioVoice.None, CampaignRadioVoice.None, 0, state.chapter);
+                return;
+            }
+
             var available = Players.Where(p => p.CanUseCombat && p != subject
                     && (id != CampaignDialogueId.OperatorDowned || subject != null && CanReachForRevive(p, subject))
                     && (id != CampaignDialogueId.AsylumTransition || Current.Contains(Current.boardingArea, p.transform.position)))
@@ -273,6 +282,12 @@ namespace FPS
         {
             CampaignPhase previous = state.phase;
             state.phase = phase; phaseStarted.Value = Now; boardingSince = closingSince = countdownSince = -1;
+            if (phase == CampaignPhase.Encounter)
+            {
+                holderMissingSince = -1;
+                encounterUpdatedAt = phaseStarted.Value;
+                encounterStalled = false;
+            }
             state.partyGate = default;
             if (phase != CampaignPhase.Transitioning) { transferLocked.Value = false; boardingOverrideUsed = false; }
             if (phase is CampaignPhase.Preparing or CampaignPhase.AwaitingParty or CampaignPhase.Completed or CampaignPhase.Failed)
@@ -481,11 +496,49 @@ namespace FPS
         }
         private void UpdateEncounter()
         {
-            double elapsed = Now - phaseStarted.Value;
+            double now = Now;
+            if (CampaignRules.EncounterNeedsHolder(state.chapter, state.evidenceTransmitted) && UpdateEncounterStall(now)) return;
+            double elapsed = now - phaseStarted.Value;
             if (state.chapter == CampaignChapter.Laboratory && !state.evidenceTransmitted
                 && elapsed >= CampaignSettings.LabTransmitThreshold(settings.labEvidenceTransmitSeconds, settings.labEncounterSeconds))
             { state.evidenceTransmitted = true; Publish(); EmitDialogue(CampaignDialogueId.EvidenceTransmitted); }
             if (elapsed >= settings.Duration(state.chapter)) SetPhase(CampaignPhase.AwaitingParty);
+        }
+        private bool UpdateEncounterStall(double now)
+        {
+            double previousUpdate = encounterUpdatedAt;
+            encounterUpdatedAt = now;
+            if (HasEncounterHolder())
+            {
+                holderMissingSince = -1;
+                if (!encounterStalled) return false;
+
+                phaseStarted.Value += now - previousUpdate;
+                encounterStalled = false;
+                AIDirector.Instance?.RequestCrescendo("campaign finale", Remaining, sustainUntilExpiry: true);
+                return false;
+            }
+
+            if (holderMissingSince < 0) holderMissingSince = now;
+            double stallStartsAt = holderMissingSince + settings.encounterHolderGraceSeconds;
+            if (now <= stallStartsAt) return false;
+
+            // Replicate the same clock correction used to freeze the server's encounter thresholds.
+            phaseStarted.Value += now - Math.Max(previousUpdate, stallStartsAt);
+            encounterStalled = true;
+            EmitDialogue(state.chapter == CampaignChapter.Factory
+                ? CampaignDialogueId.FactoryEncounterStalled : CampaignDialogueId.LabEncounterStalled);
+            return true;
+        }
+        private bool HasEncounterHolder()
+        {
+            var clients = NetworkManager.ConnectedClientsList;
+            for (int i = 0; i < clients.Count; i++)
+            {
+                var player = GetConnectedPlayer(clients[i]);
+                if (player != null && player.CanUseCombat && InPreparationArea(player)) return true;
+            }
+            return false;
         }
         private void UpdateBoarding()
         {
@@ -829,7 +882,7 @@ namespace FPS
                 Publish();
                 ObjectiveFeedbackRpc(client, h.objective, result, state.revision);
                 EmitDialogue(CampaignDialogue.ForObjective(h.objective));
-                if (h.objective == CampaignObjectiveId.LabTransmit)
+                if (h.objective == CampaignObjectiveId.LabCase)
                     EmitDialogue(CampaignDialogueId.ClientSuppressionOrder);
             }
         }

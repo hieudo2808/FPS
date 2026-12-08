@@ -23,6 +23,8 @@ Command (Bộ chỉ huy) is the BRT radio coordination role, with no personal na
 
 Mason, Doc, Vega and Raven are operative nicknames, used across character selection, the squad HUD and campaign records. Brimstone, Sage, Gekko and Clove identify the existing character assets and stable enums only. Vanguard is the squad callsign. Command is a role over radio; no personal coordinator name is needed. Cole, Hale and Reed retain their full names in evidence because those records establish who they were and what happened to them.
 
+**Operative voices.** Mason leads breaches, speaks sparingly and looks out for the squad. Doc is the field medic, notices the people in the records and speaks with quiet anger. Vega handles power and systems, speaks precisely and sounds a little nervous. Raven specializes in records and speaks with dry scepticism.
+
 Weapon display names remain Classic, Vandal, Operator, Odin, Bucky and Warden. These are the project's weapon names; do not infer real firearm models from them or rename stable asset/network identifiers for a copy edit.
 
 Command uses brief spoken phrases. During danger, give the immediate action. For investigation, keep one finding and at most one short next step. Do not join clauses with semicolons or repeat detail already available in objectives and Files. The current copy uses 3–12 English words per cue as an editing target, not a universal reading-speed rule. Chapter titles and HUD terms stay out of spoken lines. The anonymous client is terse and focused on what the export excludes; Command's refusal is an order to preserve the complete record. Files retain their distinct procedure, official record, email and personal-letter registers. Dialogue must respect the evidence available at its trigger; a record of a live transfer does not establish that the patient is still alive.
@@ -36,8 +38,8 @@ Netcode for GameObjects 2.13.1 is server authority; Input System 1.20.0 supplies
 ## Chapter beats
 
 1. **Cold Ledger / Factory:** isolate the production branch, engage the cold-store backup, start the generator, reconcile AL-04/K6, survive a mandatory Tank, secure the T9-17 case and open the service route.
-2. **Those Who Never Left / Northbridge Care Institute:** read the desk log, recover and install the service fuse, restore power, identify P046, prove the mortuary contradiction and call B2. The Tank can be evaded.
-3. **The Unmapped Floor / Laboratory B2:** trace the transfer, read the index, allocate safe power, recover the original E-02 archive and case, then transmit while a Tank creates pressure. Killing that Tank is not required.
+2. **Those Who Never Left / Northbridge Care Institute:** read the desk log, recover the service fuse, fit it and restore power at the service fuse box, identify P046, prove the mortuary contradiction and call B2. The Tank can be evaded.
+3. **The Unmapped Floor / Laboratory B2:** read the index, allocate safe power, verify the original E-02 archive and secure its case. The client issues the suppression order at case pickup, and Command refuses. The squad then transmits while a Tank creates pressure. Killing that Tank is not required.
 
 ## Incident timeline
 
@@ -50,7 +52,8 @@ Netcode for GameObjects 2.13.1 is server authority; Input System 1.20.0 supplies
 | Containment failure | Quarantine shutters close; the unopened T9-17 case returns to factory storage. |
 | After the breach | The E-02 incident ledger confirms Cole, Hale and Reed dead; patient outcomes beyond documented transfers remain unresolved. |
 | Vanguard insertion | BRT recovers the chain of evidence across Factory, Northbridge and B2. |
-| Lab transmission | The anonymous client demands suppression; Command rejects it; the full copy reaches outside custody. |
+| E-02 case pickup | The anonymous client demands suppression. Command rejects the order. |
+| Lab transmission | The full copy reaches BRT custody. |
 
 No calendar date, cure mechanism or unsupported patient outcome is implied by these records.
 
@@ -72,27 +75,29 @@ Route amendment to AL-04, seal K6. Receiving authority: Dr. Adrian Cole, technic
 
 ### FILE_04 · Northbridge Security Desk Log · ASYLUM · REQUIRED
 
-02:40 — Received AL-04 under seal K6 for group C12. Public admissions are suspended; technical intake continues through the service entrance. Record P046 against the receiving time, not the earlier appointment time. The upper records room holds the intake sheet. Access requires lower service power; the replacement fuse is in ground-floor maintenance storage. No patient has been discharged through this desk tonight. Staff asking for the public lift must be redirected to security. Marcus Hale instructed us to keep both the public log and technical supplement. The contractor asked for only the public log.
+**02:40** — Received **AL-04**, seal **K6**, group **C12**, service entrance. Logged against receiving time, not appointment time. — Public admissions suspended. Technical intake continues through service. — Intake sheets: upper records room. Needs lower service power. Replacement fuse: ground-floor maintenance storage. — No discharges through this desk tonight. — M. Hale: keep the public log and technical supplement together. Contractor asked for the public log only.
 
-### FILE_05 · P046 Intake Record · ASYLUM · REQUIRED
+### FILE_05 · Upper Records Intake Sheet · ASYLUM · REQUIRED
 
-Patient reference P046. Intake group C12. Receiving time 02:40. Linked consignment AL-04, lot T9-17. Observation status: fever and disorientation following the T-9 exposure protocol. Dr. Adrian Cole has requested immediate suspension of further exposure; approval remains unsigned. The public status reads RECOVERY TRANSFER. The internal destination reads B2 TECHNICAL OBSERVATION. Do not substitute P041, whose C08 intake was logged at 01:20. Family contact requests are held by administration. This sheet must accompany any movement order so that the receiving team can reconcile the patient reference with the original identity register.
+Upper records — night intake sheet, service entrance. **P041**: group **C08**, received **01:20**, wristband **W-0241**. Ward 3, stable. **P046**: group **C12**, received **02:40**, wristband **W-0246**. Fever and disorientation after the T-9 exposure protocol. Public status: *recovery transfer*. Internal destination: **B2 technical observation**. **P064**: group **C12**, received **04:20**, wristband **W-0264**. Ward 5, awaiting assessment. Attached: **Dr. Adrian Cole**'s request to suspend further exposure, unsigned by administration. Family contact requests held at the desk.
 
-### FILE_06 · Mortuary Transfer Discrepancy · ASYLUM · REQUIRED
+### FILE_06 · Mortuary and Freight Lift Entries · ASYLUM · REQUIRED
 
-P046 / C12. Mortuary entry: deceased, 03:05. Freight movement entry: living subject for B2 observation, 03:50. Both entries use the same patient reference and receiving wristband; this is not a second patient. The assigned mortuary drawer is empty. Maya Reed's lift note confirms the later trip carried an occupied observation trolley. The B2 access card is retained with this discrepancy report for an independent check. Do not resolve the conflict by deleting either entry. Whoever examines the records must see that a live transfer was logged after the reported death. — Security review copy.
+Security review copy. Mortuary register: patient **P046**, group **C12**, wristband **W-0246**. Status *deceased*, entered **03:05**. Drawer 7 assigned; found empty at audit. Freight lift log, B2 service car: wristband **W-0246**, departed **03:50** for **B2**. Load: one observation trolley, *vitals monitored*, security escort. Lift operator: M. Reed. Both entries were made from the ward terminal under the same night account. The **B2 access card** used for the 03:50 trip is held with this copy pending review. — M. Hale, Security.
 
 ### FILE_07 · B2 Archive Index · LABORATORY · REQUIRED
 
-Restricted index, revision before contractor export. Trace lot T9-17 to intake group C12 and patient P046. The corresponding original archive is E-02. E-01 belongs to an earlier shipment and cannot establish this chain. E-03 is an equipment record without patient identities. The contractor export of E-02 excludes the identity table and Adrian Cole's stop-work request. Preserve the original directory, not just its export. Power the data path before opening the archive terminal. Security has placed the original under hold so that an outside investigator can compare what was recorded with what the client intended to receive.
+Restricted index, revision before contractor export. **E-01**: lot **T9-03**, intake group **C08**, identity table attached. **E-02**: lot **T9-17**, intake group **C12**, identity table and stop-work request attached. **E-03**: lot **T9-17**, equipment and calibration log only, no patient identities. The contractor export of E-02 omits its identity table and **Adrian Cole's** stop-work request. Originals are held at the archive terminal, which runs on the **DATA** circuit. Security hold: no original may be deleted or replaced by an export.
 
 ### FILE_08 · Emergency Power Allocation · LABORATORY · REQUIRED
 
-Maya Reed — B2 maintenance. Available emergency capacity: six units. SAFETY uses two, TEST RIG uses four, DATA uses two, and FREIGHT LIFT uses two. SAFETY must remain online throughout any switch. For records recovery, turn TEST RIG off, then enable DATA and FREIGHT LIFT. The resulting load is six; no reserve remains for experiments. The test indicator is not a safety interlock. An overload refuses the selection without damaging the archive. If interrupted, return to the panel and check its actual switches. Keep the escape lift powered until the last occupied trip is clear.
+Maya Reed — B2 maintenance. Emergency capacity: **six units**. Loads: **SAFETY 2**, **TEST RIG 4**, **DATA 2**, **FREIGHT LIFT 2**. SAFETY stays online through any switch; the panel will not drop it. The archive terminal runs on DATA. With the shutters closed, the freight lift is the only way out of B2: keep it powered until the last occupied trip is clear. The test indicator is not a safety interlock. An overload refuses the selection without damaging the archive. If interrupted, check the actual switches before trusting the lamps.
 
 ### FILE_09 · E-02 Original Incident Archive · LABORATORY · REQUIRED
 
-Original E-02: lot T9-17, group C12, patient P046. The identity table, movement history and stop-work request are retained without redaction. Adrian Cole suspended the trial before containment failed. The later sample-only export was prepared under the client's instruction, not medical authority. Final incident ledger confirms the deaths of Dr. Adrian Cole, security chief Marcus Hale and technician Maya Reed during the breach; their signed records remain attached. Patient outcomes beyond the documented transfers are unresolved. Copy this complete archive to independent custody. Removing the identity fields would erase the link between the material and the people exposed.
+Original **E-02**: lot **T9-17**, group **C12**, patient **P046**. Identity table, movement history and stop-work request retained without redaction. Stop-work request: **Dr. Adrian Cole**, filed before containment failed; administration did not countersign. Sample-only export: prepared at the client's instruction, not under medical authority. Incident ledger, final entries: **Dr. Adrian Cole**, deceased. Security chief **Marcus Hale**, deceased. Technician **Maya Reed**, deceased. Signed statements attached. Patient outcomes beyond the documented transfers: unresolved. Custody: original under security hold pending independent review.
+
+FILE_09 becomes readable when the squad verifies the original archive. The terminal shows the verification instructions and the FILE_07 cross-reference until then.
 
 ### FILE_10 · Unsent Factory Letter · FACTORY · OPTIONAL
 
@@ -104,7 +109,7 @@ To the morning crew: the kettle trips the socket behind the time clock. Use the 
 
 ### FILE_12 · Cold Store Return Memo · FACTORY · OPTIONAL
 
-Security desk — Marcus Hale. The returned T9-17 case remains sealed. Photograph the seal before storage and attach the failed delivery receipt; do not classify it as unused stock. A caller asked whether destroying the temperature strip would simplify the return. I declined and recorded the call reference. Refrigeration is a custody requirement, not proof that the contents are safe. No factory employee is authorized to inspect the sample. If the client sends a replacement manifest, keep both versions. A cleaner document is not necessarily a more truthful one.
+Security desk — Marcus Hale. The returned T9-17 case remains sealed. Photograph the seal before storage and attach the failed delivery receipt; do not classify it as unused stock. A caller asked whether destroying the temperature strip would simplify the return. I declined and recorded the call reference. Refrigeration is a custody requirement, not proof that the contents are safe. No factory employee is authorized to inspect the sample. If the client sends a replacement manifest, keep both versions. Call reference logged: C-0417.
 
 ### FILE_13 · Ward Notice: Visiting Hours · ASYLUM · OPTIONAL
 
@@ -132,11 +137,11 @@ From: Contract Liaison. Subject: delivery scope. The receiving client expects ma
 
 ### FILE_19 · Calibration Bench Note · LABORATORY · OPTIONAL
 
-Bench note — do not discard with consumables. The replacement display arrives with its brightness set to maximum, which makes an unlit warning look active through the scratched cover. Check the diagnostic page before logging a fault. This is a display problem, not evidence that containment is operating. I have tagged the affected unit and attached yesterday's reading so nobody has to reconstruct the comparison from memory. If the archive later shows a perfect sequence with no interruptions, compare it with the paper sheet. The instruments did not become more reliable when the reporting template changed.
+Bench note — do not discard with consumables. The replacement display arrives with its brightness set to maximum, which makes an unlit warning look active through the scratched cover. Check the diagnostic page before logging a fault. This is a display problem, not evidence that containment is operating. I have tagged the affected unit and attached yesterday's reading so nobody has to reconstruct the comparison from memory. If the archive later shows a perfect sequence with no interruptions, compare it with the paper sheet. Yesterday's paper sheet is clipped to the unit.
 
 ### FILE_20 · Emergency Drill Review · LABORATORY · OPTIONAL
 
-Drill review, security copy. Staff reached the freight landing, but two teams waited for contradictory clearance messages while the lift stood open. A local alarm did not reach the outside coordinator. Corrective action: confirm receipt beyond the facility before describing a transmission as delivered. A progress bar is not an acknowledgement. Marcus Hale requested an independent receiving contact and a printed boarding roster. The client declined the additional reporting step as unnecessary delay. This review remains open. Do not close it simply because the next drill has been removed from the calendar.
+Drill review, security copy. Staff reached the freight landing, but two teams waited for contradictory clearance messages while the lift stood open. A local alarm did not reach the outside coordinator. Corrective action: confirm receipt beyond the facility before describing a transmission as delivered. A progress bar is not an acknowledgement. Marcus Hale requested an independent receiving contact and a printed boarding roster. The client declined the additional reporting step as unnecessary delay. This review remains open. Status: open. Next drill: removed from the calendar.
 
 ### FILE_21 · Maya's Final Shift Recording · LABORATORY · OPTIONAL
 
@@ -147,7 +152,7 @@ Personal recorder, final intact segment. This is Maya Reed. I have left the powe
 | ID | Item | Acquired | Consumed | Persistence |
 |---|---|---|---|---|
 | 1 | T9-17 Factory Evidence Case | FactoryCase | — | secured through ending |
-| 2 | Service Fuse | AsylumFuse | AsylumInstall | removed after installation |
+| 2 | Service Fuse | AsylumFuse | AsylumPower (sets AsylumInstall) | removed when fitted |
 | 3 | B2 Access Card | AsylumTransfer | AsylumLift | removed after lift authorization |
 | 4 | E-02 Laboratory Evidence Case | LabCase | — | secured through ending |
 
@@ -168,12 +173,12 @@ Tracker and interaction prompts share each objective title below. Waypoint label
 | 7 | Service route |
 | 8 | Security terminal |
 | 9 | Service fuse |
-| 10 | Fuse panel |
-| 11 | Service power switch |
+| 10 | Retired |
+| 11 | Service fuse box |
 | 12 | Intake record |
 | 13 | Mortuary transfer form |
 | 14 | B2 freight lift |
-| 15 | Laboratory terminal |
+| 15 | Retired |
 | 16 | Archive index |
 | 17 | Power console |
 | 18 | Archive workstation |
@@ -189,15 +194,15 @@ Tracker and interaction prompts share each objective title below. Waypoint label
 - **7 Open the service route** — Activate the service-route control cabinet after recovering the case. Prepare for the interlock cycle. Hint: Review the case record before using the service-route control cabinet. Hint2: Reopen the B2 Transfer Addendum in Files to review the recorded route. Hint3: Read the preparation and boarding status after activating the control cabinet.
 - **8 Read the security desk log** — Record the technical intake hidden behind the public admissions log. Hint: Read the Security Desk Log; it points to the upper records room and the service fuse.
 - **9 Recover the service fuse** — Recover the spare fuse from ground-floor maintenance storage. Hint: The fuse is shared by the squad and can be installed by any living operator.
-- **10 Install the service fuse** — Install the recovered fuse at the lower service panel. Hint: Read the desk log and recover the fuse; neither is consumed by a wrong interaction.
-- **11 Restore service power** — Bring the lower service circuit online after fitting the replacement fuse. Hint: The upper records room needs this circuit.
-- **12 Identify the patient** — Select the record matching the desk log's group and receiving time. Hint: Compare the intake sheet against the group and receiving time recorded in the Security Desk Log. Choices: P041 / C08 / 01:20 | P046 / C12 / 02:40 | P064 / C12 / 04:20.
-- **13 Verify the mortuary transfer** — Select the discrepancy that requires independent review. Retain the B2 card with the report. Hint: Read the Mortuary Transfer Discrepancy and compare its fields with the recorded Intake Record. Choices: CONTRADICTION: DEATH 03:05 / LIVE TRANSFER 03:50 | CONSISTENT: DEATH FOLLOWED BY BODY COLLECTION | UNRELATED PATIENTS WITH SIMILAR REFERENCES.
+- **10 Install the service fuse** — Retired. Step 11 fits the fuse and restores power in one hold. The original completion bit remains for saves.
+- **11 Fit the fuse and restore power** — Fit the replacement fuse in the lower service box and close its breaker to power the upper records room. Result: Fuse fitted. Upper records room powered. Hint: Bring the spare fuse to the lower service box. Hint2: Follow the waypoint to the fuse box near the maintenance corridor. Hint3: Hold [F] at the lower service box to fit the fuse and restore power.
+- **12 Identify the patient** — Read the intake sheet and select the patient received with shipment AL-04, as logged at the security desk. Hint: Go upstairs to the powered records room and read the intake sheet. Hint2: Two patients share Group C12. The desk log's receiving time tells them apart. Choices: Patient P041, group C08, admitted 01:20 | Patient P046, group C12, admitted 02:40 | Patient P064, group C12, admitted 04:20.
+- **13 Verify the mortuary transfer** — Compare the mortuary register with the freight lift log and the intake sheet, then record what the entries show. Retain the B2 card with the report. Hint: Read the mortuary and freight lift entries at the mortuary desk. Choices: P046 was moved alive after being logged dead | P046's body was moved to B2 after death | Two patients were logged under one wristband.
 - **14 Call the B2 freight lift** — Scan the B2 card. Prepare for the lift cycle and board with the squad. Hint: The card is spent at this panel; it cannot be used remotely from Inventory.
-- **15 Trace the B2 transfer** — Trace the institute transfer into the laboratory index. Hint: Follow the institute transfer record to the laboratory index and compare all recorded identifiers.
-- **16 Read the archive index** — Record the original-archive directory before searching the terminal. Hint: Read the B2 Archive Index and keep the original-archive directory in the journal.
-- **17 Allocate emergency power** — Keep SAFETY online. Disable TEST RIG before enabling DATA and FREIGHT LIFT. Capacity: six units. Hint: Read Emergency Power Allocation before changing the switches; compare its circuit requirements and capacity.
-- **18 Verify the original archive** — Select the archive matching all identifiers and preserve its identity table. Hint: Compare the original archive against the B2 Archive Index saved in the journal. Choices: E-01 / T9-03 / C08 | E-02 / T9-17 / C12 / P046 | E-03 / EQUIPMENT ONLY.
+- **15 Trace the B2 transfer** — Retired. Step 16 covers the archive directory. The original completion bit remains for saves.
+- **16 Read the archive index** — Record the original-archive directory before searching the terminal. Recording FILE_07 from a registered source completes this step. Hint: Read the B2 Archive Index and keep the original-archive directory in the journal. Hint3: Hold [F] on the B2 Archive Index to record the archive directory.
+- **17 Allocate emergency power** — Set the emergency panel so the archive terminal and the exit lift both run within capacity. Hint: Read Emergency Power Allocation before changing the switches.
+- **18 Verify the original archive** — Select the original archive that ties lot T9-17 to the patient you traced at Northbridge (FILE_07). Hint: With DATA powered, open the Archive Terminal and check FILE_07 in your Journal. Hint2: Reject the earlier lot and the archive without patient identities. Choices: Archive E-01: lot T9-03, group C08 | Archive E-02: lot T9-17, group C12 | Archive E-03: lot T9-17, equipment log.
 - **19 Secure the E-02 case** — Secure the original archive in the laboratory evidence case. Retain the factory case as well. Hint: The original must be verified before the sealed case is released.
 - **20 Transmit the complete evidence** — Prepare the squad, transmit a complete copy to BRT custody and call the freight lift. Do not delete patient fields. Hint: Keep both original cases. Transmission does not require eliminating every infected.
 
@@ -207,38 +212,40 @@ Utilities answer: production branch off → backup cold store on → generator. 
 
 The server selects a dialogue ID; clients resolve the local catalog entry. Priority 2 is objective-critical/radio, 1 is life-state/special warning, 0 is ordinary bark. Equal-priority lines keep trigger order (client order before Command's response). Enemy warning audio is never ducked by campaign radio. Late joiners do not replay old radio; current objective, Files and state remain authoritative.
 
-- **D01 · Command · Insertion · P2** — Vanguard, get the sealed case<br>and its records.
-- **D02 · Command · Factory/Exploring · P2** — Cold store needs power.<br>Check that shipping manifest.
-- **D03 · Command · Asylum/Exploring · P2** — Northbridge received it.<br>Check their security desk.
-- **D04 · Command · Laboratory/Exploring · P2** — An unlisted floor.<br>The original records should be here.
-- **D05 · Command · FactoryGenerator · P2** — Power's back.<br>Keep that case sealed.
-- **D06 · Command · FactoryShipping · P2** — Northbridge took it.<br>Keep that manifest.
-- **D07 · Command · FactoryCase · P2** — You've got the case.<br>Open the service route.
-- **D08 · Command · AsylumAccess · P2** — Another intake log, upstairs.<br>Get the power back on.
-- **D09 · Command · AsylumPower · P2** — Power's back.<br>Match upstairs intake to the desk log.
-- **D10 · Command · AsylumPatient · P2** — P046.<br>Check that patient's mortuary transfer.
-- **D11 · Command · AsylumTransfer · P2** — Logged dead at 03:05.<br>Transferred alive at 03:50.
-- **D12 · Command · LabPower · P2** — Power's holding.<br>Find the original archive.
-- **D13 · Command · LabArchive · P2** — E-02.<br>Get the original records, names and all.
-- **D14 · Command · LabCase · P2** — Both cases secured.<br>Send the full archive before you leave.
-- **D15 · Command · Factory/Encounter · P2** — Interlock's cycling.<br>Hold the control room.
-- **D16 · Command · Asylum/Encounter · P2** — Lift's coming.<br>Leave the Tank behind.
-- **D17 · Command · Laboratory/Encounter · P2** — Keep moving.<br>You don't need to kill the Tank.
-- **D18 · Command · AwaitingParty · P2** — Exit's open.<br>Get your people there.
-- **D19 · Command · Asylum/Transitioning · P2** — B2 next.<br>Wait till the door's fully open.
-- **D20 · Command · Completed · P2** — Both cases out.<br>BRT has the full copy. Quarantine holds.
-- **D21 · Command · EvidenceTransmitted · P2** — Full copy received off-site.<br>Take both cases to the lift and wait.
-- **D22 · Anonymous Client · LabTransmit · P2** — Keep the sample.<br>No names or staff objections go out.
-- **D23 · Command · LabTransmit/AfterClientOrder · P2** — Ignore that.<br>Send it all. Names and objections too.
+- **D01 · Command · Insertion · P2** — T9-17 is in the cold store.<br>Bring the case and its paperwork.
+- **D02 · Command · Factory/Exploring · P2** — Keep T9-17 cold. Find out where<br>it was meant to go.
+- **D03 · Command · Asylum/Exploring · P2** — AL-04 was delivered here.<br>Find out who it was for.
+- **D04 · Command · Laboratory/Exploring · P2** — The original archive is here.<br>Find their index at operations.
+- **D05 · Command · FactoryGenerator · P2** — Good. Whoever sealed that case<br>wanted it kept.
+- **D06 · Command · FactoryShipping · P2** — Then 02:40 is our only thread.<br>The vault's next. Expect company.
+- **D07 · Command · FactoryCase · P2** — Bring both. The trail runs back<br>to Northbridge. Open the route.
+- **D08 · Command · AsylumAccess · P2** — Someone kept this quiet.<br>Get upstairs. Find who it was for.
+- **D09 · Vega · AsylumPower · P2** — Fuse is in, breaker's closed.<br>Records room is live.
+- **D10 · Command · AsylumPatient · P2** — Check the mortuary register.<br>See where P046 ended up.
+- **D11 · Command · AsylumTransfer · P2** — Then P046 was alive at 03:50.<br>Take the card. Call the B2 lift.
+- **D12 · Vega · LabPower · P2** — Six of six. Safety, data, lift.<br>Test rig's dark. Leave it.
+- **D13 · Command · LabArchive · P2** — Grab the E-02 case. Keep names<br>off open comms.
+- **D14 · Mason · LabCase · P2** — Both cases secured.<br>Ready to move.
+- **D15 · Command · Factory/Encounter · P2** — Guard the case. Let them come.<br>Keep someone in that room.
+- **D16 · Mason · Asylum/Encounter · P2** — Lift's called. We don't fight<br>that thing. We get on the lift.
+- **D17 · Command · Laboratory/Encounter · P2** — Keep someone on that console.<br>The rest of you, keep moving.
+- **D18 · Command · AwaitingParty · P2** — Exit's open.<br>Get everyone through.
+- **D19 · Command · Asylum/Transitioning · P2** — Find their index first.<br>It'll point you to the archive.
+- **D20 · Command · Completed · P2** — BRT holds the full archive.<br>Quarantine stays. Investigators next.
+- **D21 · Command · EvidenceTransmitted · P2** — BRT has the full copy.<br>Get both cases to the lift.
+- **D22 · Anonymous Client · LabCase · P2** — Strip the names. Nobody needs to<br>know who those numbers were.
+- **D23 · Command · LabCase/AfterClientOrder · P2** — They had names. Send every one.<br>On my authority. Not theirs.
 - **D24 · Command · LifeState/Downed · P1** — One down!<br>Cover them and get them up.
 - **D25 · Command · Special/Tank · P1** — Tank!<br>Don't let it corner you.
 - **D26 · Command · Special/Screamer · P1** — Screamer! Watch your flanks.
 - **D27 · Command · Special/Infector · P1** — Infector! Keep your distance.
 - **D28 · Command · LifeState/Revived · P1** — They're up. Regroup.
+- **D29 · Command · Factory/EncounterStalled · P1** — Interlock stalled. Get someone<br>back in the control room.
+- **D30 · Command · Laboratory/EncounterStalled · P1** — Uplink's stalled. Get someone<br>back on the console.
 
 ## Event and encounter rules
 
-The server publishes state transitions and dialogue IDs. Factory Tank is mandatory after Power and Logistics, in a validated arena, with no conflicting special encounter and at least one controllable living player. Asylum Tank is armed after the mortuary confirmation but may be evaded. Lab Tank starts when transmission begins and is pressure only. Unsafe spawn points defer the event rather than soft-locking the team.
+The server publishes state transitions and dialogue IDs. Factory Tank is mandatory after Power and Logistics, in a validated arena, with no conflicting special encounter and at least one controllable living player. Asylum Tank is armed after the mortuary confirmation but may be evaded. Lab Tank starts when transmission begins and is pressure only. The Factory interlock and B2 uplink advance while at least one living, combat-capable operator holds the preparation area. After three seconds without a holder, the countdown pauses and Command calls the stall (D29 or D30). The B2 holder rule ends when BRT confirms receipt. Securing the E-02 case queues D14, followed by the client's order (D22) and Command's refusal (D23). Unsafe spawn points defer the event rather than soft-locking the team.
 
 At extraction, gather connected living players in the boarding zone and revive downed operators. Dead or spectating players do not block boarding. In Factory, after the server boarding timeout, at least one controllable living operator must remain in the zone throughout the departure countdown; the timeout never teleports anyone or counts the Tank as defeated. Other chapters retain their existing server boarding policy. A team wipe fails the campaign. Files and key items survive death. The retry restores the last valid checkpoint and starts a fresh attempt summary.
 
