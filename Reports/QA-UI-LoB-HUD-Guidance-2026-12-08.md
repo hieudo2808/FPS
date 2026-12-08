@@ -27,3 +27,9 @@
 ## Tích hợp R1-10
 
 Đã áp dụng hai hunk vào `CampaignInteractable.GetInteractText` và `HandActionPrompt` sau khi lô campaign commit. Điều kiện dùng `holdSeconds` và giữ nguyên prompt đọc giấy. Căn cứ [CODE CampaignInteractable.cs:72,117].
+
+## Sửa lại D2-02 sau lượt Play Mode
+
+Giấy đọc vẫn nằm trong `UiStateStack` để Esc đóng tài liệu. Mục giấy cho đầu vào di chuyển, ngắm và bắn đi qua, giữ trạng thái con trỏ của gameplay và không bắt click chuột. Terminal vận hành tiếp tục dùng chế độ có focus. `DamageFeedbackReceived` vẫn đóng giấy của người nhận đòn, ghi vị trí cuộn và hiện “Document lowered.” [Reader](../Assets/FPS/Features/Missions/Runtime/CampaignHUD.Reader.cs) · [UI stack](../Assets/FPS/Features/UI/Runtime/UiStateStack.cs)
+
+Save Gate và biên dịch qua Unity-Skills đạt 0 lỗi C#. Edit Mode `dda94d19` đạt 629/630, gồm 36/36 ca trong cấu hình lô B. Ca AudioContent thiếu `SOURCE.md` đã tồn tại trước lượt sửa. Ca mới kiểm tra giấy cho đầu vào đi qua, Pause khóa lại trong lúc phủ lên giấy và terminal vẫn giữ chế độ tương tác riêng. [Báo cáo chạy lại](QA-Pass-PlayMode-2026-12-08.md)

@@ -16,6 +16,7 @@ namespace FPS
             public UiScreen screen;
             public GameObject root, selection;
             public Action close, back;
+            public bool blocksGameplay;
         }
         private static readonly List<Entry> entries = new();
         private static bool cursorVisible;
@@ -43,7 +44,7 @@ namespace FPS
         }
         private static void OnSceneChanged(Scene before, Scene after) => Clear();
 
-        public static void Push(UiScreen screen, GameObject root, Action close, Action back = null)
+        public static void Push(UiScreen screen, GameObject root, Action close, Action back = null, bool blocksGameplay = true)
         {
             if (root == null || screen == UiScreen.Gameplay || changing || clearing) return;
             if (Contains(screen)) return;
@@ -62,7 +63,7 @@ namespace FPS
             }
             else if (entries.Count > 0) entries[^1].selection = EventSystem.current?.currentSelectedGameObject;
             root.SetActive(true);
-            entries.Add(new Entry { screen = screen, root = root, close = close, back = back });
+            entries.Add(new Entry { screen = screen, root = root, close = close, back = back, blocksGameplay = blocksGameplay });
             changing = false;
             Apply();
         }
@@ -118,15 +119,17 @@ namespace FPS
                 if (root == null) continue;
                 var group = root.GetComponent<CanvasGroup>();
                 if (group == null) group = root.AddComponent<CanvasGroup>();
-                group.interactable = group.blocksRaycasts = i == entries.Count - 1;
+                group.interactable = i == entries.Count - 1;
+                group.blocksRaycasts = group.interactable && entries[i].blocksGameplay;
                 // Only the top screen is shown, so stacked menus (Pause > Settings, Pause > confirm)
                 // never draw two panels or two hint lines on top of each other.
                 group.alpha = i == entries.Count - 1 ? 1 : 0;
             }
             bool open = entries.Count > 0;
-            InputManager.GameplayInputBlocked = open;
-            Cursor.visible = open || cursorVisible;
-            Cursor.lockState = open ? CursorLockMode.None : cursorLock;
+            bool blocksGameplay = open && entries[^1].blocksGameplay;
+            InputManager.GameplayInputBlocked = blocksGameplay;
+            Cursor.visible = blocksGameplay || cursorVisible;
+            Cursor.lockState = blocksGameplay ? CursorLockMode.None : cursorLock;
             var selection = open ? entries[^1].selection : gameplaySelection;
             if (selection == null || !selection.activeInHierarchy)
                 selection = open ? FirstControl(entries[^1].root) : null;

@@ -7,6 +7,37 @@ namespace FPS.Tests.HudGuidance
 {
     public sealed class HudGuidanceTests
     {
+        [Test]
+        public void PaperReader_AllowsGameplayUntilCoveredByAModalMenu()
+        {
+            var paper = new GameObject("Paper reader");
+            var pause = new GameObject("Pause");
+            try
+            {
+                UiStateStack.Push(UiScreen.Document, paper, null, blocksGameplay: false);
+                Assert.That(UiStateStack.Top, Is.EqualTo(UiScreen.Document));
+                Assert.That(InputManager.GameplayInputBlocked, Is.False);
+                Assert.That(paper.GetComponent<CanvasGroup>().blocksRaycasts, Is.False);
+
+                UiStateStack.Push(UiScreen.Pause, pause, null);
+                Assert.That(InputManager.GameplayInputBlocked, Is.True);
+                UiStateStack.Remove(UiScreen.Pause);
+                Assert.That(InputManager.GameplayInputBlocked, Is.False);
+                Assert.That(UiStateStack.Top, Is.EqualTo(UiScreen.Document));
+
+                UiStateStack.Remove(UiScreen.Document);
+                UiStateStack.Push(UiScreen.Document, paper, null);
+                Assert.That(InputManager.GameplayInputBlocked, Is.True, "Operating a terminal stays modal.");
+            }
+            finally
+            {
+                UiStateStack.Remove(UiScreen.Pause);
+                UiStateStack.Remove(UiScreen.Document);
+                Object.DestroyImmediate(pause);
+                Object.DestroyImmediate(paper);
+            }
+        }
+
         [TestCase(-1, 0, 0)]
         [TestCase(0, 0, 3)]
         [TestCase(11.99, 0, 3)]

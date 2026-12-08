@@ -272,7 +272,7 @@ namespace FPS
         }
         public void Open(CampaignInteractable item)
         {
-            if (item == null || Campaign == null || Campaign.BlocksInput) return;
+            if (item == null || IsReaderOpen || Campaign == null || Campaign.BlocksInput) return;
             // A locked objective has nothing to operate: say what it needs and keep the player in the world.
             if (!item.documentOnly && IsLockedForPanel(item.objectiveId))
             { ShowMessage("Requires: " + CampaignRules.LockReason(Campaign.State, item.objectiveId)); return; }

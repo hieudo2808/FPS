@@ -58,7 +58,7 @@ namespace FPS
         /// <summary>A loose document: read it on paper; the server records it for the squad.</summary>
         public void OpenPaperFile(CampaignInteractable document)
         {
-            if (document == null || Campaign == null || Campaign.BlocksInput) return;
+            if (document == null || IsReaderOpen || Campaign == null || Campaign.BlocksInput) return;
             Close();
             readerFile = document.fileId;
             OpenReader(ReaderSkin.Paper, null);
@@ -76,7 +76,7 @@ namespace FPS
             readerScroll.StopMovement();
             readerScroll.verticalNormalizedPosition = 1f;
             ApplySkin(skin, item);
-            UiStateStack.Push(UiScreen.Document, readerRoot.gameObject, Close);
+            UiStateStack.Push(UiScreen.Document, readerRoot.gameObject, Close, blocksGameplay: skin != ReaderSkin.Paper);
             KeepSelectionOnBackgroundClick(true);
         }
 
