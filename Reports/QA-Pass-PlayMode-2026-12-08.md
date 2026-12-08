@@ -295,3 +295,43 @@ Các lượt chơi tay còn chờ được liệt kê ở bảng nghiệm thu ph
 - Đã kiểm bốn PNG gốc đều đúng **3840×2160**. Vandal đầy hiện `25` và ẩn dự trữ. Ít đạn hiện `5 / 50` cùng “Low ammo”. Đang nạp hiện `5 / 50` cùng “Reloading”. Vừa đổi sang Classic hiện `12 / 24` và hàng Vandal. Probe ghi vùng combat `(2720, 80, 1040, 500)` trên cả bốn ảnh. [Ma trận ảnh](#ảnh-sau-thay-đổi)
 - Bản client cũ hiển thị “Use” trên hai ô nghỉ. Lượt này xác nhận bốn trạng thái đạn và đổi súng. Hành vi hotbar sau commit `003edccc` có bằng chứng riêng trong lượt chốt hai lỗi HUD.
 - Compile trước và sau lượt chụp đều có 0 lỗi C# mới. Save Gate sạch sau khi dọn helper. SHA-256 của GameScene trước và sau cùng là `4181db6a152e03225c2dc84065f73b4361e3eefb257720eff84c155cd04c1cf2`. Đã đánh dấu mục 3.3 theo phạm vi ảnh sau thay đổi được người dùng duyệt.
+
+## Kết quả verify sau khi REST hoạt động lại
+
+Unity Skills từ chối kết nối lúc 08:40 UTC. Đã kiểm `/health` mỗi 30 giây trong 15 phút. Dịch vụ hoạt động lại trong thời gian lệnh verify Session Exits chờ Editor. Mỗi lệnh verify giữ khóa `fps-unity.lock`, chạy theo `checks.json` đã duyệt và dùng namespace `FPS.Tests` cho lượt Edit Mode.
+
+| Task | Mã thoát cuối | Kết quả |
+| --- | ---: | --- |
+| `qa-ui-hud-layout` | 1 | Hai lượt đều đạt 657/662 toàn bộ và 57/57 HUD Layout. XML ghi `47b5b95a` chạy 77,61 giây, `54d6b0e7` chạy 76,58 giây. Cả hai lần hết 12 giây chờ `editor_get_state` ở Save Gate cuối. Lượt Save Gate chạy riêng sau khi Editor rảnh đã đạt và GameScene sạch. |
+| `qa-ui-settings-access` | 1 | Dev Kit dừng tại checklist 3.2 trước khi gọi Unity. Settings Access đạt 12/12 trong lượt `7ed15a67` của Campaign. [Ảnh và kiểm tra còn mở](QA-UI-Settings-Access-2026-12-08.md) |
+| `campaign-content-qa` | 0 | Lượt đầu dừng ở `editor_get_state` vì REST không kết nối được. Lượt chạy lại khi Editor rảnh ghi `compile: OK`, 657/662 toàn bộ và 51/51 trong các suite của task. XML `7ed15a67` ghi 84,41 giây. |
+| `qa-ui-session-exits` | 1 | Check đã qua compile và Save Gate. XML `4513054a` ghi 48,51 giây, 657/662 toàn bộ và 46/50 trong các suite của task. Lần này verify trả mã 1 do bốn assertion, sau 203,9 giây tính cả thời gian chờ REST. |
+
+Bốn ca Session Exits ở `SessionExitPolicyTests` vẫn chờ nút “End session” là hành động chính sau khi thắng và footer cũ của client. Commit `c5965c41` áp dụng thiết kế Menu Story đã duyệt với “Return to lobby” là hành động chính của host, “End session” là hành động phụ và footer client bổ sung “Waiting for the host.” Ca lỗi thứ năm là Audio Content, do thiếu `Weapons/SOURCE.md` trong cây làm việc. [Thiết kế Menu Story](../openspec/changes/qa-ui-menu-story/design.md) · [Assertion âm thanh](../Assets/Tests/Audio/Editor/AudioContentTests.cs#L156)
+
+Kiểm tra tay còn mở gồm chơi xuyên campaign để xem panel điện và chuỗi radio trên client, cùng các ca Session Exits về Relay reconnect, thắng, Retry, Esc/Cancel, Leave ở lobby, popup lý do, Retry save và phục hồi slot. Ảnh Leave ở lobby và Retry save cùng lượt đóng cửa sổ host vẫn còn chờ kiểm lại. [Ma trận nghiệm thu](#mục-nghiệm-thu-và-bằng-chứng-còn-chờ)
+
+### Hunk bàn giao cho batch Menu Story
+
+Cập nhật kỳ vọng test theo luồng thắng đã duyệt. Hunk dưới đây được đối chiếu với mã và XML của `4513054a`.
+
+```diff
+--- a/Assets/Tests/SessionExit/Editor/SessionExitPolicyTests.cs
++++ b/Assets/Tests/SessionExit/Editor/SessionExitPolicyTests.cs
+@@ -28,7 +28,7 @@
+         [TestCase(3, true)]
+-        public void CompletedHost_EndsSession_AskingOnlyWithTeammates(int teammates, bool asks)
++        public void CompletedHost_ReturnsToLobby_AndAsksBeforeEndingWithTeammates(int teammates, bool asks)
+         {
+             var actions = DebriefActions.For(true, false, teammates);
+-            Assert.AreEqual("End session", actions.Primary);
+-            Assert.IsFalse(actions.ShowEndSession);
++            Assert.AreEqual("Return to lobby", actions.Primary);
++            Assert.IsTrue(actions.ShowEndSession);
+             Assert.AreEqual(asks, actions.EndAsksFirst);
+@@ -37,3 +37,3 @@
+         [TestCase(true, "Wait for the host to retry, or return to menu.")]
+-        [TestCase(false, "Return to menu.")]
++        [TestCase(false, "Waiting for the host. Return to menu.")]
+         public void Client_OnlyReturnsToMenu(bool failed, string footer)
+```
