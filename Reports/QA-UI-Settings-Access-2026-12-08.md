@@ -33,3 +33,15 @@
 - Mục **3.3** còn mở. Trong Play Mode, chụp Game View ở 1920×1080 và 3840×2160 cho Audio, Graphics, Controls, Accessibility và HUD bật High contrast. Lưu 10 ảnh vào `Reports/QA-Pass-2026-12-08/settings-access/`. Người dùng đã miễn ảnh trước thay đổi. Tám ảnh preview prefab ở mục trên chỉ ghi bố cục của prefab.
 - Standalone first launch còn mở. Dùng Unity Build Profiles để build Windows x64 với MainMenu, LobbyScene và GameScene, xuất ra thư mục mới dưới `Builds/`. Nếu build xong trong 10 phút dưới khóa, chạy `FPS.exe` bằng tài khoản Windows thử nghiệm mới để có PlayerPrefs trống. Ở **Settings → Graphics**, kiểm tra Medium, Borderless, FOV 60°, Brightness +0.0 và độ phân giải bằng màn hình. Chọn Low, thoát game bình thường rồi mở lại bằng cùng tài khoản. Graphics phải giữ Low.
 - Không có hunk cần chuyển tiếp. Quy trình lượt này dùng Universal Dev Kit, Unity UI Specialist, Unity Skills, Save Gate và Game QA Tester. Kiểm tra Git xác nhận commit Reduce motion chỉ chứa các hunk thuộc lô D.
+
+## Kiểm tra lại kết nối Editor ngày 08/12/2026
+
+- Unity Skills tại `127.0.0.1:8091` từ chối kết nối từ 08:40 đến 08:55 UTC. Đã kiểm tra `/health` mỗi 30 giây trong 15 phút. Editor của dự án vẫn mở. Mục 3.3 còn đủ 10 ảnh Game View cần chụp và 3.2 còn kiểm host + client. Người dùng đã miễn ảnh trước thay đổi.
+- Biên dịch C# ngoài Editor bằng Roslyn của Unity 6000.5.6f1 với response file của Bee. `FPS`, `FPS.SettingsAccess.Tests.Editor` và helper chụp ảnh tạm đều trả mã 0. Không có lượt Edit Mode mới. Số liệu 650/651 toàn bộ và 12/12 Settings Access thuộc lượt trước.
+- `devkit.py verify --task qa-ui-settings-access --allow-dirty` trả mã **1** dưới `fps-unity.lock`. Dev Kit dừng tại mục 3.2 và 3.3 còn mở, trước khi gọi Unity.
+
+### Kiểm tra lần đầu trên Standalone
+
+1. Trong Unity chọn **File → Build Profiles → Windows → Build**. Dùng Windows x64, giữ ba scene đang bật theo thứ tự MainMenu, LobbyScene, GameScene. Xuất ra một thư mục mới, ví dụ `Builds/SettingsFirstLaunch/`. [Danh sách scene](../ProjectSettings/EditorBuildSettings.asset)
+2. Dùng một tài khoản Windows thử nghiệm chưa từng chạy FPS. Mở `Builds/SettingsFirstLaunch/FPS.exe`. Vào **Settings → Graphics** và kiểm tra **Quality = Medium**, **Window mode = Borderless**, **Resolution = độ phân giải desktop**, **Field of view = 60°**, **Brightness = +0.0**.
+3. Đổi **Quality** thành **Low** và thoát qua menu. Mở lại game bằng cùng tài khoản, vào **Settings → Graphics** và xác nhận **Low** vẫn được giữ.
