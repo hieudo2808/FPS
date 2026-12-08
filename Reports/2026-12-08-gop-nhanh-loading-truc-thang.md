@@ -60,7 +60,7 @@ Test mới trong `HelicopterInsertionTests`:
   - Test lỗi duy nhất nằm ngoài task: `AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote`. Nguyên nhân là một session khác đang xoá `SOURCE.md` trong `Audio/Content/Player` và `Audio/Content/Weapons` mà chưa commit. Task này không đụng tới phần đó.
 - Câu thoại tiếng Việt 42 ký tự mà báo cáo của nhánh nêu không còn trên main. Test giới hạn độ dài thoại đạt.
 - Scene đang mở (GameScene) không bị đánh dấu dirty sau khi chạy Save Gate.
-- Bản sửa 2: biên dịch 0 lỗi; `HelicopterInsertionTests` đạt 15/15 khi chạy riêng. Kết quả lệnh `compile-and-edit-mode` trên bốn bộ test được ghi ở mục cuối sau khi chạy `devkit verify`.
+- Bản sửa 2: biên dịch 0 lỗi; `HelicopterInsertionTests` đạt 15/15 khi chạy riêng. `devkit verify` (lệnh `compile-and-edit-mode`, job `6cb19238`) đạt **32/32 test** trong bốn bộ của task. Toàn bộ `FPS.Tests` đạt 703/704, test lỗi duy nhất vẫn là `AudioContentTests` nêu ở trên.
 
 ## Video và ảnh xem lại
 
