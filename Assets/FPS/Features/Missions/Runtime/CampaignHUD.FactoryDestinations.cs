@@ -271,8 +271,10 @@ namespace FPS
             float inset = (FactoryArrowExtent + HudLayout.Margin) * scale;
             var markerBounds = Rect.MinMaxRect(bounds.xMin + inset, bounds.yMin + inset, bounds.xMax - inset, bounds.yMax - inset);
             if (markerBounds.width <= 0 || markerBounds.height <= 0) { hud.marker.gameObject.SetActive(false); return false; }
+            Rect? trackerBounds = HasMissionTracker ? markerObstacles[2] : null;
             point = HudMarkerProjection.Project(camera, hud.target.TargetPosition, markerBounds, EdgePadding * scale,
-                ref hud.atEdge, ref hud.lastBearing, out var bearing);
+                ref hud.atEdge, ref hud.lastBearing, out var bearing, trackerBounds);
+            float extent = (hud.atEdge ? FactoryArrowExtent : FactoryDotSize * .5f) * scale;
             var slideBounds = markerBounds;
             if (hud.atEdge)
             {
@@ -281,8 +283,15 @@ namespace FPS
                 if (xEdge < yEdge) { slideBounds.xMin = point.x; slideBounds.xMax = point.x; }
                 else { slideBounds.yMin = point.y; slideBounds.yMax = point.y; }
             }
+            else if (!markerBounds.Contains(point))
+            {
+                // Tracker-side dots can sit in the arrow inset. Keep the smaller footprint on screen.
+                slideBounds = Rect.MinMaxRect(bounds.xMin + extent, bounds.yMin + extent,
+                    bounds.xMax - extent, bounds.yMax - extent);
+                point = new Vector2(Mathf.Clamp(point.x, slideBounds.xMin, slideBounds.xMax),
+                    Mathf.Clamp(point.y, slideBounds.yMin, slideBounds.yMax));
+            }
             factoryMarkerObstacles[10] = otherIcon;
-            float extent = (hud.atEdge ? FactoryArrowExtent : FactoryDotSize * .5f) * scale;
             var footprint = new Rect(-extent, -extent, extent * 2, extent * 2);
             bool visible = HudMarkerProjection.TryAvoidHud(point, slideBounds, factoryMarkerObstacles, footprint,
                 hud.atEdge ? float.PositiveInfinity : LocalHudMove * scale, out var placement);

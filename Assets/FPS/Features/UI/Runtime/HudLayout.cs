@@ -1,7 +1,10 @@
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
+
+[assembly: InternalsVisibleTo("FPS.HudLayout.Tests.Editor")]
 
 namespace FPS
 {
@@ -10,9 +13,10 @@ namespace FPS
     {
         public const float Margin = 28f;
         public const float VitalsWidth = 430f;
-        public const float CombatWidth = 750f;
+        public const float CombatWidth = 520f;
         internal const float CombatInset = 40f;
-        internal const float LoadoutHeight = 348f, VitalsHeight = 170f;
+        internal const float LoadoutHeight = 250f, VitalsHeight = 170f;
+        internal const float QuickUseHeight = 130f, CombatRailY = 140f, WeaponRowY = 160f;
         internal const float SquadBottom = 280f, SquadWidth = 410f, SquadHeight = 148f;
         public const float SubtitleBottom = 16f;
         public const float SubtitleHeight = 128f;
@@ -115,6 +119,54 @@ namespace FPS
 
         internal static void Place(RectTransform rect, float x, float y, float width, float height)
             => HudLayout.Corner(rect, Vector2.up, new Vector2(x, -y), new Vector2(width, height));
+
+        internal static float PlaceAmmoNumbers(TMP_Text current, TMP_Text reserve, TMP_Text slash, bool showReserve)
+        {
+            float right = HudLayout.CombatWidth;
+            if (showReserve && reserve != null && slash != null)
+            {
+                float reserveWidth = TextWidth(reserve);
+                float slashWidth = TextWidth(slash);
+                float top = HudLayout.LoadoutHeight - 52f;
+                right -= reserveWidth;
+                Place(reserve.rectTransform, right, top, reserveWidth, 48f);
+                right -= slashWidth + 4f;
+                Place(slash.rectTransform, right, top, slashWidth, 48f);
+                right -= 8f;
+            }
+            if (current == null) return right;
+            float currentWidth = TextWidth(current);
+            Place(current.rectTransform, right - currentWidth, HudLayout.WeaponRowY,
+                currentWidth, HudLayout.LoadoutHeight - HudLayout.WeaponRowY);
+            return right - currentWidth;
+        }
+
+        private static float TextWidth(TMP_Text text)
+            => Mathf.Ceil(text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x) + 2f;
+
+        internal static float WeaponKeyWidth(TMP_Text equipped, TMP_Text holstered)
+            => Mathf.Clamp(Mathf.Max(equipped != null ? TextWidth(equipped) : 0,
+                holstered != null ? TextWidth(holstered) : 0) + 8f, 34f, 96f);
+
+        internal static void PlaceWeaponBinding(TMP_Text key, TMP_Text label, RectTransform cap, RectTransform icon,
+            float keyWidth, float ammoLeft, bool equipped)
+        {
+            const float NameLeft = 164f;
+            float row = HudLayout.WeaponRowY;
+            float keyTop = row + (equipped ? 20f : 57f);
+            float keyHeight = equipped ? 34f : 26f;
+            if (cap != null) Place(cap, 0f, keyTop, keyWidth, keyHeight);
+            if (key != null) Place(key.rectTransform, 2f, keyTop, keyWidth - 4f, keyHeight);
+            if (icon != null)
+            {
+                float iconLeft = keyWidth + 16f;
+                float iconWidth = Mathf.Min(equipped ? 100f : 52f, NameLeft - iconLeft - 12f);
+                Place(icon, iconLeft, row + (equipped ? 17f : 57f), iconWidth, equipped ? 40f : 26f);
+            }
+            if (label != null)
+                Place(label.rectTransform, NameLeft, row + (equipped ? 16f : 57f),
+                    Mathf.Max(1f, ammoLeft - NameLeft - 12f), equipped ? 40f : 30f);
+        }
 
         internal static RectTransform Rect(Transform parent, string name, float x, float y, float width, float height)
         {

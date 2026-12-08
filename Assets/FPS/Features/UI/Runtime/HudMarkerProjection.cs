@@ -5,8 +5,20 @@ namespace FPS
     /// <summary>Screen-space marker math, including behind-camera projection.</summary>
     public static class HudMarkerProjection
     {
+        public static bool IsEdge(Vector2 point, bool inFront, Rect screen, Rect markerBounds,
+            Rect? tracker = null, float padding = 0f)
+        {
+            if (!inFront) return true;
+            if (tracker is Rect panel && screen.Contains(point) && point.x >= panel.xMax
+                && point.y >= panel.yMin && point.y <= panel.yMax)
+                return false;
+
+            return point.x < markerBounds.xMin + padding || point.x > markerBounds.xMax - padding
+                || point.y < markerBounds.yMin + padding || point.y > markerBounds.yMax - padding;
+        }
+
         public static Vector2 Project(Camera camera, Vector3 worldPoint, Rect bounds, float reentryPadding,
-            ref bool edge, ref Vector2 lastBearing, out Vector2 bearing)
+            ref bool edge, ref Vector2 lastBearing, out Vector2 bearing, Rect? tracker = null)
         {
             var projected = camera.WorldToScreenPoint(worldPoint);
             var point = new Vector2(projected.x, projected.y);
@@ -37,8 +49,7 @@ namespace FPS
             bearing = lastBearing.sqrMagnitude > 0 ? lastBearing : Vector2.right;
 
             float padding = edge ? Mathf.Min(reentryPadding, Mathf.Min(bounds.width, bounds.height) * .25f) : 0;
-            edge = !inFront || point.x < bounds.xMin + padding || point.x > bounds.xMax - padding
-                || point.y < bounds.yMin + padding || point.y > bounds.yMax - padding;
+            edge = IsEdge(point, inFront, camera.pixelRect, bounds, tracker, padding);
             if (!edge) return point;
 
             if (!bounds.Contains(screenCenter)) screenCenter = bounds.center;
