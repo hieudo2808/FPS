@@ -1,0 +1,5 @@
+Lệnh cả hai lượt: Builds/QaFinalDemo/FPS.exe -screen-width 1280 -screen-height 720 -screen-fullscreen 0
+Lượt đầu hết thời gian chờ 1280×720. Lượt chụp tiếp theo lấy vùng nội dung theo HWND, kích thước 1920×1080 sau khi menu tải.
+Outbreak Protocol | 1920x1080 | Windows Graphics Capture | [Build] id=2fdedd46d384-dirty built=2026-12-08T13:26:48Z version=0.2.0 protocol=17 snapshotSchema=12 unity=6000.5.6f1 development=False
+Menu: 0.2.0 · 2fdedd46d384-dirty · Protocol 17.
+Player đã đóng sau khi chụp. Log lúc thoát có NullReferenceException trong HighContrast.QueueRefresh.

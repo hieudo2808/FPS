@@ -1,0 +1,8 @@
+Play Unfocused. Unity 6000.5.6f1 biên dịch không có lỗi C# mới. Save Gate trước và sau lượt chụp xác nhận GameScene sạch.
+Khung hình lấy từ bộ đệm render của Game View. Đảo trục dọc khi lưu PNG để khớp hướng hiển thị.
+MainMenu: 0.2.0 · editor · Protocol 17
+Loopback NGO host. Lobby Ready → Deploy → LoadingScene → Factory Insertion → Factory Exploring.
+Ảnh loading giữ trạng thái LoadingScene bằng harness để chọn độ phân giải. FILE_09 hiện thông báo khóa và không mở nội dung.
+Harness đặt trạng thái Laboratory trước xác minh, mô phỏng squad hai người và xếp lời thoại qua CampaignHUD.EnqueueDialogue; HUD phát và Journal tự thêm nội dung khi mở.
+1920x1080: 55 → 66 → 137 ký tự TMP
+3840x2160: 55 → 66 → 137 ký tự TMP
