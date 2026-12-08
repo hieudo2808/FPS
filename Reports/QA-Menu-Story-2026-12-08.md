@@ -4,51 +4,34 @@ Ngày 8 tháng 12 năm 2026. Phạm vi `qa-ui-menu-story`, duyệt mã `603503`.
 
 | Hạng mục | Trạng thái và bằng chứng |
 | --- | --- |
-| D7-05 · Menu chính | Một phần. Hai dòng giới thiệu và số người chơi nằm trong `TacticalUiWorkshop.cs:551`. Bước ghi vào `MainMenu.unity` chờ UnitySkills. |
-| D7-06 · Phòng chờ | Một phần. `DifficultyCopy.cs` chứa mô tả bốn độ khó và thông tin trang bị chung. `WaitingRoomUI.cs:275` cập nhật mô tả từ giá trị đồng bộ của host. Bước tạo và liên kết hai đối tượng trong `LobbyScene.unity` chờ UnitySkills. `Documents/basic_gdd.md:46` đã cập nhật theo các thông số trong `StaticDifficultyProfileAsset.cs`. |
-| D7-09 · Kết chiến dịch | Đã triển khai. `CampaignStatusUI.cs:12` có ba câu kết về BRT, P046 và khu cách ly. `NetworkGameManager.cs:534` kiểm tra host và trạng thái thắng trước khi yêu cầu NGO nạp phòng chờ. Server tạo lại danh sách từ các kết nối hiện có, đặt mọi người về chưa sẵn sàng. `CampaignCheckpoint.cs:112` lưu bản kết thúc, được gọi từ `CampaignMissionController.cs:297`. Chờ kiểm chứng host và client. |
-| D3-08 · Tên game | Đã triển khai. `ProjectSettings/ProjectSettings.asset:16` đặt tên Outbreak Protocol. `ProductMigration.cs:43` sao chép checkpoint và các lựa chọn cũ khi chưa có dữ liệu mới. Bước thử bản Windows vẫn chờ. |
-| D3-08 · Màu và tiếng bấm | Một phần. `TacticalUiTheme.cs:15`, Workshop và công cụ xem trước dùng màu Accent của theme. `SettingsPanel.prefab` đã đổi bốn chỗ khớp màu cũ. Ba scene còn chờ bước ghi. `ButtonAudioFeedback.cs:39` dùng một đường phát tiếng bấm cho `Button`. |
+| D7-05 · Menu chính | Đã triển khai trong `8d775766`. [SCENE] `MainMenu.unity` có `Premise` và `SupportedPlayers` dưới `MenuContent`. [CODE] `TacticalUiWorkshop.ApplyMainMenuPremise` giữ hai nhãn khi dựng lại. |
+| D7-06 · Phòng chờ | Đã triển khai trong `8d775766`. [SCENE] `LobbyScene.unity` có `OperatorDescription` và `DifficultyDescription` dưới `MissionPanel`. `WaitingRoomUI.difficultyDescription` trỏ tới nhãn mới. [CODE] `WaitingRoomUI.cs:275` cập nhật lựa chọn và mô tả theo độ khó do host đồng bộ. Ảnh bố cục trước sửa cho thấy dropdown được lưu ở Easy. Cấu hình server mặc định là Medium và callback đồng bộ cả dropdown lẫn mô tả khi vào phòng. |
+| D7-09 · Kết chiến dịch | Đã triển khai trong `c5965c41`. [CODE] `CampaignStatusUI.cs:12` có ba câu kết về BRT, P046 và khu cách ly. `NetworkGameManager.cs:534` kiểm tra host và trạng thái thắng trước khi yêu cầu NGO nạp phòng chờ. Server tạo lại roster từ các kết nối hiện có và đặt từng người về chưa sẵn sàng. `CampaignCheckpoint.cs:112` lưu bản kết thúc, được gọi từ `CampaignMissionController.cs:297`. Chờ phiên host và client. |
+| D3-08 · Tên và dữ liệu cũ | Đã triển khai trong `c5965c41`. [CODE] `ProjectSettings/ProjectSettings.asset:16` đặt tên Outbreak Protocol. `ProductMigration.cs:43` sao chép checkpoint và các lựa chọn cũ khi chưa có dữ liệu mới. Đã kiểm tra chỉ đọc và xác nhận có cả khoá registry lẫn checkpoint của bản FPS trên máy. Chờ xác nhận title và dữ liệu trên bản Windows. |
+| D3-08 · Màu và tiếng bấm | Đã triển khai trong `c5965c41` và `8d775766`. Theme và Settings dùng accent RGB (233, 166, 76). [SCENE] MainMenu đổi 5 giá trị, LobbyScene đổi 5, GameScene đổi 3. [CODE] `ButtonAudioFeedback.cs:39` dùng `onClick` cho `Button`. Chờ nghe kiểm tra Enter. |
+| GDD · Mật danh và độ khó | Đã triển khai trong `c5965c41`. [CODE] `Documents/basic_gdd.md:46` mô tả trang bị chung và bốn độ khó theo `StaticDifficultyProfileAsset`. |
 
 ## Kiểm chứng
 
-- Bộ biên dịch Roslyn đi kèm Unity 6000.5.6f1 trả mã `0` cho `FPS`, `FPS.UI.Editor`, hai bộ kiểm thử cùng nhánh biên dịch Windows của `ProductMigration`. Một lỗi `CS1739` ở lần biên dịch trung gian đã được xử lý bằng `File.Replace` hoặc `File.Move` tùy file đích đã tồn tại.
-- Chạy trực tiếp các phương thức kiểm thử từ assembly NUnit bằng .NET ngoài Unity cho kết quả `MenuStoryTests` **11/11** và `SessionExitPolicyTests` **27/31**. Bốn ca cũ vẫn kỳ vọng hành vi kết thúc phiên trước khi có Return to lobby. Hai bộ có thể lặp lại qua Unity Test Runner khi REST hoạt động.
-- UnitySkills từ chối kết nối tại `127.0.0.1:8091` trong cả hai lần chạy Save Gate trước khi sửa scene. Endpoint hồi phục ngắn với instance ID cũ rồi ngừng lắng nghe sau reload. [Suy luận] Đổi `productName` làm đổi khoá định danh dùng để khôi phục tự động của UnitySkills vì mã `RegistryService` tạo ID từ `Application.productName` và đường dẫn dự án.
-- Unity Test Runner **chưa chạy** lượt `FPS.Tests`. `AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote` là lỗi đã được nêu trong chỉ dẫn ban đầu. Chưa có kết quả mới để xác nhận trạng thái lỗi này.
-- Quy trình áp dụng gồm Universal Dev Kit, Unity Skills và Save Gate, quy tắc UI theo theme, quyền quyết định của server, kiểm thử QA theo từng vai trò, và giới hạn giữ cửa sổ nền. OpenSpec `tasks.md` đã đánh dấu phần hoàn thành trong bản làm việc. Thư mục `openspec/` nằm trong `.git/info/exclude`.
+- Lần compile kèm script tác giả scene hoàn tất với **0 lỗi C# mới** trong phần log vừa ghi. Sau commit, lần refresh khác ghi `CS0012` và `CS0311` ở `IpCreditsTests.cs` trong lô song song. Assembly Definition của lô đó sau đó đã có tham chiếu `Unity.Netcode.Runtime`. REST vẫn trả `/health` nhưng `editor_get_state` không trả lời trong hạn, nên chưa xác nhận compile cuối hoặc số ca Edit Mode `FPS.Tests`.
+- Roslyn biên dịch lại `FPS.UI.Editor` và nhánh Windows của `ProductMigration`, cả hai thoát mã **0**.
+- Chạy NUnit ngoài Unity trên phương thức kiểm thử cho kết quả **11/11** MenuStory. Biên dịch lại SessionExit từ mã nguồn hiện tại bằng Roslyn rồi chạy cùng bộ trợ giúp cho kết quả **31/31**. Hai số này là bằng chứng bổ sung, chưa chứng minh phiên host và client.
+- Đối chiếu YAML cho thấy bốn nhãn mới màu xám, không nhận raycast, giữ LF và có liên kết mô tả độ khó. Màu salmon cũ xuất hiện trong **0/4** asset thuộc phạm vi. Kiểm tra Project Settings xác nhận `applicationIdentifier` được giữ.
 
-## Hunk cho người phụ trách Session Exit
+- Bốn ảnh bố cục **trước sửa** được tạo bằng bộ dựng canvas trong Edit Mode, gồm MainMenu và LobbyScene ở **1920 × 1080** và **3840 × 2160**. Ảnh cùng kết quả kiểm tra khung chữ nằm trong `Reports/QA-Pass-2026-12-08/menu-story/`. Chờ ảnh sau sửa và Game View thực tế.
 
-Áp dụng vào `Assets/Tests/SessionExit/Editor/SessionExitPolicyTests.cs`. Ba trường hợp host vẫn giữ quy tắc xác nhận theo số đồng đội. Trường hợp client nhận câu chờ host mới.
+- [SCENE] Save Gate đọc trạng thái scene, chạy Save Authored Scenes và xác nhận GameScene sạch khi kết thúc. Commit `8d775766` có đúng ba hunk màu của GameScene. Các thay đổi đồng thời của lô khác vẫn ở phạm vi của họ.
+- `devkit.py verify --task qa-ui-menu-story --allow-dirty` trả mã **1**. UDK dừng trước khi chạy lệnh kiểm thử do các mục **3.1–3.4** còn mở.
+- Áp dụng Universal Dev Kit, Unity Skills, Save Gate, theme chung, phân quyền server và kiểm thử theo vai trò. OpenSpec đánh dấu các bước đã xác nhận. Không tìm thấy `cx_uie.md` trong thư mục dự án đã kiểm tra. Phạm vi được đối chiếu với OpenSpec, báo cáo trước và commit `c5965c41`.
 
-```diff
-@@ -25,10 +25,10 @@ namespace FPS.Tests.SessionExit
-         [TestCase(0, false)]
-         [TestCase(1, true)]
-         [TestCase(3, true)]
--        public void CompletedHost_EndsSession_AskingOnlyWithTeammates(int teammates, bool asks)
-+        public void CompletedHost_ReturnsToLobbyOrEndsSession(int teammates, bool asks)
-         {
-             var actions = DebriefActions.For(true, false, teammates);
--            Assert.AreEqual("End session", actions.Primary);
--            Assert.IsFalse(actions.ShowEndSession);
-+            Assert.AreEqual("Return to lobby", actions.Primary);
-+            Assert.IsTrue(actions.ShowEndSession);
-             Assert.AreEqual(asks, actions.EndAsksFirst);
-         }
-@@ -36,3 +36,3 @@ namespace FPS.Tests.SessionExit
-         [TestCase(true, "Wait for the host to retry, or return to menu.")]
--        [TestCase(false, "Return to menu.")]
-+        [TestCase(false, "Waiting for the host. Return to menu.")]
-         public void Client_OnlyReturnsToMenu(bool failed, string footer)
-```
+## Hunk phối hợp
 
-## Các bước còn lại
+Không có hunk phối hợp còn chờ từ lô E. Commit `9a7b375e` của lô Session Exit đã cập nhật bốn ca kiểm thử từng chờ phối hợp.
 
-1. Bật lại UnitySkills của Editor đang mở ở cổng 8091. Dùng script Editor tạm để gọi hai phương thức Workshop trên đúng canvas, đổi ba màu scene còn lại dưới các khoá và Save Gate, rồi bỏ script khỏi dự án. GameScene vẫn có thay đổi của lô khác, chỉ đưa các hunk màu của lô E vào commit.
-2. Chạy Compile và Edit Mode với filter `FPS.Tests`. Mở menu chính, vào phòng chờ, chọn Hard, thắng và chụp menu, phòng chờ và debrief ở 1920 × 1080 và 3840 × 2160. Lưu vào `Reports/QA-Pass-2026-12-08/menu-story/`. Kiểm tra Enter trên Play online phát một lần.
-3. Host tạo phòng, cho một client vào, chọn Hard, cả hai Ready và Deploy. Sau khi thắng, client đọc phần kết và thấy Return to menu. Host bấm Return to lobby. Đối chiếu mã phòng, hai kết nối và hai trạng thái chưa sẵn sàng, rồi Ready và Deploy lần nữa. Kiểm tra .completed và .previous.completed trong thư mục dữ liệu host.
-4. Trên tài khoản Windows thử nghiệm, dùng bản FPS cũ đặt tên người chơi, đổi một phím, một tuỳ chọn âm lượng, chế độ cửa sổ và lưu checkpoint. Ghi lại giá trị UI và sự hiện diện của checkpoint trong `%USERPROFILE%/AppData/LocalLow/HieuDHM/FPS`. Khởi chạy bản Outbreak Protocol ở chế độ cửa sổ lần đầu trên cùng tài khoản. Đối chiếu tiêu đề, tuỳ chọn, tên, thao tác phím và khả năng nạp checkpoint. Kiểm tra thư mục cũ và khoá `HKCU/Software/HieuDHM/FPS` vẫn tồn tại. Thoát, thay đổi một tuỳ chọn trong bản mới rồi mở lại để kiểm tra giá trị mới được giữ.
+## Các bước thủ công còn lại
 
-Rủi ro chưa đóng gồm đồng bộ lại scene với client, trình bày ở hai độ phân giải, và dữ liệu PlayerPrefs thực tế do bản Windows cũ tạo. Khi quyền đọc registry hoặc quyền ghi checkpoint bị từ chối, bootstrap ghi cảnh báo và giữ dữ liệu gốc tại vị trí cũ.
+1. **3.2 · Host và client.** Host tạo phòng, client nhập mã. Host chọn Hard và cả hai đọc cùng mô tả. Cả hai Ready rồi Deploy. Sau khi thắng, client đọc phần kết và thấy Return to menu. Host bấm Return to lobby. Đối chiếu mã phòng, hai kết nối và hai trạng thái chưa sẵn sàng. Ready và Deploy lần nữa, rồi kiểm tra `.completed` và `.previous.completed` trong thư mục dữ liệu host.
+2. **3.3 · Windows.** Trên tài khoản thử nghiệm, dùng bản FPS đặt tên người chơi, đổi một phím, âm lượng, chế độ cửa sổ và lưu checkpoint. Mở bản Outbreak Protocol ở chế độ cửa sổ. Đối chiếu tiêu đề, lựa chọn, tên, phím và khả năng nạp checkpoint. Kiểm tra thư mục dữ liệu và khoá registry cũ vẫn tồn tại. Đổi một lựa chọn trong bản mới, thoát rồi mở lại để kiểm tra nó được giữ.
+3. **3.4 · Game View.** Chụp menu chính, phòng chờ và debrief thắng ở 1920 × 1080 và 3840 × 2160. Chụp debrief cho cả host và client. Kiểm tra Enter trên Play online phát đúng một tiếng.
+
+Rủi ro mở gồm phiên NGO có client tải chậm, cách debrief hiển thị trong trận và việc đọc giá trị PlayerPrefs thực do bản FPS tạo. [Suy luận] Nếu Windows từ chối quyền đọc registry hoặc ghi dữ liệu mới, bootstrap ghi cảnh báo và dữ liệu nguồn vẫn ở vị trí cũ.
