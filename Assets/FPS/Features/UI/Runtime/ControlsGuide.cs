@@ -29,6 +29,8 @@ namespace FPS
 
         public static IReadOnlyList<Card> Cards => cards;
 
+        public static bool HasAction(Card card, InputActionAsset actions) => actions?.FindAction(card.Action) != null;
+
         public static (int start, int count) OpeningCards(double seconds) => seconds switch
         {
             < 0 or >= 60 => default,

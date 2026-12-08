@@ -70,6 +70,19 @@ namespace FPS.Tests.HudGuidance
         }
 
         [Test]
+        public void ControlCards_OmitActionsMissingFromGameplayAsset()
+        {
+            var actions = Resources.Load<InputActionAsset>("FPSInputActions");
+            Assert.That(actions, Is.Not.Null);
+            var available = ControlsGuide.Cards.Where(card => ControlsGuide.HasAction(card, actions));
+            Assert.That(available.Select(card => card.Action), Is.EqualTo(new[]
+            {
+                "Move", "Look", "Sprint", "Jump", "Interact", "ObjectiveScan",
+                "Journal", "Inventory", "Reload", "Aim", "Fire"
+            }));
+        }
+
+        [Test]
         public void MoveKeys_UseReboundCompositePartsInWasdOrder()
         {
             using var move = new InputAction("Move");

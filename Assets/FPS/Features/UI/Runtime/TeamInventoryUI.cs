@@ -443,6 +443,7 @@ namespace FPS
         {
             foreach (var card in ControlsGuide.Cards)
             {
+                if (!ControlsGuide.HasAction(card, input?.ActionsAsset)) continue;
                 string keys = string.Join("  ", ControlsGuide.Keys(card, input));
                 string description = card.Action == "ObjectiveScan" ? "Shows waypoints." : string.Empty;
                 Action show = () => ShowDetail(null, card.Label, keys, description);

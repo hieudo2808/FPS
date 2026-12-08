@@ -9,7 +9,7 @@ namespace FPS
         private readonly ReaderHintView[] openingCards = new ReaderHintView[3];
         private RectTransform openingGuide;
         private int openingCardStart = -1;
-        private bool openingBindingsChanged;
+        private bool openingBindingsChanged, hasOpeningCards;
 
         private RectTransform VisibleOpeningGuide =>
             openingGuide != null && openingGuide.gameObject.activeInHierarchy ? openingGuide : null;
@@ -27,21 +27,32 @@ namespace FPS
             var (start, count) = openingControls.Observe(state.chapter, state.phase, campaign.Now, campaign.PhaseStarted,
                 combat || state.phase == CampaignPhase.Encounter);
             bool visible = count > 0 && owner.CanUseCombat && HudLayout.GameplayVisible && !campaign.BlocksInput;
-            if (openingGuide != null && openingGuide.gameObject.activeSelf != visible) openingGuide.gameObject.SetActive(visible);
-            if (!visible) return;
+            if (!visible)
+            {
+                if (openingGuide != null) openingGuide.gameObject.SetActive(false);
+                return;
+            }
 
             if (openingGuide == null) CreateOpeningGuide();
-            if (!openingBindingsChanged && openingCardStart == start) return;
+            if (!openingBindingsChanged && openingCardStart == start)
+            {
+                if (openingGuide.gameObject.activeSelf != hasOpeningCards)
+                    openingGuide.gameObject.SetActive(hasOpeningCards);
+                return;
+            }
 
             openingBindingsChanged = false;
             openingCardStart = start;
+            hasOpeningCards = false;
             for (int i = 0; i < openingCards.Length; i++)
             {
                 var row = openingCards[i];
-                row.gameObject.SetActive(i < count);
-                if (i >= count) continue;
+                var card = i < count ? ControlsGuide.Cards[start + i] : default;
+                bool showCard = i < count && ControlsGuide.HasAction(card, boundInput?.ActionsAsset);
+                row.gameObject.SetActive(showCard);
+                if (!showCard) continue;
 
-                var card = ControlsGuide.Cards[start + i];
+                hasOpeningCards = true;
                 bool scan = card.Action == "ObjectiveScan";
                 row.Action.text = scan ? card.Label + " (shows waypoints)" : card.Label;
                 row.Action.color = scan ? Theme.Accent : Theme.Text;
@@ -54,6 +65,7 @@ namespace FPS
                 foreach (string key in ControlsGuide.Keys(card, boundInput))
                     AddKeycap(row, key).Key.color = scan ? Theme.Accent : Theme.Muted;
             }
+            openingGuide.gameObject.SetActive(hasOpeningCards);
             PlaceOpeningGuide();
         }
 
