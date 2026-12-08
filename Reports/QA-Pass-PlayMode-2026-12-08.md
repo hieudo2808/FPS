@@ -139,3 +139,110 @@ Khi giấy mở, phím Interact thô vẫn điều khiển thao tác trên giấ
 +        public bool GetInteractInputDown() =>
 +            !GameplayInputBlocked && !CampaignHUD.IsDocumentOpen && WasPressedThisFrame("Interact");
 ```
+
+
+## Lượt kiểm tra host/client cho hai task HUD
+
+Lượt Play Mode `d55fb57c` đạt 1/1 harness. Host chạy trong Editor, client chạy bản Windows Development `6305026d0271-dirty` qua loopback và được callback của game duyệt với protocol 17. Fixture thiết lập vị trí, đạn, mốc đọc gợi ý và mốc chuyển chương. Các yêu cầu nạp đạn, đổi súng, dùng medkit và hoàn tất hold đi qua runtime và NGO. Lượt này đi qua các mốc HUD từ Factory đến B2 bằng fixture. Chuyến chơi liên tục qua cửa, thang và các mốc chuyển chương vẫn chờ kiểm tra.
+
+| Ca | Kết quả | Quan sát |
+| --- | --- | --- |
+| Thẻ mở đầu Factory và Journal Controls | Một phần | Hai peer hiện W/A/S/D, Mouse và Shift. Mục Controls hiện Interact F và Objective scan V. Crouch hiện `--` và bộ action hiện tại thiếu action đó. Fixture chỉnh `phaseStarted` sau khi bộ thẻ lưu thời điểm ban đầu, nên các mẫu gắn nhãn 12/30/60 giây vẫn là bộ thẻ đầu. Còn kiểm mốc tự nhiên, rebind và ẩn khi combat. [Mốc bộ thẻ](../Assets/FPS/Features/UI/Runtime/ControlsGuide.cs#L65) |
+| Prompt Hold và hoàn tất | PASS | Cả hai peer nhìn cần gạt và thấy “[F] Hold to pull the production lever” trước thao tác. Sau khi fixture mở hold, máy chủ ghi hoàn tất mục FactoryIsolate. |
+| Gợi ý và đáp án | Một phần | Client hiện gợi ý ở 26 và 46 giây, rồi giữ gợi ý thứ hai và thêm “Answer in the journal [J]” ở 75 giây. Missions hiện hàng Answer trên cả hai peer. Khoảng đo xa giữ bộ đếm ở 0. Mốc gần đặt cạnh cần gạt trong khi HUD theo dõi FactoryManifest, nên chưa chứng minh được nhịp đếm gần đích. Fixture đặt trực tiếp các ngưỡng gợi ý. [Bộ đếm](../Assets/FPS/Features/UI/Runtime/CampaignHintPacer.cs#L15) |
+| Giấy, sát thương và vị trí cuộn | Chưa xác nhận | Manifest hiện KEY DATA đầu trang. Khi fixture dùng chung tài liệu, cả hai Reader đã đóng trước thời điểm gây sát thương. Mẫu mở lại ở 1,00 chỉ xác nhận bố cục. Hành vi hạ giấy trên cả hai peer đã có bằng chứng riêng ở lượt sửa `33b7b66e`. Còn kiểm cuộn về vị trí đã đọc trên cùng tài liệu. |
+| Journal Evidence | PASS | Hai peer hiện Factory 3/6 và tên ba tài liệu thiếu với “Not recovered · Optional”. Northbridge hiện 0/7 và “7 files not recovered”. Danh sách chưa hiện chương B2. Số lượng lấy từ catalog của build này. |
+| Objective scan tới B2 | Một phần | Trong Encounter, marker ẩn trước cờ xác nhận. Sau khi máy chủ đặt cờ, cả hai peer hiện marker và dùng đích `(149.19, -18.00, 302.89)`, trùng tâm chân vùng boarding. Tracker báo “Route unavailable” từ vị trí fixture. Phụ đề và log thu được vẫn đang hiện cue Mason về upload. Còn cần xác nhận BRT, tuyến chỉ đường liên tục và tới thang trong lượt chơi. [Đích boarding](../Assets/FPS/Features/Missions/Runtime/CampaignHUD.Navigation.cs#L227) |
+| Đạn đầy, ít đạn, nạp và đổi súng | PASS ở các độ phân giải đã đo | Đạn đầy chỉ hiện 25 sau cửa sổ chờ. Ít đạn hiện 5/50 và “Low ammo”. Khi server nhận reload, cả hai HUD hiện “Reloading” và vẫn hiện 5/50. Đổi sang Classic hiện 12/24 cùng Vandal ở hàng súng cất. Hai trường phụ ẩn sau hơn 4 giây. |
+| Grenade và quick-use | FAIL một tiêu chí | HUD ghi nhận đổi loại, hiện Throw/Cancel khi ngắm và “Self: Medkit” khi dùng. Ở trạng thái nghỉ, cả 4 và 5 vẫn có chữ “Use” trên hai peer. Các chữ Equip và Switch hiển thị đủ. Hunk bàn giao ở dưới. |
+| Downed và spectating | PASS | Từng người bị downed trong khi đồng đội còn sống. HUD hiện Downed và Classic. Khi chuyển sang Spectating, camera theo đồng đội và HUD hiện chỉ dẫn đổi người theo dõi. Có đủ ảnh hai vai trò và hai độ phân giải. |
+
+Cụm combat đứng ở `(1360, 40, 520, 250)` tại 1080p và `(2720, 80, 1040, 500)` tại 4K, tính từ góc dưới bên trái. Chiều rộng bằng 27,08% khung hình. Cụm sinh tồn ở bên trái, ngoài vùng combat. Các ảnh hợp lệ cho thấy cả hai cụm nằm trong khung. [Quy tắc đạn và hàng súng cất](../Assets/FPS/Features/UI/Runtime/CombatClusterRules.cs#L9) · [Màu và trạng thái đạn](../Assets/FPS/Features/UI/Runtime/HUDManager.cs#L571)
+
+### Ảnh sau thay đổi
+
+Đã mở và kiểm 47 PNG ở đúng kích thước, gồm 28 ảnh host và 19 ảnh client. Client ban đầu giữ 1920×1080 khi được yêu cầu chuyển sang 4K. Từ các mốc Downed/Spectating trở đi, kích thước client thực đạt 3840×2160 sau khi điều chỉnh cửa sổ QA. Ô trống ghi những ảnh còn thiếu.
+
+| Trạng thái | Host 1080p | Host 4K | Client 1080p | Client 4K |
+| --- | --- | --- | --- | --- |
+| Factory mở đầu | [host](QA-Pass-2026-12-08/hud-manual-host-opening-move-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-opening-move-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-opening-move-1080.png) | — |
+| Hold trước thao tác | [host](QA-Pass-2026-12-08/hud-manual-host-hold-before-press-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-hold-before-press-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-hold-before-press-1080.png) | — |
+| Journal Controls | [host](QA-Pass-2026-12-08/hud-manual-host-journal-controls-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-journal-controls-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-journal-controls-1080.png) | — |
+| Lời nhắc mở đáp án | — | — | [client](QA-Pass-2026-12-08/hud-manual-client-hint-answer-band-1080.png) | — |
+| Đáp án trong Missions | [host](QA-Pass-2026-12-08/hud-manual-host-journal-answer-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-journal-answer-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-journal-answer-1080.png) | — |
+| Journal Evidence | [host](QA-Pass-2026-12-08/hud-manual-host-journal-files-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-journal-files-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-journal-files-1080.png) | [client](QA-Pass-2026-12-08/hud-manual-client-journal-files-2160.png) |
+| Marker vùng boarding B2 | [host](QA-Pass-2026-12-08/hud-manual-host-b2-lift-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-b2-lift-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-b2-lift-1080.png) | [client](QA-Pass-2026-12-08/hud-manual-client-b2-lift-2160.png) |
+| Đạn đầy | [host](QA-Pass-2026-12-08/hud-manual-host-combat-full-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-full-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-full-1080.png) | — |
+| Ít đạn | [host](QA-Pass-2026-12-08/hud-manual-host-combat-low-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-low-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-low-1080.png) | — |
+| Đang nạp | [host](QA-Pass-2026-12-08/hud-manual-host-combat-reloading-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-reloading-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-reloading-1080.png) | — |
+| Vừa đổi súng | [host](QA-Pass-2026-12-08/hud-manual-host-combat-switch-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-switch-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-switch-1080.png) | — |
+| Ngắm grenade | [host](QA-Pass-2026-12-08/hud-manual-host-combat-grenade-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-grenade-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-grenade-1080.png) | — |
+| Đang dùng medkit | [host](QA-Pass-2026-12-08/hud-manual-host-combat-quick-use-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-quick-use-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-quick-use-1080.png) | — |
+| Downed | [host](QA-Pass-2026-12-08/hud-manual-host-combat-downed-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-downed-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-downed-1080.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-downed-2160.png) |
+| Spectating | [host](QA-Pass-2026-12-08/hud-manual-host-combat-spectating-1080.png) | [host](QA-Pass-2026-12-08/hud-manual-host-combat-spectating-2160.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-spectating-1080.png) | [client](QA-Pass-2026-12-08/hud-manual-client-combat-spectating-2160.png) |
+
+### Hunk bàn giao cho qa-tech
+
+Đề xuất dùng quy tắc bốn giây đã có cho các nhãn Use, giữ keycap, số lượng và điều khiển grenade theo lựa chọn hiện tại. Tên mục được chọn dùng màu chữ chính, chevron giữ màu nhấn. Hunk chưa áp dụng. [Phạm vi bàn giao](../openspec/changes/qa-ui-hud-layout/proposal.md) · [Mã hotbar](../Assets/FPS/Features/Survival/Runtime/SurvivalHotbar.cs#L121)
+
+```diff
+--- a/Assets/FPS/Features/Survival/Runtime/SurvivalHotbar.cs
++++ b/Assets/FPS/Features/Survival/Runtime/SurvivalHotbar.cs
+@@ -21,6 +21,8 @@
+         [SerializeField] private GrenadeAimGuide grenadeGuide;
+         private SurvivalInventory inventory;
+         private InputManager input;
++        private readonly int[] previousCounts = new int[Labels.Length];
++        private float countChangedAt = float.NegativeInfinity;
+         private bool dirty = true, wasUsing;
+         private ConsumableKind lastConsumable;
+
+@@ -42,6 +44,7 @@
+             [SerializeField] private bool alignEnd;
+
+             public void Show(bool value) => root.gameObject.SetActive(value);
++            public void ShowVerb(bool value) => verb.enabled = value;
+
+             public void SetKey(string value, string actionLabel = null)
+             {
+@@ -71,6 +74,8 @@
+             if (inventory == value) return;
+             if (inventory != null) inventory.InventoryChanged -= MarkDirty;
+             inventory = value;
++            countChangedAt = float.NegativeInfinity;
++            for (int i = 0; i < previousCounts.Length; i++) previousCounts[i] = -1;
+             if (grenadeGuide != null) grenadeGuide.Bind(inventory);
+             foreach (var ring in rings) ring.fillAmount = 0;
+             if (inventory != null) inventory.InventoryChanged += MarkDirty;
+@@ -105,6 +110,9 @@
+             { wasUsing = usingItem; lastConsumable = inventory.ActiveConsumable; dirty = true; }
+             if (dirty) RefreshPresentation();
+             int active = inventory.ActiveConsumable == ConsumableKind.Medkit ? 2 : 3;
++            float sinceCountChange = Time.unscaledTime - countChangedAt;
++            medkitHint.ShowVerb(CombatClusterRules.ShowVerb(usingItem && active == 2, sinceCountChange));
++            antidoteHint.ShowVerb(CombatClusterRules.ShowVerb(usingItem && active == 3, sinceCountChange));
+             for (int i = 2; i < 4; i++) rings[i].fillAmount = usingItem && i == active ? inventory.UseProgress : 0;
+             prompt.enabled = usingItem && !HudLayout.SecondaryReduced;
+         }
+@@ -119,11 +127,13 @@
+             for (int i = 0; i < Labels.Length; i++)
+             {
+                 int count = inventory.Count((PickupType)((int)PickupType.FragGrenade + i));
++                if (previousCounts[i] >= 0 && previousCounts[i] != count) countChangedAt = Time.unscaledTime;
++                previousCounts[i] = count;
+                 counts[i].SetText("\u00d7{0}", count);
+                 counts[i].color = icons[i].color = count > 0 ? Theme.Text : Theme.Muted;
+                 bool selected = i < 2 ? throwable == i : usingItem && active == i;
+                 names[i].text = Labels[i];
+-                names[i].color = selected ? Theme.Accent : count > 0 ? Theme.Text : Theme.Muted;
++                names[i].color = selected || count > 0 ? Theme.Text : Theme.Muted;
+                 if (i < 2) selection[i].gameObject.SetActive(selected);
+                 PlaceColumn(i);
+             }
+```
+
+### Kiểm chứng và dọn dẹp
+
+- Bản Windows Development build một lần trong 74 giây, 0 lỗi và 25 cảnh báo. Compile trước Play Mode và sau khi dọn harness đều ghi 0 lỗi C# mới. Lượt này không thay mã sản phẩm, nên số Edit Mode mới nhất vẫn lấy từ lượt sửa được ghi ở trên.
+- Đã gỡ hai tệp C# của harness và các tệp meta, kết thúc peer, khôi phục checkpoint và lựa chọn Game View. Save Gate sạch. SHA-256 của GameScene trước và sau đều là `358CDE08EEE4CAD8FE33A9C5FE9B0CCCE82407461B8156109C03E7AB04948CFA`.
+- Guidance 3.2 còn mở vì chuỗi Factory → B2 chưa chạy liền mạch và một số trạng thái hướng dẫn chưa xác nhận. Mục 3.3 của cả hai task vẫn mở cho ảnh trước thay đổi. Ảnh combat 4K của client còn thiếu ở các trạng thái trước Downed. Lượt chơi của người dùng vẫn chưa được đánh dấu.
