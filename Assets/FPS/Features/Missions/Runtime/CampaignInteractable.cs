@@ -72,7 +72,8 @@ namespace FPS
         public string GetInteractText() => documentOnly
             ? $"[{Key}] Read {InteractionPromptView.Sentence(Title ?? "document")}"
             : HandAction ? HandActionPrompt()
-            : $"[{Key}] {ActionPrompt(objectiveId)}";
+            : $"[{Key}] {ActionPrompt(objectiveId)}"
+                + (holdSeconds > 0 && !IsPaper(objectiveId) ? $"\n[{Key}] Hold to confirm" : "");
         /// <summary>Physical steps (levers, breakers, cases, fuses, the lift button, the radio) are held in the world with the crosshair ring; no screen.</summary>
         public static bool IsHandAction(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryIsolate or CampaignObjectiveId.FactoryBackup
             or CampaignObjectiveId.FactoryGenerator or CampaignObjectiveId.FactoryCase or CampaignObjectiveId.FactoryRoute
@@ -116,9 +117,8 @@ namespace FPS
         };
         private string HandActionPrompt()
         {
-            bool holding = CampaignHUD.Instance != null && CampaignHUD.Instance.HandHoldProgress(this) >= 0;
             string action = ActionPrompt(objectiveId);
-            return holding ? $"[{Key}] Hold to {char.ToLowerInvariant(action[0])}{action.Substring(1)}" : $"[{Key}] {action}";
+            return holdSeconds > 0 ? $"[{Key}] Hold to {char.ToLowerInvariant(action[0])}{action.Substring(1)}" : $"[{Key}] {action}";
         }
         public string GetLockedText()
         {
