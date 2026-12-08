@@ -43,7 +43,14 @@ namespace FPS
         [SerializeField] private AudioClip implantWindupSound;
         [SerializeField] private AudioClip implantStabSound;
         [SerializeField] private AudioClip roarSound;
+        [SerializeField] private AudioClip acquisitionOverride;
+        [SerializeField] private AudioClip approachOverride;
+        [SerializeField] private AudioClip deathOverride;
         [SerializeField] private float audioVolume = 1f;
+
+        protected override AudioClip DeathClipOverride => deathOverride;
+
+        internal enum WarningCue : byte { Acquisition, Approach }
 
         private static readonly int AnimAttack = Animator.StringToHash("Attack");
         private static readonly int AnimRoar = Animator.StringToHash("Roar");
@@ -153,7 +160,7 @@ namespace FPS
             currentInfectorState = InfectorState.Stalk;
             stateStartTime = Time.time;
             TrySetAnimatorTrigger(AnimRoar);
-            PlayLocalSound(roarSound, 4f, 35f, audioVolume);
+            BroadcastWarning(WarningCue.Acquisition);
         }
 
         private void UpdateStalkState()
@@ -173,8 +180,35 @@ namespace FPS
             {
                 currentInfectorState = InfectorState.Approach;
                 stateStartTime = Time.time;
-                PlayLocalSound(stalkHissSound, 2f, 20f, audioVolume * 0.7f);
+                BroadcastWarning(WarningCue.Approach);
             }
+        }
+
+        private void BroadcastWarning(WarningCue cue)
+        {
+            if (IsSpawned)
+                PlayWarningClientRpc(cue);
+            else if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
+                PlayWarning(cue);
+        }
+
+        [ClientRpc]
+        private void PlayWarningClientRpc(WarningCue cue) => PlayWarning(cue);
+
+        internal AudioClip ResolveWarningClip(WarningCue cue) => cue switch
+        {
+            WarningCue.Acquisition => acquisitionOverride != null ? acquisitionOverride : roarSound,
+            WarningCue.Approach => approachOverride != null ? approachOverride : stalkHissSound,
+            _ => null
+        };
+
+        private void PlayWarning(WarningCue cue)
+        {
+            AudioClip clip = ResolveWarningClip(cue);
+            if (cue == WarningCue.Acquisition)
+                PlayLocalSound(clip, 4f, 35f, audioVolume);
+            else if (cue == WarningCue.Approach)
+                PlayLocalSound(clip, 2f, 20f, audioVolume * 0.7f);
         }
 
         private void UpdateApproachState()

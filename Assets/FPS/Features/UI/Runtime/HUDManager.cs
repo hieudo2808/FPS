@@ -857,6 +857,8 @@ namespace FPS
             hitMarker.color = zone == HitboxZone.Head ? WarningColor : TextColor;
             hitMarkerUntil = Time.unscaledTime + hitMarkerDuration;
             hitMarker.enabled = HudLayout.GameplayVisible;
+            if (hitMarker.enabled)
+                GameAudio.PlayCue(GameAudioSettings.Load()?.hitConfirm, AudioBus.UI, Vector3.zero, local: true);
         }
 
         public void SetAimHudVisible(

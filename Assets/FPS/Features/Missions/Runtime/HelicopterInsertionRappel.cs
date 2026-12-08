@@ -43,6 +43,8 @@ namespace FPS
         public Transform approach, hover, departure, mainRotor, tailRotor;
         public GameObject doorModel;
         public AnimationClip doorOpen, doorClose;
+        [Header("Insertion audio")]
+        [SerializeField] private SoundEvent rotorLoop, doorOpenSound, doorCloseSound;
         [Header("Two ropes and character templates (never a fixed party)")]
         public Transform[] ropeAnchors = new Transform[2];
         public Transform[] floorAttachments = new Transform[2];
@@ -55,6 +57,7 @@ namespace FPS
         [Tooltip("Local cabin floor positions, paired with the two sill anchors.")]
         public Vector3[] cabinStarts = { new Vector3(-.8f,.83f,-3.75f), new Vector3(-.8f,.83f,-2.95f) };
 
+        private readonly InsertionAudio audio = new();
         private readonly Dictionary<Renderer, bool> hiddenPlayers = new();
         private Quaternion mainRest, tailRest;
         private Vector3 mainAxis, tailAxis;
@@ -221,6 +224,9 @@ namespace FPS
             for (int slot = 0; slot < actors.Count; slot++)
                 SampleRider(slot, t, visible, schedule, flightOffset);
             SampleCamera(t, visible, schedule, center, flightOffset);
+            if (live)
+                audio.Sample(t, ApproachSeconds, schedule.DepartureStart, shotCamera, transform,
+                    doorModel, rotorLoop, doorOpenSound, doorCloseSound);
         }
 
         private Vector3 HoverAnchor(int lane) =>
@@ -330,6 +336,7 @@ namespace FPS
         private static float Smooth(float t) => Mathf.SmoothStep(0, 1, Mathf.Clamp01(t));
         public void StopPresentation()
         {
+            audio.Stop();
             if (visuals != null) visuals.SetActive(false);
             if (shotCamera != null) shotCamera.enabled=false;
             foreach(var actor in rappellers) if(actor!=null) actor.gameObject.SetActive(false);

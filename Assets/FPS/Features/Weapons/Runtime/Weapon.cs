@@ -785,6 +785,7 @@ namespace FPS
                 * (cachedInfection != null ? cachedInfection.WeaponSwayMultiplier : 1f);
             int projectileCount = Mathf.Max(1, weaponData.projectileCount);
             int hitMask = GetVisualHitMask();
+            var impactAudio = new SurfaceImpactAudio();
 
             for (int projectileIndex = 0; projectileIndex < projectileCount; projectileIndex++)
             {
@@ -809,21 +810,16 @@ namespace FPS
 
                 SpawnVisualBullet(muzzlePosition, visualDirection.normalized);
                 if (hitFound)
-                    SpawnSurfaceImpact(hit, shotSeed, projectileIndex);
+                {
+                    impactAudio.PlayFirst(weaponData.surfaceImpactSound, hit);
+                    if (weaponData.surfaceImpactPrefab != null && SurfaceImpactAudio.IsWorldSurface(hit.collider))
+                        SpawnSurfaceImpact(hit, shotSeed, projectileIndex);
+                }
             }
         }
 
         private void SpawnSurfaceImpact(RaycastHit hit, uint shotSeed, int projectileIndex)
         {
-            if (weaponData == null || weaponData.surfaceImpactPrefab == null || hit.collider == null)
-                return;
-
-            // Character feedback is handled by hit markers/reactions. A stone decal
-            // on a living hitbox looks wrong and can reveal rewound server poses.
-            if (hit.collider.GetComponentInParent<HitboxSegment>() != null ||
-                hit.collider.GetComponentInParent<IDamageable>() != null)
-                return;
-
             Vector3 normal = hit.normal.sqrMagnitude > 0.0001f
                 ? hit.normal.normalized
                 : -transform.forward;

@@ -141,8 +141,7 @@ namespace FPS
                     bodyCam.enabled = true;
                     // Set audio listener
                     var listener = bodyCam.GetComponent<AudioListener>();
-                    if (listener != null) listener.enabled = true;
-                    DisableOtherAudioListeners(listener);
+                    ActivateAudioListener(listener);
                 }
 
                 if (weaponCam != null)
@@ -199,11 +198,10 @@ namespace FPS
                 weaponCam.enabled = false;
         }
 
-        private static void DisableOtherAudioListeners(AudioListener localListener)
+        private static void ActivateAudioListener(AudioListener requested)
         {
-            if (localListener == null)
-                return;
-
+            if (requested == null) return;
+            AudioListener localListener = InsertionAudio.PreferShotListener(requested);
             AudioListener[] listeners = FindObjectsByType<AudioListener>(
                 FindObjectsInactive.Include,
                 FindObjectsSortMode.None);
@@ -212,24 +210,14 @@ namespace FPS
                 if (listeners[i] != localListener)
                     listeners[i].enabled = false;
             }
+            localListener.enabled = true;
         }
 
-        private static void EnableFallbackAudioListener()
+        internal static void EnableFallbackAudioListener()
         {
             AudioManager audioManager = FindAnyObjectByType<AudioManager>(FindObjectsInactive.Include);
             AudioListener fallback = audioManager != null ? audioManager.FallbackAudioListener : null;
-            if (fallback == null)
-                return;
-
-            fallback.enabled = true;
-            AudioListener[] listeners = FindObjectsByType<AudioListener>(
-                FindObjectsInactive.Include,
-                FindObjectsSortMode.None);
-            for (int i = 0; i < listeners.Length; i++)
-            {
-                if (listeners[i] != fallback)
-                    listeners[i].enabled = false;
-            }
+            ActivateAudioListener(fallback);
         }
 
         private void Update()

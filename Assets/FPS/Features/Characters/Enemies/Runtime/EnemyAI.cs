@@ -843,16 +843,23 @@ namespace FPS
                 RubberBandingSystem.Instance.UpdateZombieBaseSpeed(this, runSpeed);
         }
 
+        protected virtual AudioClip AttackClipOverride => null;
+        protected virtual AudioClip DeathClipOverride => null;
+
         // The voice set (if any) speaks for the enemy; otherwise the authored clip plays as before.
         private void PlayAttackVoice()
         {
-            if (voice == null || !voice.PlayAttack())
+            if (AttackClipOverride != null)
+                PlayLocalSound(AttackClipOverride, attackAudioMinDistance, attackAudioMaxDistance);
+            else if (voice == null || !voice.PlayAttack())
                 PlayLocalSound(attackSound, attackAudioMinDistance, attackAudioMaxDistance);
         }
 
         protected virtual void PlayDeathVoice()
         {
-            if (voice == null || !voice.PlayDeath())
+            if (DeathClipOverride != null)
+                PlayLocalSound(DeathClipOverride, deathAudioMinDistance, deathAudioMaxDistance);
+            else if (voice == null || !voice.PlayDeath())
                 PlayLocalSound(deathSound, deathAudioMinDistance, deathAudioMaxDistance);
         }
 

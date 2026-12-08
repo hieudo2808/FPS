@@ -39,5 +39,23 @@ namespace FPS
         public bool loop;
 
         public bool HasClips => clips != null && clips.Length > 0;
+
+        internal AudioClip[] TakesFor(bool local, float distance)
+        {
+            if (!local && distantClips is { Length: > 0 } && distance >= distantFrom)
+                return distantClips;
+            if (!local && remoteClips is { Length: > 0 })
+                return remoteClips;
+            return clips;
+        }
+
+        internal bool HasPlayableTakes(bool local, float distance = 0f)
+        {
+            var takes = TakesFor(local, distance);
+            if (takes == null) return false;
+            foreach (var take in takes)
+                if (take != null) return true;
+            return false;
+        }
     }
 }

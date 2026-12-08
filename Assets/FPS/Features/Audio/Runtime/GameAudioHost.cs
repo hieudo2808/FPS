@@ -71,8 +71,14 @@ namespace FPS
             }
         }
 
+        internal void RefreshListener()
+        {
+            listener = null;
+            nextListenerSearch = 0f;
+        }
+
         internal AudioVoice Play(SoundEvent sound, AudioClip clip, AudioBus bus, Vector3 position, Transform follow,
-            bool local, float volumeScale, float minDistance, float maxDistance)
+            bool local, float volumeScale, float minDistance, float maxDistance, bool? loopOverride = null)
         {
             if (follow != null) position = follow.position;
             float now = Time.unscaledTime;
@@ -82,26 +88,24 @@ namespace FPS
 
             float volume = Mathf.Max(0f, volumeScale);
             float pitch = 1f;
-            bool loop = false;
+            bool loop = loopOverride ?? (sound != null && sound.loop);
             int priority = 128;
             if (sound != null)
             {
-                if (!sound.loop && spatial && distance > sound.maxDistance) return default;
+                if (!loop && spatial && distance > sound.maxDistance) return default;
                 if (sound.cooldown > 0f && lastPlay.TryGetValue(sound, out float last) && now - last < sound.cooldown)
                     return default;
-                AudioClip[] takes = !local && sound.distantClips != null && sound.distantClips.Length > 0
-                    && distance >= sound.distantFrom ? sound.distantClips
-                    : !local && sound.remoteClips != null && sound.remoteClips.Length > 0 ? sound.remoteClips
-                    : sound.clips;
+                AudioClip[] takes = sound.TakesFor(local, distance);
                 if (takes == null || takes.Length == 0) return default;
                 if (!lastTake.TryGetValue(sound, out int previous)) previous = -1;
                 int index = AudioRules.PickIndex(takes.Length, takes == sound.clips ? previous : -1, Random.value);
-                if (takes == sound.clips) lastTake[sound] = index;
+                for (int i = 0; i < takes.Length && takes[index] == null; i++)
+                    index = (index + 1) % takes.Length;
                 clip = takes[index];
                 if (clip == null) return default;
+                if (takes == sound.clips) lastTake[sound] = index;
                 volume = AudioRules.JitterDb(sound.volume * volume, sound.volumeJitterDb, Random.Range(-1f, 1f));
                 pitch = Random.Range(Mathf.Min(sound.pitch.x, sound.pitch.y), Mathf.Max(sound.pitch.x, sound.pitch.y));
-                loop = sound.loop;
                 priority = sound.priority;
                 minDistance = sound.minDistance;
                 maxDistance = sound.maxDistance;

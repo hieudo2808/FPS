@@ -34,7 +34,7 @@ namespace FPS
         private CampaignPhase devicePhase;
         private CampaignChapter deviceCampaignChapter;
         private readonly CampaignRadioPlayback radio = new();
-        [SerializeField] private AudioSource dialogueAudio;
+        private readonly CampaignRadioAudio radioAudio = new();
         private CampaignInteractable focused;
         private bool journal, aidHeld, holding, mouseHeld;
         private bool releaseBeforeHold;
@@ -79,6 +79,7 @@ namespace FPS
         }
         private void OnDisable()
         {
+            radioAudio.Stop();
             HudSkin.PanelOpacityChanged -= ApplyTrackerOpacity;
             HudSignals.SourcesChanged -= BindSources;
             UiStateStack.Changed -= RefreshPresentation;
@@ -409,7 +410,7 @@ namespace FPS
             }
             if (subtitle != null) subtitle.text = string.Empty;
             RefreshPresentation();
-            if (dialogueAudio != null) dialogueAudio.Stop();
+            radioAudio.Stop();
         }
 
         public bool CanAutoOpenFile()
@@ -563,7 +564,7 @@ namespace FPS
             if (!radio.Advance((float)GameplayClock.Now(), Campaign.State.chapter, Campaign.State.phase, out string text, out var clip)) return;
             subtitle.text = CampaignTextHighlight.Format(text, Theme);
             RefreshPresentation();
-            if (dialogueAudio != null && clip != null) dialogueAudio.PlayOneShot(clip);
+            radioAudio.Present(text, clip);
         }
         private bool readySent;
         private float readyHoldStart = -1;

@@ -35,3 +35,8 @@ MonoBehaviour:
   menuScenes:
   - MainMenu
   - LobbyScene
+  radioSquelch: {fileID: 0}
+  radioVoiceBed: {fileID: 0}
+  hitConfirm: {fileID: 0}
+  footstepMetal: {fileID: 0}
+  footstepGravel: {fileID: 0}

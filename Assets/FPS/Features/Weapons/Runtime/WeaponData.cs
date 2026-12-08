@@ -245,6 +245,7 @@ namespace FPS
         [Min(0.01f)] public float muzzleFlashScale = 2.5f;
         [Tooltip("Cosmetic world-surface impact containing particles and a temporary bullet-hole decal.")]
         public GameObject surfaceImpactPrefab;
+        public SoundEvent surfaceImpactSound;
         [Min(1), Tooltip("Per weapon/client cap. Oldest cosmetic impacts are removed first.")]
         public int maxConcurrentSurfaceImpacts = 64;
     }

@@ -767,6 +767,8 @@ MonoBehaviour:
   sepsisDrainInterval: 5
   sepsisDamagePerTick: 5
   coughSound: {fileID: 0}
+  criticalCoughSound: {fileID: 0}
+  sepsisCoughSound: {fileID: 0}
   sepsisHeartbeatSound: {fileID: 0}
   implantHitSound: {fileID: 0}
   cachedHealth: {fileID: 3287133991871853548}

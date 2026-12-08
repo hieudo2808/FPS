@@ -1,0 +1,8 @@
+{
+    "name": "FPS.QaAudio.Tests.Editor",
+    "rootNamespace": "FPS.Tests.QaAudio",
+    "references": ["FPS", "Unity.Netcode.Runtime"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false,
+    "includePlatforms": ["Editor"]
+}

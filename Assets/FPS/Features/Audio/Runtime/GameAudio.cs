@@ -163,6 +163,14 @@ namespace FPS
             float minDistance = 2f, float maxDistance = 35f, Transform follow = null, bool local = false)
             => clip != null && Host != null ? Host.Play(null, clip, bus, position, follow, local, volume, minDistance, maxDistance) : default;
 
+        internal static AudioVoice PlayCue(SoundEvent sound, AudioBus bus, Vector3 position,
+            bool local = false, bool loop = false, float volume = 1f, Transform follow = null)
+            => sound != null && Host != null
+                ? Host.Play(sound, null, bus, position, follow, local, volume, 0f, 0f, loop)
+                : default;
+
+        internal static void RefreshListener() => host?.RefreshListener();
+
         public static void Stop(AudioVoice voice, float fadeSeconds = 0.15f)
         {
             if (voice.IsValid && host != null) host.Stop(voice, fadeSeconds);

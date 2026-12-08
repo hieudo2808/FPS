@@ -39,6 +39,13 @@ namespace FPS
         [Tooltip("Scenes with their own menu music; gameplay music and ambience stay silent there.")]
         public string[] menuScenes = { "MainMenu", "LobbyScene" };
 
+        [Header("Gameplay cues")]
+        public SoundEvent radioSquelch;
+        public SoundEvent radioVoiceBed;
+        public SoundEvent hitConfirm;
+        public SoundEvent footstepMetal;
+        public SoundEvent footstepGravel;
+
         public MusicTrack Track(MusicCue cue)
         {
             switch (cue)

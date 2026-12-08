@@ -42,6 +42,8 @@ namespace FPS
 
         [Header("Audio & SFX")]
         [SerializeField] private AudioClip coughSound;
+        [SerializeField] private AudioClip criticalCoughSound;
+        [SerializeField] private AudioClip sepsisCoughSound;
         [SerializeField] private AudioClip sepsisHeartbeatSound;
         [SerializeField] private AudioClip implantHitSound;
 
@@ -242,7 +244,7 @@ namespace FPS
             if (Time.time - lastCoughTime >= coughInterval)
             {
                 lastCoughTime = Time.time;
-                EmitNoiseServer(coughNoiseRadius);
+                EmitNoiseServer(InfectionStage.Critical, coughNoiseRadius);
             }
 
             if (enableContagion)
@@ -298,7 +300,7 @@ namespace FPS
             if (Time.time - lastSepsisNoiseTime >= sepsisNoiseInterval)
             {
                 lastSepsisNoiseTime = Time.time;
-                EmitNoiseServer(sepsisNoiseRadius);
+                EmitNoiseServer(InfectionStage.Sepsis, sepsisNoiseRadius);
             }
 
             // 2. Health Drain (5 HP every 5s)
@@ -314,27 +316,31 @@ namespace FPS
 
         }
 
-        private void EmitNoiseServer(float radius)
+        private void EmitNoiseServer(InfectionStage stage, float radius)
         {
             Vector3 pos = transform.position;
             OnNoiseEmittedServer?.Invoke(pos, radius);
             GlobalInfectionNoiseServer?.Invoke(pos, radius, this);
 
             // Trigger sound on clients if available
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
+            if (IsSpawned && IsServer)
             {
-                PlayCoughClientRpc(pos);
+                PlayCoughClientRpc(stage, pos, radius);
             }
         }
 
         [ClientRpc]
-        private void PlayCoughClientRpc(Vector3 position)
+        private void PlayCoughClientRpc(InfectionStage stage, Vector3 position, float radius)
         {
-            if (coughSound != null && AudioManager.Instance != null)
-            {
-                AudioManager.Instance.PlaySFXSound(coughSound, 1f);
-            }
+            GameAudio.PlayClip(ResolveCoughClip(stage), AudioBus.Player, position, maxDistance: radius);
         }
+
+        internal AudioClip ResolveCoughClip(InfectionStage stage) => stage switch
+        {
+            InfectionStage.Critical => criticalCoughSound != null ? criticalCoughSound : coughSound,
+            InfectionStage.Sepsis => sepsisCoughSound != null ? sepsisCoughSound : coughSound,
+            _ => null
+        };
 
         // =========================================================
         // INFECTION MUTATION API (SERVER-AUTHORITATIVE)

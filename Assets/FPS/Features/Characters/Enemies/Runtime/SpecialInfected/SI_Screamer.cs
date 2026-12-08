@@ -28,7 +28,14 @@ namespace FPS
 
         [Header("Audio")]
         [SerializeField] private AudioClip screamSound;
+        [SerializeField] private AudioClip screamOverride;
+        [SerializeField] private AudioClip attackOverride;
+        [SerializeField] private AudioClip deathOverride;
         [SerializeField] private float screamVolume = 1f;
+
+        protected override AudioClip AttackClipOverride => attackOverride;
+        protected override AudioClip DeathClipOverride => deathOverride;
+        private AudioClip ScreamClip => screamOverride != null ? screamOverride : screamSound;
 
         private static readonly int ScreamTrigger = Animator.StringToHash("Scream");
         private static readonly EnemyActionTiming ScreamTiming = new(
@@ -237,7 +244,7 @@ namespace FPS
             double now = GameplayClock.Now(NetworkManager);
             SetSpecialAbilityReplicated(true, now + ScreamTiming.PresentationSeconds);
             TrySetAnimatorTrigger(ScreamTrigger);
-            PlayLocalSound(screamSound, 4f, 60f, screamVolume);
+            PlayLocalSound(ScreamClip, 4f, 60f, screamVolume);
             SpecialThreatSignal.Raise(transform.position, ScreamTiming.PresentationSeconds);
 
             yield return new WaitForSeconds(ScreamTiming.MotionLockSeconds);
@@ -302,7 +309,7 @@ namespace FPS
             isScreaming = true;
             screamerState = ScreamerState.Scream;
             TrySetAnimatorTrigger(ScreamTrigger);
-            PlayLocalSound(screamSound, 4f, 60f, screamVolume);
+            PlayLocalSound(ScreamClip, 4f, 60f, screamVolume);
             SpecialThreatSignal.Raise(transform.position, ScreamTiming.PresentationSeconds);
         }
 

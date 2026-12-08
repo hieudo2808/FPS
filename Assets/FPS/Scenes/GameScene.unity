@@ -163182,6 +163182,7 @@ GameObject:
   m_Component:
   - component: {fileID: 432425879}
   - component: {fileID: 432425880}
+  - component: {fileID: 432425881}
   m_Layer: 0
   m_Name: InsertionCamera
   m_TagString: Untagged
@@ -163255,6 +163256,14 @@ Camera:
   m_OcclusionCulling: 1
   m_StereoConvergence: 10
   m_StereoSeparation: 0.022
+--- !u!81 &432425881
+AudioListener:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 432425878}
+  m_Enabled: 0
 --- !u!1001 &432534904
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -504358,7 +504367,6 @@ MonoBehaviour:
   subtitlePlate: {fileID: 1079795216}
   closeLabel: {fileID: 1154722409}
   documentViewport: {fileID: 1466526500}
-  dialogueAudio: {fileID: 573734866}
   selectedTypography: {fileID: 573734862}
 --- !u!114 &1308419435
 MonoBehaviour:
@@ -537214,6 +537222,9 @@ MonoBehaviour:
   doorModel: {fileID: 2136238690}
   doorOpen: {fileID: 7400000, guid: 3768c9d429b661b4c94b35278a5a93cc, type: 2}
   doorClose: {fileID: 7400000, guid: dc46f39e5ad7ea047b68c16080be499e, type: 2}
+  rotorLoop: {fileID: 0}
+  doorOpenSound: {fileID: 0}
+  doorCloseSound: {fileID: 0}
   ropeAnchors:
   - {fileID: 1546850350}
   - {fileID: 1620211606}
@@ -767677,13 +767688,34 @@ PrefabInstance:
     m_RemovedComponents: []
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
-    m_AddedComponents: []
+    m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: 1000012928738652, guid: 75e99e987b1c5aa48b7b9e465f768fa3, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 1987209358}
   m_SourcePrefab: {fileID: 100100000, guid: 75e99e987b1c5aa48b7b9e465f768fa3, type: 3}
 --- !u!4 &1987209356 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 4000013554313012, guid: 75e99e987b1c5aa48b7b9e465f768fa3, type: 3}
   m_PrefabInstance: {fileID: 1987209355}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1987209357 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 1000012928738652, guid: 75e99e987b1c5aa48b7b9e465f768fa3, type: 3}
+  m_PrefabInstance: {fileID: 1987209355}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &1987209358
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1987209357}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 833eea0debc045bcae8123d85c8ca8f9, type: 3}
+  m_Name:
+  m_EditorClassIdentifier: FPS::FPS.FootstepSurface
+  surface: 1
 --- !u!1 &1987394428
 GameObject:
   m_ObjectHideFlags: 0

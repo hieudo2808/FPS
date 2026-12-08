@@ -94,7 +94,8 @@ namespace FPS
             if (planar > 3f) { stride = 0f; return; } // spawn or teleport
 
             speed = Mathf.Lerp(speed, planar / dt, 1f - Mathf.Exp(-10f * dt));
-            if (!ProbeGround())
+            Collider support = ProbeGround();
+            if (support == null)
             {
                 grounded = false;
                 airTime += dt;
@@ -102,7 +103,7 @@ namespace FPS
             }
             if (!grounded)
             {
-                if (airTime > 0.3f && Alive) PlayLanding(airTime);
+                if (airTime > 0.3f && Alive) PlayLanding(airTime, support);
                 grounded = true;
                 airTime = 0f;
                 stride = AudioRules.StrideLength(speed) * 0.5f;
@@ -117,10 +118,10 @@ namespace FPS
             float length = AudioRules.StrideLength(speed);
             if (stride < length) return;
             stride -= length;
-            PlayStep(AudioRules.FootstepVolume(speed));
+            PlayStep(AudioRules.FootstepVolume(speed), support);
         }
 
-        private bool ProbeGround()
+        private Collider ProbeGround()
         {
             Vector3 origin = transform.position + Vector3.up * 0.3f;
             float length = 0.6f;
@@ -130,24 +131,59 @@ namespace FPS
                 length = body.height * 0.5f * Mathf.Abs(transform.lossyScale.y) + 0.3f;
             }
             int count = Physics.RaycastNonAlloc(origin, Vector3.down, Hits, length, groundMask, QueryTriggerInteraction.Ignore);
-            for (int i = 0; i < count; i++)
-                if (Hits[i].transform != null && !Hits[i].transform.IsChildOf(transform)) return true;
-            return false;
+            // A full non-alloc buffer can omit the closest hit. Use all hits on that exceptional path.
+            var hits = count == Hits.Length
+                ? Physics.RaycastAll(origin, Vector3.down, length, groundMask, QueryTriggerInteraction.Ignore)
+                : Hits;
+            return ClosestGround(hits, hits == Hits ? count : hits.Length, transform);
         }
 
-        private void PlayStep(float volume)
+        internal static Collider ClosestGround(RaycastHit[] hits, int count, Transform player)
         {
-            if (footstep == null) return;
-            StepsPlayed++;
-            if (IsLocal) GameAudio.PlayLocal(footstep, volume * ownFootstepVolume);
-            else GameAudio.Play(footstep, transform.position, volume);
+            Collider closest = null;
+            float distance = float.PositiveInfinity;
+            for (int i = 0; i < count; i++)
+            {
+                Collider collider = hits[i].collider;
+                if (collider == null || collider.transform.IsChildOf(player) || hits[i].distance >= distance) continue;
+                closest = collider;
+                distance = hits[i].distance;
+            }
+            return closest;
         }
 
-        private void PlayLanding(float fallSeconds)
+        internal static SoundEvent ResolveFootstep(Collider support, GameAudioSettings settings,
+            SoundEvent fallback, bool local, float distance)
+        {
+            if (settings == null || support == null || !support.TryGetComponent(out FootstepSurface marker))
+                return fallback;
+            SoundEvent variant = marker.surface switch
+            {
+                FootstepSurface.Material.Metal => settings.footstepMetal,
+                FootstepSurface.Material.Gravel => settings.footstepGravel,
+                _ => null
+            };
+            return variant != null && variant.HasPlayableTakes(local, distance) ? variant : fallback;
+        }
+
+        private void PlayStep(float volume, Collider support)
+        {
+            bool local = IsLocal;
+            Vector3 position = transform.position;
+            float distance = !local && GameAudio.TryGetListenerPosition(out Vector3 listener)
+                ? Vector3.Distance(position, listener) : 0f;
+            var sound = ResolveFootstep(support, GameAudioSettings.Load(), footstep, local, distance);
+            if (sound == null) return;
+            StepsPlayed++;
+            if (local) GameAudio.PlayLocal(sound, volume * ownFootstepVolume);
+            else GameAudio.Play(sound, position, volume);
+        }
+
+        private void PlayLanding(float fallSeconds, Collider support)
         {
             LandingsPlayed++;
             float volume = Mathf.Lerp(0.5f, 1f, Mathf.InverseLerp(0.3f, 1.2f, fallSeconds));
-            if (land == null) { PlayStep(volume); return; }
+            if (land == null) { PlayStep(volume, support); return; }
             if (IsLocal) GameAudio.PlayLocal(land, volume * ownFootstepVolume);
             else GameAudio.Play(land, transform.position, volume);
         }
