@@ -89,10 +89,10 @@ namespace FPS
         }
 
         public static void TankEnd(ulong stablePlayerId, CampaignChapter chapter, int partySize,
-            float? carriedAmmo, double duration, string outcome, string encounter)
+            float? carriedAmmo, double duration, string outcome, string encounter, int roundsAtTank)
         {
             if (!TryGetContext(out _, out _)) return;
-            Write(chapter, partySize, "tank_end", stablePlayerId, carriedAmmo, c: duration, d: encounter, text: outcome);
+            Write(chapter, partySize, "tank_end", stablePlayerId, carriedAmmo, b: roundsAtTank, c: duration, d: encounter, text: outcome);
         }
 
         public static bool IsOutsideView(Vector3 victimPosition, Vector3 victimForward, Vector3 sourcePosition)

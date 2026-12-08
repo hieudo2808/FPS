@@ -409,6 +409,9 @@ namespace FPS
             bool anyHeadshot = false;
             float totalAppliedDamage = 0f;
             ulong attackerClientId = validateSender ? senderClientId : OwnerClientId;
+            PlayerHealth shooterHealth = GetComponent<PlayerHealth>();
+            ulong stablePlayerId = shooterHealth != null ? shooterHealth.StablePlayerId.Value : 0;
+            bool countedTankRound = false;
             for (int projectileIndex = 0; projectileIndex < projectileCount; projectileIndex++)
             {
                 Vector3 projectileDirection = WeaponBallistics.GetProjectileDirection(
@@ -437,6 +440,7 @@ namespace FPS
                         weaponData,
                         lagHit,
                         attackerClientId,
+                        stablePlayerId, ref countedTankRound,
                         out pelletDamage);
                 }
                 else
@@ -445,6 +449,7 @@ namespace FPS
                         weaponData,
                         currentHit,
                         attackerClientId,
+                        stablePlayerId, ref countedTankRound,
                         out pelletDamage);
                 }
 
@@ -469,7 +474,6 @@ namespace FPS
                 }
             }
 
-            PlayerHealth shooterHealth = GetComponent<PlayerHealth>();
             NetworkGameManager.Instance?.Telemetry?.RecordShot(
                 shooterHealth != null ? shooterHealth.StablePlayerId : default,
                 GetServerTick(),
@@ -682,9 +686,7 @@ namespace FPS
             if (!IsServer || !CanUseCombat()) return false;
             Weapon weapon = GetCurrentWeaponAndEnsureServerState();
             if (weapon == null || weapon.Data == null) return false;
-            int amount = CampaignRules.SupplyAmmo(weapon.Data.magazineSize, weapon.Data.ReserveCapacity);
-            if (!GetCurrentServerState(true).AddReserveAmmo(amount, weapon.Data.ReserveCapacity)) return false;
-            granted = amount;
+            if (!TryAddSupplyPack(weapon.Data, GetCurrentServerState(true), out granted)) return false;
             PublishOwnerState(FireRejectReason.None, 0, GetServerTick());
             UpdateServerTelemetry();
             return true;
@@ -696,19 +698,31 @@ namespace FPS
             if (!IsServer || !CanUseCombat()) return false;
 
             WeaponData primary = GetWeapon(0)?.Data;
-            if (primary != null)
-            {
-                int capacity = primary.ReserveCapacity;
-                int pack = CampaignRules.SupplyAmmo(primary.magazineSize, capacity);
-                if (GetServerState(0, true).AddReserveAmmo(pack, capacity))
-                {
-                    granted = pack;
-                    PublishOwnerState(FireRejectReason.None, 0, GetServerTick());
-                    UpdateServerTelemetry();
-                    return true;
-                }
-            }
-            return AddHeldWeaponAmmoServer(out granted);
+            WeaponData held = GetCurrentWeaponAndEnsureServerState()?.Data;
+            if (!TryAddPrimaryFirstAmmo(primary, primary != null ? GetServerState(0, true) : null,
+                    held, held != null ? GetCurrentServerState(true) : null, out granted)) return false;
+
+            PublishOwnerState(FireRejectReason.None, 0, GetServerTick());
+            UpdateServerTelemetry();
+            return true;
+        }
+
+        private static bool TryAddPrimaryFirstAmmo(WeaponData primary, WeaponServerState primaryState,
+            WeaponData held, WeaponServerState heldState, out int granted) =>
+            TryAddSupplyPack(primary, primaryState, out granted)
+            || TryAddSupplyPack(held, heldState, out granted);
+
+        private static bool TryAddSupplyPack(WeaponData weapon, WeaponServerState state, out int granted)
+        {
+            granted = 0;
+            if (weapon == null || state == null) return false;
+
+            int capacity = weapon.ReserveCapacity;
+            int pack = CampaignRules.SupplyAmmo(weapon.magazineSize, capacity);
+            if (!state.AddReserveAmmo(pack, capacity)) return false;
+
+            granted = pack;
+            return true;
         }
 
         public bool AddReserveAmmoServer(WeaponData ammoWeapon, int amount)
@@ -752,7 +766,8 @@ namespace FPS
             weapon.PlayShootSound();
         }
 
-        private bool TryApplyDamage(WeaponData weaponData, RaycastHit hit, ulong attackerClientId, out DamageInfo damageInfo)
+        private bool TryApplyDamage(WeaponData weaponData, RaycastHit hit, ulong attackerClientId,
+            ulong stablePlayerId, ref bool countedTankRound, out DamageInfo damageInfo)
         {
             damageInfo = default;
             HitboxSegment segment = hit.collider.GetComponentInParent<HitboxSegment>();
@@ -789,10 +804,11 @@ namespace FPS
             if (damageFilter != null && !damageFilter.Allows(damageInfo))
                 return false;
 
-            return ApplyConfirmedDamage(damageable, damageInfo);
+            return ApplyConfirmedDamage(damageable, damageInfo, stablePlayerId, ref countedTankRound);
         }
 
-        private bool TryApplyDamage(WeaponData weaponData, LagCompensatedHit hit, ulong attackerClientId, out DamageInfo damageInfo)
+        private bool TryApplyDamage(WeaponData weaponData, LagCompensatedHit hit, ulong attackerClientId,
+            ulong stablePlayerId, ref bool countedTankRound, out DamageInfo damageInfo)
         {
             damageInfo = default;
             IDamageable damageable = hit.damageTarget ?? hit.segment?.DamageTarget;
@@ -824,12 +840,16 @@ namespace FPS
             if (damageFilter != null && !damageFilter.Allows(damageInfo))
                 return false;
 
-            return ApplyConfirmedDamage(damageable, damageInfo);
+            return ApplyConfirmedDamage(damageable, damageInfo, stablePlayerId, ref countedTankRound);
         }
 
-        private static bool ApplyConfirmedDamage(IDamageable target, DamageInfo info)
+        private static bool ApplyConfirmedDamage(IDamageable target, DamageInfo info,
+            ulong stablePlayerId, ref bool countedTankRound)
         {
             if (!float.IsFinite(info.amount) || info.amount <= 0f) return false;
+            // Count before applying damage so the synchronous kill trace includes the lethal round.
+            if (!countedTankRound && target is EnemyHealth tank)
+                countedTankRound = CampaignMissionController.Instance?.TryRecordTankRound(tank, stablePlayerId) == true;
             float healthBefore = target is EnemyHealth enemy ? enemy.CurrentHealth : 0f;
             uint revisionBefore = target is PlayerHealth player ? player.DamageRevision : 0;
             if (target is IAttributedDamageable attributed) attributed.TakeDamage(info);

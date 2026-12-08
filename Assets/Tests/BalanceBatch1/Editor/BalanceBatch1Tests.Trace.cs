@@ -17,10 +17,10 @@ namespace FPS.Tests
             {
                 CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo("vi-VN");
                 string row = BalanceTrace.Row(TraceUtc, "run", CampaignChapter.Factory, 2, "tank_end", 42,
-                    0.125f, null, 12.5, "encounter", "Tank, \"cold storage\"");
+                    0.125f, 3, 12.5, "encounter", "Tank, \"cold storage\"");
 
                 Assert.That(row, Is.EqualTo(
-                    "2026-12-07T12:00:00.0000000Z,run,Factory,2,tank_end,42,0.125,,12.5,encounter,\"Tank, \"\"cold storage\"\"\""));
+                    "2026-12-07T12:00:00.0000000Z,run,Factory,2,tank_end,42,0.125,3,12.5,encounter,\"Tank, \"\"cold storage\"\"\""));
             }
             finally
             {

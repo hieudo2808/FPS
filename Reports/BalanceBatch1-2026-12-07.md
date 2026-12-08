@@ -22,8 +22,8 @@
 
 ## Các phần còn lại
 
-- Playtest host và client cho đổi súng, refill súng chính khi cầm Classic, refill dự phòng, hiện và ẩn thùng Tank, frag và infection. Chụp hai prompt ở 1080p và 4K rồi lấy telemetry với đội 1–4. Ca refill qua RPC hiện dựa trên rà soát mã và còn chờ playtest.
-- `tank_active` và `tank_end` ghi tỉ lệ tổng đạn cả băng lẫn dự trữ, thời lượng và kết quả. Hiện còn thiếu số viên nhắm vào Tank. Trường `b` của `tank_end` còn trống, dành cho số viên đã được bộ đếm phía server xác định. Cần thống nhất cách tính phát trượt trước khi dùng chỉ số đó.
+- Playtest host và client cho đổi súng, refill súng chính khi cầm Classic, refill dự phòng, hiện và ẩn thùng Tank, frag và infection. Chụp hai prompt ở 1080p và 4K rồi lấy telemetry với đội 1–4. Refill qua RPC còn chờ playtest. Bốn ca Edit Mode gọi trực tiếp logic refill với trạng thái Vandal và Classic, kiểm tra ưu tiên, fallback, từ chối khi thiếu chỗ cho cả gói và giữ nguyên số đạn trong băng. [Kiểm thử refill](../Assets/Tests/BalanceBatch1/Editor/BalanceBatch1Tests.Weapons.cs)
+- `tank_active` và `tank_end` ghi tỉ lệ tổng đạn cả băng lẫn dự trữ, thời lượng và kết quả. Server ghi vào cột `b` của `tank_end` số viên đã bắn trúng Tank đang được theo dõi. Một phát đã được server chấp nhận tính một lần khi ít nhất một pellet vượt bộ lọc sát thương và chạm Tank còn sống. Bộ đếm cập nhật trước sát thương để ghi cả phát kết liễu. Phát hụt, frag và sát thương theo thời gian không tính. Số đếm theo ID ổn định của người tham gia lúc Tank xuất hiện, kể cả khi họ ngắt kết nối trước lúc kết thúc. [Xử lý phát bắn](../Assets/FPS/Features/Weapons/Runtime/WeaponFireHandler.cs) · [Theo dõi Tank](../Assets/FPS/Features/Missions/Runtime/CampaignMissionController.Tank.cs)
 
 ## Hunk cho chủ sở hữu tệp khác
 
@@ -33,17 +33,4 @@
 @@ public void Validate()
 -                || claimedSupplies == null || claimedSupplies.Count > 128)
 +                || claimedSupplies == null || claimedSupplies.Count > 3 * 64)
-```
-
-`Assets/FPS/Features/Missions/Runtime/BalanceTrace.cs`. Hunk này giữ tương thích với caller cũ. Ghép cùng bộ đếm phía server khi bổ sung số viên nhắm vào Tank.
-
-```diff
-@@ public static void TankEnd(ulong stablePlayerId, CampaignChapter chapter, int partySize,
--            float? carriedAmmo, double duration, string outcome, string encounter)
-+            float? carriedAmmo, double duration, string outcome, string encounter, int? roundsAtTank = null)
-         {
-             if (!TryGetContext(out _, out _)) return;
--            Write(chapter, partySize, "tank_end", stablePlayerId, carriedAmmo, c: duration, d: encounter, text: outcome);
-+            Write(chapter, partySize, "tank_end", stablePlayerId, carriedAmmo, b: roundsAtTank, c: duration, d: encounter, text: outcome);
-         }
 ```

@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using NUnit.Framework;
+using UnityEngine;
 
 namespace FPS.Tests
 {
@@ -89,6 +90,45 @@ namespace FPS.Tests
 
             Assert.That(magazine, Is.EqualTo(5));
             Assert.That(reserve, Is.EqualTo(15));
+        }
+
+        [TestCase(37, 0, 38, 75, 0)]
+        [TestCase(38, 0, 12, 38, 12)]
+        [TestCase(75, 12, 12, 75, 24)]
+        [TestCase(75, 13, 0, 75, 13)]
+        public void CrateWhileHoldingClassic_RefillsPrimaryFirstThenTriesAWholeClassicPack(
+            int primaryReserve, int classicReserve, int expectedPack, int expectedPrimary, int expectedClassic)
+        {
+            var primary = ScriptableObject.CreateInstance<WeaponData>();
+            var classic = ScriptableObject.CreateInstance<WeaponData>();
+            try
+            {
+                primary.magazineSize = 25;
+                primary.totalAmmo = 100;
+                classic.magazineSize = 12;
+                classic.totalAmmo = 36;
+                var primaryState = new WeaponServerState();
+                primaryState.Restore(new WeaponRuntimeSnapshot { magazineAmmo = 19, reserveAmmo = primaryReserve }, 1);
+                var classicState = new WeaponServerState();
+                classicState.Restore(new WeaponRuntimeSnapshot { magazineAmmo = 8, reserveAmmo = classicReserve }, 2);
+
+                var refill = typeof(WeaponFireHandler).GetMethod("TryAddPrimaryFirstAmmo",
+                    BindingFlags.Static | BindingFlags.NonPublic);
+                Assert.That(refill, Is.Not.Null);
+                object[] args = { primary, primaryState, classic, classicState, 0 };
+
+                Assert.That(refill.Invoke(null, args), Is.EqualTo(expectedPack > 0));
+                Assert.That(args[4], Is.EqualTo(expectedPack));
+                Assert.That(primaryState.ReserveAmmo, Is.EqualTo(expectedPrimary));
+                Assert.That(classicState.ReserveAmmo, Is.EqualTo(expectedClassic));
+                Assert.That(primaryState.MagazineAmmo, Is.EqualTo(19));
+                Assert.That(classicState.MagazineAmmo, Is.EqualTo(8));
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(primary);
+                UnityEngine.Object.DestroyImmediate(classic);
+            }
         }
 
         [Test]
