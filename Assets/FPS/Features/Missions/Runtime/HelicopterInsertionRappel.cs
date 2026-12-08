@@ -10,6 +10,8 @@ namespace FPS
     {
         public const float AuthoredDuration = 28f;
         private const float RopeRetractStart = 17.8f, RopeRetractEnd = 19.8f;
+        private const float CabinExitDuration = .65f;
+        private const float LandingSettleDuration = .45f;
         [Header("Aircraft and flight markers")]
         public GameObject visuals;
         public Transform approach, hover, departure, mainRotor, tailRotor;
@@ -37,6 +39,8 @@ namespace FPS
         private readonly Dictionary<Camera, bool> hiddenPlayerCameras = new();
         private Vector3[] localRopeAnchors;
         private Renderer[] floorLeads;
+        private HelicopterInsertionRope[] ropeMeshes;
+        private HelicopterInsertionRope.Curve[] ropeCurves;
         private Vector3 flightOffset;
         public IReadOnlyList<HelicopterRappellerPose> Actors => actors;
         public CampaignInsertionParticipant Participant(int slot) => participants[slot];
@@ -50,13 +54,16 @@ namespace FPS
                 doorModel.AddComponent<Animator>();
             localRopeAnchors = new Vector3[ropeAnchors.Length];
             floorLeads = new Renderer[ropeAnchors.Length];
+            ropeMeshes = new HelicopterInsertionRope[ropes.Length];
+            ropeCurves = new HelicopterInsertionRope.Curve[ropeAnchors.Length];
             for (int i = 0; i < ropeAnchors.Length; i++)
                 if (ropeAnchors[i] != null)
                 {
                     localRopeAnchors[i] = transform.InverseTransformPoint(ropeAnchors[i].position);
-                    if (i < ropes.Length && ropes[i] != null)
+                    if (i < ropes.Length && ropes[i] != null
+                        && ropes[i].GetComponentInChildren<Renderer>(true) is { } ropeRenderer)
                     {
-                        var ropeMaterial = ropes[i].GetComponentInChildren<Renderer>(true).sharedMaterial;
+                        var ropeMaterial = ropeRenderer.sharedMaterial;
                         foreach (var renderer in ropeAnchors[i].GetComponentsInChildren<Renderer>(true))
                             if (renderer.sharedMaterial == ropeMaterial) floorLeads[i] = renderer;
                     }
@@ -74,7 +81,11 @@ namespace FPS
             initialized = true;
         }
         private void OnDisable() => StopPresentation();
-        private void OnDestroy() => ClearCast();
+        private void OnDestroy()
+        {
+            ClearCast();
+            ReleaseRopeMeshes();
+        }
         private void LateUpdate()
         {
             var campaign = CampaignMissionController.Instance;
@@ -181,7 +192,16 @@ namespace FPS
             {
                 if (ropes[lane] == null || ropeAnchors[lane] == null) continue;
                 bool occupied = false;
-                for (int slot = lane; slot < participants.Count; slot += 2) occupied |= participants[slot].connected;
+                float load = 0f;
+                for (int slot = lane; slot < participants.Count; slot += 2)
+                {
+                    if (!participants[slot].connected) continue;
+                    occupied = true;
+                    float elapsed = t - DescentStart(slot);
+                    float takingWeight = Smooth((elapsed - .3f) / .35f);
+                    float releasingWeight = Smooth((elapsed - CabinExitDuration - duration) / LandingSettleDuration);
+                    load = Mathf.Max(load, takingWeight * (1f - releasingWeight));
+                }
                 bool visible = occupied && t >= 7f && t < AuthoredDuration;
                 ropes[lane].gameObject.SetActive(visible && t < RopeRetractEnd);
                 ropeAnchors[lane].gameObject.SetActive(visible);
@@ -192,15 +212,19 @@ namespace FPS
                 // Let the free end sway to the next landing point before that pair descends.
                 for (int slot=lane+2;slot<participants.Count;slot+=2)
                 {
-                    float previousLanding = 8.2f + lane*.7f + (slot/2-1)*4.6f + .65f + duration + .45f;
+                    float previousLanding = DescentStart(slot - 2) + CabinExitDuration + duration + LandingSettleDuration;
                     bottom = Vector3.Lerp(bottom,participants[slot].arrival-Vector3.up*.11f,
-                        Smooth((t-previousLanding)/Mathf.Max(.1f,4.6f-.65f-duration-.45f)));
+                        Smooth((t-previousLanding)/Mathf.Max(.1f,4.6f-CabinExitDuration-duration-LandingSettleDuration)));
                 }
                 // Reel in before the cabin door closes at 20 seconds; keep the bend on the sill.
                 float amount = Smooth((t-7f)/1.1f) * (1-Smooth((t-RopeRetractStart)/(RopeRetractEnd-RopeRetractStart)));
                 Vector3 end = Vector3.Lerp(top, bottom, amount);
                 ropes[lane].SetPositionAndRotation(top, Quaternion.FromToRotation(Vector3.down,bottom-top));
-                ropes[lane].localScale = new Vector3(1, Vector3.Distance(top, end), 1);
+                ropes[lane].localScale = new Vector3(1, Mathf.Max(.001f, Vector3.Distance(top, end)), 1);
+                float swayTime = t + lane * .6f;
+                ropeCurves[lane] = new HelicopterInsertionRope.Curve(top, end, hover.rotation, swayTime, amount, load);
+                ropeMeshes[lane] ??= new HelicopterInsertionRope(ropes[lane]);
+                ropeMeshes[lane].Apply(ropeCurves[lane]);
             }
             for (int i=0;i<actors.Count;i++)
             {
@@ -208,8 +232,7 @@ namespace FPS
                 var participant = participants[i];
                 if (!participant.connected) { actor.gameObject.SetActive(false); continue; }
                 int lane = i%2;
-                float begin = 8.2f + lane*.7f + (i/2)*4.6f;
-                float elapsed = t-begin;
+                float elapsed = t - DescentStart(i);
                 actor.gameObject.SetActive(elapsed >= 0 && t < AuthoredDuration);
                 if (elapsed < 0) continue;
                 Vector3 top = ropeAnchors[lane].position;
@@ -217,23 +240,31 @@ namespace FPS
                 // Arrival transforms include the player capsule's 15 cm spawn lift.
                 // Cosmetic feet should rest on the actual courtyard surface.
                 Vector3 groundArrival = participant.arrival - Vector3.up * .15f;
-                float touchdown = .65f + duration;
-                float descend = Mathf.Clamp01((elapsed-.65f)/duration);
-                if (elapsed < .65f)
-                    actor.transform.position = Vector3.Lerp(transform.TransformPoint(cabinStarts[lane]),hang,Smooth(elapsed/.65f));
+                float touchdown = CabinExitDuration + duration;
+                float descentProgress = Mathf.Clamp01((elapsed-CabinExitDuration)/duration);
+                float exitProgress = Smooth(elapsed / CabinExitDuration);
+                if (elapsed < CabinExitDuration)
+                    actor.transform.position = Vector3.Lerp(transform.TransformPoint(cabinStarts[lane]), hang, exitProgress);
                 else if (elapsed < touchdown)
-                    actor.transform.position = Vector3.Lerp(hang,groundArrival,descend);
+                    actor.transform.position = Vector3.Lerp(hang, groundArrival, Smooth(descentProgress));
                 else actor.transform.position = groundArrival;
-                float landed = Smooth((elapsed-touchdown)/.45f);
-                actor.transform.rotation = Quaternion.Slerp(hover.rotation*Quaternion.Euler(0,90,0),participant.rotation,landed);
-                actor.Pose(1-landed, elapsed, touchdown);
-                if (actor.leftHand != null && actor.rightHand != null)
+                float landed = Smooth((elapsed-touchdown)/LandingSettleDuration);
+                float hanging = 1f - landed;
+                float descentSpeed = 4f * descentProgress * (1f - descentProgress);
+                float leanWeight = exitProgress * hanging;
+                float pitch = (-7f - 9f * descentSpeed + 2f * Mathf.Sin(t * 5.1f + lane)) * leanWeight;
+                float roll = ((lane == 0 ? -4f : 4f) + 4f * Mathf.Sin(t * 4.3f + lane)) * leanWeight;
+                var facing = Quaternion.Slerp(hover.rotation * Quaternion.Euler(0, 90, 0), participant.rotation, landed);
+                actor.transform.rotation = facing * Quaternion.Euler(pitch, 0f, roll);
+                actor.Pose(hanging, elapsed, touchdown);
+                // Release before the feet plant, so rope sway cannot drag the grounded cast sideways.
+                float gripWeight = exitProgress * (1f - Smooth((descentProgress - .85f) / .15f));
+                if (gripWeight > 0f && lane < ropes.Length && ropes[lane] != null
+                    && actor.leftHand != null && actor.rightHand != null)
                 {
-                    Vector3 grip = (actor.leftHand.position+actor.rightHand.position)*.5f;
-                    Vector3 ropeGrip = Vector3.Lerp(groundArrival+Vector3.up*.04f,top,
-                        Mathf.InverseLerp(groundArrival.y+.04f,top.y,grip.y));
-                    Vector3 gripOffset = Vector3.Lerp(grip-actor.transform.position,grip-ropeGrip,Smooth(elapsed/.65f));
-                    actor.transform.position -= Vector3.ProjectOnPlane(gripOffset, Vector3.up) * (1-landed);
+                    Vector3 grip = (actor.leftHand.position + actor.rightHand.position) * .5f;
+                    Vector3 ropeGrip = ropeCurves[lane].AtHeight(grip.y);
+                    actor.transform.position -= Vector3.ProjectOnPlane(grip - ropeGrip, Vector3.up) * gripWeight;
                 }
             }
             if (shotCamera != null)
@@ -251,6 +282,7 @@ namespace FPS
         {
             transform.SetPositionAndRotation(Vector3.Lerp(a.position,b.position,t)+flightOffset,Quaternion.Slerp(a.rotation,b.rotation,t));
         }
+        private static float DescentStart(int slot) => 8.2f + (slot % 2) * .7f + (slot / 2) * 4.6f;
         private static float Smooth(float t) => Mathf.SmoothStep(0,1,Mathf.Clamp01(t));
         public void StopPresentation()
         {
@@ -258,6 +290,7 @@ namespace FPS
             if (shotCamera != null) shotCamera.enabled=false;
             foreach(var actor in rappellers) if(actor!=null) actor.gameObject.SetActive(false);
             ClearCast();
+            ReleaseRopeMeshes();
             foreach(var rope in ropes) if(rope!=null) rope.gameObject.SetActive(false);
             if(floorLeads!=null)foreach(var lead in floorLeads)if(lead!=null)lead.enabled=true;
             foreach(var anchor in ropeAnchors) if(anchor!=null) anchor.gameObject.SetActive(false);
@@ -266,6 +299,13 @@ namespace FPS
             foreach (var pair in hiddenPlayerCameras) if (pair.Key != null) pair.Key.enabled = pair.Value;
             hiddenPlayerCameras.Clear();
             presenting=false;
+        }
+
+        private void ReleaseRopeMeshes()
+        {
+            if (ropeMeshes == null) return;
+            foreach (var ropeMesh in ropeMeshes) ropeMesh?.Release();
+            Array.Clear(ropeMeshes, 0, ropeMeshes.Length);
         }
     }
 }
