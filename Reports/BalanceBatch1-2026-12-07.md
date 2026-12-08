@@ -25,12 +25,9 @@
 - Playtest host và client cho đổi súng, refill súng chính khi cầm Classic, refill dự phòng, hiện và ẩn thùng Tank, frag và infection. Chụp hai prompt ở 1080p và 4K rồi lấy telemetry với đội 1–4. Refill qua RPC còn chờ playtest. Bốn ca Edit Mode gọi trực tiếp logic refill với trạng thái Vandal và Classic, kiểm tra ưu tiên, fallback, từ chối khi thiếu chỗ cho cả gói và giữ nguyên số đạn trong băng. [Kiểm thử refill](../Assets/Tests/BalanceBatch1/Editor/BalanceBatch1Tests.Weapons.cs)
 - `tank_active` và `tank_end` ghi tỉ lệ tổng đạn cả băng lẫn dự trữ, thời lượng và kết quả. Server ghi vào cột `b` của `tank_end` số viên đã bắn trúng Tank đang được theo dõi. Một phát đã được server chấp nhận tính một lần khi ít nhất một pellet vượt bộ lọc sát thương và chạm Tank còn sống. Bộ đếm cập nhật trước sát thương để ghi cả phát kết liễu. Phát hụt, frag và sát thương theo thời gian không tính. Số đếm theo ID ổn định của người tham gia lúc Tank xuất hiện, kể cả khi họ ngắt kết nối trước lúc kết thúc. [Xử lý phát bắn](../Assets/FPS/Features/Weapons/Runtime/WeaponFireHandler.cs) · [Theo dõi Tank](../Assets/FPS/Features/Missions/Runtime/CampaignMissionController.Tank.cs)
 
-## Hunk cho chủ sở hữu tệp khác
+## Bổ sung ngày 08/12/2026
 
-`Assets/FPS/Features/Missions/Runtime/CampaignCheckpoint.cs`. Suy luận từ 130 tham chiếu và giới hạn hiện hành, một lượt chơi gom 129 hoặc 130 supply trước lần ghi checkpoint sẽ bị validator từ chối. Tăng giới hạn đến số slot tối đa của ba chương vì mỗi chương có 64 bit supply.
-
-```diff
-@@ public void Validate()
--                || claimedSupplies == null || claimedSupplies.Count > 128)
-+                || claimedSupplies == null || claimedSupplies.Count > 3 * 64)
-```
+- Checkpoint nhận tối đa 192 supply đã nhận, tương ứng 64 vị trí mỗi chương và dư 62 so với 130 supply hiện đăng ký. Giữ schema 5 và chuỗi migration 1–4. [Validator và migration](../Assets/FPS/Features/Missions/Runtime/CampaignCheckpoint.cs#L72)
+- Ca Edit Mode mở bản preview của GameScene, đưa toàn bộ ID đăng ký vào checkpoint cuối chiến dịch và gọi validator dùng khi ghi và đọc. Các ca phục hồi sẵn có kiểm tra đọc schema 1–4. [Kiểm thử sức chứa](../Assets/Tests/BalanceBatch1/Editor/BalanceBatch1Tests.Supply.cs) · [Kiểm thử migration](../Assets/Tests/CampaignRadio/Editor/CampaignSessionRecoveryTests.cs#L65)
+- Quick-use còn mở ở lô C. Suy luận từ hunk và mã hiện tại, thay đổi chỉ điều khiển khi nào nhãn thao tác xuất hiện, cùng vị trí và màu hiển thị. Hành vi dùng vật phẩm lấy từ inventory và input. [Hunk lô C](QA-UI-LoC-HUD-2026-12-08.md#L630)
+- Kiểm chứng qua Unity Skills và Universal Dev Kit dưới khóa Unity, với Save Gate và kiểm thử Edit Mode. Playtest host/client, ảnh prompt 1080p và 4K, cùng các lượt telemetry đầu tiên vẫn chờ.

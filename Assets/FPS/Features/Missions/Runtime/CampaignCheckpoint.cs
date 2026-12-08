@@ -75,6 +75,8 @@ namespace FPS
     public sealed class CampaignCheckpoint
     {
         private const int CurrentVersion = 5;
+        // Three chapters with up to 64 supply slots each in the reveal mask.
+        private const int MaxClaimedSupplies = 3 * 64;
         public int version = CurrentVersion;
         public CampaignState state;
         public List<CampaignPlayerSave> players = new();
@@ -169,7 +171,7 @@ namespace FPS
                 || !float.IsFinite(state.tankSpawnRemaining) || state.tankSpawnRemaining < 0
                 || !Enum.IsDefined(typeof(CampaignFactoryBranch), state.lastFactoryBranch)
                 || state.checkpoint < 0 || state.checkpoint > 5 || state.checkpoint / 2 != (int)state.chapter
-                || claimedSupplies == null || claimedSupplies.Count > 128)
+                || claimedSupplies == null || claimedSupplies.Count > MaxClaimedSupplies)
                 throw new InvalidDataException("Incompatible or incomplete checkpoint.");
             var ids = new HashSet<ulong>();
             var owners = new HashSet<string>(StringComparer.Ordinal);

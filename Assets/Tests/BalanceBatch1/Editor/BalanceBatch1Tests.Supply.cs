@@ -61,6 +61,29 @@ namespace FPS.Tests
             }
         }
 
+        [Test]
+        public void CampaignCheckpoint_AcceptsAllRegisteredGameSceneSupplies()
+        {
+            var scene = EditorSceneManager.OpenPreviewScene(GameScenePath);
+            try
+            {
+                var controller = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<CampaignMissionController>(true)).Single();
+                var supplies = controller.supplies;
+                var checkpoint = new CampaignCheckpoint
+                {
+                    state = new CampaignState { chapter = CampaignChapter.Laboratory, checkpoint = 5, phase = CampaignPhase.Exploring },
+                    players = { new CampaignPlayerSave { first = new CampaignWeaponSave(), second = new CampaignWeaponSave() } },
+                    claimedSupplies = supplies.Select(supply => supply.supplyId).ToList()
+                };
+                Assert.DoesNotThrow(checkpoint.Validate, $"Checkpoint must accept all {supplies.Length} registered supplies.");
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
         [TearDown]
         public void DestroySupplyFixture()
         {
