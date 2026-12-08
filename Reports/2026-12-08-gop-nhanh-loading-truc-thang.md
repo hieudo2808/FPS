@@ -38,10 +38,32 @@ Ngày 08/12/2026. Task UDK `factory-loading-helicopter-merge`, duyệt mã `16E4
 - Câu thoại tiếng Việt 42 ký tự mà báo cáo của nhánh nêu không còn trên main. Test giới hạn độ dài thoại đạt.
 - Scene đang mở (GameScene) không bị đánh dấu dirty sau khi chạy Save Gate.
 
+## Video và ảnh xem lại
+
+Thư mục [QA-Pass-2026-12-08/loading-helicopter-merge](QA-Pass-2026-12-08/loading-helicopter-merge/) [PLAYTEST render Edit Mode]. `.gitignore` bỏ qua các thư mục con của `Reports/` (`/Reports/*/`), nên ảnh và video chỉ nằm trên máy này:
+
+- `loading-to-insertion.mp4` dài 31 s, 1280×720, 20 hình/giây. Video gồm:
+  - màn loading: 1,5 s "Loading...", rồi 1,5 s "Waiting for squad...";
+  - toàn bộ cảnh trực thăng 0–28 s của đội 4 người, quay bằng camera cảnh trong GameScene. Mốc camera tiến về đội đặt ở 3,9 s.
+- Ảnh tĩnh ở 1080p và 4K:
+  - `loading` và `waiting-for-squad`;
+  - `insertion-cabin-door` (6,8 s);
+  - `insertion-descent-push-in` (12,5 s);
+  - `insertion-rope-retract` (18,8 s).
+- Cách dựng:
+  - Một script Editor tạm gọi `Evaluate()` theo thời gian trên rig thật của GameScene, rồi render camera ra ảnh. Không vào Play Mode, không mở cửa sổ game.
+  - Sau khi render, GameScene được nạp lại từ đĩa để bỏ mọi thay đổi tạm. Script tạm đã xoá. File scene trên đĩa không bị ghi.
+  - Blender 5.2 ghép các khung hình thành MP4.
+- Giới hạn của video:
+  - không có âm thanh, phụ đề radio, HUD hay mạng;
+  - spinner được xoay tay theo khung hình;
+  - mẹo trên màn loading là một mẹo ngẫu nhiên.
+- Người dùng đã bỏ yêu cầu chạy Play Mode và chơi thử host và client. Họ chỉ cần xem từ màn loading đến hết cảnh.
+
 ## Chưa kiểm chứng
 
-- Bộ Play Mode `HelicopterInsertionPlayModeTests` và `MatchLoadingHostTests`, và buổi chơi thử host và client đoạn mở đầu Factory. Các bước này mở cửa sổ game nên cần người dùng cho phép.
-- Ảnh màn loading và khung tuột dây ở 1080p và 4K.
+- Bộ Play Mode `HelicopterInsertionPlayModeTests` và `MatchLoadingHostTests`, và buổi chơi thử host và client đoạn mở đầu Factory. Người dùng chọn không chạy.
+- Âm thanh cánh quạt và cửa theo mốc mới, và thời điểm thật của câu thoại được đánh dấu khi chạy mạng. Hai điểm này mới chỉ có test EditMode.
 - Bằng chứng ảnh trong báo cáo của nhánh trỏ tới máy của tác giả (`C:/Users/trinh/...`), không có trong repo.
 
 ## Quy tắc áp dụng
