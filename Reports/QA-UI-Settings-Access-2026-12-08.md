@@ -43,5 +43,21 @@
 ### Kiểm tra lần đầu trên Standalone
 
 1. Trong Unity chọn **File → Build Profiles → Windows → Build**. Dùng Windows x64, giữ ba scene đang bật theo thứ tự MainMenu, LobbyScene, GameScene. Xuất ra một thư mục mới, ví dụ `Builds/SettingsFirstLaunch/`. [Danh sách scene](../ProjectSettings/EditorBuildSettings.asset)
-2. Dùng một tài khoản Windows thử nghiệm chưa từng chạy FPS. Mở `Builds/SettingsFirstLaunch/FPS.exe`. Vào **Settings → Graphics** và kiểm tra **Quality = Medium**, **Window mode = Borderless**, **Resolution = độ phân giải desktop**, **Field of view = 60°**, **Brightness = +0.0**.
+2. Dùng một tài khoản Windows thử nghiệm chưa từng chạy FPS. Mở `Builds/SettingsFirstLaunch/Outbreak Protocol.exe`. Vào **Settings → Graphics** và kiểm tra **Quality = Medium**, **Window mode = Borderless**, **Resolution = độ phân giải desktop**, **Field of view = 60°**, **Brightness = +0.0**.
 3. Đổi **Quality** thành **Low** và thoát qua menu. Mở lại game bằng cùng tài khoản, vào **Settings → Graphics** và xác nhận **Low** vẫn được giữ.
+
+## Ảnh Game View sau khi REST hoạt động lại
+
+Host vào Factory Exploring trong Play Unfocused. Sau lần đầu đọc được buffer đen, helper gọi bộ render Game View và lưu PNG đúng kích thước. Đã sửa chiều dọc của dữ liệu đọc từ framebuffer, giữ nguyên pixel và độ phân giải. Đã đối chiếu trực quan đủ 10 ảnh, hoàn tất mục 3.3.
+
+| Trạng thái | 1920×1080 | 3840×2160 |
+| --- | --- | --- |
+| Audio | [Ảnh 1920×1080](QA-Pass-2026-12-08/settings-access/audio-1920x1080.png) | [Ảnh 3840×2160](QA-Pass-2026-12-08/settings-access/audio-3840x2160.png) |
+| Graphics | [Ảnh 1920×1080](QA-Pass-2026-12-08/settings-access/graphics-1920x1080.png) | [Ảnh 3840×2160](QA-Pass-2026-12-08/settings-access/graphics-3840x2160.png) |
+| Controls | [Ảnh 1920×1080](QA-Pass-2026-12-08/settings-access/controls-1920x1080.png) | [Ảnh 3840×2160](QA-Pass-2026-12-08/settings-access/controls-3840x2160.png) |
+| Accessibility | [Ảnh 1920×1080](QA-Pass-2026-12-08/settings-access/accessibility-1920x1080.png) | [Ảnh 3840×2160](QA-Pass-2026-12-08/settings-access/accessibility-3840x2160.png) |
+| HUD bật High contrast | [Ảnh 1920×1080](QA-Pass-2026-12-08/settings-access/hud-high-contrast-1920x1080.png) | [Ảnh 3840×2160](QA-Pass-2026-12-08/settings-access/hud-high-contrast-3840x2160.png) |
+
+- Ảnh Graphics 4K vẫn hiện giá trị Resolution đã lưu là 1920×1080. Kích thước ảnh lấy từ Game View. Bốn ảnh Settings 1080p ghi nhận phụ đề Mason bị cắt ở mép phải khi menu mở. Ảnh HUD sau Resume hiện đủ phụ đề.
+- Log `[Settings Access Live]` xác nhận host đổi FOV lên 75°, bật High contrast, dùng Brightness +0.5 và bật Reduce motion để kiểm damage kick và head bob. Mục 3.2 còn mở cho lượt host + client cùng bản hiện tại, đổi phím di chuyển và các thao tác ADS, nạp đạn, recoil pop, blast shake. Bản peer Development hiện có được build trước khi Settings Access và Reduce motion được tích hợp. [Mã Reduce motion](../Assets/FPS/Features/UI/Runtime/SettingsManager.cs)
+- Compile helper và lần dọn helper đều có 0 lỗi C# mới. Save Gate trước và sau ghi `GameScene isDirty=false`. Trong lượt Edit Mode namespace `FPS.Tests` của Campaign, job `7ed15a67` đạt 657/662 toàn bộ và 12/12 Settings Access.
