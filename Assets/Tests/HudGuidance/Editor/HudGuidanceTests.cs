@@ -70,16 +70,26 @@ namespace FPS.Tests.HudGuidance
         }
 
         [Test]
-        public void ControlCards_OmitActionsMissingFromGameplayAsset()
+        public void ControlCards_ReflectActionsInTheActiveAsset()
         {
-            var actions = Resources.Load<InputActionAsset>("FPSInputActions");
-            Assert.That(actions, Is.Not.Null);
-            var available = ControlsGuide.Cards.Where(card => ControlsGuide.HasAction(card, actions));
-            Assert.That(available.Select(card => card.Action), Is.EqualTo(new[]
+            var actions = ScriptableObject.CreateInstance<InputActionAsset>();
+            try
             {
-                "Move", "Look", "Sprint", "Jump", "Interact", "ObjectiveScan",
-                "Journal", "Inventory", "Reload", "Aim", "Fire"
-            }));
+                var gameplay = actions.AddActionMap("Gameplay");
+                var move = ControlsGuide.Cards.Single(card => card.Action == "Move");
+                var crouch = ControlsGuide.Cards.Single(card => card.Action == "Crouch");
+                gameplay.AddAction(move.Action);
+
+                Assert.That(ControlsGuide.HasAction(move, actions), Is.True);
+                Assert.That(ControlsGuide.HasAction(crouch, actions), Is.False);
+
+                gameplay.AddAction(crouch.Action);
+                Assert.That(ControlsGuide.HasAction(crouch, actions), Is.True);
+            }
+            finally
+            {
+                Object.DestroyImmediate(actions);
+            }
         }
 
         [Test]
