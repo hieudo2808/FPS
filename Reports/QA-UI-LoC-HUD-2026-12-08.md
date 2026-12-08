@@ -2,8 +2,8 @@
 
 | Mục | Trạng thái | Căn cứ |
 | --- | --- | --- |
-| D3-04 | Hoàn tất mã HUD, chờ tích hợp scene và quick-use | `HudLayout` dùng 520×250 và giữ lề 40. `HUDManager` căn phải số đạn, mở đạn dự trữ khi đang nạp, băng đạn ≤30%, dự trữ dưới một băng hoặc trong 4 giây sau đổi súng, kết thúc nạp hay tăng dự trữ. Hàng súng cất hiện trong 4 giây sau đổi súng hoặc khi giữ phím chọn súng. |
-| D3-05 | Hoàn tất quy tắc màu và token cỡ chữ, chờ tích hợp scene | `SelectedUiTheme` đặt chữ 24/32/42 và số đạn 92/42. `CombatClusterRules` đặt ngưỡng đỏ cho nhiễm từ 50% và máu đồng đội từ 25% trở xuống. `HUDManager` dùng cam cho “Low ammo” và “Reloading”. |
+| D3-04 | Đã tích hợp scene; hành vi quick-use chờ chủ SurvivalHotbar | `HudLayout` dùng 520×250 và giữ lề 40. `HUDManager` căn phải số đạn, mở đạn dự trữ khi đang nạp, băng đạn ≤30%, dự trữ dưới một băng hoặc trong 4 giây sau đổi súng, kết thúc nạp hay tăng dự trữ. Hàng súng cất hiện trong 4 giây sau đổi súng hoặc khi giữ phím chọn súng. |
+| D3-05 | Đã tích hợp màu và cỡ chữ vào scene | `SelectedUiTheme` đặt chữ 24/32/42 và số đạn 92/42. `CombatClusterRules` đặt ngưỡng đỏ cho nhiễm từ 50% và máu đồng đội từ 25% trở xuống. `HUDManager` dùng cam cho “Low ammo” và “Reloading”. |
 | R1-B5 | Hoàn tất mã và kiểm thử Edit Mode, chờ kiểm thử host | `CampaignHUD.FactoryDestinations` truyền rect tracker cho `HudMarkerProjection`. Điểm ở bên phải tracker, trong cùng khoảng cao và nằm trước camera sẽ giữ dạng chấm khi còn trên màn hình. `TryAvoidHud` vẫn đẩy chấm ra khỏi vùng HUD. |
 
 ## Kiểm chứng ngày 2026-12-08
@@ -14,9 +14,11 @@
 - Trong lần chạy chung, ba nhóm kiểm tra của lô A đều đạt. `SessionExitPolicyTests` đạt 28/28, `CampaignSaveNoticeTests` đạt 10/10 và `JournalIntegrationTests` đạt 9/9.
 - Save Gate báo `GameScene` sạch trước và sau khi chạy test. Quy trình áp dụng gồm Universal Dev Kit, Unity Skills, Unity UI Specialist, Unity C# Scripting và Game QA Tester.
 
-## Bàn giao hunk ngoài phạm vi sở hữu
+## Tích hợp GameScene
 
-Hai hunk bên dưới đã qua `git apply --check`. Phần `GameScene` đặt khung, rail, bốn ô quick-use, bố cục mặc định của hai hàng súng và cỡ chữ đã lưu. Chủ scene áp dụng dưới cả hai khóa, chạy Save Gate trước và sau, rồi kiểm phần hiển thị. Chủ `SurvivalHotbar` áp dụng hunk hiển thị động từ theo ô đã chọn hoặc trong cửa sổ 4 giây sau khi số lượng đổi.
+Đã áp dụng 164 trường theo hunk duyệt qua Unity REST dưới cả hai khóa. Save Gate trước và sau ghi nhận `isDirty=false`. Khung WeaponPanel lưu ở 520×250, lề 40. SlotKey đặt cỡ cơ sở và tối đa là 24, TMP autosize lưu giá trị hiển thị 23,25 theo chiều rộng thực tế. Commit lấy 81 hunk HUD từ diff đã lưu và giữ hai hunk xóa trường tuần tự hóa có sẵn ngoài index. [GameScene](../Assets/FPS/Scenes/GameScene.unity)
+
+Chủ `SurvivalHotbar` còn hunk hiển thị động từ theo ô đã chọn hoặc trong cửa sổ 4 giây sau khi số lượng đổi ở cuối báo cáo.
 
 <details>
 <summary>Hunk GameScene.unity</summary>
