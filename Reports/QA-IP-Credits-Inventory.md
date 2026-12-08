@@ -103,7 +103,13 @@ Với thoại và foley, chạy A/B sau khi có file được duyệt. So durati
 
 - [SCENE] Save Gate chạy trước và sau lượt kiểm tra dưới khóa `fps-unity.lock`. Untitled có đường dẫn trống và sạch. Unity không lưu cảnh tạm.
 - [CODE] Sau `asset_refresh`, Editor ngừng biên dịch, cập nhật asset và domain reload. Đoạn mới trong `Logs/Editor.log` có 0 dòng `error CS`.
-- [TEST] Job Edit Mode `b3416a58` với bộ lọc `FPS.Tests.IpCredits` đạt **12/12**, 0 lỗi, 0 bỏ qua và chỉ gồm các ca của batch này. XML mới được ghi lúc 11:37:04 UTC ngày 08/12/2026. [XML Unity Test Runner](QA-Pass-2026-12-08/ip-credits/EditMode.xml)
+- [TEST] Hai lượt Edit Mode dùng bộ lọc `FPS.Tests.IpCredits` và đều đạt **12/12**, 0 lỗi, 0 bỏ qua. Job `b3416a58` chạy trước kiểm tra hình ảnh. Job `55185d8b` chạy lại sau bản sửa cỡ chữ và sau khi gỡ harness tạm, với XML mới lúc 11:53:40 UTC ngày 08/12/2026. Bản biên dịch cuối có 0 dòng mới chứa `error CS`. Lần gọi Save Gate sau test hết thời gian chờ REST. Lượt gọi lại dưới khóa thành công và xác nhận mọi cảnh đang mở đều sạch ở Edit Mode. [XML Unity Test Runner](QA-Pass-2026-12-08/ip-credits/EditMode.xml)
+
+### Kiểm chứng mục 4.2
+
+- [PLAYTEST] Lượt `4313ae57` đo nhãn **Breakwater LMG** khoảng 240 px tại cỡ mặc định trong ô rộng 177 px. HUD nay giới hạn cỡ chữ tên súng từ hai phần ba đến mức mặc định của theme, theo chỗ trống cạnh bộ đếm đạn. [HUDManager.cs](../Assets/FPS/Features/UI/Runtime/HUDManager.cs#L328)
+- [PLAYTEST] Job Play Unfocused `b1580d76` đạt **1/1**. Host solo vào pha Exploring tại Factory. Harness chuyển súng bằng luồng server, đọc prompt từ rack thật rồi đưa chuỗi vào HUD để chụp. Ở mỗi độ phân giải, test đi qua năm súng chính và Relay 9, kiểm tra chữ đang cầm, chữ cất súng và prompt rack. Mỗi nhãn hiển thị một dòng, ký tự cuối xuất hiện trong khung và TextMeshPro báo không tràn. Save Gate sau lượt chụp xác nhận cảnh sạch. [XML Play Mode](QA-Pass-2026-12-08/ip-credits/PlayMode.xml)
+- [PLAYTEST] Bộ đệm Game View khi chạy nền trả ảnh đen. Bốn PNG lấy từ camera gameplay và các canvas đang chạy của host, kết xuất vào RenderTexture tạm. Đã xem trực quan khu vực HUD và prompt trong cả bốn ảnh. Harness đã được gỡ sau khi chụp. [Breakwater LMG 1080p](QA-Pass-2026-12-08/ip-credits/host-Odin-1920x1080.png) · [Breakwater LMG 4K](QA-Pass-2026-12-08/ip-credits/host-Odin-3840x2160.png) · [Sable DMR 1080p](QA-Pass-2026-12-08/ip-credits/host-Warden-1920x1080.png) · [Sable DMR 4K](QA-Pass-2026-12-08/ip-credits/host-Warden-3840x2160.png)
 
 ### Các hunk giao cho batch sở hữu tệp
 
@@ -156,7 +162,7 @@ Những hunk sau giữ kiểm tra vai trò dựa trên khóa và cập nhật ti
 2. Trên mỗi máy, chuyển giữa hai ô vũ khí và quan sát cả tên đang cầm lẫn tên cất trong bốn giây đầu. Xác nhận **Cinder AR** và **Relay 9** ở lượt xuất phát. Dùng các rack trong chiến dịch để thử **Sable DMR**, **Longwatch SR**, **Breakwater LMG** và **Bulkhead SG**. Mỗi người kiểm tra chữ, sprite, vật thể mới cầm và đạn đúng loại sau khi server xác nhận.
 3. Nhìn từng rack, từng pickup vũ khí và hộp đạn riêng nếu gặp. Kiểm tra prompt đọc đúng nhãn, số đạn tương ứng, và slot còn lại giữ đúng sprite. Mở bảng nhiệm vụ và inventory để kiểm tra chữ “Operator” chỉ tên vai trò nơi nó vốn được dùng.
 4. Trên một profile QA, sao lưu file `cold-ledger-campaign-v1.json` và `.previous` hiện tại. Dùng bản checkpoint trước đổi nhãn đã ghi nhận súng chính và lượng đạn. Trong lần triển khai mới, trước khi hoàn thành mục tiêu Factory đầu tiên, host mở Inventory bằng phím **I** và chọn **Resume checkpoint**. Dùng cùng danh tính người chơi đã xác thực. Sau khi tải, so ID súng chính, hai khóa asset và đạn với fixture, đồng thời kiểm tra cả hai HUD hiển thị nhãn mới. Hoàn tất thì phục hồi file vừa sao lưu.
-5. Chụp HUD cùng prompt rack/pickup ở đúng 1920×1080 và 3840×2160. Kiểm tra cả hai ô HUD và dòng prompt đủ ký tự ở cả hai kích thước. Lưu ảnh trong `Reports/QA-Pass-2026-12-08/ip-credits/`, ghi rõ vai trò và vũ khí trong tên ảnh.
+Mục 4.3 còn mở cho phiên host và client, tương tác rack/pickup qua input và tải lại checkpoint cũ trong chiến dịch. Host solo của mục 4.2 kiểm tra trình bày, còn các fixture Edit Mode kiểm tra khóa và lượng đạn cũ. Điều phối viên chạy `devkit verify` cuối vòng.
 
 ## Phụ lục đường dẫn
 

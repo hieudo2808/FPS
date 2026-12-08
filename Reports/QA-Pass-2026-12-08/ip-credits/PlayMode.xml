@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.3688508">
+  <test-suite type="TestSuite" id="1134" name="Outbreak Protocol" fullname="Outbreak Protocol" runstate="Runnable" testcasecount="68" result="Passed" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.368851" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1088" name="FPS.IpCredits.Capture.PlayMode.dll" fullname="E:/Unity/Project/FPS/Library/ScriptAssemblies/FPS.IpCredits.Capture.PlayMode.dll" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.292398" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="40576" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1089" name="FPS" fullname="FPS" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.286681" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1090" name="Tests" fullname="FPS.Tests" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.282674" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1091" name="IpCredits" fullname="FPS.Tests.IpCredits" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.278610" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestFixture" id="1086" name="IpCreditsCapture" fullname="FPS.Tests.IpCredits.IpCreditsCapture" classname="FPS.Tests.IpCredits.IpCreditsCapture" runstate="Runnable" testcasecount="1" result="Passed" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.273736" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-case id="1087" name="CaptureWeaponLabels" fullname="FPS.Tests.IpCredits.IpCreditsCapture.CaptureWeaponLabels" methodname="CaptureWeaponLabels" classname="FPS.Tests.IpCredits.IpCreditsCapture" runstate="Explicit" seed="1208525336" result="Passed" start-time="2026-12-08 11:50:47Z" end-time="2026-12-08 11:51:30Z" duration="43.251641" asserts="0">
+                <properties>
+                  <property name="_JOINTYPE" value="UnityCombinatorial" />
+                  <property name="_SKIPREASON" value="Capture the Editor host HUD and authored racks at 1080p and 4K." />
+                  <property name="Timeout" value="210000" />
+                  <property name="retryIteration" value="0" />
+                  <property name="repeatIteration" value="0" />
+                </properties>
+                <output><![CDATA[Font Asset [Teko-Bold SDF] Units Per EM set to 1000. Please commit the newly serialized value.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+[UnitySkills] [Self-Test] Starting (ProcessJobQueue ticks=18, listener=True)
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+There are 2 audio listeners in the scene. Please ensure there is always exactly one audio listener in the scene.
+[Singleton] Destroying duplicate instance of SettingsManager
+[DifficultyManager] Difficulty set to Medium. HP: x1, Damage: x1, Speed: x1, RubberBanding: False
+[AIDirector] Phase -> RELAX
+[PlayerVisual] root=BrimstonePlayer(Clone) firstPersonArms=Hand slots=True
+[IP Credits] Offscreen runtime capture: host-Warden-1920x1080.png
+[IP Credits] Offscreen runtime capture: host-Odin-1920x1080.png
+[IP Credits] Offscreen runtime capture: host-Warden-3840x2160.png
+[IP Credits] Offscreen runtime capture: host-Odin-3840x2160.png
+Saving results to: C:/Users/hieud/AppData/LocalLow/HieuDHM/Outbreak Protocol\TestResults.xml
+]]></output>
+              </test-case>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

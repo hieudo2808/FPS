@@ -305,16 +305,8 @@ namespace FPS
                 ammoSlash.alignment = TextAlignmentOptions.Midline;
                 ammoSlash.color = MutedColor;
             }
-            if (weaponNameText != null)
-            {
-                weaponNameText.enableAutoSizing = false;
-                weaponNameText.fontSize = Theme.HudBody;
-            }
-            if (unusedWeaponNameText != null)
-            {
-                unusedWeaponNameText.enableAutoSizing = false;
-                unusedWeaponNameText.fontSize = Theme.HudSmall;
-            }
+            FitWeaponName(weaponNameText, Theme.HudBody);
+            FitWeaponName(unusedWeaponNameText, Theme.HudSmall);
             if (primaryKeyLabel != null) CombatHudArt.FitBinding(primaryKeyLabel);
             if (secondaryKeyLabel != null) CombatHudArt.FitBinding(secondaryKeyLabel);
 
@@ -331,6 +323,17 @@ namespace FPS
                 ammoStatusText.alignment = TextAlignmentOptions.MidlineRight;
                 CombatHudArt.Place(ammoStatusText.rectTransform, left, top, StatusWidth, StatusHeight);
             }
+        }
+
+        private static void FitWeaponName(TMP_Text label, float fontSize)
+        {
+            if (label == null) return;
+
+            // Leave the ammo rail and icon fixed as long names fit the remaining space.
+            label.fontSize = fontSize;
+            label.fontSizeMax = fontSize;
+            label.fontSizeMin = fontSize * (2f / 3f);
+            label.enableAutoSizing = true;
         }
 
         private void PlaceAmmoNumbers()

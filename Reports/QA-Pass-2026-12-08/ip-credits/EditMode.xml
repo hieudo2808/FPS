@@ -1,96 +1,98 @@
 <?xml version="1.0" encoding="utf-8"?>
-<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:37:04Z" duration="28.6895478">
-  <test-suite type="TestSuite" id="2657" name="Outbreak Protocol" fullname="Outbreak Protocol" runstate="Runnable" testcasecount="1327" result="Passed" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:37:04Z" duration="28.689548" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+<test-run id="2" testcasecount="12" result="Passed" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 11:53:22Z" end-time="2026-12-08 11:53:40Z" duration="17.867164">
+  <test-suite type="TestSuite" id="1000" name="Outbreak Protocol" fullname="Outbreak Protocol" runstate="Runnable" testcasecount="1327" result="Passed" start-time="2026-12-08 11:53:22Z" end-time="2026-12-08 11:53:40Z" duration="17.867164" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
     <properties>
       <property name="platform" value="EditMode" />
     </properties>
-    <test-suite type="Assembly" id="1520" name="FPS.IpCredits.Tests.Editor.dll" fullname="E:/Unity/Project/FPS/Library/ScriptAssemblies/FPS.IpCredits.Tests.Editor.dll" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:37:04Z" duration="28.582740" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <test-suite type="Assembly" id="1520" name="FPS.IpCredits.Tests.Editor.dll" fullname="E:/Unity/Project/FPS/Library/ScriptAssemblies/FPS.IpCredits.Tests.Editor.dll" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:53:22Z" end-time="2026-12-08 11:53:40Z" duration="17.756517" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
       <properties>
         <property name="_PID" value="40576" />
         <property name="_APPDOMAIN" value="Unity Child Domain" />
         <property name="platform" value="EditMode" />
         <property name="EditorOnly" value="True" />
       </properties>
-      <test-suite type="TestSuite" id="1521" name="FPS" fullname="FPS" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:37:04Z" duration="28.472169" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <test-suite type="TestSuite" id="1521" name="FPS" fullname="FPS" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:53:22Z" end-time="2026-12-08 11:53:40Z" duration="17.655461" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
         <properties />
-        <test-suite type="TestSuite" id="1522" name="Tests" fullname="FPS.Tests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:37:04Z" duration="28.362245" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <test-suite type="TestSuite" id="1522" name="Tests" fullname="FPS.Tests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:53:22Z" end-time="2026-12-08 11:53:40Z" duration="17.545167" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
           <properties />
-          <test-suite type="TestSuite" id="1523" name="IpCredits" fullname="FPS.Tests.IpCredits" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:37:04Z" duration="28.254227" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <test-suite type="TestSuite" id="1523" name="IpCredits" fullname="FPS.Tests.IpCredits" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:53:23Z" end-time="2026-12-08 11:53:40Z" duration="17.436557" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
             <properties />
-            <test-suite type="TestFixture" id="1505" name="IpCreditsTests" fullname="FPS.Tests.IpCredits.IpCreditsTests" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:37:04Z" duration="28.146838" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <test-suite type="TestFixture" id="1505" name="IpCreditsTests" fullname="FPS.Tests.IpCredits.IpCreditsTests" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 11:53:23Z" end-time="2026-12-08 11:53:40Z" duration="17.326212" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
               <properties />
-              <test-case id="1513" name="BothHudSlots_UseAuthoredSpritesAfterDisplayNameChanges" fullname="FPS.Tests.IpCredits.IpCreditsTests.BothHudSlots_UseAuthoredSpritesAfterDisplayNameChanges" methodname="BothHudSlots_UseAuthoredSpritesAfterDisplayNameChanges" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="535752089" result="Passed" start-time="2026-12-08 11:36:35Z" end-time="2026-12-08 11:36:45Z" duration="9.246288" asserts="0">
+              <test-case id="1513" name="BothHudSlots_UseAuthoredSpritesAfterDisplayNameChanges" fullname="FPS.Tests.IpCredits.IpCreditsTests.BothHudSlots_UseAuthoredSpritesAfterDisplayNameChanges" methodname="BothHudSlots_UseAuthoredSpritesAfterDisplayNameChanges" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="655123962" result="Passed" start-time="2026-12-08 11:53:23Z" end-time="2026-12-08 11:53:23Z" duration="0.233267" asserts="0">
                 <properties>
                   <property name="retryIteration" value="0" />
                   <property name="repeatIteration" value="0" />
                 </properties>
+                <output><![CDATA[Font Asset [Teko-Bold SDF] Units Per EM set to 1000. Please commit the newly serialized value.
+]]></output>
               </test-case>
-              <test-suite type="ParameterizedMethod" id="1519" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-08 11:36:45Z" end-time="2026-12-08 11:36:53Z" duration="8.041722" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <test-suite type="ParameterizedMethod" id="1519" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" testcasecount="5" result="Passed" start-time="2026-12-08 11:53:23Z" end-time="2026-12-08 11:53:30Z" duration="7.009236" total="5" passed="5" failed="0" inconclusive="0" skipped="0" asserts="0">
                 <properties />
-                <test-case id="1514" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Vandal&quot;,&quot;Cinder AR&quot;,Vandal)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Vandal&quot;,&quot;Cinder AR&quot;,Vandal)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="966002743" result="Passed" start-time="2026-12-08 11:36:45Z" end-time="2026-12-08 11:36:53Z" duration="8.036761" asserts="0">
+                <test-case id="1514" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Vandal&quot;,&quot;Cinder AR&quot;,Vandal)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Vandal&quot;,&quot;Cinder AR&quot;,Vandal)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1573661941" result="Passed" start-time="2026-12-08 11:53:23Z" end-time="2026-12-08 11:53:30Z" duration="6.999170" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1515" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Warden&quot;,&quot;Sable DMR&quot;,Warden)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Warden&quot;,&quot;Sable DMR&quot;,Warden)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1104088889" result="Passed" start-time="2026-12-08 11:36:53Z" end-time="2026-12-08 11:36:53Z" duration="0.000409" asserts="0">
+                <test-case id="1515" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Warden&quot;,&quot;Sable DMR&quot;,Warden)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Warden&quot;,&quot;Sable DMR&quot;,Warden)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1148907606" result="Passed" start-time="2026-12-08 11:53:30Z" end-time="2026-12-08 11:53:30Z" duration="0.000525" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1516" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Operator&quot;,&quot;Longwatch SR&quot;,Operator)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Operator&quot;,&quot;Longwatch SR&quot;,Operator)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1782073986" result="Passed" start-time="2026-12-08 11:36:53Z" end-time="2026-12-08 11:36:53Z" duration="0.000297" asserts="0">
+                <test-case id="1516" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Operator&quot;,&quot;Longwatch SR&quot;,Operator)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Operator&quot;,&quot;Longwatch SR&quot;,Operator)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="895573906" result="Passed" start-time="2026-12-08 11:53:30Z" end-time="2026-12-08 11:53:30Z" duration="0.000347" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1517" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,Odin)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,Odin)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1719830229" result="Passed" start-time="2026-12-08 11:36:53Z" end-time="2026-12-08 11:36:53Z" duration="0.000235" asserts="0">
+                <test-case id="1517" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,Odin)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,Odin)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="481363489" result="Passed" start-time="2026-12-08 11:53:30Z" end-time="2026-12-08 11:53:30Z" duration="0.000267" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1518" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,Bucky)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,Bucky)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1220682773" result="Passed" start-time="2026-12-08 11:36:53Z" end-time="2026-12-08 11:36:53Z" duration="0.000441" asserts="0">
+                <test-case id="1518" name="RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,Bucky)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RackAndAmmoPrompts_DisplayTheDefinitionLabel(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,Bucky)" methodname="RackAndAmmoPrompts_DisplayTheDefinitionLabel" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1320822886" result="Passed" start-time="2026-12-08 11:53:30Z" end-time="2026-12-08 11:53:30Z" duration="0.000294" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
               </test-suite>
-              <test-suite type="ParameterizedMethod" id="1512" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-08 11:36:53Z" end-time="2026-12-08 11:37:04Z" duration="10.741365" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <test-suite type="ParameterizedMethod" id="1512" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" testcasecount="6" result="Passed" start-time="2026-12-08 11:53:30Z" end-time="2026-12-08 11:53:40Z" duration="9.966804" total="6" passed="6" failed="0" inconclusive="0" skipped="0" asserts="0">
                 <properties />
-                <test-case id="1506" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Vandal&quot;,&quot;Cinder AR&quot;,0)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Vandal&quot;,&quot;Cinder AR&quot;,0)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1990341142" result="Passed" start-time="2026-12-08 11:36:53Z" end-time="2026-12-08 11:37:04Z" duration="10.738078" asserts="0">
+                <test-case id="1506" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Vandal&quot;,&quot;Cinder AR&quot;,0)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Vandal&quot;,&quot;Cinder AR&quot;,0)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="539311451" result="Passed" start-time="2026-12-08 11:53:30Z" end-time="2026-12-08 11:53:40Z" duration="9.951832" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1507" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Classic&quot;,&quot;Relay 9&quot;,-1)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Classic&quot;,&quot;Relay 9&quot;,-1)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1665179306" result="Passed" start-time="2026-12-08 11:37:04Z" end-time="2026-12-08 11:37:04Z" duration="0.000470" asserts="0">
+                <test-case id="1507" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Classic&quot;,&quot;Relay 9&quot;,-1)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Classic&quot;,&quot;Relay 9&quot;,-1)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1228577135" result="Passed" start-time="2026-12-08 11:53:40Z" end-time="2026-12-08 11:53:40Z" duration="0.000358" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1508" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Warden&quot;,&quot;Sable DMR&quot;,4)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Warden&quot;,&quot;Sable DMR&quot;,4)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1970442437" result="Passed" start-time="2026-12-08 11:37:04Z" end-time="2026-12-08 11:37:04Z" duration="0.000199" asserts="0">
+                <test-case id="1508" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Warden&quot;,&quot;Sable DMR&quot;,4)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Warden&quot;,&quot;Sable DMR&quot;,4)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="664906074" result="Passed" start-time="2026-12-08 11:53:40Z" end-time="2026-12-08 11:53:40Z" duration="0.000145" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1509" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Operator&quot;,&quot;Longwatch SR&quot;,1)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Operator&quot;,&quot;Longwatch SR&quot;,1)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="135794854" result="Passed" start-time="2026-12-08 11:37:04Z" end-time="2026-12-08 11:37:04Z" duration="0.000152" asserts="0">
+                <test-case id="1509" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Operator&quot;,&quot;Longwatch SR&quot;,1)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Operator&quot;,&quot;Longwatch SR&quot;,1)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="763695366" result="Passed" start-time="2026-12-08 11:53:40Z" end-time="2026-12-08 11:53:40Z" duration="0.000110" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1510" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,2)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,2)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1657619649" result="Passed" start-time="2026-12-08 11:37:04Z" end-time="2026-12-08 11:37:04Z" duration="0.000120" asserts="0">
+                <test-case id="1510" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,2)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Odin&quot;,&quot;Breakwater LMG&quot;,2)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="2093509628" result="Passed" start-time="2026-12-08 11:53:40Z" end-time="2026-12-08 11:53:40Z" duration="0.000125" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
                   </properties>
                 </test-case>
-                <test-case id="1511" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,3)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,3)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1665126490" result="Passed" start-time="2026-12-08 11:37:04Z" end-time="2026-12-08 11:37:04Z" duration="0.000117" asserts="0">
+                <test-case id="1511" name="RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,3)" fullname="FPS.Tests.IpCredits.IpCreditsTests.RenamedWeapon_KeepsPrefabAndCheckpointIdentity(&quot;Bucky&quot;,&quot;Bulkhead SG&quot;,3)" methodname="RenamedWeapon_KeepsPrefabAndCheckpointIdentity" classname="FPS.Tests.IpCredits.IpCreditsTests" runstate="Runnable" seed="1221093179" result="Passed" start-time="2026-12-08 11:53:40Z" end-time="2026-12-08 11:53:40Z" duration="0.000102" asserts="0">
                   <properties>
                     <property name="retryIteration" value="0" />
                     <property name="repeatIteration" value="0" />
