@@ -25,7 +25,7 @@ namespace FPS
         private readonly NetworkVariable<bool> transferLocked = new();
         private NetworkList<FixedString64Bytes> claimedSupplies;
         private CampaignState state = new();
-        private CampaignCheckpoint checkpoint;
+        private CampaignCheckpoint checkpoint, failedSaveCheckpoint;
         private bool diskResumePending;
         private readonly Dictionary<ulong, Hold> holds = new();
         private readonly List<ulong> holdClients = new();
@@ -1009,17 +1009,37 @@ namespace FPS
                 checkpoint.players.Add(absent);
             }
             foreach (var id in claimedSupplies) checkpoint.claimedSupplies.Add(id.ToString());
-            // Entering a new session must not erase the existing continue slot before the host can load it.
+            WriteCheckpoint(checkpoint, preserveContinue: index == 0);
+            Publish();
+        }
+
+        private void WriteCheckpoint(CampaignCheckpoint toSave, bool preserveContinue = false)
+        {
+            int index = toSave.state.checkpoint;
             try
             {
                 string path = CampaignCheckpoint.SavePath;
-                if (index != 0 || (!System.IO.File.Exists(path) && !System.IO.File.Exists(path + ".previous")))
-                    checkpoint.Save(path);
+                // A new session must leave the existing continue slot available for the host to load.
+                if (preserveContinue && (System.IO.File.Exists(path) || System.IO.File.Exists(path + ".previous"))) return;
+                toSave.Save(path);
             }
-            // A validation error must not skip the phase change that follows the save (D6-01).
+            // A failed write must not skip the phase change that follows the save (D6-01).
             catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException)
-            { Debug.LogError("Campaign save failed: " + e.Message); }
-            Publish();
+            {
+                failedSaveCheckpoint = toSave;
+                Debug.LogError("Campaign save failed: " + e.Message);
+                CampaignSaveNotice.ReportSaveFailed(index, RetrySaveCheckpoint);
+                return;
+            }
+
+            failedSaveCheckpoint = null;
+            CampaignSaveNotice.ReportSaved(index);
+        }
+
+        private void RetrySaveCheckpoint()
+        {
+            if (!IsSpawned || !IsServer || failedSaveCheckpoint == null) return;
+            WriteCheckpoint(failedSaveCheckpoint);
         }
         public void RequestRetry(bool fromDisk = false) => RetryRpc(fromDisk);
         [Rpc(SendTo.Server, RequireOwnership = false)]
@@ -1120,7 +1140,11 @@ namespace FPS
             if (!loaded.needsLegacyPlayerDefaults)
             {
                 int unmatched = loaded.players.Count(saved => !rebased.players.Any(r => !string.IsNullOrEmpty(r.unityPlayerId) && r.unityPlayerId == saved.unityPlayerId));
-                if (unmatched > 0) Debug.LogWarning($"Campaign Resume: {unmatched} saved slot(s) matched no connected player and were not restored.");
+                if (unmatched > 0)
+                {
+                    Debug.LogWarning($"Campaign Resume: {unmatched} saved slot(s) matched no connected player and were not restored.");
+                    CampaignSaveNotice.ReportUnrestoredSlots(unmatched);
+                }
             }
             if (prepared.Count == 0)
             {
