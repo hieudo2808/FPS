@@ -155,6 +155,8 @@ Khi nhận yêu cầu kết nối, host trước hết đọc gói thông tin đ
 
 \texttt{WaitingRoomManager} dùng chính mã người gửi RPC để cập nhật Ready của thành viên tương ứng. Thao tác đổi nhân vật làm mất Ready trước đó. Chỉ host đổi độ khó và khởi chạy Deploy. Sau khi tải scene, hệ thống còn kiểm client đã có \texttt{PlayerObject} được sinh và gắn đúng chủ sở hữu rồi mới đưa trận vào trạng thái chơi. Hết hạn tải được xử lý ở vòng đời kết nối. Hết thời gian xác nhận chuyển chương được xử lý riêng trong chiến dịch. Sự tách biệt này giải thích vì sao một người xác nhận chậm tại Northbridge có thể chuyển sang Spectating mà các thành viên khác vẫn tiếp tục.
 
+Trong mã hiện hành, \path{NetworkGameManager.cs} cấu hình phiên Relay theo giới hạn bốn người và đăng ký callback duyệt kết nối NGO. \path{PlayerSessionRegistry.cs} giữ chỗ và ánh xạ mã thành viên ổn định với kết nối đang hoạt động. Phần \path{NetworkGameManager.CampaignOwner.cs} xác minh danh tính dùng khi gắn dữ liệu lưu chiến dịch. Sau khi vào trận, \path{CampaignMissionController.cs} quyết định tiến độ, điều kiện chuyển chương và cập nhật bản trạng thái chung. Phần \path{CampaignMissionController.Tank.cs} xử lý nhánh Tank. Sang phía client, \path{CampaignHUD.cs} đọc trạng thái đã đồng bộ để trình bày \ProjectEvidence{H15}.
+
 \subsection{Lựa chọn cơ chế trao đổi dữ liệu}
 
 Hệ thống dùng RPC cho một yêu cầu có thời điểm và nơi nhận xác định, ví dụ giữ một mục tiêu hoặc phản hồi một thao tác bị từ chối. Với trạng thái phải còn đọc được ở thời điểm sau, controller công bố dữ liệu qua đối tượng đồng bộ của NGO \cite{UnityNetcode,UnityRPC}. Trong nhiệm vụ, \texttt{CampaignState} là bản trạng thái dùng chung gồm chương, pha, cờ mục tiêu và hồ sơ, trạng thái Tank cùng điều kiện chờ đội. Hai tập mục tiêu và hồ sơ dùng mặt nạ bit 64 bit, ánh xạ từ mã số hữu hạn của catalog. Pha, các mặt nạ và revision đi trong một chuỗi JSON của \texttt{replicatedState}. Một số trường phục vụ trình bày hoặc điều khiển scene như số người Ready và mặt nạ cửa được đồng bộ riêng.
@@ -470,6 +472,17 @@ Phép so sánh giữ nguyên độ khó, scene, cỡ đội và phần lớn mã
 Bản Before và After chạy theo thứ tự xen kẽ AB--BA--AB nhằm giảm việc một phiên bản luôn đo sau khi máy đã chạy lâu hơn. Thứ tự này không loại hết độ trễ từ các tiến trình cùng máy hay nhiệt độ. Dữ liệu không đo nhiệt độ hoặc thời gian GPU. Do đó khác biệt trước và sau được trình bày bằng giá trị quan sát theo từng mức tải và từng phiên, không quy nguyên nhân của từng khung hình chậm cho một thay đổi cụ thể. Phụ lục~\ref{sec:appendix-benchmark} cho phép đối chiếu số frame, các phân vị và điều kiện loại mẫu.
 
 Theo bảng, tại 70 địch, p95 Director tính theo trung vị giảm \(0{,}0142\) ms trong khi p95 toàn khung hình tăng \(0{,}2627\) ms. Hai biến có hướng khác nhau vì toàn khung hình còn gồm các hệ thống khác. Tại 10 địch, phần lớn frame nằm gần mốc \(16{,}67\) ms của giới hạn 60 FPS. Mốc đó có thể che bớt thay đổi chi phí ở phần nhỏ trên một khung hình. Kết luận cần nói rõ đang dùng chỉ số thành phần hay chỉ số toàn khung hình.
+
+\subsection{Đề cương đối chứng với người chơi}
+\label{sec:player-dda-protocol}
+
+Đồ án chưa thực hiện thí nghiệm DDA với người chơi. Benchmark V2 đo chi phí CPU và thời gian từ thời điểm kích hoạt đến quyết định Protection trên dữ liệu dựng. Các bài kiểm thử chức năng giúp xác nhận những nhánh đã chọn của mã. Chúng chưa cho biết DDA thay đổi mức khó cảm nhận hay kết quả giao tranh của một đội như thế nào \ProjectEvidence{H04, H05, H06}.
+
+Phép thử đề xuất dùng hai bản cấu hình của cùng một revision. Cả hai bật Director thích nghi, dùng chung độ khó cơ sở, quy tắc pha, Protection, đường sinh và nhiệm vụ. Ở cấu hình A, máy chủ áp dụng $m$ do bộ đánh giá cập nhật sau Relax. Ở cấu hình B, máy chủ vẫn tính và ghi vết nhưng luôn đưa $m=1$ vào đường sinh. Cần thêm và kiểm thử tùy chọn cố định hệ số trước khi tuyển người chơi. \path{adaptiveObserveOnly} hiện chuyển cả đường điều phối và sinh về hành vi cũ, nên dùng cờ đó sẽ thay đổi nhiều yếu tố trong cùng một phép thử \ProjectEvidence{H14}.
+
+Mỗi đội giữ nguyên thành viên và vai trò host trong hai lượt. Phân các đội vào thứ tự A--B hoặc B--A với số đội cân bằng nhất có thể. Cho người chơi làm quen với thao tác trước khi thu dữ liệu. Giữ cùng phiên bản, chương, điểm bắt đầu và cấu hình mạng. Ghi trước mức quen FPS của từng người và báo cáo lượt rớt kết nối, dừng sớm hoặc thiếu dữ liệu cùng lý do. Đổi thứ tự giúp hạn chế ảnh hưởng của việc đã biết đường đi. Vẫn cần ghi thứ tự và xem riêng kết quả hai nhóm vì đội có thể nhớ lời giải ở lượt sau.
+
+Chỉ số chính đề xuất là số lần gục của đội trong các cửa sổ giao tranh đã định nghĩa trước. Ghi thêm thời lượng từng encounter, trạng thái hoàn thành, lý do chuyển pha, đường $m(t)$ và số lần hệ số áp dụng thực sự rời 1. Sau mỗi lượt, thu đánh giá riêng của từng người về áp lực, công bằng và mức gián đoạn nhiệm vụ bằng cùng một thang điểm. Ghép hai lượt theo đội, báo cáo số đội, kết quả từng cấu hình và chênh lệch theo cặp. Nếu số đội đủ để ước lượng khoảng tin cậy, lấy mẫu lại ở cấp đội và công bố phương pháp. Với mẫu rất nhỏ, ưu tiên số liệu mô tả, độ phân tán và những trường hợp thiếu dữ liệu. Đề cương này chưa có người tham gia, bộ dữ liệu hay kết quả.
 
 \subsection{Giới hạn suy rộng}
 

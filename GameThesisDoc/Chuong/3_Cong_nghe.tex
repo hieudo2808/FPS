@@ -132,6 +132,12 @@ Một lựa chọn khác là cập nhật hệ số sau mọi lần nhận sát 
 
 Giới hạn bước thay đổi cũng tạo ra một đánh đổi. Nếu hệ số hiện tại là \(m\), hệ số mục tiêu là \(m^\ast\) và bước tối đa là \(\varepsilon>0\), ít nhất cần \(\lceil |m^\ast-m|/\varepsilon\rceil\) lần cập nhật để đi tới đích trong trường hợp đích và miền chính sách giữ nguyên. Suy ra từ mỗi lần chỉ thay đổi tối đa \(\varepsilon\), kết quả này giải thích vì sao một bước nhỏ làm hệ thống ổn định hơn trước nhiễu nhưng thích nghi chậm hơn. Nếu điểm mục tiêu thay đổi hoặc lần đánh giá thiếu dữ liệu, số lần thực tế có thể lớn hơn. Đây là hệ quả của giới hạn, không phải một phép đo số vòng cần thiết trong trò chơi.
 
+\section{Camera, mô hình vũ khí và hậu kỳ}
+
+\path{MouseMovement.cs} cập nhật hướng nhìn và các camera cục bộ của nhân vật. Camera thân và camera vũ khí được khai báo riêng trong prefab. \path{FirstPersonHeadBob.cs} tính độ lệch cho chuyển động bước chân, chạy và tiếp đất. Cấu hình mô hình tay và súng dựa trên các đối tượng con và Animator của prefab. \path{Packages/manifest.json} không khai báo Animation Rigging cho đường này \ProjectEvidence{H16}.
+
+Dự án giữ gói nhúng Cinemachine để Unity-Skills biên dịch. Camera trong trận do mã của trò chơi điều khiển. Post Processing Stack v2 được cấu hình ở nền MainMenu và Lobby qua \path{MenuBackdrop.prefab} và \path{MenuPostProfile.asset}. GameScene không dùng cấu hình hậu kỳ đó \ProjectEvidence{H16}.
+
 \section{Điều hướng kẻ địch trên lưới di chuyển}
 \label{section:3.5}
 

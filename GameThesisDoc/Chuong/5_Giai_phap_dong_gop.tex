@@ -211,11 +211,11 @@ Cùng một lần cập nhật có thể đến hạn chuyển pha, nhận yêu 
     \end{tabularx}
 \end{table}
 
-Bảng~\ref{tab:director-phases} dùng các giá trị cấu hình cơ sở. BuildUp trong lớp quy tắc có thể kéo dài theo mức tách đội và thời gian rảnh, nhưng cầu nối áp lực tại mốc \texttt{9228608f} truyền 0 cho hai đầu vào này. Vì vậy, 15 giây là thời lượng được khởi tạo ở đường tích hợp mô tả, trừ khi bị ngắt do bảo vệ hoặc cao trào. Khi đang Relax, một quan sát bất an đặt lại bộ đếm hồi phục. Chẳng hạn, đội đã ở Relax 24 giây nhưng vừa bị tấn công sau 2,9 giây an toàn thì phải đếm lại đủ 3 giây an toàn để rời pha theo nhánh hồi phục.
+Bảng~\ref{tab:director-phases} dùng các giá trị cấu hình cơ sở. BuildUp trong lớp quy tắc có thể kéo dài theo mức tách đội và thời gian rảnh. Cầu nối tại mốc H14 truyền 0 cho cả hai đầu vào, nên nhánh kéo dài không phát huy tác dụng trong GameScene. Vì vậy, 15 giây là thời lượng được khởi tạo ở đường tích hợp mô tả, trừ khi bị ngắt do bảo vệ hoặc cao trào. Khi đang Relax, một quan sát bất an đặt lại bộ đếm hồi phục. Chẳng hạn, đội đã ở Relax 24 giây nhưng vừa bị tấn công sau 2,9 giây an toàn thì phải đếm lại đủ 3 giây an toàn để rời pha theo nhánh hồi phục.
 
 Giới hạn 45 giây xử lý một trường hợp khác. Nếu đội có một người duy trì máu thấp và sát thương nhỏ lặp lại, 3 giây hồi phục liên tục có thể không bao giờ đạt. Khi chạm giới hạn, máy chuyển sang BuildUp hoặc sang Combat nếu cửa sổ đoạn cuối còn hiệu lực. Sau đó có 20 giây ức chế yêu cầu bảo vệ theo cờ chung hoặc ngưỡng áp lực. Giá trị 20 giây này dùng đồng hồ máy chủ, trong khi mốc 45 giây dùng thời gian pha. Kịch bản kiểm thử Factory giữ host ở 15\% máu và thấy Relax kết thúc ở 45,0 giây thời gian pha. Điều đó kiểm tra trường hợp hồi phục bị giữ thấp lâu nhưng chưa xác nhận mọi nguyên nhân có thể yêu cầu bảo vệ trong 20 giây kế tiếp.
 
-Lớp máy trạng thái có nhánh riêng ưu tiên \path{RecentDownedSeconds} trước khi kiểm tra khoảng ức chế. Ca đơn vị có thể truyền trực tiếp giá trị vào nhánh này. Cầu nối tại \texttt{9228608f} lại truyền giá trị giữ chỗ 999, trong khi trạng thái gục được gộp vào \path{ProtectionRequired}. Cờ chung đi qua kiểm tra ức chế. Kết quả ca đơn vị cho biết hành vi của nhánh ưu tiên khi dữ liệu có mặt. Muốn biết đường vào thực tế có bảo vệ một đồng đội bị gục trong khoảng ức chế hay không cần ca tích hợp đi từ sự kiện gục qua cầu nối. Đây là điểm khác biệt giữa kết luận về hàm và kết luận về toàn hệ thống.
+Lớp máy trạng thái có nhánh riêng ưu tiên \path{RecentDownedSeconds} trước khi kiểm tra khoảng ức chế. Ca đơn vị có thể truyền trực tiếp giá trị vào nhánh này. Cầu nối ở mốc H01 truyền giá trị giữ chỗ 999 cho trường này. Mốc H14 truyền $-1$, cũng biểu thị không có giá trị thời gian hợp lệ cho nhánh ưu tiên. Tín hiệu gục vẫn đi qua \path{DirectorPressure} vào cờ \path{ProtectionRequired} \ProjectEvidence{H14}. Cờ chung đi qua kiểm tra ức chế. Kết quả ca đơn vị cho biết hành vi của nhánh ưu tiên khi dữ liệu có mặt. Muốn biết đường vào thực tế có bảo vệ một đồng đội bị gục trong khoảng ức chế hay không cần ca tích hợp đi từ sự kiện gục qua cầu nối. Đây là điểm khác biệt giữa kết luận về hàm và kết luận về toàn hệ thống.
 
 \subsection{Giữ yêu cầu cao trào qua lúc mở cửa sổ mới}
 
@@ -247,6 +247,8 @@ Các chuỗi trong Bảng~\ref{tab:director-finale-timeline} suy ra từ chính 
 
 \section{Điều chỉnh độ khó tại ranh giới giao tranh}
 \label{sec:director-dda}
+
+Phần này mô tả bộ đánh giá tại mốc mã H14. GameScene bật Director thích nghi, tắt chế độ chỉ quan sát và để trống tham chiếu tài sản DDA, nên bộ đánh giá dùng chính sách mặc định trong mã. Số liệu ở chương thực nghiệm giữ mốc và điều kiện của từng lượt đo.
 
 \subsection{Đóng tick và phân mẫu theo cửa sổ}
 
@@ -285,15 +287,15 @@ Bộ đánh giá lưu số phát bắn $F_i$, số lần trúng $T_i$, số lầ
      \end{cases}\\
  d_i &= \operatorname{clip}_{[0,1]}\bigl(D_i/\max(100,100K_i)\bigr),\\
  g_i &= \operatorname{clip}_{[0,1]}(G_i/3),\\
- a_i &= \operatorname{clip}_{[0,1]}\bigl(K_i/\max(1,F_i)\bigr)
+ a_i &= \operatorname{clip}_{[0,1]}\bigl(T_i/\max(1,F_i)\bigr)
         \quad\text{khi }F_i>0,\quad a_i=0\text{ khi }F_i=0.
 \end{aligned}
 \label{eq:director-normalize-dda}
 \end{equation}
 
-Do $a_i$ lấy số địch hạ chia số phát bắn, giá trị này mô tả hiệu quả đạn theo số kết liễu. Điểm đó khác tỉ lệ trúng thông thường. Hai người bắn trúng ngang nhau vẫn có thể nhận giá trị khác nhau nếu một người thường xuyên để đồng đội kết liễu mục tiêu. Việc chia sát thương nhận cho $100K_i$ khi có ít nhất một mạng hạ gắn sát thương phải chịu với mức hoạt động trong đợt. Các hệ số chuẩn hóa là lựa chọn kỹ thuật của đồ án. Chúng có thể làm sai lệch phép đo hiệu suất giữa các vai trò hoặc các loại vũ khí, nên cần được hiểu cùng điều kiện đủ mẫu.
+Ở mốc H14, $a_i$ là tỷ lệ trúng đã chặn, lấy số lần trúng chia số phát bắn. Số địch hạ vẫn tham gia vào ngưỡng đủ mẫu và mẫu số của $d_i$. Việc chia sát thương nhận cho $100K_i$ khi có ít nhất một mạng hạ gắn sát thương phải chịu với mức hoạt động trong đợt. Các hệ số chuẩn hóa là lựa chọn kỹ thuật của đồ án. Chúng có thể làm sai lệch phép đo hiệu suất giữa các vai trò hoặc các loại vũ khí, nên cần được hiểu cùng điều kiện đủ mẫu.
 
-Bảng~\ref{tab:director-evidence-eligibility} phân biệt điều kiện chấm điểm với tín hiệu khó khăn. Trong vòng lặp xét mẫu, một người có thể có đủ số lần bắn và số địch hạ, đồng thời đã bị gục. Người đó vẫn nhận điểm hiệu suất, và cờ khó khăn của đội được bật độc lập. Trường hợp hỗ trợ có đủ 20 giây giao tranh nhưng chưa đủ số lần bắn và hạ địch được thay bằng điểm 0,5 nếu đã có ít nhất một người đủ bằng chứng hiệu suất. Phép thay thế phản ánh sự tham gia đã quan sát, chưa đo được trực tiếp lượng công việc hỗ trợ.
+Bảng~\ref{tab:director-evidence-eligibility} phân biệt điều kiện chấm điểm với tín hiệu khó khăn cá nhân (\textit{distress}). Một người đủ số phát và số địch hạ vẫn nhận điểm hiệu suất khi đã bị gục. Mẫu đó cũng được đếm vào số người có tín hiệu khó khăn. Bộ đánh giá bật cờ khó khăn của đội khi ít nhất một nửa số mẫu hữu hạn đạt điều kiện, với yêu cầu có ít nhất một mẫu như vậy. Mẫu hữu hạn thiếu số phát hoặc số địch hạ vẫn thuộc mẫu số. Khi đã có ít nhất một người đủ bằng chứng hiệu suất, mỗi người còn lại có đủ 20 giây giao tranh đóng góp một điểm trung tính 0,5. Phép thay thế ghi nhận sự tham gia nhưng chưa đo trực tiếp công việc hỗ trợ \ProjectEvidence{H14}.
 
 \begin{table}[htbp]
     \centering
@@ -307,8 +309,8 @@ Bảng~\ref{tab:director-evidence-eligibility} phân biệt điều kiện chấ
         \midrule
         Có hiệu suất & Ít nhất 20 phát và ít nhất 8 địch bị hạ. & Tính điểm người chơi từ bốn thành phần.\\
         Đủ mức tham gia & Chưa đủ hiệu suất, có ít nhất 20 giây giao tranh. & Dùng điểm 0,5 nếu cửa sổ có người đủ hiệu suất.\\
-        Có tín hiệu khó khăn & Có lần gục, hoặc giao tranh ít nhất 5 giây và chịu tổng sát thương chuẩn hóa từ 0,30. & Có thể hạ hệ số đích kể cả khi không có điểm hiệu suất.\\
-        Thiếu dữ liệu cả đội & Không có điểm hiệu suất, không có tín hiệu khó khăn. & Giữ hệ số hiện tại và ghi lý do thiếu bằng chứng.\\
+        Khó khăn cá nhân & Có lần gục, hoặc giao tranh ít nhất 5 giây và chịu tổng sát thương chuẩn hóa từ 0,30. & Góp vào cờ của đội khi đạt ít nhất một nửa số mẫu hữu hạn.\\
+        Thiếu dữ liệu cả đội & Không có điểm hiệu suất và cờ khó khăn của đội tắt. & Giữ hệ số, hoặc tăng dần về 1 khi hệ số đang dưới 1 và cấu hình bật hồi hệ số. \\
         \bottomrule
     \end{tabularx}
 \end{table}
@@ -324,14 +326,14 @@ Với trọng số mặc định, bộ đánh giá sử dụng Công thức~\eqr
  s_i &= 0{,}20h_i + 0{,}25(1-d_i) + 0{,}30(1-g_i) + 0{,}25a_i,\\
  s_{\text{đội}} &= \min\bigl(0{,}60\,\operatorname{median}(s)+0{,}40s_{\min},\
                                   s_{\min}+0{,}25\bigr),\\
- m_{\text{thô}} &= 1+0{,}30(s_{\text{đội}}-0{,}50).
+ m_{\text{thô}} &= 1+0{,}50(s_{\text{đội}}-0{,}50).
 \end{aligned}
 \label{eq:director-team-score}
 \end{equation}
 
-Dùng trung bình cộng giúp tính nhanh nhưng một thành viên có nhiều lợi thế có thể kéo điểm của cả đội lên. Chỉ dùng điểm thấp nhất làm quyết định phụ thuộc nhiều vào một người. Phương án kết hợp dùng trung vị để phản ánh cụm điểm chính, rồi dùng điểm thấp nhất và một mức trần để hạn chế ảnh hưởng dồn lên thành viên yếu. Chẳng hạn, với các điểm giả định $(0{,}10,\ 0{,}90,\ 0{,}90,\ 0{,}90)$, điểm có trọng số trước mức trần là 0,58. Mức trần hạ giá trị còn 0,35, đưa hệ số thô về 0,955. Nếu thay cách tổng hợp bằng trung bình 0,70, hệ số thô sẽ là 1,06. Ví dụ cho thấy thiết kế chọn bảo vệ người yếu nhất khi điểm cả đội phân hóa. Nó cũng cho thấy một người bị chấm thấp nhiều lần có thể làm giảm thử thách của những người còn lại.
+Trung vị phản ánh cụm điểm chính. Điểm thấp nhất và mức trần hạn chế mức tăng khi đội có trình độ phân hóa. Chẳng hạn, với các điểm giả định $(0{,}10,\ 0{,}90,\ 0{,}90,\ 0{,}90)$, điểm có trọng số trước mức trần là 0,58. Mức trần hạ điểm xuống 0,35, đưa hệ số thô về 0,925. Tổng hợp bằng trung bình 0,70 trong cùng ví dụ sẽ cho hệ số thô 1,10.
 
-Gọi $[L,U]$ là phần giao giữa miền chung và miền của mức khó đã chọn, $m_0$ là hệ số trước đánh giá. Khi có điểm hiệu suất, bộ đánh giá chặn $m_{\text{thô}}$ vào $[L,U]$. Nếu có tín hiệu khó khăn, đích còn bị giới hạn bởi $\max(L,m_0-0{,}05)$. Khi chỉ có tín hiệu khó khăn, cận này trực tiếp trở thành đích. Khi không có bất kỳ bằng chứng nào, bộ đánh giá trả lại $m_0$. Với đích hợp lệ $m^\star$, phép cập nhật thực hiện theo Công thức~\eqref{eq:director-multiplier-step}, trong đó $m_c$ là hệ số cũ sau khi chặn về $[L,U]$. Mốc đổi tối đa 0,10 áp dụng từ $m_c$. Nếu miền mức khó vừa thay đổi và $m_0$ nằm ngoài miền mới, phép đưa về miền có thể khác bước giới hạn thông thường.
+Gọi $[L,U]$ là phần giao giữa miền chung và miền của mức khó đã chọn, $m_0$ là hệ số trước đánh giá. Khi có điểm hiệu suất, bộ đánh giá chặn $m_{\text{thô}}$ vào $[L,U]$. Khi cờ khó khăn của đội bật, đích còn bị chặn trên bởi $\max(L,m_0-0{,}05)$. Nếu cờ bật và đội chưa có điểm hiệu suất, cận này trở thành đích. Nếu cả hai điều kiện đều vắng mặt, bộ đánh giá dùng $\min(1,m_0+0{,}025)$ nếu $m_0<1$ và chính sách mặc định đang bật \path{RelaxRecoveryDrift}. Nếu $m_0\geq1$ hoặc cấu hình tắt hồi hệ số, bộ đánh giá giữ $m_0$. Với đích tính từ bằng chứng, Công thức~\eqref{eq:director-multiplier-step} bắt đầu từ $m_c$, tức hệ số cũ sau khi đưa về miền $[L,U]$. Bước tối đa 0,10 được tính từ $m_c$ \ProjectEvidence{H14}.
 
 \begin{equation}
   m_c=\operatorname{clip}_{[L,U]}(m_0), \qquad
@@ -356,7 +358,7 @@ Gọi $[L,U]$ là phần giao giữa miền chung và miền của mức khó đ
     \end{tabular}
 \end{table}
 
-Bảng~\ref{tab:director-tier-envelopes} mô tả các cận của bộ đánh giá. Với điểm trong $[0,1]$, hệ số thô mặc định chạy từ 0,85 tới 1,15. Vì thế các cận rộng hơn vẫn chưa đủ để đưa $m_{\text{thô}}$ vượt khỏi khoảng này. Easy chặn tăng quá 1,0, còn Pandemonium chặn giảm dưới 1,0. Cờ khó khăn có thể đưa một số mức xuống dưới 0,85 sau nhiều lần đánh giá, tới khi đạt cận dưới. Giới hạn miền giúp giữ ý nghĩa của mức khó đã chọn. Giá trị \path{gain} và tốc độ thay đổi mới quyết định hệ số dịch chuyển bao xa trong từng tình huống.
+Với hệ số khuếch đại 0,30 ở mốc H01, điểm trong $[0,1]$ tạo dải đích thô $[0{,}85,1{,}15]$ (tức $\pm15\%$ quanh 1). Mốc đối chiếu H14 dùng hệ số 0,50, nên dải đích thô là $[0{,}75,1{,}25]$. Giá trị áp dụng còn phụ thuộc miền mức khó trong Bảng~\ref{tab:director-tier-envelopes}, điều kiện khó khăn của đội và bước cập nhật. Easy chặn ở 1,00 khi tăng, còn Pandemonium chặn ở 1,00 khi giảm.
 
 \begin{table}[htbp]
     \centering
@@ -367,20 +369,20 @@ Bảng~\ref{tab:director-tier-envelopes} mô tả các cận của bộ đánh g
         \toprule
         Người & $F_i$ & $T_i$ & $Q_i$ & $K_i$ & $D_i$ & $G_i$ & Điểm dùng\\
         \midrule
-        A & 40 & 25 & 10 & 10 & 100 & 0 & $0{,}6675$\\
-        B & 40 & 20 & 4 & 8 & 240 & 1 & $0{,}4650$\\
+        A & 40 & 25 & 10 & 10 & 100 & 0 & $0{,}76125$\\
+        B & 40 & 20 & 4 & 8 & 240 & 1 & $0{,}5400$\\
         C & 10 & 4 & 1 & 2 & 0 & 0 & $0{,}5000$\\
         \bottomrule
     \end{tabular}
 \end{table}
 
-Trong Bảng~\ref{tab:director-dda-example}, A và B vượt ngưỡng chấm điểm, còn C được tính trung tính vì thời gian giao tranh giả định là 23 giây. Với A, $h_i=0{,}40$, $d_i=0{,}10$, $g_i=0$, $a_i=0{,}25$. Tính tương tự cho B, lần gục làm giảm điểm và bật cờ khó khăn. Trung vị của đội là 0,50, điểm thấp nhất là 0,465 và điểm đội là 0,486. Ở Medium và $m_0=1$, hệ số đích theo riêng hiệu suất là 0,9958. Khi xét cả tín hiệu khó khăn, hệ số đích giảm còn 0,95. Khoảng đổi là 0,05, nên hệ số áp dụng trong ví dụ cũng là 0,95. Bảng và phép tính minh họa cách chạy thuật toán, được dựng để đối chiếu quy tắc độc lập với kết quả benchmark.
+Trong Bảng~\ref{tab:director-dda-example}, A và B đạt ngưỡng chấm điểm. C đủ 23 giây tham chiến nên được tính trung tính. Trung vị của đội là 0,54, điểm thấp nhất là 0,50 và điểm đội là 0,524. Chỉ B có tín hiệu khó khăn ($1/3$ mẫu), dưới ngưỡng một nửa. Ở Medium với $m_0=1$, hệ số áp dụng là 1,012. Nếu C cũng bị gục trong cửa sổ này, C vẫn đóng góp điểm trung tính và cờ khó khăn của đội bật ($2/3$ mẫu). Đích khi đó giảm còn 0,95. Hai phép tính minh họa cách áp dụng ngưỡng ở cùng một mức khó.
 
 \subsection{Bản ghi quyết định và khả năng truy nguyên}
 
 Khi tính xong, cầu nối phát \path{DirectorEvaluationRecord} trước lúc dọn dữ liệu cửa sổ. Bản ghi có mã lần chạy, lần thử, đợt, tick ranh giới, lý do chuyển pha, giá trị trước và sau, cờ có bằng chứng, cờ áp dụng và số liệu từng người. Tệp CSV có một hàng cho mỗi mẫu người chơi, hoặc một hàng rỗng phần người chơi nếu không có mẫu. Do đó, đếm số hàng sẽ thổi phồng số lần đánh giá nếu cửa sổ có nhiều người. Khóa ghép hợp lý cho một lần đánh giá là mã lần chạy, lần thử, đợt và tick ranh giới. Thông tin mẫu riêng của mỗi người nằm ở các cột sau nhóm trường chung.
 
-Ba trường hợp giữ nguyên biểu hiện khác nhau trong bản ghi. Nếu cửa sổ thiếu bằng chứng, \path{holdReason} ghi \path{insufficient-evidence}. Nếu đã tính nhưng chạy ở chế độ quan sát, ghi \path{observe-only} khi có bằng chứng. Nếu đã cho phép áp dụng mà đích hoặc cận không làm hệ số đổi, ghi \path{target-or-tier-limit}. Cờ \path{applied} phản ánh chế độ áp dụng được cho phép, còn cờ \path{updated} phản ánh bộ đánh giá có thay đổi hệ số nội bộ hay không. Hai cờ cần được đọc cùng với hệ số trước và sau.
+Ba trường hợp giữ nguyên biểu hiện khác nhau trong bản ghi. Nếu bộ đánh giá giữ hệ số do thiếu bằng chứng và không hồi về 1, \path{holdReason} ghi \path{insufficient-evidence}. Bước hồi được đánh dấu cập nhật và có bằng chứng xử lý, dù \path{HasPerformanceScore} là sai. Nếu đã tính nhưng chạy ở chế độ quan sát, ghi \path{observe-only} khi có bằng chứng. Nếu đã cho phép áp dụng mà đích hoặc cận không làm hệ số đổi, ghi \path{target-or-tier-limit}. Cờ \path{applied} phản ánh chế độ áp dụng được cho phép, còn cờ \path{updated} phản ánh bộ đánh giá có thay đổi hệ số nội bộ hay không. Hai cờ cần được đọc cùng với hệ số trước và sau.
 
 Tầng ghi dùng dấu chấm thập phân bất kể ngôn ngữ hệ điều hành. Tệp nằm trong thư mục \path{DirectorTrace} của dữ liệu ứng dụng máy chủ. Nếu gặp lỗi truy cập hoặc lỗi vào ra, đường ghi bị vô hiệu hóa cho lần chạy hiện tại. Bộ điều phối vẫn nhận thời điểm hoàn tất cửa sổ qua khối bảo đảm kết thúc trong cầu nối. Cách lưu này hỗ trợ đối chiếu một quyết định từ hồ sơ, nhưng không bao phủ mọi lần đổi pha. Một lần chuyển pha có thể xảy ra mà chưa có đánh giá được chốt, chẳng hạn cửa sổ bị hủy khi chuyển chương.
 
@@ -462,6 +464,6 @@ Benchmark V2 dùng ngân sách p95 0,5~ms cho bộ điều phối. Giá trị t�
 
 Spronck phân biệt khả năng tổng quát hóa trong diễn tiến một trò chơi với câu hỏi hệ thống thích nghi có đóng góp cho trải nghiệm của người chơi hay không \cite{Spronck2005AdaptiveGameAI}. Với \textit{Outbreak Protocol}, một nhiệm vụ mới có thể tái sử dụng máy trạng thái nhưng vẫn cần xem xét vị trí đặt điểm sinh, thời gian chờ và lệch đồng hồ trong đoạn cao trào. Việc có cùng mã tính hệ số ở các chương chưa đủ để dự đoán phân bố các quyết định khi đội chơi qua địa hình và mục tiêu khác nhau.
 
-Một phép thử tiếp theo có thể ghi đồng thời bảng quyết định, thời điểm người chơi mở hồ sơ, thời điểm trợ giúp đồng đội và đánh giá chủ quan sau lượt. Chọn hai chế độ trên cùng một tập nhiệm vụ và giữ cấu hình mức khó ban đầu. Ở cấu hình đối chứng, giữ nhịp theo cùng luật nhưng cố định hệ số DDA; ở cấu hình thử, cho phép hệ số cập nhật tại Relax. Mỗi lượt nên đổi thứ tự hai cấu hình giữa các đội để giảm ảnh hưởng học thuộc đường. Các đại lượng kỹ thuật như số lần Protection hoặc phân bố độ dài pha có thể đối chiếu với câu trả lời về độ khó cảm nhận. Quy trình này là một hướng đánh giá, chưa phải kết quả của đồ án. Đối với chất lượng triển khai, hai việc có thể kiểm tra trước là thử một lần gục thật khi đang ức chế bảo vệ và đếm tỷ lệ dùng đường sinh dự phòng theo từng chương và vị trí cụ thể.
+Thiết kế phép thử người chơi ở Mục~\ref{sec:player-dda-protocol} giữ chung máy trạng thái và đường sinh, rồi so sánh hai cách áp dụng hệ số DDA. Trước khi tổ chức, cần kiểm thêm một tình huống gục trong khoảng ức chế Protection và ghi tỷ lệ dùng điểm sinh dự phòng theo chương và vị trí.
 
 \end{document}

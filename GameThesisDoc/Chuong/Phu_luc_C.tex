@@ -3,7 +3,7 @@
 
 \section{Cách đối chiếu các nhận định trong đồ án}
 
-Mã H01 đến H13 dùng để tìm lại phần mã, dữ liệu và biên bản kiểm thử của sản phẩm. Một mục có thể chứa hai loại bằng chứng: đường triển khai trong mã và kết quả cụ thể của một lượt thử. Khi hai phần được tạo ở các mốc khác nhau, điều kiện của lượt thử vẫn ghi theo báo cáo tương ứng. Danh mục tài liệu tham khảo IEEE ghi các công trình và tài liệu kỹ thuật công khai được dẫn trong phần khảo sát và cơ sở kỹ thuật.
+Mã H01 đến H16 dùng để tìm lại phần mã, dữ liệu và biên bản kiểm thử của sản phẩm. Một mục có thể chứa hai loại bằng chứng: đường triển khai trong mã và kết quả cụ thể của một lượt thử. Khi hai phần được tạo ở các mốc khác nhau, điều kiện của lượt thử vẫn ghi theo báo cáo tương ứng. Danh mục tài liệu tham khảo IEEE ghi các công trình và tài liệu kỹ thuật công khai được dẫn trong phần khảo sát và cơ sở kỹ thuật.
 
 Đối với nhận định về chức năng, bắt đầu từ mốc mã H01 rồi kiểm ca được dẫn trong chương triển khai. Đối với số liệu, mở bộ dữ liệu H04 và đối chiếu cách tổng hợp tại Phụ lục~\ref{app:evidence}. Đối với hình ảnh, dùng nguồn H11 hoặc H12 và bảng đối chiếu ảnh. Nội dung ghi trong một báo cáo lịch sử chỉ đại diện cho cấu hình và điều kiện của báo cáo đó.
 
@@ -20,6 +20,15 @@ Mốc \texttt{9228608f}, mã Git đầy đủ \path{9228608f7539f57a0ebb097b4101
 
 \paragraph{H10. Cấu hình bản Windows cho client kiểm thử.}
 \path{ProjectSettings/EditorBuildSettings.asset} và \path{Assets/FPS/Features/Missions/Editor/CampaignPeerBuild.cs} tại H01. Hai tệp cho biết thứ tự cảnh và đường đóng gói. Kích thước, lỗi và cảnh báo đã ghi của bản dựng lịch sử lấy trong H08. Số liệu của bản lịch sử chỉ hữu ích khi nhận diện đúng bản đã dùng trong lượt đó.
+
+\paragraph{H14. AI Director và DDA tại mốc đối chiếu.}
+Revision \texttt{83f5da27}. Dưới \path{Assets/FPS/Features/AI/Runtime/}, đối chiếu \path{AIDirector.cs} và \path{AIDirector.AdaptiveBridge.cs} cho mẫu áp lực, cờ chỉ quan sát và đường áp dụng hệ số. \path{DirectorPressure.cs}, \path{AdaptiveDifficultyMetricsCollector.cs} và \path{AdaptiveDifficultyDomain.cs} ghi quy tắc bảo vệ, lấy mẫu và đánh giá. \path{Assets/FPS/Features/AI/Content/AdaptiveDirectorPolicy.asset} và \path{Assets/FPS/Scenes/GameScene.unity} ghi cấu hình đã lưu. Báo cáo \path{Reports/BalanceBatch1-2026-12-07.md} ghi lần đổi chính sách tại \texttt{57d795a8}.
+
+\paragraph{H15. Đường phiên mạng và quyền quyết định trong chiến dịch.}
+Tại revision H14, tìm \path{NetworkGameManager.cs}, \path{NetworkGameManager.CampaignOwner.cs}, \path{NetworkHardeningConfig.cs} và \path{PlayerSessionRegistry.cs} trong \path{Assets/FPS/Features/Networking/Runtime/}. Tìm \path{CampaignMissionController.cs}, \path{CampaignMissionController.Tank.cs} và \path{CampaignHUD.cs} trong \path{Assets/FPS/Features/Missions/Runtime/}. Đối chiếu phiên bản NGO, Unity Transport và Multiplayer Services với \path{Packages/packages-lock.json}.
+
+\paragraph{H16. Camera, Animator và hậu kỳ.}
+Tại revision H14, xem \path{MouseMovement.cs}, \path{FirstPersonHeadBob.cs} trong \path{Assets/FPS/Features/Characters/Player/Runtime/} và \path{BrimstonePlayer.prefab} trong \path{Assets/FPS/Features/Characters/Content/Players/Brimstone/}. Đối chiếu \path{MenuBackdrop.prefab} và \path{MenuPostProfile.asset} trong \path{Assets/FPS/Features/UI/Content/MenuBackdrop/} với ba scene trong \path{Assets/FPS/Scenes/}. Lý do giữ Cinemachine cho Unity-Skills nằm trong \path{Reports/TechBatch4-2026-12-07.md}, commit \texttt{689db0ea}.
 
 \section{Bộ dữ liệu và biên bản theo ca thử}
 
