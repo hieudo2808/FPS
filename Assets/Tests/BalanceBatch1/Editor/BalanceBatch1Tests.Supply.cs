@@ -1,11 +1,65 @@
+using System.Linq;
 using NUnit.Framework;
+using Unity.Netcode;
+using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace FPS.Tests
 {
     public sealed partial class BalanceBatch1Tests
     {
+        private const string GameScenePath = "Assets/FPS/Scenes/GameScene.unity";
         private GameObject supplyFixture;
+
+        [Test]
+        public void GameScene_AuthorsAndRegistersBalanceSuppliesAndRacks()
+        {
+            var scene = EditorSceneManager.OpenPreviewScene(GameScenePath);
+            try
+            {
+                var roots = scene.GetRootGameObjects();
+                var controller = roots.SelectMany(root => root.GetComponentsInChildren<CampaignMissionController>(true)).Single();
+                var supplies = controller.supplies;
+                var authored = roots.SelectMany(root => root.GetComponentsInChildren<CampaignSupply>(true));
+                Assert.That(supplies, Is.EquivalentTo(authored));
+                Assert.That(supplies.Select(supply => supply.supplyId), Is.Unique);
+
+                foreach (CampaignChapter chapter in new[] { CampaignChapter.Factory, CampaignChapter.Asylum, CampaignChapter.Laboratory })
+                {
+                    var chapterSupplies = supplies.Where(supply => supply.chapter == chapter).ToArray();
+                    Assert.That(chapterSupplies.Length, Is.LessThanOrEqualTo(64), chapter.ToString());
+                    var ammo = chapterSupplies.Where(supply => !supply.medicineOnly && supply.survivalReward == PickupType.Ammo).ToArray();
+                    var reserve = ammo.Where(supply => supply.IsDirectorReserve).ToArray();
+                    Assert.That(reserve.Select(supply => CampaignRules.SupplyStation(supply.supplyId)),
+                        Is.EquivalentTo(new[] { 0, 1, 2 }), chapter.ToString());
+
+                    for (int party = 1; party <= 4; party++)
+                    {
+                        Assert.That(ammo.Count(supply => CampaignRules.SupplyWanted(supply.IsDirectorReserve,
+                            supply.tankReserve, supply.minimumPartySize, party, false, false)), Is.EqualTo(3 * party),
+                            $"{chapter}, party {party}");
+                    }
+
+                    Assert.That(ammo.Where(supply => supply.tankReserve).Select(supply => supply.minimumPartySize),
+                        Is.EquivalentTo(chapter == CampaignChapter.Factory ? new[] { 1, 2, 3, 4 } : System.Array.Empty<int>()));
+                }
+
+                var racks = roots.SelectMany(root => root.GetComponentsInChildren<PickupItem>(true))
+                    .Where(pickup => pickup.Type == PickupType.Weapon
+                        && new SerializedObject(pickup).FindProperty("reusable").boolValue).ToArray();
+                Assert.That(racks.Select(rack => rack.PrimaryWeapon), Is.EquivalentTo(System.Enum.GetValues(typeof(PrimaryWeaponId))));
+                foreach (var rack in racks)
+                {
+                    Assert.That(rack.GetComponent<NetworkObject>(), Is.Not.Null, rack.name);
+                    Assert.That(rack.GetComponentInChildren<Collider>(), Is.Not.Null, rack.name);
+                }
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
 
         [TearDown]
         public void DestroySupplyFixture()

@@ -9,7 +9,7 @@ namespace FPS
     /// <summary>
     /// Server-owned supply visibility. One replicated bit per supply of the current chapter says whether it is on the
     /// table; clients only display it. Visibility changes wait until the supply is unobserved, except when
-    /// revealing Tank crates or removing claimed supplies.
+    /// updating Tank crates or removing claimed supplies.
     /// </summary>
     public sealed partial class CampaignMissionController
     {
@@ -56,9 +56,9 @@ namespace FPS
         {
             EnsureSupplyIndex();
             bool tankActive = state.chapter == CampaignChapter.Factory && state.tankStage == CampaignTankStage.Active;
-            bool tankJustActivated = tankActive && !supplyTankWasActive;
+            bool tankChanged = tankActive != supplyTankWasActive;
             supplyTankWasActive = tankActive;
-            if (!tankJustActivated && Now < nextSupplyEvaluation) return;
+            if (!tankChanged && Now < nextSupplyEvaluation) return;
             nextSupplyEvaluation = Now + SupplyEvaluationInterval;
 
             supplyWatchers.Clear();
@@ -82,7 +82,7 @@ namespace FPS
                     supply.minimumPartySize, state.supplyPartySize,
                     IsReserveStationReleased(CampaignRules.SupplyStation(supply.supplyId)), tankActive);
                 if (wanted == shown) continue;
-                if (claimed || (supply.tankReserve && wanted) || !IsSupplyObserved(supply)) mask ^= bit;
+                if (claimed || supply.tankReserve || !IsSupplyObserved(supply)) mask ^= bit;
             }
             revealedSupplyMask.Value = mask;
         }
