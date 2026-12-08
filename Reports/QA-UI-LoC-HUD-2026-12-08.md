@@ -713,3 +713,9 @@ diff --git a/Assets/FPS/Features/Survival/Runtime/SurvivalHotbar.cs b/Assets/FPS
 - Host chạy `CampaignWaypointPlayModeTests` và xác nhận chấm Factory Power không chồng tracker. Vào trận với host và client, chụp trước/sau ở 1920×1080 và 3840×2160 cho băng đầy, đạn thấp, đang nạp và vừa đổi súng.
 - Suy luận từ kích thước rect. Cần nhìn trực tiếp tên vũ khí và cách hiển thị phím đã gán lại khi hiện đạn dự trữ. Từ “Switch type” cũng cần kiểm tra độ vừa sau khi ghép hai hunk.
 - Lô A còn kiểm tra host/client, đóng cửa sổ host standalone và ảnh 1080p/4K.
+
+## Sửa nhãn quick-use sau lượt Play Mode
+
+Hai nhãn trong cụm grenade dùng “Equip” và “Switch”. Các ô vẫn rộng 130 đơn vị, đứng cạnh keycap trong hàng hiện có và dùng cỡ chữ 24. Edit Mode đo chiều rộng chữ bằng font được gán trong GameScene và kiểm cả hai nhãn trong phần chiều ngang còn lại. [SurvivalHotbar](../Assets/FPS/Features/Survival/Runtime/SurvivalHotbar.cs) · [Ca đo chữ](../Assets/Tests/HudLayout/Editor/HudLayoutTests.cs)
+
+Biên dịch qua Unity-Skills và Save Gate đạt 0 lỗi C#. Edit Mode `1d404aaf` đạt 631/632, gồm 57/57 ca HudLayout. Ca AudioContent thiếu `SOURCE.md` đã tồn tại trước lượt sửa. Bằng chứng 1080p và 4K của lần chạy lại nằm ở mục Lượt sửa. [Báo cáo Play Mode](QA-Pass-PlayMode-2026-12-08.md)

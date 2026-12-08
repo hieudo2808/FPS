@@ -1,4 +1,6 @@
 using NUnit.Framework;
+using TMPro;
+using UnityEditor;
 using UnityEngine;
 
 namespace FPS.Tests.HudLayout
@@ -69,6 +71,28 @@ namespace FPS.Tests.HudLayout
         [TestCase(92f, 42)]
         public void NonNumericFontSizeSnapsToTheThreeHudTiers(float size, int expected)
             => Assert.That(CombatClusterRules.SnapHudFontSize(size), Is.EqualTo(expected));
+
+        [TestCase(SurvivalHotbar.EquipVerb)]
+        [TestCase(SurvivalHotbar.SwitchVerb)]
+        public void QuickUseVerbFitsBesideKeycapAtTheAuthoredFontSize(string verb)
+        {
+            var root = new GameObject("Quick-use label", typeof(RectTransform));
+            try
+            {
+                var label = root.AddComponent<TextMeshProUGUI>();
+                label.font = AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(
+                    AssetDatabase.GUIDToAssetPath("8f586378b4e144a9851e7b34d9b748ee"));
+                Assert.That(label.font, Is.Not.Null);
+                label.fontSize = 24;
+                float hintWidth = global::FPS.HudLayout.CombatWidth / 4f;
+                float textWidth = Mathf.Ceil(label.GetPreferredValues(verb).x) + 3;
+                Assert.That(textWidth, Is.LessThanOrEqualTo(SurvivalHotbar.MaxHintVerbWidth(hintWidth)));
+            }
+            finally
+            {
+                Object.DestroyImmediate(root);
+            }
+        }
 
         [Test]
         public void CombatClusterFitsTheReferenceLayout()

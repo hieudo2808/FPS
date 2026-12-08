@@ -8,6 +8,8 @@ namespace FPS
     public sealed class SurvivalHotbar : MonoBehaviour
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
+        internal const string EquipVerb = "Equip", SwitchVerb = "Switch";
+        private const float MinHintKeyWidth = 39, HintGap = 8;
         private static readonly string[] Labels = { "Frag", "Fire", "Medkit", "Antidote" };
         [SerializeField] private RectTransform content;
         [SerializeField] private Image[] icons = new Image[4], rings = new Image[4];
@@ -25,6 +27,8 @@ namespace FPS
         internal RectTransform VisibleUsePrompt => prompt != null && prompt.isActiveAndEnabled
             && !string.IsNullOrEmpty(prompt.text) ? prompt.rectTransform : null;
 
+        internal static float MaxHintVerbWidth(float width) => width - MinHintKeyWidth - HintGap;
+
         [System.Serializable]
         private sealed class Hint
         {
@@ -39,16 +43,18 @@ namespace FPS
 
             public void Show(bool value) => root.gameObject.SetActive(value);
 
-            public void SetKey(string value)
+            public void SetKey(string value, string actionLabel = null)
             {
                 key.text = value;
-                float verbWidth = Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, width - 47);
-                float keyWidth = Mathf.Clamp(Mathf.Ceil(key.GetPreferredValues().x) + 10, 39, width - verbWidth - 8);
-                float spare = width - verbWidth - keyWidth - 8;
+                if (actionLabel != null) verb.text = actionLabel;
+                float verbWidth = Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, MaxHintVerbWidth(width));
+                float keyWidth = Mathf.Clamp(Mathf.Ceil(key.GetPreferredValues().x) + 10,
+                    MinHintKeyWidth, width - verbWidth - HintGap);
+                float spare = width - verbWidth - keyWidth - HintGap;
                 float left = centered ? spare * .5f : alignEnd ? spare : 0;
                 CombatHudArt.Place(cap.rectTransform, left, .5f, keyWidth, 39);
                 CombatHudArt.Place(key.rectTransform, left + 2, 0, keyWidth - 4, 40);
-                float verbLeft = left + keyWidth + 8;
+                float verbLeft = left + keyWidth + HintGap;
                 CombatHudArt.Place(verb.rectTransform, verbLeft, 0, verbWidth, 40);
                 if (leftLine != null)
                 {
@@ -121,7 +127,7 @@ namespace FPS
                 if (i < 2) selection[i].gameObject.SetActive(selected);
                 PlaceColumn(i);
             }
-            throwHint.SetKey(Key("Grenade", "G"));
+            throwHint.SetKey(Key("Grenade", "G"), EquipVerb);
             bool aiming = inventory.IsGrenadeAiming;
             grenadeHeader.enabled = !aiming;
             throwHint.Show(!aiming);
@@ -129,7 +135,7 @@ namespace FPS
             cancelThrowHint.Show(aiming);
             confirmThrowHint.SetKey(GrenadeButton("Fire", "LMB"));
             cancelThrowHint.SetKey(GrenadeButton("Aim", "RMB"));
-            switchHint.SetKey(Key("CycleGrenade", "3"));
+            switchHint.SetKey(Key("CycleGrenade", "3"), SwitchVerb);
             medkitHint.SetKey(Key("Medkit", "4"));
             antidoteHint.SetKey(Key("Antidote", "5"));
             prompt.text = usingItem ? (inventory.IsSelfUse ? "Self: " : "Assist: ") + Labels[active] : "";
