@@ -265,6 +265,25 @@ Cụm combat đứng ở `(1360, 40, 520, 250)` tại 1080p và `(2720, 80, 1040
 | `qa-ui-session-exits` 6.3 | Đã ghi nhận bỏ ảnh trước theo yêu cầu “Bỏ ảnh trước” ngày 2026-12-08. End session khi thua, overlay reconnect và host đóng cửa sổ có bằng chứng. | Thử Relay nối lại thành công, debrief thắng, Retry, Esc/Cancel, Leave ở lobby, Retry save và phục hồi slot. Còn ảnh sau của Leave ở lobby và Retry save. [Ca session](#kiểm-tra-chờ-người-dùng-xác-nhận) · [Đóng cửa sổ](#lượt-sửa) |
 | `qa-ui-hud-guidance` 3.2 | Hai peer có prompt Hold, đáp án Journal, Evidence và marker B2. Lượt sửa cũng xác nhận Reader hạ khi trúng đòn. | Chơi Factory → B2 liền mạch để kiểm mốc tự nhiên 12/30/60 giây, rebind/combat, đếm gần đích, mở lại đúng vị trí cuộn và đi từ cue xác nhận đến thang. [Ca HUD](#lượt-kiểm-tra-hostclient-cho-hai-task-hud) · [Reader](#lượt-sửa) |
 | `qa-ui-hud-guidance` 3.3 | Đã ghi nhận bỏ ảnh trước theo yêu cầu “Bỏ ảnh trước” ngày 2026-12-08. Có đủ ảnh host mới của thẻ mở đầu và Journal. | Đã đối chiếu hai độ phân giải cho trạng thái thay đổi. |
-| `qa-ui-hud-layout` 3.3 | Đã ghi nhận bỏ ảnh trước theo yêu cầu “Bỏ ảnh trước” ngày 2026-12-08. Ảnh host của ô 4/5 lúc nghỉ đạt ở 1080p và 4K. | Còn ảnh 4K phía client cho đạn đầy, đạn thấp, nạp và đổi súng. Lượt ảnh mới được duyệt chạy riêng trên host. [Ma trận ảnh](#ảnh-sau-thay-đổi) |
+| `qa-ui-hud-layout` 3.3 | Người dùng miễn ảnh trước ngày 2026-12-08. Có đủ bốn trạng thái combat của host ở 1080p và 4K. Bốn ảnh combat client 1080p đã được đối chiếu với ảnh gốc. | Còn bốn ảnh 4K phía client cho đạn đầy, đạn thấp, nạp và đổi súng. [Ma trận ảnh](#ảnh-sau-thay-đổi) |
 
 Ghi các lý do tùy theo mục ở bảng này để Universal Dev Kit giữ nguyên nội dung gói phê duyệt. Unity-Skills chạy trên Editor hiện có, với Save Gate và khóa chung. Lượt Play Mode mới kiểm hai lỗi HUD trên host trong GameScene.
+
+## Chạy lại xác minh Campaign và Session Exits
+
+Cả hai lệnh `verify --allow-dirty` bắt đầu khi Editor ở Edit Mode và đã ngừng biên dịch. Mỗi lượt giữ khóa Unity riêng và chạy một job Edit Mode cho `FPS.Tests`. XML của Unity ghi nhận kết quả bên dưới. Universal Dev Kit hết thời gian chờ khi đối chiếu phản hồi REST với XML, rồi tiếp tục gặp `TimeoutError` khi kiểm tra Save Gate cuối lượt.
+
+| Task | Exit code của `verify` | Job Edit Mode | Kết quả trong XML |
+| --- | ---: | --- | --- |
+| `campaign-content-qa` | 1 | `72505f46` | 650/651 toàn bộ, 51/51 trong sáu suite của task. Bước compile ghi `compile: OK`. |
+| `qa-ui-session-exits` | 1 | `14084de8` | 650/651 toàn bộ, 50/50 trong ba suite của task. Check đã đi qua bước refresh và kiểm tra lỗi C# trước khi chạy test. |
+
+Ca trượt duy nhất ở cả hai lượt là `FPS.Tests.AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote`. Assertion kiểm tra tệp ghi nguồn âm thanh, và Git ghi nhận `Assets/FPS/Features/Audio/Content/Weapons/SOURCE.md` đã bị xóa trong cây làm việc từ trước lượt chạy. [Assertion](../Assets/Tests/Audio/Editor/AudioContentTests.cs#L156)
+
+Các lượt chơi tay còn chờ được liệt kê ở bảng nghiệm thu phía trên. Hai lần chạy lại này chỉ xác minh Edit Mode.
+
+### Ảnh client cho HUD 3.3
+
+- Bốn ảnh 1080p đã commit khớp SHA-256 với ảnh gốc từ lượt host/client `d55fb57c`. Đối chiếu ảnh và trạng thái probe cho thấy Vandal đầy hiện `25` và ẩn dự trữ, ít đạn hiện `5 / 50` cùng “Low ammo”, đang nạp hiện `5 / 50` cùng “Reloading”, và đổi sang Classic hiện `12 / 24` cùng hàng Vandal. [Ma trận ảnh](#ảnh-sau-thay-đổi)
+- Lượt `590f66f0` hết thời gian chờ trước khi có ảnh mới. Lượt `b6394fa9` vào Factory Exploring với host và client Development `6305026d0271-dirty`, protocol 17. Cả 12 phản hồi của probe sau yêu cầu đặt 3840×2160 đều ghi 1920×1080. Bốn ảnh gốc từng có hậu tố `2160` ở các trạng thái này cũng có kích thước PNG 1920×1080. Mục 3.3 còn mở cho bốn ảnh client 4K.
+- Compile trước hai lượt capture ghi 0 lỗi C# mới. Khi dọn fixture lượt hai, một thay đổi đang làm song song phát sinh CS1739 ở `CampaignCheckpoint.cs:117`, do overload của `File.Move` trong Unity thiếu tham số `overwrite`. Batch chỉnh checkpoint sau đó đã thay bằng `File.Replace` khi đích tồn tại và `File.Move` khi chưa có đích. Lượt thử tiếp theo bị chặn trước Play Mode vì REST ở cổng 8091 từ chối kết nối.
