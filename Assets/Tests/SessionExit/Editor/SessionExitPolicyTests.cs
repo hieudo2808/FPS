@@ -53,12 +53,16 @@ namespace FPS.Tests.SessionExit
         public void LobbyLeave_ConfirmsOnlyForHostWithTeammates(bool host, int teammates, bool confirm) =>
             Assert.AreEqual(confirm, LobbyLeavePolicy.NeedsConfirm(host, teammates));
 
-        [TestCase(true, 1, false, true)]
-        [TestCase(true, 0, false, false)]
-        [TestCase(true, 2, true, false)]
-        [TestCase(false, 2, false, false)]
-        public void HostQuit_DefersOnceOnlyWithConnectedClients(bool server, int peers, bool notified, bool defer) =>
-            Assert.AreEqual(defer, HostQuitPolicy.ShouldDefer(server, peers, notified));
+        [TestCase(true, 1, false, false, true)]
+        [TestCase(true, 0, false, false, false)]
+        [TestCase(false, 2, false, false, false)]
+        [TestCase(true, 2, true, false, true)]
+        [TestCase(true, 0, true, false, true)]
+        [TestCase(false, 0, true, false, true)]
+        [TestCase(true, 2, true, true, false)]
+        public void HostQuit_DefersWithPeersAndOnRepeatedRequestsUntilReady(
+            bool server, int peers, bool flushPending, bool readyToQuit, bool defer) =>
+            Assert.AreEqual(defer, HostQuitPolicy.ShouldDefer(server, peers, flushPending, readyToQuit));
 
         [Test]
         public void HostQuit_WaitIsBounded() =>

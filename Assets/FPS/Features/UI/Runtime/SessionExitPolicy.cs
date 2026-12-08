@@ -40,7 +40,7 @@ namespace FPS
     {
         public const float NotifySeconds = .5f;
         public const float MaxDeferSeconds = 1f;
-        public static bool ShouldDefer(bool isServer, int connectedPeers, bool alreadyNotified) =>
-            isServer && connectedPeers > 0 && !alreadyNotified;
+        public static bool ShouldDefer(bool isServer, int connectedPeers, bool flushPending, bool readyToQuit) =>
+            !readyToQuit && (flushPending || (isServer && connectedPeers > 0));
     }
 }

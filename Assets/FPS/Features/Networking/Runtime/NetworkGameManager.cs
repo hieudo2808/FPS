@@ -22,6 +22,7 @@ namespace FPS
     /// </summary>
     public partial class NetworkGameManager : MonoBehaviour
     {
+        private const string HostEndedMessage = "FPS/HostEndedSession";
         private const string ReconnectGrantMessage = "FPS/A1/ReconnectGrant";
         private const string AuthenticationProfilePref = "OnlineAuthenticationProfile";
         private const string DefaultAuthenticationProfile = "default";
@@ -108,7 +109,8 @@ namespace FPS
         // QA D6-03: the automatic reconnect can be cancelled from its overlay; a host quitting with clients tells
         // them first; the menu explains a disconnect the player did not choose.
         private CancellationTokenSource automaticReconnect;
-        private bool hostQuitNotified;
+        private bool hostQuitPending;
+        private bool hostQuitReady;
         private string pendingMenuNotice;
         /// <summary>Realtime (realtimeSinceStartupAsDouble) at which the current reconnect began.</summary>
         public double ReconnectStartedAt { get; private set; }
@@ -868,6 +870,7 @@ namespace FPS
 
             manager.CustomMessagingManager.RegisterNamedMessageHandler(ReconnectGrantMessage, HandleReconnectGrantMessage);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(CampaignOwnerMessage, HandleCampaignOwnerMessage);
+            manager.CustomMessagingManager.RegisterNamedMessageHandler(HostEndedMessage, HandleHostEndedMessage);
             customMessageRegistered = true;
         }
 
@@ -880,6 +883,7 @@ namespace FPS
 
             manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(ReconnectGrantMessage);
             manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(CampaignOwnerMessage);
+            manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(HostEndedMessage);
             customMessageRegistered = false;
         }
 
@@ -960,10 +964,7 @@ namespace FPS
 
             if (hostExplicitlyEnded)
             {
-                pendingMenuNotice = transportReason;
-                sessionCoordinator.CancelActive(SessionState.Failed);
-                OnConnectionFailed?.Invoke(LastDisconnectMessage);
-                _ = CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
+                ReturnAfterHostDisconnect(transportReason);
                 return;
             }
 
@@ -980,6 +981,28 @@ namespace FPS
             if (MatchLoading == MatchLoadingStage.Hidden) pendingMenuNotice = LastDisconnectMessage;
             sessionCoordinator.CancelActive(SessionState.Failed);
             OnConnectionFailed?.Invoke(LastDisconnectMessage);
+            _ = CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
+        }
+
+        private void HandleHostEndedMessage(ulong sender, FastBufferReader reader)
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+            if (sender != NetworkManager.ServerClientId || manager == null || manager.IsServer
+                || !manager.IsConnectedClient || intentionalShutdown || suppressDisconnectHandling)
+                return;
+
+            OnClientDisconnected?.Invoke();
+            LastDisconnectMessage = SessionDisconnectReason.HostEndedSession.ToString();
+            if (MatchLoading != MatchLoadingStage.Hidden)
+                pendingMatchLoadError = $"Could not enter the match: {LastDisconnectMessage}";
+            ReturnAfterHostDisconnect(LastDisconnectMessage);
+        }
+
+        private void ReturnAfterHostDisconnect(string reason)
+        {
+            pendingMenuNotice = reason;
+            sessionCoordinator.CancelActive(SessionState.Failed);
+            OnConnectionFailed?.Invoke(reason);
             _ = CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
         }
 
@@ -1585,16 +1608,21 @@ namespace FPS
             return notice;
         }
 
-        // QA D6-03: closing the host's window with clients connected first sends each of them HostEndedSession, so
-        // they return to the menu at once instead of waiting out the reconnect window. Deferred once, briefly.
         private bool OnWantsToQuit()
         {
             NetworkManager manager = NetworkManager.Singleton;
             bool server = manager != null && manager.IsListening && manager.IsServer;
-            int peers = server ? Mathf.Max(0, manager.ConnectedClientsIds.Count - 1) : 0;
-            if (!HostQuitPolicy.ShouldDefer(server, peers, hostQuitNotified) || !isActiveAndEnabled) return true;
-            hostQuitNotified = true;
-            StartCoroutine(NotifyClientsThenQuit(manager));
+            int peers = server ? manager.ConnectedClientsIds.Count - (manager.IsHost ? 1 : 0) : 0;
+            if (!isActiveAndEnabled || !HostQuitPolicy.ShouldDefer(server, peers, hostQuitPending, hostQuitReady))
+                return true;
+
+            if (!hostQuitPending)
+            {
+                hostQuitPending = true;
+                Application.runInBackground = true;
+                StartCoroutine(NotifyClientsThenQuit(manager));
+            }
+
             return false;
         }
 
@@ -1602,10 +1630,26 @@ namespace FPS
         {
             intentionalShutdown = true;
             var clients = new List<ulong>(manager.ConnectedClientsIds);
-            foreach (ulong clientId in clients)
-                if (clientId != manager.LocalClientId)
-                    manager.DisconnectClient(clientId, SessionDisconnectReason.HostEndedSession.ToString());
-            yield return new WaitForSecondsRealtime(Mathf.Min(HostQuitPolicy.NotifySeconds, HostQuitPolicy.MaxDeferSeconds));
+            clients.Remove(NetworkManager.ServerClientId);
+            GameLog.Info($"[Session] Window close: notifying {clients.Count} client(s) before quitting.");
+            using (var writer = new FastBufferWriter(1, Allocator.Temp))
+            {
+                // Let NGO and the transport send the notice while the peers are still connected.
+                manager.CustomMessagingManager.SendNamedMessage(HostEndedMessage, clients, writer);
+            }
+
+            yield return new WaitForSecondsRealtime(HostQuitPolicy.NotifySeconds);
+            if (manager != null && manager.IsListening)
+            {
+                // Keep the disconnect reason for peers that did not handle the notice.
+                clients = new List<ulong>(manager.ConnectedClientsIds);
+                foreach (ulong clientId in clients)
+                    if (clientId != NetworkManager.ServerClientId)
+                        manager.DisconnectClient(clientId, SessionDisconnectReason.HostEndedSession.ToString());
+                yield return null;
+            }
+
+            hostQuitReady = true;
             Application.Quit();
         }
 
