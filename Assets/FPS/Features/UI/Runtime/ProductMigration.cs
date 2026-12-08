@@ -106,7 +106,8 @@ namespace FPS
                 var number = (float)BitConverter.Int64BitsToDouble(BinaryPrimitives.ReadInt64LittleEndian(data));
                 if (float.IsFinite(number)) value = number;
             }
-            else if (kind == PreferenceKind.Float && registryType == 3 && data.Length == sizeof(float))
+            // Windows PlayerPrefs can store a float as raw IEEE 754 bits in a DWORD.
+            else if (kind == PreferenceKind.Float && (registryType == 3 || registryType == 4) && data.Length == sizeof(float))
             {
                 var number = BitConverter.Int32BitsToSingle(BinaryPrimitives.ReadInt32LittleEndian(data));
                 if (float.IsFinite(number)) value = number;
