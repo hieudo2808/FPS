@@ -30,6 +30,7 @@ namespace FPS
         [SerializeField] private RectTransform documentViewport;
         // Campaign state the open page was drawn from; a change redraws it.
         private ulong deviceFiles, deviceCompleted;
+        private byte devicePowerSelection;
         private CampaignPhase devicePhase;
         private CampaignChapter deviceCampaignChapter;
         private readonly CampaignRadioPlayback radio = new();
@@ -147,7 +148,7 @@ namespace FPS
                 }
                 ResolveTracking(Owner);
                 if (Owner != null) RenderPhaseControls();
-                if (focused != null && AnyPanelOpen && !holding && DeviceStateChanged())
+                if (focused != null && AnyPanelOpen && (PowerSelectionChanged() || !holding && DeviceStateChanged()))
                     RenderDocument();
                 if (focused == null && readerFile != CampaignFileId.None && Campaign.State.HasFile(readerFile) != recordedLooseFile)
                     RenderReader();
@@ -264,7 +265,7 @@ namespace FPS
             focused=item;journal=false;
             first = item.Choices?.Length > 0 ? -1 : 0;
             second = item.SecondaryChoices?.Length > 0 ? -1 : 0;
-            if(item.objectiveId==CampaignObjectiveId.LabPower)first=Campaign.State.powerSelection;
+            if (item.objectiveId == CampaignObjectiveId.LabPower) first = devicePowerSelection = Campaign.State.powerSelection;
             RefreshHintTarget();
             OpenReader(CampaignInteractable.IsPaper(item.objectiveId) ? ReaderSkin.Paper : ReaderSkin.Terminal, item);
             // Reading the page records its source document; there is no separate "record" button any more.
@@ -292,8 +293,11 @@ namespace FPS
         private bool DeviceStateChanged() => Campaign.State.discoveredFiles != deviceFiles || Campaign.State.completed != deviceCompleted
             || Campaign.State.phase != devicePhase || Campaign.State.chapter != deviceCampaignChapter;
 
+        private bool PowerSelectionChanged() => focused?.objectiveId == CampaignObjectiveId.LabPower
+            && Campaign.State.powerSelection != devicePowerSelection;
+
         // Completion state lives in Missions; this record keeps only received transmissions.
-        public string JournalRecordText() => CampaignDialogue.Journal(Campaign.State).TrimStart();
+        public string JournalRecordText() => CampaignDialogue.Journal(Campaign.State, radio.Transcript).TrimStart();
         public void Close()
         {ClearShippingErrors();CancelHold();CancelAid();focused=null;handHold=false;journal=false;SetInteractionText("");panel.gameObject.SetActive(false);UiStateStack.Remove(UiScreen.Document);CloseReader();ClearControls();RefreshHintTarget();}
         public void CloseDocument() => Close();
@@ -301,7 +305,6 @@ namespace FPS
         private void CancelHold()
         {
             if (holding && focused != null) Campaign?.RequestHold(focused.objectiveId, first, second, false);
-            ShowTransmitCaption(false);
             holding=false;mouseHeld=false;if(holdRing!=null){holdRing.fillAmount=0;holdRing.gameObject.SetActive(false);}
         }
         private void CancelAid()
@@ -364,9 +367,10 @@ namespace FPS
             radio.Enqueue(definition, continuation, first, second, subject, chapter, (float)GameplayClock.Now());
         }
 
-        public void ResetDialogue()
+        public void ResetDialogue(bool newSession = false)
         {
             radio.Clear();
+            if (newSession) radio.ResetTranscript();
             if (subtitle != null) subtitle.text = string.Empty;
             RefreshPresentation();
             if (dialogueAudio != null) dialogueAudio.Stop();
@@ -440,7 +444,7 @@ namespace FPS
                 if(pressed&&first>=0&&second>=0&&!Campaign.State.Has(focused.objectiveId)
                     && CampaignRules.CanUse(Campaign.State, focused.objectiveId) == CampaignResult.Accepted)
                 {
-                    if(!holding){holding=true;holdStart=Time.unscaledTime;nextHeartbeat=0;ShowTransmitCaption(true);}
+                    if(!holding){holding=true;holdStart=Time.unscaledTime;nextHeartbeat=0;}
                     if(Time.unscaledTime>=nextHeartbeat){Campaign.RequestHold(focused.objectiveId,first,second,true);nextHeartbeat=Time.unscaledTime+.2f;}
                     float held = Mathf.Clamp01((Time.unscaledTime-holdStart)/Mathf.Max(.1f,focused.holdSeconds));
                     // A hand action shows its progress in the interaction prompt itself; one line, not two.

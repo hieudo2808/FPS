@@ -205,6 +205,7 @@ namespace FPS
             if (focused == null) { RenderLooseFile(); return; }
             var state = Campaign.State;
             var objective = focused.objectiveId;
+            if (PowerSelectionChanged()) first = devicePowerSelection = state.powerSelection;
             bool paper = readerSkin == ReaderSkin.Paper;
             CampaignFileDefinition file = objective == CampaignObjectiveId.FactoryManifest
                 ? Campaign.ContentCatalog?.FindFile(CampaignFileId.FactoryManifest) : focused.LinkedFile;
@@ -541,16 +542,6 @@ namespace FPS
         }
 
         // ---------- per-frame ----------
-
-        private const string TransmitCaption = "Raven: Sending the full evidence package to BRT. Keep the link open.";
-        /// <summary>The radio hold speaks: a caption runs in the subtitle band while the transmit key is held.</summary>
-        private void ShowTransmitCaption(bool on)
-        {
-            if (subtitle == null) return;
-            bool transmitting = on && focused != null && focused.objectiveId == CampaignObjectiveId.LabTransmit;
-            if (transmitting && string.IsNullOrWhiteSpace(subtitle.text)) { subtitle.text = TransmitCaption; RefreshPresentation(); }
-            else if (!transmitting && subtitle.text == TransmitCaption) { subtitle.text = string.Empty; RefreshPresentation(); }
-        }
 
         /// <summary>Hold progress shown on the page (signature line) and in the key hint.</summary>
         private void ShowReaderHold(float held)
