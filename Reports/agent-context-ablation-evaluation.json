@@ -1,7 +1,0 @@
-{
-  "status": "blocked",
-  "blocker": "The Codex Windows isolation launcher returned CreateProcessW error 2 before starting the probe in both sandbox configurations.",
-  "scored_runs": 0,
-  "planned_cases": ["campaign", "hud"],
-  "selected": null
-}

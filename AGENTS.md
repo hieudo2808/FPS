@@ -11,7 +11,7 @@
 - Use Unity-Skills first for Editor state, scenes, prefabs, serialized references, and GUIDs. Use Codebase Memory first for C# architecture, symbols, and callers. Narrow the search before reading source. Cross-check index results against current files, Git status, and Editor state.
 - Work in the background through APIs, CLI tools, and logs. Preserve the user's foreground focus. Use the existing Editor when available. Foreground work and Play Mode that might interrupt the user require their permission.
 - Check scene state before an Editor-dependent read-only task. If an authored scene is dirty, report it and stop the Editor-dependent work.
-- Run `Tools/FPS/UI/Save Authored Scenes` before and after Editor mutations and tests. Verify authored scenes are clean at the end.
+- Run Save Gate before and after Editor mutations and tests. Save authored scenes and call `AssetDatabase.SaveAssets()`. Skip Untitled and temporary scenes. Verify authored scenes are clean at the end.
 
 ## Art and UI
 
