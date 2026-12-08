@@ -45,6 +45,12 @@ def check_stable_editor():
         raise RuntimeError("The Save Gate requires stable Edit Mode.")
 
 
+def check_editor_project():
+    project_path = skill("project_get_info")["projectPath"]
+    if Path(project_path).resolve() not in (PROJECT, PROJECT / "Assets"):
+        raise RuntimeError(f"Unity Skills is serving another project: {project_path}")
+
+
 def save_authored_scenes(stage):
     deadline = time.monotonic() + 90
     while True:
@@ -58,6 +64,7 @@ def save_authored_scenes(stage):
 
 
 def save_clean_scenes(stage):
+    check_editor_project()
     check_stable_editor()
     scenes = skill("scene_get_loaded")["scenes"]
     if any(scene["isDirty"] for scene in scenes):
@@ -130,9 +137,7 @@ def sources_are_compiled():
 
 
 def main():
-    project_info = skill("project_get_info")
-    if Path(project_info["projectPath"]).resolve() not in (PROJECT, PROJECT / "Assets"):
-        raise RuntimeError(f"Unity Skills is serving another project: {project_info['projectPath']}")
+    check_editor_project()
     wait_for_import()
     save_authored_scenes("before")
     try:
