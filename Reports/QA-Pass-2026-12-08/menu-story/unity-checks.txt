@@ -1,0 +1,33 @@
+Unity 6000.5.6f1 | qa-ui-menu-story | 2026-12-08
+Save Gate before compile: clean
+asset_refresh 11:35:24–11:35:35 UTC | Logs/Editor.log bytes 90662–90793 | 0 error CS
+Save Gate before Edit Mode: clean
+FPS.Tests.MenuStory | 385b9828 | completed | 11/11 passed | 0 failed | 0 skipped
+FPS.Tests.SessionExit | 177fbd0e | completed | 41/41 passed | 0 failed | 0 skipped
+Save Gate after Edit Mode: clean
+
+Play Mode Game View and Input System
+Save Gate before capture setup: clean
+MainMenu UI: Recover the evidence from a quarantined T-9 outbreak. | Co-op for 1–4 players. Solo works.
+Captured main-menu 1920x1080
+Captured main-menu 3840x2160
+Enter: activations=1 gameFocused=True referencePeak=0.179367751 enterPeak=0.192220092
+Lobby UI: All operators carry the same kit. The codename is your callsign. | Infected are tougher, faster and hit harder. More specials.
+Captured waiting-room 1920x1080
+Captured waiting-room 3840x2160
+Debrief host: production renderer, injected win summary, local NGO host, Return to lobby
+Captured debrief-host-preview 1920x1080
+Captured debrief-host-preview 3840x2160
+Debrief client: production renderer, injected win summary and non-host preview, Return to menu
+Captured debrief-client-preview 1920x1080
+Captured debrief-client-preview 3840x2160
+Capture sequence completed
+Save Gate after capture: clean
+Save Gate after removing capture helper: clean
+
+Windows x64 non-Development Player | Save Gate before build: clean
+ad7cbb44 | failed | 32.15s | 3 errors | 7 warnings
+Assets\FPS\Features\UI\Runtime\ProductMigration.cs(177,52): error CS1069: The type name 'SafeRegistryHandle' could not be found in the namespace 'Microsoft.Win32.SafeHandles'. This type has been forwarded to assembly 'Microsoft.Win32.Registry, Version=4.1.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a' Consider adding a reference to that assembly.
+Assets\FPS\Features\UI\Runtime\ProductMigration.cs(180,41): error CS1069: The type name 'SafeRegistryHandle' could not be found in the namespace 'Microsoft.Win32.SafeHandles'. This type has been forwarded to assembly 'Microsoft.Win32.Registry, Version=4.1.0.0, Culture=neutral, PublicKeyToken=b03f5f7f11d50a3a' Consider adding a reference to that assembly.
+Save Gate after build: clean
+Executable absent: Builds/QA-Menu-Story-Windows/Outbreak Protocol.exe

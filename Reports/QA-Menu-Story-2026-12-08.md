@@ -28,7 +28,7 @@ Ngày 8 tháng 12 năm 2026. Phạm vi `qa-ui-menu-story`, duyệt mã `603503`.
 
 Không có hunk phối hợp còn chờ từ lô E. Commit `9a7b375e` của lô Session Exit đã cập nhật bốn ca kiểm thử từng chờ phối hợp.
 
-## Kiểm tra Unity bổ sung ngày 8 tháng 12
+## Lượt kiểm tra Unity ban đầu ngày 8 tháng 12
 
 | Mục | Kết quả |
 | --- | --- |
@@ -38,9 +38,9 @@ Không có hunk phối hợp còn chờ từ lô E. Commit `9a7b375e` của lô 
 | 3.4 · Ảnh Game View | **Bị chặn.** Chưa vào Play Mode vì hộp thoại đang giữ Editor. Thư mục bằng chứng vẫn có bốn ảnh bố cục trước sửa từ Edit Mode. Chưa có ảnh Game View mới. |
 | Enter · Tiếng bấm | **Đã đối chiếu liên kết nút, chờ nghe.** `PlayBtn` có một `ButtonAudioFeedback` đang bật và có clip click. Unity UGUI gọi `Press()` một lần trong `Button.OnSubmit`, rồi gọi `onClick`. `ButtonAudioFeedback.Awake` đăng ký một `PlayClick`, còn `ButtonAudioFeedback.OnSubmit` bỏ qua đối tượng có `Button`. [SCENE MainMenu.unity:4950–4964, 5041–5055] [CODE ButtonAudioFeedback.cs:17–38, UGUI Button.cs:65–71,149–152] |
 
-Các mục 3.1–3.4 vẫn mở. Lượt này chưa chạy UDK `verify` theo phân công của điều phối viên.
+Các mục 3.1–3.4 còn mở tại thời điểm ghi nhận lượt này.
 
-## Các bước còn lại
+## Quy trình kiểm tra
 
 1. **3.1 · Compile và Edit Mode.** Khi hộp thoại đã được xử lý và scene tác giả sạch, lấy `fps-unity.lock`, ghi vị trí cuối của `Logs/Editor.log`, chạy Save Gate và `asset_refresh`. Poll trạng thái mỗi 10 giây đến khi Editor hết compile, rồi tìm `error CS` từ vị trí đã ghi. Chạy riêng từng job `test_run` với `testMode=EditMode` và filter `FPS.Tests.MenuStory`, `FPS.Tests.SessionExit`. Chờ và ghi pass/total từng job trước khi chạy job tiếp theo. Chạy Save Gate sau kiểm tra và xác nhận scene sạch.
 2. **3.2 · Host và client.** Từ Main Menu, host chọn **Play online** → **Create room**, client nhập mã phòng qua **Room code** rồi join. Ghi nhận mã và roster. Host chọn **Hard** và xác nhận hai máy hiển thị cùng mô tả. Cả hai chọn **Ready**, host chọn **Deploy squad**. Hoàn thành đến Laboratory B2, xác minh E-02, giữ đủ hai case, truyền bản đầy đủ cho BRT và đưa cả đội vào vùng lên thang khi được yêu cầu. Khi hiện **Mission complete**, đối chiếu ba dòng kết ở hai phía. Trước khi host bấm **Return to lobby**, client giữ nguyên ở màn kết, nơi có **Return to menu**. Xác nhận cả hai về phòng chờ với cùng mã, đủ hai người và cả hai **Not ready**. Ready và Deploy lần nữa, xác nhận cả hai tải lượt mới. Trên máy host, kiểm tra checkpoint của lượt thắng đã chuyển sang `cold-ledger-campaign-v1.json.completed` và `cold-ledger-campaign-v1.json.previous.completed` nếu bản `.previous` đã tồn tại.
@@ -48,3 +48,22 @@ Các mục 3.1–3.4 vẫn mở. Lượt này chưa chạy UDK `verify` theo ph�
 4. **3.4 · Game View.** Chọn lần lượt hai kích thước cố định **1920 × 1080** và **3840 × 2160**. Ở mỗi kích thước, chụp Main Menu có hai dòng giới thiệu, phòng chờ có mô tả operator và độ khó, rồi màn thắng của host lẫn client trước khi host rời màn kết. Kiểm tra kích thước PNG, chữ không bị cắt và đúng nút theo vai trò. Lưu tám ảnh dưới `Reports/QA-Pass-2026-12-08/menu-story/`. Ở Main Menu, dùng bàn phím đưa focus vào **Play online**, giữ chuột đứng yên, bấm Enter một lần và xác nhận nghe đúng một tiếng click khi hộp thoại mở.
 
 Rủi ro mở gồm client NGO tải chậm khi host trả đội về phòng chờ, bố cục debrief khi render ở hai độ phân giải và cách bản Windows đọc PlayerPrefs do bản FPS lưu. [Suy luận] Kiểm tra mã nguồn của nút chỉ xác nhận đường gọi click cho một sự kiện Submit. Âm lượng và số tiếng nghe được vẫn cần phiên chạy thực.
+
+## Kiểm chứng lại trên Unity 6000.5.6f1
+
+- **3.1 · Đạt.** `asset_refresh` dưới `fps-unity.lock` hoàn tất lúc 11:35:35 UTC. Editor báo hết compile và đoạn mới trong `Logs/Editor.log` (byte 90.662–90.793) có **0 lỗi C#**. Hai job `test_run` Edit Mode trả **11/11** cho `FPS.Tests.MenuStory` (job `385b9828`) và **41/41** cho `FPS.Tests.SessionExit` (job `177fbd0e`). Cả hai job đều không có ca trượt hoặc bỏ qua. Save Gate xác nhận scene sạch trước và sau khi kiểm tra.
+- **3.2 · Chờ phiên hai người.** Harness `HudReviewCapture` cần mở Development player. Bản peer có trong `Builds/CampaignPeer` mang mã `6305026d0271-dirty` và được tạo trước commit triển khai `c5965c41`. Dùng quy trình host và client ở trên với hai bản cùng phiên bản.
+- **3.3 · Bị chặn ở build Windows x64.** Job `ad7cbb44` kết thúc sau 32,15 giây theo BuildReport, với 3 lỗi được tổng hợp và 7 cảnh báo. Hai vị trí C# được báo là `ProductMigration.cs:177` và `:180` (`CS1069`, tham chiếu `SafeRegistryHandle` từ `Microsoft.Win32.Registry` thiếu trong bộ tham chiếu Player). Kiểm thử Editor và Roslyn ở lượt trước dùng môi trường biên dịch khác. Lần này Unity không tạo `Builds/QA-Menu-Story-Windows/Outbreak Protocol.exe`. Save Gate sau build xác nhận scene sạch. [Kết quả Unity](QA-Pass-2026-12-08/menu-story/unity-checks.txt)
+- **3.4 · Đã chụp đủ tám ảnh.** Chụp trực tiếp Game View trong Play Mode. Phòng chờ dùng host NGO loopback và chọn Hard. Debrief dùng cùng mã hiển thị của game với bản tổng kết thắng mẫu. Nhánh host chạy trên host loopback. Nhánh client được mô phỏng trong cùng Editor. Đã kiểm tra kích thước gốc, ba dòng kết và nút theo vai trò. Chữ hiển thị đủ ở cả hai độ phân giải. Việc truyền trạng thái thắng đến client thật thuộc mục 3.2. Save Gate xác nhận scene sạch sau Play Mode và sau khi xóa bộ trợ giúp tạm.
+- **Enter · Đạt trong Editor.** Một lần nhấn Enter bằng bàn phím thử nghiệm của Input System kích hoạt nút **Play online** đúng một lần. Đỉnh tín hiệu ở AudioSource SFX là 0,1922 so với 0,1794 khi phát mẫu một click cùng clip và âm lượng. Kết hợp phép đo này với liên kết `onClick` ở trên, kết quả phù hợp với một tiếng click. [Kết quả Unity](QA-Pass-2026-12-08/menu-story/unity-checks.txt)
+
+| Game View | 1920 × 1080 | 3840 × 2160 |
+| --- | --- | --- |
+| Menu chính | [1080p](QA-Pass-2026-12-08/menu-story/main-menu-playmode-1920x1080.png) | [4K](QA-Pass-2026-12-08/menu-story/main-menu-playmode-3840x2160.png) |
+| Phòng chờ · Hard | [1080p](QA-Pass-2026-12-08/menu-story/waiting-room-playmode-1920x1080.png) | [4K](QA-Pass-2026-12-08/menu-story/waiting-room-playmode-3840x2160.png) |
+| Debrief · giao diện host | [1080p](QA-Pass-2026-12-08/menu-story/debrief-host-preview-playmode-1920x1080.png) | [4K](QA-Pass-2026-12-08/menu-story/debrief-host-preview-playmode-3840x2160.png) |
+| Debrief · giao diện client | [1080p](QA-Pass-2026-12-08/menu-story/debrief-client-preview-playmode-1920x1080.png) | [4K](QA-Pass-2026-12-08/menu-story/debrief-client-preview-playmode-3840x2160.png) |
+
+UDK `verify` do điều phối viên chạy sau lượt kiểm tra này.
+
+Sau khi sửa lỗi build, chạy lại Windows x64 với danh sách scene `MainMenu`, `LobbyScene`, `GameScene` theo thứ tự đó và xuất `Builds/QA-Menu-Story-Windows/Outbreak Protocol.exe`. Khi có file thực thi, dùng tài khoản Windows thử nghiệm và dữ liệu từ bản **FPS** theo mục 3.3 để xác nhận tiêu đề cửa sổ, dữ liệu migration và checkpoint có thể nạp. [CODE ProductMigration.cs:128–190] Nhánh migration registry chỉ có trong Windows Player. [Suy luận] Có thể giữ cấu hình API của game bằng cách đọc khóa cũ chỉ đọc qua Win32 và quản lý vòng đời handle trong lớp migration. Giữ nguyên việc giải mã giá trị và kiểm tra dữ liệu đích trước khi ghi.
