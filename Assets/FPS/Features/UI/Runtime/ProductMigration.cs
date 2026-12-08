@@ -7,8 +7,6 @@ using UnityEngine;
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
 using System.ComponentModel;
 using System.Runtime.InteropServices;
-using Microsoft.Win32;
-using Microsoft.Win32.SafeHandles;
 #endif
 
 namespace FPS
@@ -126,7 +124,7 @@ namespace FPS
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
             try
             {
-                using var root = Registry.CurrentUser.OpenSubKey(LegacyRegistryPath);
+                using var root = LegacyKey.Open(LegacyRegistryPath);
                 if (root == null) return;
                 bool malformed = false;
                 var names = root.GetValueNames();
@@ -173,11 +171,63 @@ namespace FPS
 #if UNITY_STANDALONE_WIN && !UNITY_EDITOR
         private static void WarnPreferences() => Debug.LogWarning("Outbreak Protocol could not read some legacy preferences. Defaults will be used for missing settings.");
 
+        // The player profile (.NET Standard 2.1) has no Microsoft.Win32.Registry, so read the
+        // legacy PlayerPrefs key through advapi32 directly.
+        private sealed class LegacyKey : IDisposable
+        {
+            private static readonly IntPtr CurrentUser = new IntPtr(unchecked((int)0x80000001));
+            private const int KeyRead = 0x20019;
+            private const int FileNotFound = 2;
+            private const int NoMoreItems = 259;
+
+            public IntPtr Handle { get; private set; }
+
+            public static LegacyKey Open(string path)
+            {
+                int result = RegOpenKeyExW(CurrentUser, path, 0, KeyRead, out IntPtr handle);
+                if (result == FileNotFound) return null;
+                if (result != 0) throw new Win32Exception(result);
+                return new LegacyKey { Handle = handle };
+            }
+
+            public string[] GetValueNames()
+            {
+                var names = new List<string>();
+                var buffer = new StringBuilder(16384);
+                for (uint index = 0; ; index++)
+                {
+                    uint length = (uint)buffer.Capacity;
+                    int result = RegEnumValueW(Handle, index, buffer, ref length, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero, IntPtr.Zero);
+                    if (result == NoMoreItems) break;
+                    if (result != 0) throw new Win32Exception(result);
+                    names.Add(buffer.ToString(0, (int)length));
+                }
+                return names.ToArray();
+            }
+
+            public void Dispose()
+            {
+                if (Handle == IntPtr.Zero) return;
+                RegCloseKey(Handle);
+                Handle = IntPtr.Zero;
+            }
+        }
+
         [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
-        private static extern int RegQueryValueExW(SafeRegistryHandle key, string valueName, IntPtr reserved,
+        private static extern int RegOpenKeyExW(IntPtr key, string subKey, uint options, int desired, out IntPtr result);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern int RegEnumValueW(IntPtr key, uint index, StringBuilder name, ref uint nameLength,
+            IntPtr reserved, IntPtr type, IntPtr data, IntPtr dataLength);
+
+        [DllImport("advapi32.dll", ExactSpelling = true)]
+        private static extern int RegCloseKey(IntPtr key);
+
+        [DllImport("advapi32.dll", CharSet = CharSet.Unicode, ExactSpelling = true)]
+        private static extern int RegQueryValueExW(IntPtr key, string valueName, IntPtr reserved,
             out uint type, [Out] byte[] data, ref uint size);
 
-        private static byte[] ReadValue(SafeRegistryHandle root, string name, out uint type)
+        private static byte[] ReadValue(IntPtr root, string name, out uint type)
         {
             uint size = 0;
             int result = RegQueryValueExW(root, name, IntPtr.Zero, out type, null, ref size);
