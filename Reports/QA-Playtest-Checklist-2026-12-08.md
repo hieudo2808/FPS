@@ -44,3 +44,9 @@ Mục đích: gom mọi bước kiểm tra còn cần người chơi của đợ
 ## 6. Không bắt buộc trong buổi này
 
 19. Benchmark 4 peer và playtest đường đi NavMesh của zombie cần bốn peer. Nếu hôm nay không đủ người, task này để mở. *(tech-batch-4)*
+
+## 7. Lô sửa nốt, làm trong lượt chơi ở phần 3
+
+20. Mục tiêu 13 (nhà xác Northbridge): thử nộp khi chưa đọc đủ FILE_05 và FILE_06, thử nộp sai, rồi nộp đúng. Chỉ lần nộp đúng mới được qua. Thử trên cả host và client. *(qa-final-fixes)*
+21. FILE_09 chưa hiện toàn văn cho tới khi hồ sơ được xác minh, kể cả khi mở từ Journal. Mở Radio Log rồi để radio chạy: log tự thêm dòng mới, và sau khi retry vẫn giữ D22–D23. *(qa-final-fixes)*
+22. Không bắt buộc, cần hai máy: chạy cùng gói demo trong `Builds/` trên hai máy, so build ID trên menu của hai bên, rồi vào chung một trận. *(qa-final-fixes)*
