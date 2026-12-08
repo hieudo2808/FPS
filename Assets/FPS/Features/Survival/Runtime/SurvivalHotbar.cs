@@ -21,6 +21,8 @@ namespace FPS
         [SerializeField] private GrenadeAimGuide grenadeGuide;
         private SurvivalInventory inventory;
         private InputManager input;
+        private readonly int[] previousCounts = new int[Labels.Length];
+        private readonly float[] countChangedAt = new float[Labels.Length];
         private bool dirty = true, wasUsing;
         private ConsumableKind lastConsumable;
 
@@ -43,18 +45,27 @@ namespace FPS
 
             public void Show(bool value) => root.gameObject.SetActive(value);
 
+            public void SetVerbVisible(bool visible)
+            {
+                if (verb.enabled == visible) return;
+                verb.enabled = visible;
+                SetKey(key.text);
+            }
+
             public void SetKey(string value, string actionLabel = null)
             {
                 key.text = value;
                 if (actionLabel != null) verb.text = actionLabel;
-                float verbWidth = Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, MaxHintVerbWidth(width));
+                float verbWidth = verb.enabled
+                    ? Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, MaxHintVerbWidth(width)) : 0;
+                float gap = verb.enabled ? HintGap : 0;
                 float keyWidth = Mathf.Clamp(Mathf.Ceil(key.GetPreferredValues().x) + 10,
-                    MinHintKeyWidth, width - verbWidth - HintGap);
-                float spare = width - verbWidth - keyWidth - HintGap;
+                    MinHintKeyWidth, width - verbWidth - gap);
+                float spare = width - verbWidth - keyWidth - gap;
                 float left = centered ? spare * .5f : alignEnd ? spare : 0;
                 CombatHudArt.Place(cap.rectTransform, left, .5f, keyWidth, 39);
                 CombatHudArt.Place(key.rectTransform, left + 2, 0, keyWidth - 4, 40);
-                float verbLeft = left + keyWidth + HintGap;
+                float verbLeft = left + keyWidth + gap;
                 CombatHudArt.Place(verb.rectTransform, verbLeft, 0, verbWidth, 40);
                 if (leftLine != null)
                 {
@@ -71,6 +82,11 @@ namespace FPS
             if (inventory == value) return;
             if (inventory != null) inventory.InventoryChanged -= MarkDirty;
             inventory = value;
+            for (int i = 0; i < Labels.Length; i++)
+            {
+                previousCounts[i] = -1;
+                countChangedAt[i] = float.NegativeInfinity;
+            }
             if (grenadeGuide != null) grenadeGuide.Bind(inventory);
             foreach (var ring in rings) ring.fillAmount = 0;
             if (inventory != null) inventory.InventoryChanged += MarkDirty;
@@ -105,6 +121,9 @@ namespace FPS
             { wasUsing = usingItem; lastConsumable = inventory.ActiveConsumable; dirty = true; }
             if (dirty) RefreshPresentation();
             int active = inventory.ActiveConsumable == ConsumableKind.Medkit ? 2 : 3;
+            float now = Time.unscaledTime;
+            medkitHint.SetVerbVisible(CombatClusterRules.ShowVerb(usingItem && active == 2, now - countChangedAt[2]));
+            antidoteHint.SetVerbVisible(CombatClusterRules.ShowVerb(usingItem && active == 3, now - countChangedAt[3]));
             for (int i = 2; i < 4; i++) rings[i].fillAmount = usingItem && i == active ? inventory.UseProgress : 0;
             prompt.enabled = usingItem && !HudLayout.SecondaryReduced;
         }
@@ -119,11 +138,14 @@ namespace FPS
             for (int i = 0; i < Labels.Length; i++)
             {
                 int count = inventory.Count((PickupType)((int)PickupType.FragGrenade + i));
+                if (previousCounts[i] >= 0 && previousCounts[i] != count)
+                    countChangedAt[i] = Time.unscaledTime;
+                previousCounts[i] = count;
                 counts[i].SetText("\u00d7{0}", count);
                 counts[i].color = icons[i].color = count > 0 ? Theme.Text : Theme.Muted;
                 bool selected = i < 2 ? throwable == i : usingItem && active == i;
                 names[i].text = Labels[i];
-                names[i].color = selected ? Theme.Accent : count > 0 ? Theme.Text : Theme.Muted;
+                names[i].color = selected || count > 0 ? Theme.Text : Theme.Muted;
                 if (i < 2) selection[i].gameObject.SetActive(selected);
                 PlaceColumn(i);
             }
