@@ -179,7 +179,7 @@ namespace FPS
                 return;
 
             WaitingRoomManager.Instance.SetCharacterServerRpc(CharacterOptions[value]);
-            EventSystem.current?.SetSelectedGameObject(null);
+            FocusMemory.Select(FocusMemory.Resolve(characterDropdown, readyButton));
         }
 
         private void RefreshPlayerList()

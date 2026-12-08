@@ -1,5 +1,8 @@
 using System;
+using System.Runtime.CompilerServices;
 using UnityEngine;
+
+[assembly: InternalsVisibleTo("FPS.SettingsAccess.Tests.Editor")]
 
 namespace FPS
 {
@@ -13,6 +16,18 @@ namespace FPS
         private const string ResolutionHeightKey = "ResolutionHeight";
         private const string FullscreenKey = "Fullscreen";
         private const string ResolutionConfiguredKey = "ResolutionConfigured";
+
+        private const string WindowModeKey = "WindowMode";
+        private const string FieldOfViewKey = "FieldOfView";
+        private const string BrightnessKey = "Brightness";
+        private const string ReduceMotionKey = "ReduceMotion";
+        private const string HighContrastKey = "HighContrast";
+
+        public const float MinFieldOfView = 50f;
+        public const float MaxFieldOfView = 90f;
+        public const float DefaultFieldOfView = 60f;
+        public const float MinBrightness = -1f;
+        public const float MaxBrightness = 1f;
 
         public const float MinMouseSensitivity = 0.1f;
         public const float MaxMouseSensitivity = 2f;
@@ -33,7 +48,11 @@ namespace FPS
         private int graphicsQuality;
         private int resolutionWidth;
         private int resolutionHeight;
-        private bool fullscreen;
+        private DisplayWindowMode windowMode;
+        private float fieldOfView;
+        private float brightness;
+        private bool reduceMotion;
+        private bool highContrast;
 
         public float MouseSensitivity
         {
@@ -71,14 +90,18 @@ namespace FPS
             }
         }
 
-        public bool Fullscreen
-        {
-            get
-            {
-                EnsureSettingsLoaded();
-                return fullscreen;
-            }
-        }
+        public bool Fullscreen => WindowMode != DisplayWindowMode.Windowed;
+        public DisplayWindowMode WindowMode { get { EnsureSettingsLoaded(); return windowMode; } }
+        public float FieldOfView { get { EnsureSettingsLoaded(); return fieldOfView; } }
+        public float Brightness { get { EnsureSettingsLoaded(); return brightness; } }
+        public bool ReduceMotion { get { EnsureSettingsLoaded(); return reduceMotion; } }
+        public bool HighContrast { get { EnsureSettingsLoaded(); return highContrast; } }
+        public float MotionScale => ReduceMotion ? 0f : 1f;
+
+        public event Action<float> FieldOfViewChanged;
+        public event Action<float> BrightnessChanged;
+        public event Action<bool> MotionChanged;
+        public event Action<bool> HighContrastChanged;
 
         public event Action<float> OnSensitivityChanged;
         public event Action<int> OnGraphicsQualityChanged;
@@ -87,8 +110,11 @@ namespace FPS
         protected override void Awake()
         {
             base.Awake();
-            if (Instance == this)
-                EnsureSettingsLoaded();
+            if (Instance != this) return;
+            EnsureSettingsLoaded();
+            if (!Application.isPlaying) return;
+            gameObject.AddComponent<BrightnessApplier>().Initialize(this);
+            gameObject.AddComponent<HighContrast>().Initialize(this);
         }
 
         protected override void OnApplicationQuit()
@@ -127,16 +153,21 @@ namespace FPS
             resolutionHeight = hasExplicitResolution
                 ? Mathf.Max(1, PlayerPrefs.GetInt(ResolutionHeightKey, current.height))
                 : Mathf.Max(1, current.height);
-            fullscreen = hasExplicitResolution
-                ? PlayerPrefs.GetInt(FullscreenKey, Screen.fullScreen ? 1 : 0) != 0
-                : Screen.fullScreen;
+            bool? legacyFullscreen = PlayerPrefs.HasKey(FullscreenKey)
+                ? PlayerPrefs.GetInt(FullscreenKey) != 0 : null;
+            windowMode = DisplayModes.ReadMode(PlayerPrefs.GetInt(WindowModeKey, -1), legacyFullscreen);
+            fieldOfView = NormalizeFieldOfView(PlayerPrefs.GetFloat(FieldOfViewKey, DefaultFieldOfView));
+            brightness = NormalizeBrightness(PlayerPrefs.GetFloat(BrightnessKey, 0f));
+            reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey) != 0;
+            highContrast = PlayerPrefs.GetInt(HighContrastKey) != 0;
             settingsLoaded = true;
 
-            PlayerPrefs.SetInt(ResolutionWidthKey, resolutionWidth);
-            PlayerPrefs.SetInt(ResolutionHeightKey, resolutionHeight);
-            PlayerPrefs.SetInt(FullscreenKey, fullscreen ? 1 : 0);
-            PlayerPrefs.SetInt(ResolutionConfiguredKey, 1);
-            PlayerPrefs.Save();
+            if (!PlayerPrefs.HasKey(WindowModeKey) && legacyFullscreen.HasValue)
+            {
+                PlayerPrefs.SetInt(WindowModeKey, (int)windowMode);
+                PlayerPrefs.DeleteKey(FullscreenKey);
+                PlayerPrefs.Save();
+            }
             ApplyGraphicsQuality();
             ApplyResolution();
         }
@@ -181,20 +212,72 @@ namespace FPS
             OnGraphicsQualityChanged?.Invoke(graphicsQuality);
         }
 
-        public void SetResolution(int width, int height, bool isFullscreen)
+        public void SetResolution(int width, int height, bool isFullscreen) =>
+            SetDisplay(width, height, isFullscreen ? DisplayWindowMode.Borderless : DisplayWindowMode.Windowed);
+
+        public void SetDisplay(int width, int height, DisplayWindowMode mode, bool persist = true)
         {
             EnsureSettingsLoaded();
             resolutionWidth = Mathf.Max(1, width);
             resolutionHeight = Mathf.Max(1, height);
-            fullscreen = isFullscreen;
+            windowMode = mode;
+            if (persist)
+                SaveDisplay();
+            ApplyResolution();
+            OnResolutionChanged?.Invoke(resolutionWidth, resolutionHeight, Fullscreen);
+        }
+
+        internal void SaveDisplay()
+        {
             PlayerPrefs.SetInt(ResolutionWidthKey, resolutionWidth);
             PlayerPrefs.SetInt(ResolutionHeightKey, resolutionHeight);
-            PlayerPrefs.SetInt(FullscreenKey, fullscreen ? 1 : 0);
+            PlayerPrefs.SetInt(WindowModeKey, (int)windowMode);
             PlayerPrefs.SetInt(ResolutionConfiguredKey, 1);
             PlayerPrefs.Save();
-            ApplyResolution();
-            OnResolutionChanged?.Invoke(resolutionWidth, resolutionHeight, fullscreen);
         }
+
+        public void SetFieldOfView(float value)
+        {
+            EnsureSettingsLoaded();
+            fieldOfView = NormalizeFieldOfView(value);
+            PlayerPrefs.SetFloat(FieldOfViewKey, fieldOfView);
+            PlayerPrefs.Save();
+            FieldOfViewChanged?.Invoke(fieldOfView);
+        }
+
+        public void SetBrightness(float value)
+        {
+            EnsureSettingsLoaded();
+            brightness = NormalizeBrightness(value);
+            PlayerPrefs.SetFloat(BrightnessKey, brightness);
+            PlayerPrefs.Save();
+            BrightnessChanged?.Invoke(brightness);
+        }
+
+        public void SetReduceMotion(bool enabled)
+        {
+            EnsureSettingsLoaded();
+            reduceMotion = enabled;
+            PlayerPrefs.SetInt(ReduceMotionKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            MotionChanged?.Invoke(enabled);
+        }
+
+        public void SetHighContrast(bool enabled)
+        {
+            EnsureSettingsLoaded();
+            highContrast = enabled;
+            PlayerPrefs.SetInt(HighContrastKey, enabled ? 1 : 0);
+            PlayerPrefs.Save();
+            HighContrastChanged?.Invoke(enabled);
+            HudSkin.NotifyPanelOpacityChanged();
+        }
+
+        internal static float NormalizeFieldOfView(float value) => float.IsFinite(value)
+            ? Mathf.Round(Mathf.Clamp(value, MinFieldOfView, MaxFieldOfView)) : DefaultFieldOfView;
+
+        internal static float NormalizeBrightness(float value) => float.IsFinite(value)
+            ? Mathf.Round(Mathf.Clamp(value, MinBrightness, MaxBrightness) * 10f) / 10f : 0f;
 
         public static float NormalizeSensitivity(float value)
         {
@@ -290,10 +373,10 @@ namespace FPS
             if (resolutionWidth <= 0 || resolutionHeight <= 0)
                 return;
 
-            FullScreenMode mode = fullscreen
-                ? FullScreenMode.FullScreenWindow
-                : FullScreenMode.Windowed;
-            Screen.SetResolution(resolutionWidth, resolutionHeight, mode);
+            var modes = DisplayModes.Collect(Screen.resolutions, Screen.currentResolution, resolutionWidth, resolutionHeight);
+            Resolution selected = modes.Find(mode => mode.width == resolutionWidth && mode.height == resolutionHeight);
+            Screen.SetResolution(resolutionWidth, resolutionHeight, DisplayModes.ToScreenMode(windowMode),
+                selected.refreshRateRatio);
         }
     }
 }

@@ -7,7 +7,7 @@ using System.Collections.Generic;
 
 namespace FPS
 {
-    public class SettingsUI : MonoBehaviour
+    public partial class SettingsUI : MonoBehaviour
     {
         private const string GraphicsQualityKey = "GraphicsQuality";
         private static Color ActiveTabTextColor => MenuTheme.Text;
@@ -61,12 +61,13 @@ namespace FPS
         [SerializeField] private Button resetDefaultsButton;
 
         private string actionToRebind = null;
-        private Button currentRebindBtn = null;
+        private string partToRebind;
+        private readonly FocusMemory rebindFocus = new();
         private TextMeshProUGUI currentRebindText = null;
         private bool initialized;
         private float? pendingMouseSensitivity;
         private int backBlockedThroughFrame = -1;
-        public bool BlocksBack => actionToRebind != null || Time.frameCount <= backBlockedThroughFrame;
+        public bool BlocksBack => actionToRebind != null || displayPending || DropdownOpen || Time.frameCount <= backBlockedThroughFrame;
 
         private void Start()
         {
@@ -86,6 +87,7 @@ namespace FPS
             InitializeTabs();
             InitializeAudioSettings();
             InitializeGraphicsSettings();
+            InitializeDisplayAndAccessibility();
             InitializeAudioSlider(hudOpacitySlider, hudOpacityValueText, HudSkin.PanelOpacity, HudSkin.SetPanelOpacity);
             InitializeMouseSettings();
             InitializeKeybindings();
@@ -103,6 +105,7 @@ namespace FPS
 
         private void UnregisterRuntimeListeners()
         {
+            UnregisterDisplayAndAccessibility();
             audioTabButton?.onClick.RemoveAllListeners();
             graphicsTabButton?.onClick.RemoveAllListeners();
             inputTabButton?.onClick.RemoveAllListeners();
@@ -149,43 +152,49 @@ namespace FPS
         {
             // Q / E switch tabs (shown in the hint bar). Never while rebinding or typing.
             var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            if (keyboard == null || actionToRebind != null) return;
+            UpdateDisplayCountdown();
+            if (keyboard == null || BlocksBack) return;
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
             if (selected != null && selected.GetComponent<TMP_InputField>() != null) return;
             int step = keyboard.qKey.wasPressedThisFrame ? -1 : keyboard.eKey.wasPressedThisFrame ? 1 : 0;
             if (step == 0) return;
-            var panels = new[] { audioPanel, graphicsPanel, inputPanel };
+            var panels = new[] { audioPanel, graphicsPanel, inputPanel, accessibilityPanel };
             int current = System.Array.FindIndex(panels, p => p != null && p.activeSelf);
             SwitchTab(panels[((current < 0 ? 0 : current) + step + panels.Length) % panels.Length]);
         }
 
         private void InitializeTabs()
         {
-            ConfigureTabButton(audioTabButton);
-            ConfigureTabButton(graphicsTabButton);
-            ConfigureTabButton(inputTabButton);
             if (audioTabButton != null) audioTabButton.onClick.AddListener(() => SwitchTab(audioPanel));
             if (graphicsTabButton != null) graphicsTabButton.onClick.AddListener(() => SwitchTab(graphicsPanel));
             if (inputTabButton != null) inputTabButton.onClick.AddListener(() => SwitchTab(inputPanel));
+
+            accessibilityTabButton?.onClick.AddListener(() => SwitchTab(accessibilityPanel));
 
             // Mở tab Audio mặc định
             SwitchTab(audioPanel);
         }
 
-        private static void ConfigureTabButton(Button button)
-        {
-            // Tabs are text with an underline; focus feedback comes from the label, not a tint.
-        }
-
         private void SwitchTab(GameObject targetPanel)
         {
+            if (displayPending || actionToRebind != null) return;
+            var selected = EventSystem.current?.currentSelectedGameObject;
+            bool moveFocus = selected != null && selected.transform.IsChildOf(transform);
             if (audioPanel != null) audioPanel.SetActive(audioPanel == targetPanel);
             if (graphicsPanel != null) graphicsPanel.SetActive(graphicsPanel == targetPanel);
             if (inputPanel != null) inputPanel.SetActive(inputPanel == targetPanel);
 
             SetTabSelected(audioTabButton, audioPanel == targetPanel);
             SetTabSelected(graphicsTabButton, graphicsPanel == targetPanel);
+            if (accessibilityPanel != null) accessibilityPanel.SetActive(accessibilityPanel == targetPanel);
             SetTabSelected(inputTabButton, inputPanel == targetPanel);
+            SetTabSelected(accessibilityTabButton, accessibilityPanel == targetPanel);
+            if (moveFocus)
+            {
+                FocusMemory.Select(targetPanel == audioPanel ? audioTabButton :
+                    targetPanel == graphicsPanel ? graphicsTabButton :
+                    targetPanel == inputPanel ? inputTabButton : accessibilityTabButton);
+            }
         }
 
         private void SetTabSelected(Button button, bool selected)
@@ -349,26 +358,31 @@ namespace FPS
             SetupRebindButton(medkitKeyBtn, "Medkit");
             SetupRebindButton(antidoteKeyBtn, "Antidote");
             for (int i = 0; i < guidanceKeyButtons.Length; i++) SetupRebindButton(guidanceKeyButtons[i], GuidanceActions[i]);
+            for (int i = 0; i < extraBindingButtons.Length; i++)
+            {
+                var binding = ExtraBindings[i];
+                SetupRebindButton(extraBindingButtons[i], binding.action, binding.part);
+            }
         }
 
-        private void SetupRebindButton(Button btn, string actionName)
+        private void SetupRebindButton(Button btn, string actionName, string partName = null)
         {
             if (btn == null || InputManager.Instance == null) return;
 
-            var txt = btn.GetComponentInChildren<TextMeshProUGUI>();
+            var txt = btn.GetComponentInChildren<TextMeshProUGUI>(true);
             if (txt != null)
-                txt.text = InputManager.Instance.GetBindingDisplayName(actionName);
+                txt.text = InputManager.Instance.GetBindingDisplayName(actionName, partName);
 
-            btn.onClick.AddListener(() => StartRebinding(actionName, btn, txt));
+            btn.onClick.AddListener(() => StartRebinding(actionName, partName, btn, txt));
         }
 
-        private void RefreshKeybindingText(Button btn, string actionName)
+        private void RefreshKeybindingText(Button btn, string actionName, string partName = null)
         {
             if (btn == null || InputManager.Instance == null) return;
 
-            TextMeshProUGUI txt = btn.GetComponentInChildren<TextMeshProUGUI>();
+            TextMeshProUGUI txt = btn.GetComponentInChildren<TextMeshProUGUI>(true);
             if (txt != null)
-                txt.text = InputManager.Instance.GetBindingDisplayName(actionName);
+                txt.text = InputManager.Instance.GetBindingDisplayName(actionName, partName);
         }
 
         private void ResetDefaults()
@@ -424,6 +438,12 @@ namespace FPS
             RefreshKeybindingText(medkitKeyBtn, "Medkit");
             RefreshKeybindingText(antidoteKeyBtn, "Antidote");
             for (int i = 0; i < guidanceKeyButtons.Length; i++) RefreshKeybindingText(guidanceKeyButtons[i], GuidanceActions[i]);
+            for (int i = 0; i < extraBindingButtons.Length; i++)
+            {
+                var binding = ExtraBindings[i];
+                RefreshKeybindingText(extraBindingButtons[i], binding.action, binding.part);
+            }
+            ResetDisplayAndAccessibility();
 
             if (rebindStatusText != null)
             {
@@ -443,51 +463,34 @@ namespace FPS
             UpdateValueText(valueText, value);
         }
 
-        private void StartRebinding(string actionName, Button btn, TextMeshProUGUI txt)
+        private void StartRebinding(string actionName, string partName, Button btn, TextMeshProUGUI txt)
         {
-            if (actionToRebind != null) return; // Đang rebind nút khác
+            if (BlocksBack) return;
 
+            rebindFocus.Push(btn);
             actionToRebind = actionName;
-            currentRebindBtn = btn;
+            partToRebind = partName;
             currentRebindText = txt;
 
             if (txt != null) txt.text = "Press a key...";
             if (rebindStatusText != null) rebindStatusText.text = "Press a key. ESC cancels.";
 
-            if (!InputManager.Instance.StartInteractiveRebind(actionName, CompleteRebind))
-                CancelRebind();
+            InputManager.Instance.StartInteractiveRebind(actionName, partName, CompleteRebind, conflict =>
+            {
+                if (rebindStatusText != null) rebindStatusText.text = $"Key is already bound to {conflict}.";
+            });
         }
 
         private void CompleteRebind(bool accepted)
         {
             backBlockedThroughFrame = Time.frameCount + 1;
-            if (actionToRebind != null)
-            {
-                if (currentRebindText != null && InputManager.Instance != null)
-                    currentRebindText.text = InputManager.Instance.GetBindingDisplayName(actionToRebind);
-            }
+            if (currentRebindText != null && InputManager.Instance != null)
+                currentRebindText.text = InputManager.Instance.GetBindingDisplayName(actionToRebind, partToRebind);
 
-            actionToRebind = null;
-            currentRebindBtn = null;
+            actionToRebind = partToRebind = null;
             currentRebindText = null;
-            EventSystem.current?.SetSelectedGameObject(null);
-            if (rebindStatusText != null) rebindStatusText.text = accepted
-                ? IdleRebindText
-                : "Rebind cancelled.";
-        }
-
-        private void CancelRebind()
-        {
-            if (actionToRebind != null && currentRebindText != null && InputManager.Instance != null)
-            {
-                currentRebindText.text = InputManager.Instance.GetBindingDisplayName(actionToRebind);
-            }
-            InputManager.Instance?.CancelInteractiveRebind();
-            actionToRebind = null;
-            currentRebindBtn = null;
-            currentRebindText = null;
-            EventSystem.current?.SetSelectedGameObject(null);
-            if (rebindStatusText != null) rebindStatusText.text = IdleRebindText;
+            rebindFocus.Restore(inputTabButton);
+            if (rebindStatusText != null) rebindStatusText.text = accepted ? IdleRebindText : "Rebind cancelled.";
         }
 
         private void OnDisable()
@@ -510,7 +513,8 @@ namespace FPS
             {
                 AudioManager.Instance.SaveSettings();
             }
-            CancelRebind();
+            if (actionToRebind != null) InputManager.Instance?.CancelInteractiveRebind();
+            if (displayPending) CloseDisplayPreview(keep: false);
         }
     }
 }

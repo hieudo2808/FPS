@@ -21,14 +21,16 @@ namespace FPS
             value = Mathf.Clamp01(value);
             PlayerPrefs.SetFloat(PanelOpacityKey, value);
             PlayerPrefs.Save();
-            PanelOpacityChanged?.Invoke(value);
+            NotifyPanelOpacityChanged();
         }
+
+        internal static void NotifyPanelOpacityChanged() => PanelOpacityChanged?.Invoke(PanelOpacity);
 
         public static void SetPanelAlpha(Image image, float originalAlpha, float opacity)
         {
             if (image == null) return;
             var color = image.color;
-            color.a = originalAlpha * opacity;
+            color.a = HighContrast.Enabled ? 1f : originalAlpha * opacity;
             image.color = color;
         }
 

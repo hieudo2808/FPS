@@ -11,6 +11,9 @@ namespace FPS
         private LeaveConfirmCopy(string title, string body, string confirm, string hint)
         { Title = title; Body = body; Confirm = confirm; Hint = hint; }
 
+        internal static LeaveConfirmCopy ForDisplay(string countdown) =>
+            new LeaveConfirmCopy("Keep these display settings?", countdown, "Keep", "Revert");
+
         public static LeaveConfirmCopy For(bool isHost, int teammates)
         {
             if (!isHost)

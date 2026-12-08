@@ -19,9 +19,9 @@ namespace FPS
         public static Color Quiet => WithAlpha(Muted, .55f);
         public static Color Disabled => WithAlpha(Muted, .35f);
         public static Color Ink => new Color32(22, 24, 26, 255);
-        public static readonly Color PlateRest = new Color(.115f, .115f, .11f, .86f);
-        public static readonly Color PlateFocus = new Color(.2f, .195f, .185f, .92f);
-        public static readonly Color PlateDisabled = new Color(.085f, .085f, .08f, .7f);
+        public static Color PlateRest => new Color(.115f, .115f, .11f, HighContrast.Enabled ? 1f : .86f);
+        public static Color PlateFocus => new Color(.2f, .195f, .185f, HighContrast.Enabled ? 1f : .92f);
+        public static Color PlateDisabled => new Color(.085f, .085f, .08f, HighContrast.Enabled ? 1f : .7f);
         public const float SmearAlpha = .13f;
         /// <summary>Text-only entries sit on the dark backdrop, so their smear must be fainter than on a plate.</summary>
         public const float TextSmearAlpha = .07f;

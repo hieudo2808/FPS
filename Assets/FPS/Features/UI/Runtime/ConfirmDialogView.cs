@@ -16,11 +16,13 @@ namespace FPS
         [SerializeField] private TMP_Text title;
         [SerializeField] private TMP_Text body;
         [SerializeField] private TMP_Text confirmLabel;
+        [SerializeField] private TMP_Text cancelLabel;
         [SerializeField] private Button confirmButton;
         [SerializeField] private Button cancelButton;
         [SerializeField] private MenuHint cancelHint;
 
         private Action confirmed, cancelled;
+        private readonly FocusMemory focus = new();
         private int openedFrame = -1;
         public bool IsOpen => gameObject.activeSelf;
 
@@ -30,16 +32,31 @@ namespace FPS
             cancelButton?.onClick.AddListener(Cancel);
         }
 
-        public void Show(LeaveConfirmCopy copy, Action onConfirm, Action onCancel)
+        public void Show(LeaveConfirmCopy copy, Action onConfirm, Action onCancel,
+            Selectable opener = null, string cancelText = "Cancel")
         {
+            focus.Push(opener);
             if (title != null) title.text = copy.Title;
             if (body != null) body.text = copy.Body;
             if (confirmLabel != null) confirmLabel.text = copy.Confirm;
+            if (cancelLabel != null) cancelLabel.text = cancelText;
             if (cancelHint != null) cancelHint.Text = copy.Hint;
             confirmed = onConfirm; cancelled = onCancel;
             openedFrame = Time.frameCount;
             gameObject.SetActive(true);
             if (cancelButton != null) EventSystem.current?.SetSelectedGameObject(cancelButton.gameObject);
+        }
+
+        public void SetBody(string value)
+        {
+            if (body != null) body.text = value;
+        }
+
+        private void LateUpdate()
+        {
+            var selected = EventSystem.current?.currentSelectedGameObject;
+            if (selected == null || !selected.transform.IsChildOf(transform))
+                FocusMemory.Select(cancelButton);
         }
 
         private void Update()
@@ -57,6 +74,7 @@ namespace FPS
             var action = confirmed;
             Hide();
             action?.Invoke();
+            focus.Restore();
         }
 
         public void Cancel()
@@ -64,6 +82,7 @@ namespace FPS
             var action = cancelled;
             Hide();
             action?.Invoke();
+            focus.Restore();
         }
 
         private void Hide()

@@ -753,6 +753,7 @@ MonoBehaviour:
   title: {fileID: 3576678689699806576}
   body: {fileID: 1556007315458087448}
   confirmLabel: {fileID: 7632022480627438102}
+  cancelLabel: {fileID: 5580240136309251699}
   confirmButton: {fileID: 8436429776307821438}
   cancelButton: {fileID: 8565915502392771217}
   cancelHint: {fileID: 2991050934656496081}

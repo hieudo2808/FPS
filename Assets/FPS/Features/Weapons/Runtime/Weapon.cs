@@ -103,6 +103,8 @@ namespace FPS
         private Vector3 aimedViewmodelLocalPosition;
         private Quaternion aimedViewmodelLocalRotation;
         private float unscopedWorldFov = 60f;
+        private float CurrentWorldFov => SettingsManager.HasInstance
+            ? SettingsManager.Instance.FieldOfView : unscopedWorldFov;
         // Fire requests are server-authoritative. Keep a small local reservation
         // so holding the trigger cannot visually overrun the magazine while the
         // acknowledgement is in flight, but do not mutate authoritative ammo
@@ -1481,9 +1483,10 @@ namespace FPS
                     Mathf.Max(0f, unscaledDeltaTime) / duration);
             float easedBlend = Mathf.SmoothStep(0f, 1f, aimBlend);
 
+            float worldFov = CurrentWorldFov;
             cachedCamera.fieldOfView = Mathf.Lerp(
-                unscopedWorldFov,
-                weaponData.aimedWorldFov,
+                worldFov,
+                weaponData.aimedWorldFov * (worldFov / SettingsManager.DefaultFieldOfView),
                 easedBlend);
             if (cachedMouseMovement != null)
             {
@@ -1534,7 +1537,7 @@ namespace FPS
             aimRequested = false;
             aimBlend = 0f;
             if (cachedCamera != null && aimPresentationInitialized)
-                cachedCamera.fieldOfView = unscopedWorldFov;
+                cachedCamera.fieldOfView = CurrentWorldFov;
             if (cachedMouseMovement != null)
                 cachedMouseMovement.SetLookSensitivityMultiplier(1f);
             if (cachedWeaponCamera != null)

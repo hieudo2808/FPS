@@ -168,6 +168,8 @@ namespace FPS
             SetButtonsInteractable(true);
         }
 
+        private readonly FocusMemory popupFocus = new();
+
         private void OpenMainMenu()
         {
             if (mainPanel) mainPanel.SetActive(true);
@@ -175,11 +177,12 @@ namespace FPS
             if (settingsPopup) settingsPopup.SetActive(false);
             SetMainInteraction(true);
             UpdateStatus("");
-            Select(openPlayBtn);
+            popupFocus.Restore(openPlayBtn);
         }
 
         private void OpenPlayPopup()
         {
+            popupFocus.Push(openPlayBtn);
             if (mainPanel) mainPanel.SetActive(true); // Keep background
             if (playPopup) playPopup.SetActive(true);
             if (settingsPopup) settingsPopup.SetActive(false);
@@ -191,6 +194,7 @@ namespace FPS
 
         private void OpenSettingsPopup()
         {
+            popupFocus.Push(openSettingsBtn);
             if (mainPanel) mainPanel.SetActive(true);
             if (playPopup) playPopup.SetActive(false);
             if (settingsPopup) settingsPopup.SetActive(true);

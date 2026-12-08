@@ -136,6 +136,9 @@ namespace FPS
             if (gameplayMap.FindAction("Antidote") == null) AddButton(gameplayMap, "Antidote", "<Keyboard>/5");
             if (gameplayMap.FindAction("Track") == null) AddButton(gameplayMap, "Track", "<Keyboard>/t");
 
+            if (gameplayMap.FindAction("ReadKeyData") == null) AddButton(gameplayMap, "ReadKeyData", "<Keyboard>/space");
+            if (gameplayMap.FindAction("Crouch") == null) AddButton(gameplayMap, "Crouch", "<Keyboard>/leftCtrl");
+
             actions.Clear();
             foreach (InputAction action in gameplayMap.actions)
                 actions[action.name] = action;
@@ -312,26 +315,13 @@ namespace FPS
         public bool GetSprintInput() => !GameplayInputBlocked && IsPressed("Sprint");
         public bool GetPauseInputDown() => WasPressedThisFrame("Pause");
 
-        public string GetBindingDisplayName(string actionName)
+        public bool GetReadKeyDataInputDown() => WasPressedThisFrame("ReadKeyData");
+
+        public string GetBindingDisplayName(string actionName, string partName = null)
         {
             InputAction action = GetAction(actionName);
-            if (action == null)
-                return "--";
-
-            for (int i = 0; i < action.bindings.Count; i++)
-            {
-                InputBinding binding = action.bindings[i];
-                if (binding.isComposite || binding.isPartOfComposite)
-                    continue;
-
-                string path = string.IsNullOrEmpty(binding.effectivePath) ? binding.path : binding.effectivePath;
-                if (!string.IsNullOrEmpty(path))
-                    return InputControlPath.ToHumanReadableString(
-                        path,
-                        InputControlPath.HumanReadableStringOptions.OmitDevice);
-            }
-
-            return "--";
+            int index = FindRebindableBinding(action, partName);
+            return index < 0 ? "--" : action.GetBindingDisplayString(index, InputBinding.DisplayStringOptions.DontIncludeInteractions);
         }
 
         /// <summary>HUD-only binding label. Never substitutes a keyboard key for an unbound gamepad action.</summary>
@@ -421,7 +411,7 @@ namespace FPS
             if (action == null)
                 return;
 
-            int bindingIndex = FindFirstRebindableBinding(action);
+            int bindingIndex = FindRebindableBinding(action);
             if (bindingIndex < 0)
                 return;
 
@@ -433,37 +423,72 @@ namespace FPS
             SaveBindingOverrides();
         }
 
-        public bool StartInteractiveRebind(string actionName, Action<bool> completed)
+        public bool StartInteractiveRebind(string actionName, Action<bool> completed) =>
+            StartInteractiveRebind(actionName, null, completed);
+
+        public bool StartInteractiveRebind(string actionName, string partName, Action<bool> completed,
+            Action<string> conflict = null)
         {
             CancelInteractiveRebind();
             InputAction action = GetAction(actionName);
-            int bindingIndex = action == null ? -1 : FindFirstRebindableBinding(action);
-            if (action == null || bindingIndex < 0)
+            int bindingIndex = FindRebindableBinding(action, partName);
+            if (bindingIndex < 0)
             {
                 completed?.Invoke(false);
                 return false;
             }
 
+            bool enabled = action.enabled;
             action.Disable();
+            string conflictingAction = null;
             activeRebind = action.PerformInteractiveRebinding(bindingIndex)
+                .WithControlsHavingToMatchPath("<Keyboard>")
+                .WithControlsHavingToMatchPath("<Mouse>")
+                .WithControlsExcluding("<Mouse>/position")
+                .WithControlsExcluding("<Mouse>/delta")
+                .WithControlsExcluding("<Mouse>/scroll")
+                .WithExpectedControlType<UnityEngine.InputSystem.Controls.ButtonControl>()
                 .WithCancelingThrough("<Keyboard>/escape")
-                .OnCancel(operation =>
+                .OnApplyBinding((operation, path) =>
                 {
-                    operation.Dispose();
-                    activeRebind = null;
-                    action.Enable();
-                    completed?.Invoke(false);
+                    conflictingAction = FindBindingConflict(gameplayMap, action, bindingIndex, path);
+                    if (conflictingAction == null)
+                        action.ApplyBindingOverride(bindingIndex, path);
                 })
-                .OnComplete(operation =>
-                {
-                    SaveBindingOverrides();
-                    operation.Dispose();
-                    activeRebind = null;
-                    action.Enable();
-                    completed?.Invoke(true);
-                });
+                .OnCancel(operation => Finish(operation, false))
+                .OnComplete(operation => Finish(operation, conflictingAction == null));
             activeRebind.Start();
             return true;
+
+            void Finish(InputActionRebindingExtensions.RebindingOperation operation, bool accepted)
+            {
+                operation.Dispose();
+                activeRebind = null;
+                if (enabled) action.Enable();
+                if (accepted)
+                {
+                    if (partName == null) PlayerPrefs.DeleteKey("Input_" + actionName);
+                    SaveBindingOverrides();
+                }
+                completed?.Invoke(accepted);
+                if (conflictingAction != null) conflict?.Invoke(conflictingAction);
+            }
+        }
+
+        internal static string FindBindingConflict(InputActionMap map, InputAction target, int index, string path)
+        {
+            foreach (InputAction action in map.actions)
+            {
+                if ((target.name == "ReadKeyData" && action.name == "Jump") ||
+                    (target.name == "Jump" && action.name == "ReadKeyData")) continue;
+                for (int i = 0; i < action.bindings.Count; i++)
+                {
+                    if ((action == target && i == index) || action.bindings[i].isComposite) continue;
+                    if (string.Equals(action.bindings[i].effectivePath, path, StringComparison.OrdinalIgnoreCase))
+                        return action.name == "Move" ? $"Move {action.bindings[i].name}" : action.name;
+                }
+            }
+            return null;
         }
 
         public void CancelInteractiveRebind()
@@ -484,12 +509,23 @@ namespace FPS
             SaveBindingOverrides();
         }
 
-        private static int FindFirstRebindableBinding(InputAction action)
+        internal static int FindRebindableBinding(InputAction action, string partName = null)
         {
+            if (action == null) return -1;
             for (int i = 0; i < action.bindings.Count; i++)
             {
-                if (!action.bindings[i].isComposite && !action.bindings[i].isPartOfComposite)
-                    return i;
+                InputBinding binding = action.bindings[i];
+                if (partName != null)
+                {
+                    if (binding.isPartOfComposite && string.Equals(partName, binding.name, StringComparison.OrdinalIgnoreCase))
+                        return i;
+                }
+                else if (!binding.isComposite && !binding.isPartOfComposite)
+                {
+                    string layout = InputControlPath.TryGetDeviceLayout(binding.path);
+                    if (layout is "Keyboard" or "Mouse" || layout == null)
+                        return i;
+                }
             }
 
             return -1;
@@ -529,8 +565,8 @@ namespace FPS
                     continue;
 
                 string path = KeyCodeToPath(key);
-                int bindingIndex = FindFirstRebindableBinding(action);
-                if (!string.IsNullOrEmpty(path) && bindingIndex >= 0)
+                int bindingIndex = FindRebindableBinding(action);
+                if (!string.IsNullOrEmpty(path) && bindingIndex >= 0 && !action.bindings[bindingIndex].hasOverrides)
                     action.ApplyBindingOverride(bindingIndex, path);
             }
         }
