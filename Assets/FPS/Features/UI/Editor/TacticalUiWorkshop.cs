@@ -265,7 +265,7 @@ namespace FPS.UI.Editor
             foreach (var input in root.GetComponentsInChildren<TMP_InputField>(true))
             {
                 SurvivalUiArt.Assign(Plate((RectTransform)input.transform, TacticalUiTheme.Background, true), "Controls/Control", TacticalUiTheme.Control, true);
-                input.customCaretColor = true; input.caretColor = TacticalUiTheme.Accent;
+                input.customCaretColor = true; input.caretColor = MenuTheme.Accent;
                 input.selectionColor = new Color(1, .65f, .3f, .3f);
                 if (input.textViewport != null) Fill(input.textViewport, 18, 8, 18, 8);
                 if (input.textComponent != null) { Text(input.textComponent.rectTransform, input.textComponent.text, 24); Fill(input.textComponent.rectTransform); }
@@ -286,8 +286,8 @@ namespace FPS.UI.Editor
                 {
                     toggle.colors = TacticalUiTheme.ButtonColors();
                     if (toggle.targetGraphic is Image image) SurvivalUiArt.Assign(image, "Controls/Control", Color.white, true);
-                    if (toggle.graphic != null) toggle.graphic.color = TacticalUiTheme.Accent;
-                    if (toggle.graphic is Image check) SurvivalUiArt.Assign(check, "Icons/Check", TacticalUiTheme.Accent);
+                    if (toggle.graphic != null) toggle.graphic.color = MenuTheme.Accent;
+                    if (toggle.graphic is Image check) SurvivalUiArt.Assign(check, "Icons/Check", MenuTheme.Accent);
                 }
             }
             DropdownTemplateUtility.Normalize(d);
@@ -354,6 +354,8 @@ namespace FPS.UI.Editor
             var tagText = Text(Node(tag, "Text"), "PROTOCOL", 40, true, MenuTheme.Ink); Fill(tagText.rectTransform, 12, 0, 4, 0);
             tagText.font = Narrow; tagText.fontSharedMaterial = Narrow.material; tagText.fontSize = 40; tagText.characterSpacing = 42;
             tagText.alignment = TextAlignmentOptions.Center; tagText.textWrappingMode = TextWrappingModes.NoWrap; tagText.overflowMode = TextOverflowModes.Overflow;
+
+            ApplyMainMenuPremise(content);
 
             var play = Find(main, "PlayBtn"); play.SetParent(content, false); At(play, TL, 101, -470, 460, 60);
             MenuButton(play, "Play online", "Host a room or join your squad with a code.");
@@ -541,8 +543,27 @@ namespace FPS.UI.Editor
             PlateButton(Pos(mission, "LeaveBtn", 728, 168, 320, 72), "Leave room", MenuTone.Danger);
             var bar = HintBar((RectTransform)c.transform, "", ("Enter", "Confirm", null), ("C", "Copy code", null));
             Bind(room, "hintBar", bar); Bind(room, "difficultyLabel", difficultyLabel);
+            ApplyLobbyDescriptions(mission, room);
             Bind(room, "readyButtonText", Find(mission, "ReadyBtn").GetComponentInChildren<TextMeshProUGUI>(true));
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(UiPath + "Prefabs/PlayerEntry_Tactical.prefab"); Bind(room, "playerEntryPrefab", prefab);
+        }
+
+        internal static void ApplyMainMenuPremise(RectTransform content)
+        {
+            Label(content, "Premise", "Recover the evidence from a quarantined T-9 outbreak.",
+                123, 409, 820, 35, MenuTheme.Body, false, MenuTheme.Muted);
+            Label(content, "SupportedPlayers", "Co-op for 1–4 players. Solo works.",
+                123, 444, 760, 25, MenuTheme.Small, false, MenuTheme.Muted);
+        }
+
+        internal static void ApplyLobbyDescriptions(RectTransform mission, WaitingRoomUI room)
+        {
+            float descriptionSize = SelectedUiTheme.Current.Small;
+            Label(mission, "OperatorDescription", DifficultyCopy.Operator,
+                52, 118, 510, 48, descriptionSize, false, MenuTheme.Muted);
+            var difficulty = Label(mission, "DifficultyDescription", DifficultyCopy.For(DifficultyLevel.Medium),
+                568, 118, 480, 48, descriptionSize, false, MenuTheme.Muted);
+            Bind(room, "difficultyDescription", difficulty);
         }
 
         public static void PauseMenu(Canvas c)

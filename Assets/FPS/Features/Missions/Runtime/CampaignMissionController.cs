@@ -294,6 +294,13 @@ namespace FPS
                 AIDirector.Instance?.EndCampaignEncounter();
             holds.Clear();
             if (phase == CampaignPhase.Failed) { ReleaseTankTracking(); ResetDialogueRpc(); }
+            if (phase == CampaignPhase.Completed && IsServer)
+            {
+                failedSaveCheckpoint = null;
+                try { CampaignCheckpoint.Retire(); }
+                catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
+                { Debug.LogWarning($"Campaign checkpoint could not be retired: {ex.Message}"); }
+            }
             if (phase is CampaignPhase.Completed or CampaignPhase.Failed) PublishRunSummary();
             Publish();
             EmitPhaseDialogue(phase, previous);

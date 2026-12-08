@@ -55,7 +55,7 @@ namespace FPS.UI.Editor
                         bool selected = screen == (tab == "AudioTabBtn" ? "audio" : tab == "GraphicsTabBtn" ? "graphics" : "controls");
                         var button = Find(clone.transform, tab);
                         var indicator = button.Find("SelectionRule"); if (indicator != null) indicator.gameObject.SetActive(selected);
-                        button.GetComponentInChildren<TMP_Text>().color = selected ? TacticalUiTheme.Accent : TacticalUiTheme.Muted;
+                        button.GetComponentInChildren<TMP_Text>().color = selected ? MenuTheme.Accent : MenuTheme.Muted;
                     }
                 }
                 if (sceneName == "LobbyScene")

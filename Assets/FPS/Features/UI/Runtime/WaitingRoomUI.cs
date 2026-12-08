@@ -32,6 +32,7 @@ namespace FPS
         [SerializeField] private TextMeshProUGUI statusText;
         [SerializeField] private MenuHintBar hintBar;
         [SerializeField] private TMP_Text difficultyLabel;
+        [SerializeField] private TMP_Text difficultyDescription;
 
         [Header("Leave confirmation (QA D3-08)")]
         [SerializeField] private ConfirmDialogView confirmDialogPrefab;
@@ -277,6 +278,8 @@ namespace FPS
             {
                 difficultyDropdown.SetValueWithoutNotify((int)newValue);
             }
+            if (difficultyDescription != null)
+                difficultyDescription.text = DifficultyCopy.For(newValue);
         }
 
         private void OnReadyClicked()

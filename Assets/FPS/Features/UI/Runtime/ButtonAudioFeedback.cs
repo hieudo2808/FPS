@@ -38,7 +38,7 @@ namespace FPS
 
         public void OnSubmit(BaseEventData eventData)
         {
-            PlayClick();
+            if (button == null) PlayClick();
         }
 
         private void PlayClick()

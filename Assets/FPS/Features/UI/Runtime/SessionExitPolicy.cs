@@ -20,9 +20,9 @@ namespace FPS
         {
             if (!isHost)
                 return new DebriefActions("Return to menu", false, false,
-                    failed ? "Wait for the host to retry, or return to menu." : "Return to menu.");
+                    failed ? "Wait for the host to retry, or return to menu." : "Waiting for the host. Return to menu.");
             if (failed) return new DebriefActions("Retry checkpoint", true, true, "");
-            return new DebriefActions("End session", false, teammates > 0, "Return to menu.");
+            return new DebriefActions("Return to lobby", true, teammates > 0, "");
         }
     }
 

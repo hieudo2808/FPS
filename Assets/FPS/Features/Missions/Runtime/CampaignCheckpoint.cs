@@ -109,6 +109,18 @@ namespace FPS
             if (File.Exists(path)) File.Replace(temp, path, path + ".previous");
             else File.Move(temp, path);
         }
+        public static void Retire(string path = null)
+        {
+            path ??= SavePath;
+            foreach (string active in new[] { path + ".previous", path })
+            {
+                if (!File.Exists(active)) continue;
+                string completed = active + ".completed";
+                if (File.Exists(completed)) File.Replace(active, completed, null);
+                else File.Move(active, completed);
+            }
+        }
+
         public static bool TryLoad(out CampaignCheckpoint checkpoint, out string error) => TryLoad(SavePath, out checkpoint, out error);
         public static bool TryLoad(string savePath, out CampaignCheckpoint checkpoint, out string error)
         {

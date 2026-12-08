@@ -9,6 +9,10 @@ namespace FPS
     /// <summary>Campaign-only downed, phase, extraction and debrief presentation.</summary>
     public sealed class CampaignStatusUI : MonoBehaviour
     {
+        public const string WinEpilogue = "BRT holds the complete E-02 archive. Patient fields intact.\n"
+            + "P046 was marked dead, then logged alive in a transfer to B2.\n"
+            + "Northbridge stays under quarantine. The investigation begins.";
+
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         public static CampaignStatusUI Instance { get; private set; }
         public static bool IsDebriefOpen => UiStateStack.Contains(UiScreen.Debrief);
@@ -31,6 +35,9 @@ namespace FPS
         private TMP_Text endLabel, endKeyText;
         private RectTransform endKey;
         private DebriefActions actions;
+        private string returnError;
+        private float discoveryRight;
+        private Color discoveryColor;
         private TMP_Text[] debriefTexts;
         private float[] debriefBaseSizes;
         private float debriefScale;
@@ -40,6 +47,8 @@ namespace FPS
         {
             Instance = this;
             if (debriefPanel == null) return;
+            discoveryRight = debriefDiscovery.rectTransform.anchorMax.x;
+            discoveryColor = debriefDiscovery.color;
             debriefTexts = debriefPanel.GetComponentsInChildren<TMP_Text>(true);
             debriefBaseSizes = debriefTexts.Select(text => text.fontSize).ToArray();
         }
@@ -152,7 +161,7 @@ namespace FPS
             HideFirstPersonRig(finished);
             retryButton.gameObject.SetActive(finished);
             if (!finished && endButton != null) endButton.gameObject.SetActive(false);
-            if (finished) UiStateStack.RefreshFocus(UiScreen.Debrief);
+            if (!finished) returnError = null;
             if (finished)
             {
                 CampaignRunSummary summary = campaign.RunSummary;
@@ -164,6 +173,7 @@ namespace FPS
                 int optionalTotal = summary.optionalFilesTotal > 0 ? summary.optionalFilesTotal
                     : campaign.ContentCatalog?.files?.Count(f => f != null && !f.required) ?? 0;
                 RenderSummary(summary, optionalTotal);
+                UiStateStack.RefreshFocus(UiScreen.Debrief);
             }
         }
 
@@ -177,16 +187,24 @@ namespace FPS
             debriefStats[1].text = $"{summary.survivors}/{summary.rosterSize}";
             debriefStats[2].text = summary.teamDowns.ToString();
             debriefStats[3].text = summary.zombieKills.ToString();
-            debriefDiscovery.text = "Optional files\nFactory case\nLab case";
-            debriefDiscoveryValues.text = $"{summary.optionalFilesFound} / {optionalTotal}\n"
-                + $"{(summary.factoryCaseSecured ? "Secured" : "Not secured")}\n"
-                + $"{(summary.labCaseSecured ? "Secured" : "Not secured")}";
-            // Only the host can retry or end the session; a client may wait for that or leave on its own.
-            bool host = campaign != null && campaign.IsServer;
+            debriefDiscovery.rectTransform.anchorMax = new Vector2(failed ? discoveryRight : .94f,
+                debriefDiscovery.rectTransform.anchorMax.y);
+            debriefDiscovery.text = failed ? "Optional files\nFactory case\nLab case" : WinEpilogue;
+            debriefDiscovery.color = failed ? discoveryColor : Theme.Text;
+            debriefDiscoveryValues.gameObject.SetActive(failed);
+            if (failed)
+                debriefDiscoveryValues.text = $"{summary.optionalFilesFound} / {optionalTotal}\n"
+                    + $"{(summary.factoryCaseSecured ? "Secured" : "Not secured")}\n"
+                    + $"{(summary.labCaseSecured ? "Secured" : "Not secured")}";
+            else
+                debriefDescription.text = $"Optional files  {summary.optionalFilesFound} / {optionalTotal}";
+            bool host = campaign != null && campaign.IsHost;
             actions = DebriefActions.For(host, failed, Teammates());
             debriefFooter.text = actions.Footer;
             debriefFooter.gameObject.SetActive(!actions.ShowEndSession);
+            if (!string.IsNullOrEmpty(returnError)) debriefDescription.text = returnError;
             retryLabel.text = actions.Primary;
+            retryLabel.color = host ? Theme.Accent : Theme.Text;
             // The key icon sits against the label, whose width changes with the text.
             retryKey.anchoredPosition = new Vector2(-retryLabel.GetPreferredValues(retryLabel.text).x - 12, 0);
             debriefEnd.gameObject.SetActive(false);
@@ -211,7 +229,7 @@ namespace FPS
             endButton = Instantiate(retryButton, retryButton.transform.parent);
             endButton.name = "EndSession";
             // The copy must not keep RetryCheckpoint's persistent OnDebriefAction listener.
-            endButton.onClick = new Button.ButtonClickedEvent();
+            endButton.onClick.SetPersistentListenerState(0, UnityEngine.Events.UnityEventCallState.Off);
             endButton.onClick.AddListener(OnEndSession);
             var rect = (RectTransform)endButton.transform;
             var source = (RectTransform)retryButton.transform;
@@ -260,25 +278,35 @@ namespace FPS
         /// <summary>Esc on the debrief (UiStateStack back action): the host is always asked before the session ends.</summary>
         private void OnDebriefBack()
         {
-            if (campaign == null || !campaign.IsServer) return;
-            InGameMenuUI.Instance?.OpenEndSessionConfirm(LeaveConfirmCopy.ForDebrief(Teammates()));
+            if (campaign == null || !campaign.IsHost) return;
+            OnEndSession();
         }
 
         /// <summary>End session from the debrief: asks first when the policy says so (D7-03).</summary>
         private void OnEndSession()
         {
-            if (campaign == null || !campaign.IsServer) return;
+            if (campaign == null || !campaign.IsHost) return;
             if (actions.EndAsksFirst && InGameMenuUI.Instance != null
                 && InGameMenuUI.Instance.OpenEndSessionConfirm(LeaveConfirmCopy.ForDebrief(Teammates()))) return;
             NetworkGameManager.Instance?.Disconnect();
         }
 
-        /// <summary>Retry / end-session button (persistent listener on RetryCheckpoint).</summary>
+        /// <summary>Primary action (persistent listener on RetryCheckpoint).</summary>
         public void OnDebriefAction()
         {
             if (campaign == null) return;
-            if (campaign.State.phase == CampaignPhase.Failed && campaign.IsServer) campaign.RequestRetry();
-            else if (campaign.State.phase == CampaignPhase.Completed && campaign.IsServer) OnEndSession();
+            if (campaign.State.phase == CampaignPhase.Failed && campaign.IsHost) campaign.RequestRetry();
+            else if (campaign.State.phase == CampaignPhase.Completed && campaign.IsHost)
+            {
+                var network = NetworkGameManager.Instance;
+                if (network == null) return;
+                var result = network.ReturnToLobby();
+                if (!result.Succeeded && this != null)
+                {
+                    returnError = result.Message;
+                    Render();
+                }
+            }
             else if (campaign.State.phase is CampaignPhase.Failed or CampaignPhase.Completed) NetworkGameManager.Instance?.Disconnect();
         }
 

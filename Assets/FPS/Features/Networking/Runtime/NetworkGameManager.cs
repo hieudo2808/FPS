@@ -96,6 +96,7 @@ namespace FPS
         private NetworkSceneManager observedSceneManager;
         private bool customMessageRegistered;
         private bool matchStarted;
+        private bool returningToLobby;
         private bool intentionalShutdown;
         private bool suppressDisconnectHandling;
         private Coroutine sceneLoadTimeoutRoutine;
@@ -530,6 +531,70 @@ namespace FPS
             await CleanupAndReturnToMenuAsync(clearReconnectCredentials: true);
         }
 
+        public SessionOperationResult ReturnToLobby()
+        {
+            var manager = NetworkManager.Singleton;
+            if (manager == null || !manager.IsHost || manager.SceneManager == null || returningToLobby
+                || State != SessionState.InMatch
+                || CampaignMissionController.Instance is not { IsSpawned: true, IsServer: true } campaign
+                || campaign.State.phase != CampaignPhase.Completed)
+                return SessionOperationResult.Failure(SessionFailureReason.Busy, "The host can return to the lobby after a win.");
+
+            returningToLobby = true;
+            manager.SceneManager.OnLoadEventCompleted += HandleReturnToLobbyLoaded;
+            var status = manager.SceneManager.LoadScene(lobbyScene, LoadSceneMode.Single);
+            if (status == SceneEventProgressStatus.Started)
+                return SessionOperationResult.Success();
+
+            manager.SceneManager.OnLoadEventCompleted -= HandleReturnToLobbyLoaded;
+            returningToLobby = false;
+            return SessionOperationResult.Failure(SessionFailureReason.SceneLoadFailed, $"The lobby could not load: {status}.");
+        }
+
+        private void HandleReturnToLobbyLoaded(string sceneName, LoadSceneMode mode, List<ulong> completed, List<ulong> timedOut)
+        {
+            var manager = NetworkManager.Singleton;
+            if (!returningToLobby || manager == null || !manager.IsHost || mode != LoadSceneMode.Single
+                || !string.Equals(sceneName, lobbyScene, StringComparison.Ordinal)) return;
+
+            manager.SceneManager.OnLoadEventCompleted -= HandleReturnToLobbyLoaded;
+            returningToLobby = false;
+            if (WaitingRoomManager.Instance is not { IsSpawned: true, IsServer: true } room)
+            {
+                _ = HandleSceneLoadFailureAsync(SessionFailureReason.SceneLoadFailed, null);
+                return;
+            }
+
+            // The scene-local manager starts a new roster. Add peers that stayed connected
+            // across the load, whose connection callbacks will not fire a second time.
+            room.Players.Clear();
+            foreach (ulong clientId in manager.ConnectedClientsIds)
+            {
+                TryGetPlayerCharacter(clientId, out var character);
+                if (!TryGetApprovedPlayerName(clientId, out var name)) name = "Player";
+                room.Players.Add(new PlayerLobbyData
+                {
+                    clientId = clientId, playerName = new FixedString64Bytes(name),
+                    characterId = (byte)character, isReady = false
+                });
+            }
+            room.LobbyDifficulty.Value = SelectedDifficulty;
+            playerRegistry.ExpireReservations(double.PositiveInfinity);
+            capturedDisconnects.Clear();
+            reconnectAttemptWindows.Clear();
+            PickupTransactions?.Clear();
+            Telemetry?.Clear();
+            AdaptiveMetrics?.ResetSession();
+            EnterReturnedLobby();
+        }
+
+        private void EnterReturnedLobby()
+        {
+            matchStarted = false;
+            IsInLobby = true;
+            sessionCoordinator.Transition(SessionState.Lobby);
+        }
+
         public void StartMatch() => _ = StartMatchAsync();
 
         public Task<SessionOperationResult> StartMatchAsync(CancellationToken cancellationToken = default)
@@ -679,6 +744,12 @@ namespace FPS
                 return;
             }
 
+            if (returningToLobby)
+            {
+                Reject(response, SessionFailureReason.MatchAlreadyStarted);
+                return;
+            }
+
             double now = GetServerTime();
             var campaign = CampaignMissionController.Instance;
             bool campaignSpectator = payload.intent == ConnectionIntent.NewPlayer
@@ -808,8 +879,17 @@ namespace FPS
         private void HandleMatchSceneEvent(SceneEvent sceneEvent)
         {
             var manager = NetworkManager.Singleton;
-            if (manager == null || sceneEvent.ClientId != manager.LocalClientId || sceneEvent.LoadSceneMode != LoadSceneMode.Single
-                || !string.Equals(sceneEvent.SceneName, gameScene, StringComparison.Ordinal)) return;
+            if (manager == null || sceneEvent.ClientId != manager.LocalClientId || sceneEvent.LoadSceneMode != LoadSceneMode.Single)
+                return;
+
+            if (!manager.IsServer && State == SessionState.InMatch && sceneEvent.SceneEventType == SceneEventType.LoadComplete
+                && string.Equals(sceneEvent.SceneName, lobbyScene, StringComparison.Ordinal))
+            {
+                EnterReturnedLobby();
+                return;
+            }
+
+            if (!string.Equals(sceneEvent.SceneName, gameScene, StringComparison.Ordinal)) return;
 
             if (sceneEvent.SceneEventType == SceneEventType.Load && !manager.IsServer && State == SessionState.Lobby)
             {
@@ -1441,7 +1521,11 @@ namespace FPS
 
             NetworkManager manager = NetworkManager.Singleton;
             if (manager?.SceneManager != null)
+            {
                 manager.SceneManager.OnLoadEventCompleted -= HandleGameSceneLoaded;
+                manager.SceneManager.OnLoadEventCompleted -= HandleReturnToLobbyLoaded;
+            }
+            returningToLobby = false;
 
             UnregisterCustomMessageHandler();
             UnregisterNetworkCallbacks();

@@ -43,18 +43,16 @@ Một loại virus sinh học thử nghiệm — tạm gọi **"Chủng T-9"** _
 - **Bên thuê đội (Client):** một tập đoàn ẩn danh muốn thu hồi dữ liệu/mẫu vật trước khi bị tiêu hủy — không rõ động cơ thật sự (cứu người hay che giấu tội).
 - **Đội đặc nhiệm (Player squad):** lính đánh thuê/nhân viên hợp đồng, không phải anh hùng chính nghĩa — điều này cho phép cốt truyện xám (morally grey), phù hợp kể chuyện qua tài liệu môi trường thay vì thoại giải thích dài dòng.
 
-### 2.3 Nhân vật — đề xuất hệ thống 4 vai trò (Role System)
+### 2.3 Nhân vật và độ khó
 
-Đây là gợi ý **nên cân nhắc thêm** vì tận dụng tốt cơ chế 4-player co-op đã có, đồng thời không tốn nhiều công nghệ mới (chỉ là balance số liệu + animation set khác nhau cho vũ khí chính):
+Bốn mật danh là **RAVEN**, **MASON**, **DOC** và **VEGA**. Mọi nhân vật bắt đầu với cùng trang bị và 100 HP. Mật danh dùng để nhận diện đồng đội.
 
-| Role         | Vai trò gameplay                            | Trang bị đặc trưng                  | Passive                                                               |
-| ------------ | ------------------------------------------- | ----------------------------------- | --------------------------------------------------------------------- |
-| Assault      | Damage chính diện                           | Rifle + nhiều đạn dự trữ            | +10% tốc độ reload                                                    |
-| Recon/Sniper | Xử lý từ xa, phát hiện special infected sớm | Sniper + pistol                     | Phát hiện special infected qua tường ở khoảng cách xa (icon cảnh báo) |
-| Medic        | Hỗ trợ sinh tồn                             | Bộ dụng cụ y tế mang được nhiều hơn | Hồi máu đồng đội hiệu quả hơn 20%                                     |
-| Heavy        | Tank, chống đỡ special infected             | Shotgun/Machine gun                 | HP tối đa cao hơn, giảm knockback khi bị tấn công                     |
-
-_(Nếu 2 người làm không kịp balance 4 role riêng biệt, có thể rút gọn còn 2 role cho 4 slot — vẫn giữ được sự khác biệt mà giảm khối lượng công việc.)_
+| Độ khó | Mô tả trong phòng chờ |
+| --- | --- |
+| Easy | Infected gây một nửa sát thương và di chuyển chậm hơn. |
+| Medium | Mức cân bằng mặc định của chiến dịch. |
+| Hard | Infected nhiều máu hơn, di chuyển nhanh hơn, gây sát thương cao hơn và có nhiều biến thể đặc biệt hơn. |
+| Pandemonium | Infected có gấp ba lần máu, gây gấp đôi sát thương và có tối đa sáu kẻ tấn công. |
 
 ### 2.4 Environmental Storytelling — chi tiết loại manh mối
 
