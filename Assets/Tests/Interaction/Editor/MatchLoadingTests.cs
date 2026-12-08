@@ -1,6 +1,7 @@
 using System;
 using System.Reflection;
 using NUnit.Framework;
+using TMPro;
 using UnityEngine;
 using Object = UnityEngine.Object;
 
@@ -56,6 +57,51 @@ namespace FPS.Tests
         }
 
         [Test]
+        public void SceneLoadingScreenShowsStageUntilTheMatchIsPresentedLocally()
+        {
+            var coordinator = BeginMatchLoad(out _);
+            try
+            {
+                Invoke("SetMatchLoading", MatchLoadingStage.LoadingScene);
+                ShowMatchLoading();
+                var screen = LoadingScreenInstance();
+                var status = screen.transform.Find("Content/Status/Loading Label").GetComponent<TMP_Text>();
+                Assert.That(screen.IsVisible, Is.True);
+                Assert.That(status.text, Is.EqualTo(LoadingScreen.LoadingStatus));
+
+                Invoke("SetMatchLoading", MatchLoadingStage.WaitingForSquad);
+                Assert.That(status.text, Is.EqualTo(LoadingScreen.WaitingForSquadStatus));
+
+                // The stage can clear before this peer finished its own scene load; keep covering the load.
+                Invoke("NotifyInsertionPresented");
+                Assert.That(sessions.MatchLoading, Is.EqualTo(MatchLoadingStage.Hidden));
+                Assert.That(screen.IsVisible, Is.True);
+            }
+            finally
+            {
+                coordinator.Dispose();
+            }
+        }
+
+        [Test]
+        public void RolledBackDeployHidesTheSceneLoadingScreen()
+        {
+            var coordinator = BeginMatchLoad(out var operation);
+            try
+            {
+                Invoke("SetMatchLoading", MatchLoadingStage.LoadingScene);
+                ShowMatchLoading();
+                Assert.That(coordinator.Complete(operation, SessionState.Lobby), Is.True);
+                Invoke("HandleSessionStateChanged", SessionState.LoadingMatch, SessionState.Lobby);
+                Assert.That(LoadingScreenInstance().IsVisible, Is.False);
+            }
+            finally
+            {
+                coordinator.Dispose();
+            }
+        }
+
+        [Test]
         public void RepeatedDeployCannotSupersedeCurrentOperation()
         {
             using var coordinator = new SessionCoordinator();
@@ -68,5 +114,23 @@ namespace FPS.Tests
 
         private void Invoke(string name, params object[] arguments)
             => typeof(NetworkGameManager).GetMethod(name, Private).Invoke(sessions, arguments);
+
+        private SessionCoordinator BeginMatchLoad(out SessionOperation operation)
+        {
+            var coordinator = new SessionCoordinator();
+            coordinator.Transition(SessionState.Lobby);
+            Assert.That(coordinator.TryBegin(SessionState.LoadingMatch, TimeSpan.FromSeconds(30), out operation), Is.True);
+            typeof(NetworkGameManager).GetField("sessionCoordinator", Private).SetValue(sessions, coordinator);
+            return coordinator;
+        }
+
+        private void ShowMatchLoading()
+        {
+            var destination = typeof(NetworkGameManager).GetNestedType("LoadingDestination", BindingFlags.NonPublic);
+            Invoke("ShowSceneLoading", Enum.Parse(destination, "Match"));
+        }
+
+        private LoadingScreen LoadingScreenInstance()
+            => (LoadingScreen)typeof(NetworkGameManager).GetField("loadingScreen", Private).GetValue(sessions);
     }
 }

@@ -324,7 +324,10 @@ namespace FPS
                         target += Vector3.up * ((bothRopes ? 1.6f : 1.2f) * upperRopeFraming);
                         if (bothRopes) eye += new Vector3(-.7f, 0f, -1f) * upperRopeFraming;
                     }
-                    float pushIn = Smooth((t - squadFocusStart) / SquadPushInSeconds);
+                    // The flagged briefing line can play before anyone leaves the cabin;
+                    // then the push-in waits for the first touchdown.
+                    float focusStart = Mathf.Max(squadFocusStart, DescentStart(0) + CabinExitDuration + duration);
+                    float pushIn = Smooth((t - focusStart) / SquadPushInSeconds);
                     float pullBack = Smooth((t - RopeRetractStart) / (RopeRetractEnd - RopeRetractStart));
                     float closeUp = Mathf.Lerp(.25f, .12f, upperRopeFraming);
                     eye = Vector3.Lerp(eye, target, closeUp * pushIn * (1f - pullBack));

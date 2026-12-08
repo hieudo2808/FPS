@@ -5,7 +5,10 @@ using UnityEngine.UI;
 
 namespace FPS
 {
-    /// <summary>Persistent, local presentation for a normal lobby-to-match load.</summary>
+    /// <summary>
+    /// Persistent, local reconnect countdown. Scene loads use <see cref="LoadingScreen"/>, which
+    /// NetworkGameManager drives from the same match-loading stage.
+    /// </summary>
     internal sealed class MatchLoadingScreen : MonoBehaviour
     {
         [SerializeField] private GameObject overlay;
@@ -13,8 +16,7 @@ namespace FPS
         [SerializeField] private TMP_Text label;
         private NetworkGameManager sessions;
         private GameObject previousSelection;
-        private float shownAt;
-        // QA D6-03: while a client reconnects after losing the host, the same overlay counts down and offers the menu.
+        // QA D6-03: while a client reconnects after losing the host, the overlay counts down and offers the menu.
         private bool reconnecting;
         private int lastSecondShown = -1;
 
@@ -47,8 +49,7 @@ namespace FPS
                 ShowOverlay();
                 RenderReconnect();
             }
-            else if (sessions.MatchLoading == MatchLoadingStage.Hidden) HideOverlay();
-            else OnStageChanged(sessions.MatchLoading);
+            else HideOverlay();
         }
 
         private void RenderReconnect()
@@ -64,20 +65,12 @@ namespace FPS
                 + $"\n<size=70%><color=#{muted}>[{key}]  Return to menu</color></size>";
         }
 
+        // A new match load replaces the countdown; LoadingScreen shows that load.
         private void OnStageChanged(MatchLoadingStage stage)
         {
-            if (overlay == null) return;
-            if (stage == MatchLoadingStage.Hidden)
-            {
-                if (!reconnecting) HideOverlay();
-                return;
-            }
-
+            if (stage == MatchLoadingStage.Hidden || !reconnecting) return;
             reconnecting = false;
-            ShowOverlay();
-            label.text = stage == MatchLoadingStage.WaitingForSquad ? "Waiting for squad…" : "Loading…";
-            label.ForceMeshUpdate();
-            UpdateIndicator();
+            HideOverlay();
         }
 
         private void ShowOverlay()
@@ -85,7 +78,6 @@ namespace FPS
             if (overlay == null || overlay.activeSelf) return;
             previousSelection = EventSystem.current?.currentSelectedGameObject;
             EventSystem.current?.SetSelectedGameObject(null);
-            shownAt = Time.unscaledTime;
             overlay.SetActive(true);
             GameLog.Info(() => $"[Match loading] Overlay shown, frame {Time.frameCount}");
         }
@@ -101,26 +93,9 @@ namespace FPS
 
         private void Update()
         {
-            if (overlay == null || !overlay.activeSelf) return;
-            if (reconnecting)
-            {
-                RenderReconnect();
-                if (InputManager.Instance != null && InputManager.Instance.GetPauseInputDown()) sessions.CancelReconnect();
-                return;
-            }
-            UpdateIndicator();
-        }
-
-        private void UpdateIndicator()
-        {
-            if (label.textInfo.characterCount == 0) return;
-            var ellipsis = label.textInfo.characterInfo[label.textInfo.characterCount - 1];
-            if (!ellipsis.isVisible) return;
-            float pulse = .45f + .55f * (.5f + .5f * Mathf.Cos((Time.unscaledTime - shownAt) * Mathf.PI / 1.2f));
-            Color32 color = MenuTheme.WithAlpha(MenuTheme.Muted, pulse);
-            var colors = label.textInfo.meshInfo[ellipsis.materialReferenceIndex].colors32;
-            for (int i = 0; i < 4; i++) colors[ellipsis.vertexIndex + i] = color;
-            label.UpdateVertexData(TMP_VertexDataUpdateFlags.Colors32);
+            if (overlay == null || !overlay.activeSelf || !reconnecting) return;
+            RenderReconnect();
+            if (InputManager.Instance != null && InputManager.Instance.GetPauseInputDown()) sessions.CancelReconnect();
         }
     }
 }

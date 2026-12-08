@@ -92,8 +92,20 @@ namespace FPS
         private void RefreshMatchLoading()
         {
             if (loadingDestination != LoadingDestination.Match) return;
+            // A rolled-back or failed deploy clears the stage without loading the match scene.
+            if (MatchLoading == MatchLoadingStage.Hidden
+                && State is SessionState.Lobby or SessionState.Failed or SessionState.Offline or SessionState.ShuttingDown)
+            {
+                HideSceneLoading();
+                return;
+            }
+            if (loadingScreen != null)
+                loadingScreen.SetStatus(MatchLoading == MatchLoadingStage.WaitingForSquad
+                    ? LoadingScreen.WaitingForSquadStatus : LoadingScreen.LoadingStatus);
             BindLoadingMatchState(NetworkMatchStateManager.Instance);
-            if (localMatchLoaded && loadingMatchState != null && loadingMatchState.IsSpawned
+            // The stage clears when the Insertion camera, or the gameplay camera, is presented.
+            if (localMatchLoaded && MatchLoading == MatchLoadingStage.Hidden
+                && loadingMatchState != null && loadingMatchState.IsSpawned
                 && loadingMatchState.State is NetworkMatchState.Playing or NetworkMatchState.GameOver)
                 HideSceneLoading();
         }

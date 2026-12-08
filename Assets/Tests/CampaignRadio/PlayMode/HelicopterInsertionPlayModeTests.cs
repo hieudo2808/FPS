@@ -107,7 +107,8 @@ namespace FPS.Tests
             int partySize = withClient ? 2 : 1;
             Assert.That(campaign.InsertionPartySize, Is.EqualTo(partySize));
             float expectedDuration = helicopter.DurationForParty(partySize, campaign.settings.insertionSeconds);
-            Assert.That(expectedDuration, Is.LessThan(campaign.settings.insertionSeconds));
+            // The merged cutscene uses one fixed timeline, so the server phase lasts the configured length.
+            Assert.That(expectedDuration, Is.EqualTo(campaign.settings.insertionSeconds).Within(.001f));
             Vector3 last = helicopter.transform.position;
             float flightDistance = 0f;
             var caption = CampaignHUD.Instance.GetComponentsInChildren<Text>(true).Single(text => text.name == "MandatorySubtitles");

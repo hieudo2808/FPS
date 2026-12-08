@@ -577,6 +577,7 @@ MonoBehaviour:
   content: {fileID: 8918219703928309057}
   spinner: {fileID: 2199268611146318528}
   tipLabel: {fileID: 2325711029630224056}
+  statusLabel: {fileID: 5127643085169507109}
   tips:
   - Track an objective in the Missions tab, then follow its marker.
   - Check Key Items to see what your squad has collected.

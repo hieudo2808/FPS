@@ -136,15 +136,18 @@ namespace FPS.Tests
             var briefing = catalog.FindDialogue(CampaignDialogueId.InsertionBriefing);
             radio.Enqueue(briefing, null, Mason, None, 0, CampaignChapter.Factory, 0);
             float now = 0;
-            for (int i = 0; i <= 4; i++)
+            string flagged = null;
+            // Main's briefing has two lines; Vanguard's reply carries the squad-focus flag.
+            for (int i = 0; i <= 1; i++)
             {
                 Assert.That(radio.Advance(now, CampaignChapter.Factory, CampaignPhase.Insertion, out var caption, out _), Is.True);
-                Assert.That(radio.StartsInsertionSquadFocus, Is.EqualTo(i == 4));
-                if (i == 4)
+                Assert.That(radio.StartsInsertionSquadFocus, Is.EqualTo(i == 1));
+                if (i == 1)
                 {
-                    Assert.That(caption, Does.StartWith("Command: Bring it with the case."));
-                    Assert.That(now, Is.InRange(12f, 14f));
-                    TestContext.WriteLine($"Squad focus at {now:F3}s for Mason.");
+                    flagged = caption;
+                    // Before the first cabin exit (8.2 s), so the camera holds the push-in until the first touchdown.
+                    Assert.That(now, Is.InRange(1.6f, 8.2f));
+                    TestContext.WriteLine($"Squad focus flag at {now:F3}s for Mason: {caption}");
                 }
                 else now += Mathf.Max(1.6f, .25f + caption.Length / 19f);
             }
@@ -154,7 +157,7 @@ namespace FPS.Tests
             Assert.That(radio.Advance(now + .1f, CampaignChapter.Factory, CampaignPhase.Insertion, out _, out _), Is.True);
             Assert.That(radio.StartsInsertionSquadFocus, Is.False);
             Assert.That(radio.Advance(now + 9f, CampaignChapter.Factory, CampaignPhase.Insertion, out var resumed, out _), Is.True);
-            Assert.That(resumed, Does.StartWith("Command: Bring it with the case."));
+            Assert.That(resumed, Is.EqualTo(flagged));
             Assert.That(radio.StartsInsertionSquadFocus, Is.False);
         }
 

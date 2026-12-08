@@ -1,6 +1,6 @@
 {
     "name": "FPS.Interaction.Tests.Editor",
-    "references": ["FPS", "Unity.Netcode.Runtime"],
+    "references": ["FPS", "Unity.Netcode.Runtime", "Unity.TextMeshPro"],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"],
     "autoReferenced": false

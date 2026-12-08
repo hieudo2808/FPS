@@ -38,6 +38,38 @@ namespace FPS.Tests
         }
 
         [Test]
+        public void StatusFollowsStageAndGrowsLeftwardForLongerText()
+        {
+            var instance = Object.Instantiate(Resources.Load<GameObject>("LoadingScreen"));
+            try
+            {
+                var screen = instance.GetComponent<LoadingScreen>();
+                var group = (RectTransform)instance.transform.Find("Content/Status");
+                var label = group.Find("Loading Label").GetComponent<TMP_Text>();
+                float authoredWidth = group.rect.width;
+                Vector2 rightEdge = group.offsetMax;
+
+                screen.Show();
+                Assert.That(label.text, Is.EqualTo(LoadingScreen.LoadingStatus));
+                screen.SetStatus(LoadingScreen.WaitingForSquadStatus);
+                label.ForceMeshUpdate();
+                Assert.That(label.text, Is.EqualTo(LoadingScreen.WaitingForSquadStatus));
+                Assert.That(label.textInfo.lineCount, Is.EqualTo(1), "The waiting status must stay on one line.");
+                Assert.That(label.rectTransform.rect.width, Is.GreaterThanOrEqualTo(label.preferredWidth - .5f));
+                Assert.That(group.offsetMax, Is.EqualTo(rightEdge), "The group stays pinned to the corner.");
+
+                screen.Hide();
+                screen.Show();
+                Assert.That(label.text, Is.EqualTo(LoadingScreen.LoadingStatus));
+                Assert.That(group.rect.width, Is.EqualTo(authoredWidth).Within(.01f));
+            }
+            finally
+            {
+                Object.DestroyImmediate(instance);
+            }
+        }
+
+        [Test]
         public void PrefabAnchorsStatusAtBottomRightAndUsesExistingAssets()
         {
             var prefab = Resources.Load<GameObject>("LoadingScreen");

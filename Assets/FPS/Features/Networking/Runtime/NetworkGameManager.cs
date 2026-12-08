@@ -408,7 +408,7 @@ namespace FPS
 
             using CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(operation.Token, cancellationToken);
 
-            ShowSceneLoading(LoadingDestination.Synchronizing);
+            // MatchLoadingScreen owns the reconnect countdown; the scene-loading overlay must not cover it.
             double startedAt = Time.realtimeSinceStartupAsDouble;
             ReconnectStartedAt = startedAt;
             Exception lastException = null;
@@ -626,10 +626,6 @@ namespace FPS
 
             if (cancellationToken.IsCancellationRequested)
                 return await FailOperationAsync(matchLoadOperation, SessionFailureReason.Cancelled, "Match loading was cancelled.");
-            ShowSceneLoading(LoadingDestination.Match);
-            await Awaitable.NextFrameAsync();
-            if (cancellationToken.IsCancellationRequested || matchLoadOperation.Token.IsCancellationRequested)
-                return await FailOperationAsync(matchLoadOperation, SessionFailureReason.Cancelled, "Match loading was cancelled.");
             NetworkManager manager = NetworkManager.Singleton;
             if (manager?.SceneManager == null)
             {
@@ -639,6 +635,7 @@ namespace FPS
 
             pendingMatchLoadError = null;
             SetMatchLoading(MatchLoadingStage.LoadingScene);
+            ShowSceneLoading(LoadingDestination.Match);
             // Deploy runs from the input event. Give its overlay a frame to render
             // before starting the scene load. This also works in an unfocused player.
             var operation = matchLoadOperation;
@@ -935,6 +932,7 @@ namespace FPS
             if (stage == MatchLoadingStage.Hidden) matchPresentationDeadline = 0;
             GameLog.Info(() => $"[Match loading] {stage}, frame {Time.frameCount}");
             OnMatchLoadingChanged?.Invoke(stage);
+            RefreshMatchLoading();
         }
 
         public string ConsumeMatchLoadError()

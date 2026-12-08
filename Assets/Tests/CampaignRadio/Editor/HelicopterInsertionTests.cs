@@ -6,10 +6,15 @@ using UnityEngine.SceneManagement;
 
 namespace FPS.Tests
 {
+    /// <summary>
+    /// Factory insertion on the merged collaborator timeline: ropes bend toward each landing marker,
+    /// the cabin is masked while the door is open, and every party size uses one fixed schedule.
+    /// </summary>
     public sealed class HelicopterInsertionTests
     {
         private const string GameScenePath = "Assets/FPS/Scenes/GameScene.unity";
         private static readonly float[] ExitStarts = { 8.2f, 8.9f, 12.8f, 13.5f };
+        private const float CabinExit = .65f, RopeRetractStart = 17.8f, RopeRetractEnd = 19.8f, DepartureStart = 21.2f;
         private Scene preview;
         private HelicopterInsertionRappel insertion;
 
@@ -29,7 +34,7 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void RidersDescendOnVerticalRopesAndStepToTheirOwnArrival()
+        public void RidersHoldTheirRopeAndLandOnTheirOwnArrival()
         {
             var party = Cast(4);
             insertion.Evaluate(10.1f);
@@ -39,9 +44,12 @@ namespace FPS.Tests
                 var rope = insertion.ropes[lane];
                 Assert.That(actor.gameObject.activeInHierarchy, Is.True);
                 Assert.That(rope.gameObject.activeInHierarchy, Is.True);
-                Assert.That(Vector3.Angle(rope.TransformDirection(Vector3.down), Vector3.down), Is.LessThan(.01f));
+                // The rope runs from its anchor toward this rider's marker; sag and sway stay within a hand's reach.
+                Vector3 top = insertion.ropeAnchors[lane].position;
+                Vector3 bottom = party[lane].arrival;
                 Vector3 grip = (actor.leftHand.position + actor.rightHand.position) * .5f;
-                Assert.That(Vector3.ProjectOnPlane(grip - rope.position, Vector3.up).magnitude, Is.LessThan(.015f));
+                Vector3 onRope = Vector3.Lerp(top, bottom, Mathf.InverseLerp(top.y, bottom.y, grip.y));
+                Assert.That(Vector3.ProjectOnPlane(grip - onRope, Vector3.up).magnitude, Is.LessThan(.35f));
             }
 
             insertion.Evaluate(13.4f);
@@ -54,35 +62,81 @@ namespace FPS.Tests
         [TestCase(2)]
         [TestCase(3)]
         [TestCase(4)]
-        public void FinalLandingStartsEquipAndReelBeforeAContinuousDeparture(int count)
+        public void EveryPartyUsesTheFixedReelDepartureAndHandoff(int count)
         {
             Cast(count);
-            float touchdown = ExitStarts[count - 1] + .65f + insertion.descentSeconds;
-            float handoff = insertion.DurationForParty(count, HelicopterInsertionRappel.AuthoredDuration);
-            float departure = handoff - 2.25f;
-            Assert.That(departure - touchdown, Is.EqualTo(2f).Within(.001f));
-            Assert.That(handoff, Is.LessThan(HelicopterInsertionRappel.AuthoredDuration));
+            Assert.That(insertion.DurationForParty(count, 37f), Is.EqualTo(37f).Within(.001f));
+            float touchdown = ExitStarts[count - 1] + CabinExit + insertion.descentSeconds;
             var actor = insertion.Actors[count - 1];
             var rope = insertion.ropes[(count - 1) % 2];
+
             insertion.Evaluate(touchdown - .01f);
-            float extendedLength = rope.localScale.y;
             Assert.That(actor.IsArmed, Is.False);
             insertion.Evaluate(touchdown + .2f);
-            Assert.That(actor.IsArmed, Is.True, "Rifle presentation starts during the first part of reel-in.");
-            Assert.That(rope.localScale.y, Is.LessThan(extendedLength - .1f));
+            Assert.That(actor.IsArmed, Is.True, "The rifle comes up at touchdown.");
 
-            insertion.Evaluate(departure + .04f);
+            insertion.Evaluate(RopeRetractStart - .05f);
+            Assert.That(rope.gameObject.activeSelf, Is.True);
+            insertion.Evaluate(RopeRetractEnd + .05f);
             Assert.That(rope.gameObject.activeSelf, Is.False);
-            Vector3 first = insertion.transform.position;
-            insertion.Evaluate(departure + 1.04f);
-            Vector3 middle = insertion.transform.position;
-            insertion.Evaluate(departure + 2.04f);
-            Vector3 last = insertion.transform.position;
-            Assert.That((middle - first).magnitude, Is.GreaterThan(1f));
-            Assert.That(Vector3.Distance(middle - first, last - middle), Is.LessThan(.001f));
+
+            insertion.Evaluate(DepartureStart - .4f);
+            Vector3 hovering = insertion.transform.position;
+            insertion.Evaluate(DepartureStart + 2f);
+            Assert.That((insertion.transform.position - hovering).magnitude, Is.GreaterThan(1f));
             Assert.That(insertion.shotCamera.enabled, Is.True);
-            insertion.Evaluate(handoff + .01f);
-            Assert.That(insertion.shotCamera.enabled, Is.False);
+            insertion.Evaluate(HelicopterInsertionRappel.AuthoredDuration);
+            Assert.That(insertion.shotCamera.enabled, Is.False, "Offline sampling ends the shot at the authored handoff.");
+        }
+
+        [Test]
+        public void CabinScreenMasksTheOpenDoorAndRidersAppearOnlyWhenExiting()
+        {
+            Cast(1);
+            insertion.Evaluate(4f);
+            var screen = insertion.doorModel.transform.Find("InsertionCabinScreen(Clone)");
+            Assert.That(screen, Is.Not.Null, "The cabin screen prefab loads from Resources.");
+            Assert.That(screen.gameObject.activeSelf, Is.False);
+            insertion.Evaluate(6.8f);
+            Assert.That(screen.gameObject.activeSelf, Is.True);
+            insertion.Evaluate(ExitStarts[0] + .1f);
+            Assert.That(insertion.Actors[0].gameObject.activeSelf, Is.False, "Hidden inside the cabin.");
+            insertion.Evaluate(ExitStarts[0] + .6f);
+            Assert.That(insertion.Actors[0].gameObject.activeSelf, Is.True);
+        }
+
+        [Test]
+        public void SquadCuePushesTheCameraInAndRetractionRestoresTheWideShot()
+        {
+            Cast(4);
+            const float cue = 13f;
+            insertion.Evaluate(16f);
+            Vector3 wide = insertion.shotCamera.transform.position;
+            insertion.Evaluate(16f, cue);
+            Vector3 close = insertion.shotCamera.transform.position;
+            Assert.That(Vector3.Distance(wide, close), Is.GreaterThan(.5f));
+
+            insertion.Evaluate(RopeRetractEnd + .01f);
+            Vector3 wideAfter = insertion.shotCamera.transform.position;
+            insertion.Evaluate(RopeRetractEnd + .01f, cue);
+            Assert.That(Vector3.Distance(wideAfter, insertion.shotCamera.transform.position), Is.LessThan(.001f));
+        }
+
+        [Test]
+        public void AnEarlySquadCueWaitsForTheFirstTouchdown()
+        {
+            Cast(2);
+            const float earlyCue = 3.9f;
+            float firstTouchdown = ExitStarts[0] + CabinExit + insertion.descentSeconds;
+            insertion.Evaluate(firstTouchdown - .1f);
+            Vector3 beforeWide = insertion.shotCamera.transform.position;
+            insertion.Evaluate(firstTouchdown - .1f, earlyCue);
+            Assert.That(Vector3.Distance(beforeWide, insertion.shotCamera.transform.position), Is.LessThan(.001f));
+
+            insertion.Evaluate(firstTouchdown + 1f);
+            Vector3 afterWide = insertion.shotCamera.transform.position;
+            insertion.Evaluate(firstTouchdown + 1f, earlyCue);
+            Assert.That(Vector3.Distance(afterWide, insertion.shotCamera.transform.position), Is.GreaterThan(.5f));
         }
 
         [Test]
