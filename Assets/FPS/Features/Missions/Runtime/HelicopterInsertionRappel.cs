@@ -10,7 +10,9 @@ namespace FPS
     {
         public const float AuthoredDuration = 28f;
         private const float RopeRetractStart = 17.8f, RopeRetractEnd = 19.8f;
+        private const float DoorOpenStart = 5.5f, DoorCloseStart = 20f;
         private const float CabinExitDuration = .65f;
+        private const float CabinRevealTime = CabinExitDuration * .66f;
         private const float LandingSettleDuration = .45f;
         [Header("Aircraft and flight markers")]
         public GameObject visuals;
@@ -39,6 +41,7 @@ namespace FPS
         private readonly Dictionary<Camera, bool> hiddenPlayerCameras = new();
         private Vector3[] localRopeAnchors;
         private Renderer[] floorLeads;
+        private GameObject cabinScreen;
         private HelicopterInsertionRope[] ropeMeshes;
         private HelicopterInsertionRope.Curve[] ropeCurves;
         private Vector3 flightOffset;
@@ -52,6 +55,12 @@ namespace FPS
             // Non-Legacy clips need an Animator when sampled in a standalone player.
             if (Application.isPlaying && doorModel != null && doorModel.GetComponent<Animator>() == null)
                 doorModel.AddComponent<Animator>();
+            if (doorModel != null && Resources.Load<GameObject>("InsertionCabinScreen") is { } screenPrefab)
+            {
+                cabinScreen = Instantiate(screenPrefab, doorModel.transform);
+                cabinScreen.hideFlags = HideFlags.DontSave;
+                cabinScreen.SetActive(false);
+            }
             localRopeAnchors = new Vector3[ropeAnchors.Length];
             floorLeads = new Renderer[ropeAnchors.Length];
             ropeMeshes = new HelicopterInsertionRope[ropes.Length];
@@ -85,6 +94,9 @@ namespace FPS
         {
             ClearCast();
             ReleaseRopeMeshes();
+            if (cabinScreen == null) return;
+            if (Application.isPlaying) Destroy(cabinScreen);
+            else DestroyImmediate(cabinScreen);
         }
         private void LateUpdate()
         {
@@ -185,8 +197,10 @@ namespace FPS
             if (tailRotor != null) tailRotor.localRotation = Quaternion.AngleAxis(t * 2280f, tailAxis) * tailRest;
             if (doorModel != null && doorOpen != null && doorClose != null)
             {
-                if (t < 20f) doorOpen.SampleAnimation(doorModel, Mathf.Clamp(t-5.5f, 0, doorOpen.length));
-                else doorClose.SampleAnimation(doorModel, Mathf.Clamp(t-20f, 0, doorClose.length));
+                if (t < DoorCloseStart) doorOpen.SampleAnimation(doorModel, Mathf.Clamp(t - DoorOpenStart, 0, doorOpen.length));
+                else doorClose.SampleAnimation(doorModel, Mathf.Clamp(t - DoorCloseStart, 0, doorClose.length));
+                if (cabinScreen != null)
+                    cabinScreen.SetActive(t > DoorOpenStart && t < DoorCloseStart + doorClose.length);
             }
             for (int lane = 0; lane < ropes.Length; lane++)
             {
@@ -233,7 +247,7 @@ namespace FPS
                 if (!participant.connected) { actor.gameObject.SetActive(false); continue; }
                 int lane = i%2;
                 float elapsed = t - DescentStart(i);
-                actor.gameObject.SetActive(elapsed >= 0 && t < AuthoredDuration);
+                actor.gameObject.SetActive(elapsed >= CabinRevealTime && t < AuthoredDuration);
                 if (elapsed < 0) continue;
                 Vector3 top = ropeAnchors[lane].position;
                 Vector3 hang = top - Vector3.up*1.95f;
@@ -288,6 +302,7 @@ namespace FPS
         {
             if (visuals != null) visuals.SetActive(false);
             if (shotCamera != null) shotCamera.enabled=false;
+            if (cabinScreen != null) cabinScreen.SetActive(false);
             foreach(var actor in rappellers) if(actor!=null) actor.gameObject.SetActive(false);
             ClearCast();
             ReleaseRopeMeshes();
