@@ -10,6 +10,7 @@
 
 ## Kiểm chứng
 
+- Dev Kit verify trả mã 1 vì hai mục kiểm tra thủ công 3.2 và 3.3 còn mở. Runner namespace không xác nhận XML trước timeout. Tệp XML Unity lưu sau đó chứa kết quả bên dưới.
 - Compile dưới fps-unity.lock, không có lỗi C# mới. Edit Mode FPS.Tests qua Unity 6000.5.6f1 kết thúc lúc 07:24:21 UTC với 650/651 đạt, riêng SettingsAccess 12/12. Ca lỗi ngoài lô là FPS.Tests.AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote do thiếu Assets/FPS/Features/Audio/Content/Weapons/SOURCE.md. Git status lúc nhận lô đã ghi nhận tệp nguồn audio bị xóa. Kết quả lấy từ Unity TestResults.xml.
 
 - Bộ Edit Mode của lô D kiểm tra mặc định và migration, giới hạn giá trị, countdown, độ phân giải, override từng hướng, kiểm tra trùng phím và focus dự phòng. Lượt kiểm tra nền dùng namespace FPS.Tests và đối chiếu kết quả XML theo từng bộ của lô. Dev Kit giữ cấu hình đã duyệt. [SettingsAccessTests.cs](../Assets/Tests/SettingsAccess/Editor/SettingsAccessTests.cs), [checks.json](../openspec/changes/qa-ui-settings-access/checks.json)
@@ -20,54 +21,7 @@
 
 ## Hunk cần áp dụng ở các tệp được giữ bởi lô khác
 
-Tệp cx_final.launch vẫn trống tại thời điểm đối chiếu, nên hunk reader được giữ ở đây. Reader hiện dùng Space để chọn hàng và giấy rời cho phép di chuyển. Khi gắn hotkey mới, cần playtest khả năng cùng kích hoạt Jump với Space trên giấy rời. Các lệnh pin gọi API hiện hữu và giữ điều kiện file đã được squad ghi nhận.
-
-~~~diff
---- a/Assets/FPS/Features/Missions/Runtime/CampaignHUD.Reader.cs
-+++ b/Assets/FPS/Features/Missions/Runtime/CampaignHUD.Reader.cs
-@@ -295,7 +295,9 @@
-
-             ClearHints();
-             if (hasChoices) AddHint(power ? "Choose load" : paper ? "Choose line" : "Choose entry", "W", "S");
--            if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", "Space");
-+            string readKey = InputManager.Instance?.GetBindingDisplayName("ReadKeyData") ?? "Space";
-+            if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", readKey);
-+            else if (recorded && !string.IsNullOrWhiteSpace(file?.summary)) AddHint("Pin key data", readKey);
-             if (canConfirm) readerHoldFill = AddHint(paper ? "Hold to " + ConfirmVerb(objective) : "Hold to confirm",
-                 SurvivalHotbar.Key("Interact", "F"), withFill: true);
-             // Only Esc leaves an objective page; F is kept for confirming, so it never closes the puzzle by surprise.
-@@ -318,7 +320,12 @@
-             readerSignRow.SetActive(false);
-             readerStatus.gameObject.SetActive(false);
-             ClearHints();
--            if (Campaign.State.HasFile(readerFile)) AddNote("Saved to journal");
-+            if (Campaign.State.HasFile(readerFile))
-+            {
-+                AddNote("Saved to journal");
-+                if (!string.IsNullOrWhiteSpace(file.summary))
-+                    AddHint("Pin key data", InputManager.Instance?.GetBindingDisplayName("ReadKeyData") ?? "Space");
-+            }
-             AddHint("Put down", SurvivalHotbar.Key("Interact", "F"));
-             AddHint("Open in journal", SurvivalHotbar.Key("Journal", "J"));
-             Canvas.ForceUpdateCanvases();
-@@ -605,9 +612,13 @@
-
-         private void UpdateReaderSelectKey()
-         {
--            var keyboard = Keyboard.current;
--            if (keyboard == null || !keyboard.spaceKey.wasPressedThisFrame || EventSystem.current == null) return;
--            var selected = EventSystem.current.currentSelectedGameObject;
-+            if (InputManager.Instance?.GetReadKeyDataInputDown() != true) return;
-+            if (readerRows.Count == 0)
-+            {
-+                TeamInventoryUI.Instance?.PinFile(CurrentReaderFile);
-+                return;
-+            }
-+            var selected = EventSystem.current?.currentSelectedGameObject;
-             var button = selected != null ? selected.GetComponent<Button>() : null;
-             if (button != null && readerRows.Contains(button) && button.IsInteractable()) button.onClick.Invoke();
-         }
-~~~
+Reader đã được nối sau khi cx_final.launch ghi exit=0. Phím mới cập nhật gợi ý, chọn hàng đang focus hoặc ghim dữ liệu của tài liệu đã được squad ghi nhận. InputManager chặn Jump cùng khung hình khi Reader nhận phím chung. [CampaignHUD.Reader.cs](../Assets/FPS/Features/Missions/Runtime/CampaignHUD.Reader.cs)
 
 ~~~diff
 --- a/Assets/FPS/Features/Characters/Player/Runtime/MouseMovement.cs

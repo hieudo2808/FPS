@@ -45,6 +45,7 @@ namespace FPS
         private CampaignFileId CurrentReaderFile => readerFile != CampaignFileId.None ? readerFile
             : focused?.objectiveId == CampaignObjectiveId.FactoryManifest ? CampaignFileId.FactoryManifest
             : focused?.LinkedFile?.id ?? CampaignFileId.None;
+        internal bool CapturesReadKey => IsReaderOpen && (readerRows.Count > 0 || CanPinReaderFile());
         /// <summary>"Paper", "Terminal" or "None"; read by the host + client acceptance fixture.</summary>
         public string ReaderSkinName => readerSkin.ToString();
         private bool AnyPanelOpen => panel.gameObject.activeSelf || IsReaderOpen;
@@ -295,7 +296,8 @@ namespace FPS
 
             ClearHints();
             if (hasChoices) AddHint(power ? "Choose load" : paper ? "Choose line" : "Choose entry", "W", "S");
-            if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", "Space");
+            if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", ReaderActionKey);
+            else if (CanPinReaderFile()) AddHint("Pin key data", ReaderActionKey);
             if (canConfirm) readerHoldFill = AddHint(paper ? "Hold to " + ConfirmVerb(objective) : "Hold to confirm",
                 SurvivalHotbar.Key("Interact", "F"), withFill: true);
             // Only Esc leaves an objective page; F is kept for confirming, so it never closes the puzzle by surprise.
@@ -319,6 +321,7 @@ namespace FPS
             readerStatus.gameObject.SetActive(false);
             ClearHints();
             if (Campaign.State.HasFile(readerFile)) AddNote("Saved to journal");
+            if (CanPinReaderFile()) AddHint("Pin key data", ReaderActionKey);
             AddHint("Put down", SurvivalHotbar.Key("Interact", "F"));
             AddHint("Open in journal", SurvivalHotbar.Key("Journal", "J"));
             Canvas.ForceUpdateCanvases();
@@ -603,11 +606,25 @@ namespace FPS
             return interact.WasPressedThisFrame();
         }
 
+        private static string ReaderActionKey => InputManager.Instance?.GetBindingDisplayName("ReadKeyData") ?? "Space";
+
+        private bool CanPinReaderFile()
+        {
+            var campaign = Campaign;
+            var id = CurrentReaderFile;
+            return campaign != null && id != CampaignFileId.None && campaign.State.HasFile(id) &&
+                !string.IsNullOrWhiteSpace(campaign.ContentCatalog?.FindFile(id)?.summary);
+        }
+
         private void UpdateReaderSelectKey()
         {
-            var keyboard = Keyboard.current;
-            if (keyboard == null || !keyboard.spaceKey.wasPressedThisFrame || EventSystem.current == null) return;
-            var selected = EventSystem.current.currentSelectedGameObject;
+            if (InputManager.Instance?.GetReadKeyDataInputDown() != true) return;
+            if (readerRows.Count == 0)
+            {
+                if (CanPinReaderFile()) TeamInventoryUI.Instance?.PinFile(CurrentReaderFile);
+                return;
+            }
+            var selected = EventSystem.current?.currentSelectedGameObject;
             var button = selected != null ? selected.GetComponent<Button>() : null;
             if (button != null && readerRows.Contains(button) && button.IsInteractable()) button.onClick.Invoke();
         }

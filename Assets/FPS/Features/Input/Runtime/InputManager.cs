@@ -307,7 +307,8 @@ namespace FPS
         public bool GetInteractInputUp() => WasReleasedThisFrame("Interact");
         public bool GetTrackInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Track");
         public bool GetTrackInput() => !GameplayInputBlocked && IsPressed("Track");
-        public bool GetJumpInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Jump");
+        public bool GetJumpInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Jump") &&
+            !(UiStateStack.Top == UiScreen.Document && CampaignHUD.Instance?.CapturesReadKey == true && GetReadKeyDataInputDown());
         public bool GetGrenadeInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Grenade");
         public bool GetCycleGrenadeInputDown() => !GameplayInputBlocked && WasPressedThisFrame("CycleGrenade");
         public bool GetMedkitInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Medkit");
