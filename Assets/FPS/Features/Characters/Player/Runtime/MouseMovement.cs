@@ -334,7 +334,7 @@ namespace FPS
                 bodyCamRestCached = true;
             }
 
-            if (!enableHeadBob)
+            if (!enableHeadBob || (SettingsManager.HasInstance && SettingsManager.Instance.MotionScale == 0f))
             {
                 headBob.Reset();
                 headBobOutput = default;
@@ -392,11 +392,12 @@ namespace FPS
             if (bodyCam != null)
             {
                 Vector3 bobEuler = HeadBobCameraEulerOffset;
-                Vector2 visualKick = cosmeticRecoil + damageKick;
+                float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
+                Vector2 visualKick = cosmeticRecoil + damageKick * motionScale;
                 bodyCam.transform.localRotation = Quaternion.Euler(
                     Mathf.Clamp(xRotation - visualKick.x, minRotationX, maxRotationX) + lookOffset.x + bobEuler.x,
                     visualKick.y + lookOffset.y + bobEuler.y,
-                    lookOffset.z + bobEuler.z + damageKick.y * .65f);
+                    lookOffset.z + bobEuler.z + damageKick.y * (.65f * motionScale));
             }
             transform.localRotation = Quaternion.Euler(0f, yRotation, 0f);
         }

@@ -163,7 +163,8 @@ namespace FPS
             }
             if (IsOwner && cameraTransform != null && Time.time < shakeUntil)
             {
-                appliedShake = new Vector3(Mathf.Sin(Time.time * 97f), Mathf.Cos(Time.time * 113f), 0) * .006f;
+                float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
+                appliedShake = new Vector3(Mathf.Sin(Time.time * 97f), Mathf.Cos(Time.time * 113f), 0) * (.006f * motionScale);
                 cameraTransform.localPosition += appliedShake;
             }
         }

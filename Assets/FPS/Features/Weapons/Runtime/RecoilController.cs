@@ -64,7 +64,8 @@ namespace FPS
                 float pulse = age < 0.01f ? Mathf.Clamp01(age / 0.01f) : Mathf.Clamp01(1f - (age - 0.01f) / 0.12f);
                 pop = new Vector2(popAmount * pulse, 0f);
             }
-            mouseMovement.SetCosmeticRecoil(pop - cameraSeparation);
+            float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
+            mouseMovement.SetCosmeticRecoil(pop * motionScale - cameraSeparation);
         }
 
         public void Bind(Weapon weapon, bool aimed) => Bind(weapon, aimed, 0);
