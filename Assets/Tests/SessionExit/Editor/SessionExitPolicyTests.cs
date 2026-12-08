@@ -26,16 +26,16 @@ namespace FPS.Tests.SessionExit
         [TestCase(0, false)]
         [TestCase(1, true)]
         [TestCase(3, true)]
-        public void CompletedHost_EndsSession_AskingOnlyWithTeammates(int teammates, bool asks)
+        public void CompletedHost_ReturnsToLobby_AskingOnlyWithTeammates(int teammates, bool asks)
         {
             var actions = DebriefActions.For(true, false, teammates);
-            Assert.AreEqual("End session", actions.Primary);
-            Assert.IsFalse(actions.ShowEndSession);
+            Assert.AreEqual("Return to lobby", actions.Primary);
+            Assert.IsTrue(actions.ShowEndSession);
             Assert.AreEqual(asks, actions.EndAsksFirst);
         }
 
         [TestCase(true, "Wait for the host to retry, or return to menu.")]
-        [TestCase(false, "Return to menu.")]
+        [TestCase(false, "Waiting for the host. Return to menu.")]
         public void Client_OnlyReturnsToMenu(bool failed, string footer)
         {
             var actions = DebriefActions.For(false, failed, 0);
