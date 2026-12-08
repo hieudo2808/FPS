@@ -18,7 +18,7 @@ namespace FPS
         private const float DoneTickRoom = 36;
         private const float FactoryShadeAlpha = .66f;
         [SerializeField] private Image trackerSurface;
-        private readonly Rect[] factoryTextObstacles = new Rect[7];
+        private readonly Rect[] factoryTextObstacles = new Rect[8];
         private readonly Rect[] factoryMarkerObstacles = new Rect[11];
 
         [System.Serializable]
@@ -212,6 +212,7 @@ namespace FPS
             factoryTextObstacles[4] = ScreenBounds(playerHud?.VisibleUsePrompt);
             factoryTextObstacles[5] = ScreenBounds(playerHud?.VisibleThreatWarning);
             factoryTextObstacles[6] = ScreenBounds(PinnedClueRect);
+            factoryTextObstacles[7] = ScreenBounds(VisibleOpeningGuide);
             for (int i = 0; i < 3; i++) factoryMarkerObstacles[i] = markerObstacles[i];
             for (int i = 0; i < factoryTextObstacles.Length; i++) factoryMarkerObstacles[i + 3] = factoryTextObstacles[i];
             bool showPower = ProjectFactoryDestination(powerHud, camera, bounds, scale, out var power);

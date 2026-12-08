@@ -36,7 +36,7 @@ namespace FPS
         private bool markerAtEdge, routeUnavailable;
         private double objectiveWaypointsUntil;
         private (CampaignMissionController campaign, CampaignChapter chapter, CampaignPhase phase) waypointContext;
-        private readonly Rect[] markerObstacles = new Rect[10];
+        private readonly Rect[] markerObstacles = new Rect[11];
         private readonly Vector3[] hudCorners = new Vector3[4];
         // A finished step stays on the tracker for a moment (tick, muted, "Done") before the next one takes its place.
         private const float StepDoneSeconds = 2f;
@@ -141,12 +141,16 @@ namespace FPS
 
         // The catalog is the only source of objective names.
         public static string ObjectiveAction(CampaignObjectiveId id)
-            => InteractionPromptView.Sentence(CampaignMissionController.Instance?.ContentCatalog?.FindObjective(id)?.title ?? string.Empty);
+            => InteractionPromptView.Sentence(HintKeyText.Format(CampaignMissionController.Instance?.ContentCatalog?.FindObjective(id)?.title));
 
         private string NavigationAction() => CampaignRules.TankIsNext(Campaign.State) ? CampaignRules.TankStatus(Campaign.State)
             : Campaign.State.phase == CampaignPhase.Preparing ? CampaignRules.PartyGateText(Campaign.State.partyGate, true)
             : Campaign.State.phase == CampaignPhase.AwaitingParty ? CampaignRules.PartyGateText(Campaign.State.partyGate, false)
-            : ObjectiveAction(TrackedObjectiveId);
+            : UsesBoardingDestination(Campaign.State) ? "B2 freight lift" : ObjectiveAction(TrackedObjectiveId);
+
+        internal static bool UsesBoardingDestination(CampaignState state) =>
+            state.phase == CampaignPhase.AwaitingParty
+            || (state.chapter == CampaignChapter.Laboratory && state.phase == CampaignPhase.Encounter && state.evidenceTransmitted);
 
         private void SetRouteUnavailable(bool unavailable)
         {
@@ -190,7 +194,7 @@ namespace FPS
             if (!HudLayout.GameplayVisible || panel.gameObject.activeSelf)
             { ResetNavigation(false); return; }
             var phase = state.phase;
-            if (phase is not (CampaignPhase.Exploring or CampaignPhase.Preparing or CampaignPhase.AwaitingParty))
+            if (phase is not (CampaignPhase.Exploring or CampaignPhase.Preparing) && !UsesBoardingDestination(state))
             { ResetNavigation(); return; }
             var camera = owner.GetComponent<MouseMovement>()?.BodyCam;
             if (camera == null || !camera.isActiveAndEnabled)
@@ -406,6 +410,7 @@ namespace FPS
             markerObstacles[7] = ScreenBounds(playerHud?.VisibleInteractionPrompt);
             markerObstacles[8] = ScreenBounds(playerHud?.VisibleUsePrompt);
             markerObstacles[9] = ScreenBounds(playerHud?.VisibleThreatWarning);
+            markerObstacles[10] = ScreenBounds(VisibleOpeningGuide);
         }
 
         private static string DestinationLabel(string name, Vector3 destination, Vector3 feet)

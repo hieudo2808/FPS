@@ -27,6 +27,9 @@ namespace FPS
         private CampaignDocumentFonts.Lettering readerLettering;
         [SerializeField] private VerticalLayoutGroup readerLayout;
         private CampaignFileId readerFile;
+        private ScrollRect readerScroll;
+        private (CampaignChapter chapter, CampaignObjectiveId objective, CampaignFileId file,
+            CampaignInteractable device, float position)? rememberedReaderScroll;
         private bool readerReleaseFirst;
         private CampaignViewFocus viewFocus;
         private readonly List<Button> readerRows = new();
@@ -69,7 +72,9 @@ namespace FPS
             readerSkin = skin;
             readerReleaseFirst = true; releaseBeforeHold = item != null;
             readerBody.rectTransform.anchoredPosition = Vector2.zero;
-            readerViewport.GetComponent<ScrollRect>().StopMovement();
+            readerScroll ??= readerViewport.GetComponent<ScrollRect>();
+            readerScroll.StopMovement();
+            readerScroll.verticalNormalizedPosition = 1f;
             ApplySkin(skin, item);
             UiStateStack.Push(UiScreen.Document, readerRoot.gameObject, Close);
             KeepSelectionOnBackgroundClick(true);
@@ -189,6 +194,30 @@ namespace FPS
             ClearReaderRows();
         }
 
+        private void RememberReaderScroll()
+        {
+            if (Campaign == null || readerScroll == null) return;
+
+            rememberedReaderScroll = (Campaign.State.chapter, TrackedObjectiveId, CurrentReaderFile,
+                focused, Mathf.Clamp01(readerScroll.verticalNormalizedPosition));
+        }
+
+        private void InvalidateReaderScroll()
+        {
+            if (rememberedReaderScroll is { } saved && (Campaign == null
+                || saved.chapter != Campaign.State.chapter || saved.objective != TrackedObjectiveId))
+                rememberedReaderScroll = null;
+        }
+
+        private void RestoreReaderScroll()
+        {
+            if (rememberedReaderScroll is not { } saved || saved.file != CurrentReaderFile || saved.device != focused) return;
+
+            readerScroll.StopMovement();
+            readerScroll.verticalNormalizedPosition = saved.position;
+            rememberedReaderScroll = null;
+        }
+
         private int readerSelectedRow = -1;
         private void ClearReaderRows()
         {
@@ -221,7 +250,7 @@ namespace FPS
             readerTitle.text = file != null ? file.title : InteractionPromptView.Sentence(focused.Title);
             string page = file != null && (recorded || ownDocument) && !string.IsNullOrWhiteSpace(file.body)
                 ? CampaignTextHighlight.FormatFileRecord(file, Theme, onPaper: paper)
-                : file != null ? "Recording this document for the squad…" : CampaignTextHighlight.Format(focused.Instructions, Theme, onPaper: paper);
+                : file != null ? "Recording this document for the squad…" : CampaignTextHighlight.Format(HintKeyText.Format(focused.Instructions), Theme, onPaper: paper);
             var referenceId = objective switch
             {
                 CampaignObjectiveId.AsylumPatient => CampaignFileId.AsylumDeskLog,
@@ -267,11 +296,13 @@ namespace FPS
             ClearHints();
             if (hasChoices) AddHint(power ? "Choose load" : paper ? "Choose line" : "Choose entry", "W", "S");
             if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", "Space");
-            if (canConfirm) readerHoldFill = AddHint("Hold to " + ConfirmVerb(objective), SurvivalHotbar.Key("Interact", "F"), withFill: true);
+            if (canConfirm) readerHoldFill = AddHint(paper ? "Hold to " + ConfirmVerb(objective) : "Hold to confirm",
+                SurvivalHotbar.Key("Interact", "F"), withFill: true);
             // Only Esc leaves an objective page; F is kept for confirming, so it never closes the puzzle by surprise.
             AddHint(paper ? "Put down" : "Step back", "Esc");
             RestoreRowFocus(previous);
             Canvas.ForceUpdateCanvases();
+            RestoreReaderScroll();
             readerScrollHint.gameObject.SetActive(readerBody.preferredHeight > readerViewport.rect.height + 1);
         }
 
@@ -291,6 +322,7 @@ namespace FPS
             AddHint("Put down", SurvivalHotbar.Key("Interact", "F"));
             AddHint("Open in journal", SurvivalHotbar.Key("Journal", "J"));
             Canvas.ForceUpdateCanvases();
+            RestoreReaderScroll();
             readerScrollHint.gameObject.SetActive(readerBody.preferredHeight > readerViewport.rect.height + 1);
             recordedLooseFile = Campaign.State.HasFile(readerFile);
         }
@@ -532,13 +564,14 @@ namespace FPS
         }
 
         // Keycaps go before the action label, in the order given.
-        private void AddKeycap(ReaderHintView hint, string key)
+        private ReaderKeycapView AddKeycap(ReaderHintView hint, string key)
         {
             var cap = Instantiate(keycapPrefab, hint.transform, false);
             cap.name = "Keycap";
             cap.transform.SetSiblingIndex(hint.Action.transform.GetSiblingIndex());
             cap.Key.text = key;
             cap.Layout.preferredWidth = Mathf.Max(40, Mathf.Ceil(cap.Key.GetPreferredValues(key).x) + 18);
+            return cap;
         }
 
         // ---------- per-frame ----------

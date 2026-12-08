@@ -45,9 +45,10 @@ namespace FPS
         public float HandHoldProgress(CampaignInteractable item) => handHold && holding && focused == item && item != null
             ? Mathf.Clamp01((Time.unscaledTime - holdStart) / Mathf.Max(.1f, item.holdSeconds)) : -1;
         private float holdStart, nextHeartbeat, nextAidHeartbeat, messageUntil;
-        private readonly CampaignHintProgress hintProgress = new();
-        private CampaignInteractable nearbyHint;
-        private readonly string[] hintText = new string[3];
+        private readonly CampaignHintPacer hintPacer = new();
+        private CampaignInteractable hintDestination;
+        private CampaignObjectiveDefinition hintDefinition;
+        private readonly string[] hintText = new string[2];
         private bool hintPaused, interactionMessageVisible;
         private float nextThreatCheck, combatUntil;
         private bool nearbyThreat;
@@ -85,6 +86,7 @@ namespace FPS
             UnbindSources(); CancelInvoke(); ClearMessage(); Close(); InputManager.CampaignInputBlocked = false;
             if (canvas != null) canvas.enabled = false;
             ResetNavigation();
+            if (openingGuide != null) openingGuide.gameObject.SetActive(false);
             SetInteractionText("");
         }
         private void OnDestroy() { if (Instance == this) { Instance = null; InteractionMessageChanged?.Invoke(); } }
@@ -99,9 +101,9 @@ namespace FPS
         private void UnbindSources()
         {
             if (boundCampaign != null) boundCampaign.Changed -= RefreshCampaign;
-            if (boundInput != null) boundInput.PromptBindingsChanged -= RefreshPresentation;
+            if (boundInput != null) boundInput.PromptBindingsChanged -= RefreshPromptBindings;
             if (boundOwner != null) boundOwner.CombatAvailabilityChanged -= OnCombatChanged;
-            if (boundOwner != null) boundOwner.DirectionalDamageReceived -= OnDamageReceived;
+            if (boundOwner != null) boundOwner.DamageFeedbackReceived -= OnDamageReceived;
             if (boundInventory != null) boundInventory.PinnedFileChanged -= RefreshPresentation;
         }
         private void BindSources()
@@ -111,9 +113,10 @@ namespace FPS
             boundInventory = TeamInventoryUI.Instance;
             if (boundInventory != null) boundInventory.PinnedFileChanged += RefreshPresentation;
             if (boundCampaign != null) boundCampaign.Changed += RefreshCampaign;
-            if (boundInput != null) boundInput.PromptBindingsChanged += RefreshPresentation;
+            if (boundInput != null) boundInput.PromptBindingsChanged += RefreshPromptBindings;
             if (boundOwner != null) boundOwner.CombatAvailabilityChanged += OnCombatChanged;
-            if (boundOwner != null) boundOwner.DirectionalDamageReceived += OnDamageReceived;
+            if (boundOwner != null) boundOwner.DamageFeedbackReceived += OnDamageReceived;
+            openingBindingsChanged = true;
             RefreshCampaign();
         }
         private void OnCombatChanged(bool available)
@@ -122,18 +125,41 @@ namespace FPS
             if (!available) Close();
             RefreshCampaign();
         }
-        private void OnDamageReceived(Vector3 direction) => combatUntil = Time.unscaledTime + 10;
+        private void OnDamageReceived(float amount, Vector3 source, bool hasSource, DamageType damageType)
+        {
+            combatUntil = Time.unscaledTime + 10;
+            if (!IsReaderOpen) return;
+            RememberReaderScroll();
+            if (TeamInventoryUI.IsOpen) TeamInventoryUI.Instance?.Close();
+            Close();
+            ShowMessage("Document lowered.", 2f);
+        }
+
+        private void RefreshPromptBindings()
+        {
+            openingBindingsChanged = true;
+            RefreshHintTarget();
+            RefreshPresentation();
+            if (IsReaderOpen && !holding) RenderDocument();
+        }
+
         private void RefreshHintTarget()
         {
-            nearbyHint = focused != null ? focused : Campaign?.Objective(TrackedObjectiveId);
-            if (Campaign == null) nearbyHint = null;
-            var objective = nearbyHint != null ? nearbyHint.objectiveId : CampaignObjectiveId.None;
-            hintProgress.Observe(Campaign?.State, objective);
-            var definition = Campaign?.ContentCatalog?.FindObjective(objective);
-            float[] hintSeconds = { 25f, 45f, 75f };
+            var campaign = Campaign;
+            var state = campaign?.State;
+            hintDestination = campaign?.Objective(TrackedObjectiveId);
+            hintDefinition = campaign?.ContentCatalog?.FindObjective(TrackedObjectiveId);
+            hintPacer.Observe(state, TrackedObjectiveId);
+            InvalidateReaderScroll();
             for (int i = 0; i < hintText.Length; i++)
-                hintText[i] = CampaignTextHighlight.Format(CampaignRules.HintText(Campaign?.State, definition, hintSeconds[i]), Theme);
+            {
+                string text = CampaignRules.HintText(state, hintDefinition, i == 0 ? 25f : 45f);
+                hintText[i] = CampaignTextHighlight.Format(HintKeyText.Format(text), Theme);
+            }
         }
+
+        internal string JournalHintAnswer(CampaignObjectiveId objective) =>
+            hintDefinition?.id == objective ? hintPacer.Answer(hintDefinition) : string.Empty;
         private void RefreshCampaign()
         {
             CancelInvoke(nameof(RefreshTracker));
@@ -215,6 +241,8 @@ namespace FPS
             PlaceNarrowBands();
             documentViewport.anchorMin = new Vector2(.04f, IsDocumentOpen ? Mathf.Clamp(.30f
                 + (feedback.rectTransform.rect.height + 12) / Mathf.Max(1, panel.rect.height), .36f, .8f) : .36f);
+            PlaceOpeningGuide();
+            if (!HudLayout.GameplayVisible && openingGuide != null) openingGuide.gameObject.SetActive(false);
             progress.enabled = HudLayout.GameplayVisible;
             feedback.enabled = HudLayout.GameplayVisible || (IsDocumentOpen && !TeamInventoryUI.IsOpen
                 && !InputManager.CinematicInputBlocked && !CampaignStatusUI.IsDebriefOpen);
@@ -370,7 +398,15 @@ namespace FPS
         public void ResetDialogue(bool newSession = false)
         {
             radio.Clear();
-            if (newSession) radio.ResetTranscript();
+            if (newSession)
+            {
+                radio.ResetTranscript();
+                openingControls.Reset();
+                hintPacer.Observe(null, CampaignObjectiveId.None);
+                rememberedReaderScroll = null;
+                nearbyThreat = false;
+                nextThreatCheck = combatUntil = 0;
+            }
             if (subtitle != null) subtitle.text = string.Empty;
             RefreshPresentation();
             if (dialogueAudio != null) dialogueAudio.Stop();
@@ -382,23 +418,25 @@ namespace FPS
             if (owner == null || !owner.CanUseCombat || Campaign == null || Campaign.BlocksInput
                 || InGameMenuUI.IsMenuOpen || AnyPanelOpen) return false;
             nextThreatCheck = 0;
-            UpdateHints(owner, InputManager.Instance?.ActionsAsset?.FindAction("Fire")?.IsPressed() == true);
-            return !nearbyThreat && Time.unscaledTime >= combatUntil;
+            ObserveThreat(owner, InputManager.Instance?.ActionsAsset?.FindAction("Fire")?.IsPressed() == true);
+            return !HintCombat;
         }
         private void Update()
         {
-            if (!string.IsNullOrEmpty(message) && Time.unscaledTime >= messageUntil) ClearMessage();
+            if (!string.IsNullOrEmpty(message) && Time.unscaledTime >= messageUntil) { ClearMessage(); PlaceOpeningGuide(); }
             if (shippingErrors != CampaignShippingGroup.None && Time.unscaledTime >= shippingErrorsUntil) ExpireShippingErrors();
             if (Campaign != null && Campaign.IsSpawned) UpdateSubtitles();
             if (InGameMenuUI.IsMenuOpen) { CancelHold(); CancelAid(); return; }
-            if (Campaign == null || !Campaign.IsSpawned) return;
+            if (Campaign == null || !Campaign.IsSpawned) { UpdateOpeningGuide(null, false); return; }
             var owner = Owner;
             var size = ((RectTransform)canvas.transform).rect.size;
             if (layoutSize != size) { layoutSize = size; RefreshPresentation(); }
             // Aiming or firing reduces the tracker; nothing else redraws it while exploring.
             if (trackerReduced != HudLayout.SecondaryReduced) { trackerReduced = HudLayout.SecondaryReduced; RefreshTracker(); }
             var input = InputManager.Instance; var actions = input?.ActionsAsset;
-            bool open = AnyPanelOpen;
+            bool fire = actions?.FindAction("Fire")?.WasPressedThisFrame() == true;
+            if (owner != null) ObserveThreat(owner, fire && !mouseHeld && HudLayout.GameplayVisible);
+            UpdateOpeningGuide(owner, HintCombat);
             if(!UiStateStack.BackConsumed && input?.GetPauseInputDown()!=true && owner != null && owner.CanUseCombat)
             {
                 if (actions?.FindAction("Inventory")?.WasPressedThisFrame() == true) TeamInventoryUI.Instance?.Toggle();
@@ -406,6 +444,8 @@ namespace FPS
                 {
                     if (TeamInventoryUI.IsJournalOpen) TeamInventoryUI.Instance?.Close();
                     else if (IsReaderOpen && CurrentReaderFile != CampaignFileId.None) TeamInventoryUI.Instance?.OpenFileWhenDiscovered(CurrentReaderFile);
+                    else if (!string.IsNullOrWhiteSpace(JournalHintAnswer(TrackedObjectiveId)))
+                        TeamInventoryUI.Instance?.OpenJournalAnswer(TrackedObjectiveId);
                     else TeamInventoryUI.Instance?.OpenJournal();
                 }
                 else if (actions?.FindAction("ObjectiveScan")?.WasPressedThisFrame() == true && UiStateStack.Top == UiScreen.Gameplay
@@ -419,11 +459,13 @@ namespace FPS
             if(owner==null){SetInteractionText("");return;}
             string interactionText="";
             if (holdRing != null) { holdRing.fillAmount = 0; holdRing.gameObject.SetActive(false); }
-            bool fire=actions?.FindAction("Fire")?.WasPressedThisFrame()==true;
             bool anyHold=mouseHeld||actions?.FindAction("Interact")?.IsPressed()==true;
             if(releaseBeforeHold&&!anyHold){releaseBeforeHold=false;Campaign.RequestAid(0,false,false);}
             if(fire&&!mouseHeld){releaseBeforeHold=true;CancelHold();CancelAid();}
-            UpdateHints(owner,fire&&!mouseHeld);
+            float? distanceSquared = hintDestination != null
+                ? (PlayerFeet(owner) - hintDestination.TargetPosition).sqrMagnitude : null;
+            hintPacer.Advance(Time.unscaledDeltaTime, hintPaused || !HudLayout.GameplayVisible || AnyPanelOpen
+                || Campaign.BlocksInput || HintCombat, distanceSquared);
             if (readerSkin != ReaderSkin.None)
             {
                 UpdateReaderSelectKey();
@@ -481,7 +523,9 @@ namespace FPS
                     input?.GetPromptDisplayName("Interact")) ?? interactionText;
             PresentHint(interactionText);
         }
-        private void UpdateHints(PlayerHealth owner,bool fired)
+        private bool HintCombat => nearbyThreat || Time.unscaledTime < combatUntil;
+
+        private void ObserveThreat(PlayerHealth owner, bool fired)
         {
             if(fired)combatUntil=Time.unscaledTime+10;
             if(Time.unscaledTime>=nextThreatCheck)
@@ -496,17 +540,22 @@ namespace FPS
                         ||hit.collider.GetComponentInParent<EnemyAI>()==enemy){nearbyThreat=true;break;}
                 }
             }
-            hintProgress.Advance(Time.unscaledDeltaTime, hintPaused || AnyPanelOpen || TeamInventoryUI.IsOpen || nearbyThreat || Time.unscaledTime < combatUntil);
         }
         private void PresentHint(string interactionText)
         {
-            int tier = CampaignRules.HintTier(hintProgress.Seconds);
+            int tier = hintPacer.BandTier;
             bool blocked = focused == null && HUDManager.HasInstance && HUDManager.Instance.HasInteractionPrompt;
-            string hint = nearbyHint == null || blocked || nearbyThreat || Time.unscaledTime < combatUntil || tier == 0
-                ? "" : hintText[tier - 1];
             // Prompts sit under the crosshair; the band keeps only the slow objective hints.
             InteractionPromptView.Instance?.SetCampaign(focused == null || handHold ? interactionText : null);
-            SetInteractionText(string.IsNullOrWhiteSpace(hint) ? "" : hint);
+            if (tier == 0 || hintDefinition == null || blocked || HintCombat || Campaign.State.phase != CampaignPhase.Exploring)
+                SetInteractionText("");
+            else
+            {
+                string hint = hintText[tier - 1];
+                if (!string.IsNullOrWhiteSpace(JournalHintAnswer(TrackedObjectiveId)))
+                    hint += "\n" + $"Answer in the journal [{SurvivalHotbar.Key("Journal", "J")}]";
+                SetInteractionText(string.IsNullOrWhiteSpace(hint) ? "" : hint);
+            }
             progress.color = Theme.Accent;
         }
         private void UpdateSubtitles()

@@ -1,0 +1,7 @@
+{
+    "name": "FPS.HudGuidance.Tests.Editor",
+    "references": ["FPS", "Unity.InputSystem"],
+    "includePlatforms": ["Editor"],
+    "optionalUnityReferences": ["TestAssemblies"],
+    "autoReferenced": false
+}

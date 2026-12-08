@@ -16,7 +16,8 @@ namespace FPS
     public sealed class TeamInventoryUI : MonoBehaviour
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
-        private enum Tab : byte { KeyItems, Files, Missions }
+        private enum Tab : byte { KeyItems, Files, Missions, Controls }
+        private static readonly Tab[] JournalTabs = { Tab.Missions, Tab.Files, Tab.Controls };
         private const float W = 1920, H = 1080;
 
         [SerializeField] private Sprite campaignPanel;
@@ -33,6 +34,7 @@ namespace FPS
         [SerializeField] private Button closeButton;
         [SerializeField] private TMP_Text closeKey;
         [SerializeField] private Button keyItemsTab, missionsTab, filesTab;
+        private Button controlsTab;
         [SerializeField] private GameObject previousTabKey, nextTabKey;
         [SerializeField] private Button pinButton;
         [SerializeField] private TMP_Text pinLabel;
@@ -89,6 +91,15 @@ namespace FPS
             AddTabListener(keyItemsTab, Tab.KeyItems);
             AddTabListener(missionsTab, Tab.Missions);
             AddTabListener(filesTab, Tab.Files);
+            if (filesTab != null)
+            {
+                controlsTab = Instantiate(filesTab, filesTab.transform.parent, false);
+                controlsTab.name = "ControlsTab";
+                controlsTab.transform.SetSiblingIndex(filesTab.transform.GetSiblingIndex() + 1);
+                controlsTab.GetComponentInChildren<TMP_Text>().text = "CONTROLS";
+                controlsTab.gameObject.SetActive(false);
+                AddTabListener(controlsTab, Tab.Controls);
+            }
             UpdateClosePrompt();
             HudSignals.NotifySourcesChanged();
         }
@@ -142,7 +153,7 @@ namespace FPS
         {
             if (campaign != null) campaign.Changed -= OnCampaignChanged;
             if (trackingHud != null) trackingHud.TrackingChanged -= ForceRefresh;
-            if (input != null) input.PromptBindingsChanged -= UpdateClosePrompt;
+            if (input != null) input.PromptBindingsChanged -= OnPromptBindingsChanged;
             if (match != null) match.GameplayPauseChanged -= UpdatePauseStatus;
         }
         private void BindSources()
@@ -154,7 +165,7 @@ namespace FPS
             if (match != null) match.GameplayPauseChanged += UpdatePauseStatus;
             if (campaign != null) campaign.Changed += OnCampaignChanged;
             if (trackingHud != null) trackingHud.TrackingChanged += ForceRefresh;
-            if (input != null) input.PromptBindingsChanged += UpdateClosePrompt;
+            if (input != null) input.PromptBindingsChanged += OnPromptBindingsChanged;
             UpdateClosePrompt(); forceRefresh = true; OnCampaignChanged();
         }
         private void UpdatePauseStatus()
@@ -183,6 +194,12 @@ namespace FPS
         public void CancelPendingFile() { pendingFile = CampaignFileId.None; CancelInvoke(nameof(CancelPendingFile)); }
 
         private void ForceRefresh() { forceRefresh = true; Refresh(); }
+        private void OnPromptBindingsChanged()
+        {
+            UpdateClosePrompt();
+            ForceRefresh();
+        }
+
         private void UpdateClosePrompt()
         {
             if (closeKey == null) return;
@@ -204,6 +221,12 @@ namespace FPS
         public void OpenJournal()
         {
             Open(journalTab, UiScreen.Journal);
+        }
+
+        internal void OpenJournalAnswer(CampaignObjectiveId objective)
+        {
+            selectedObjective = objective;
+            Open(Tab.Missions, UiScreen.Journal);
         }
 
         public void OpenFile(CampaignFileId id)
@@ -271,6 +294,7 @@ namespace FPS
             title.text = journalMode ? "Journal" : "Squad inventory";
             keyItemsTab.gameObject.SetActive(!journalMode);
             filesTab.gameObject.SetActive(journalMode); missionsTab.gameObject.SetActive(journalMode);
+            controlsTab.gameObject.SetActive(journalMode);
             previousTabKey.SetActive(journalMode); nextTabKey.SetActive(journalMode);
             UpdatePauseStatus();
             UpdateClosePrompt(); forceRefresh = focusOnRefresh = true;
@@ -280,7 +304,9 @@ namespace FPS
         private void SwitchTab(int step)
         {
             if (!journalMode) return;
-            tab = tab == Tab.Files ? Tab.Missions : Tab.Files; journalTab = tab;
+            int index = Array.IndexOf(JournalTabs, tab);
+            tab = JournalTabs[(index + step + JournalTabs.Length) % JournalTabs.Length];
+            journalTab = tab;
             focusOnRefresh = true; ForceRefresh();
         }
 
@@ -311,10 +337,17 @@ namespace FPS
             SetTabState(keyItemsTab, keyTab);
             SetTabState(filesTab, tab == Tab.Files);
             SetTabState(missionsTab, tab == Tab.Missions);
+            SetTabState(controlsTab, tab == Tab.Controls);
             typography.Refresh();
             resumeButton.gameObject.SetActive(canResume);
 
-            if (keyTab) PopulateKeyItems(); else if (tab == Tab.Files) PopulateFiles(); else PopulateMissions();
+            switch (tab)
+            {
+                case Tab.KeyItems: PopulateKeyItems(); break;
+                case Tab.Files: PopulateFiles(); break;
+                case Tab.Missions: PopulateMissions(); break;
+                case Tab.Controls: PopulateControls(); break;
+            }
             // Only offer keys that do something: W/S needs two rows to move between, T needs a mission row.
             int choices = rows.Count(row => row != null && row.TryGetComponent(out Button button) && button.interactable);
             chooseHint.SetActive(choices > 1);
@@ -327,7 +360,7 @@ namespace FPS
                 ShowDetail(null, "", "", keyTab ? "Mission items acquired by the squad appear here." : "Mission objectives appear when the squad enters a chapter.");
             }
             Canvas.ForceUpdateCanvases();
-            if (!focusOnRefresh) listScroll.verticalNormalizedPosition = listPosition;
+            listScroll.verticalNormalizedPosition = focusOnRefresh ? 1f : listPosition;
             var restoredFocus = focusName == null ? null : root.GetComponentsInChildren<Button>()
                 .FirstOrDefault(button => button.interactable && button.name == focusName);
             var target = restoredFocus != null ? restoredFocus.gameObject
@@ -362,17 +395,26 @@ namespace FPS
 
         private void PopulateFiles()
         {
-            CampaignFileDefinition[] definitions = campaign.ContentCatalog?.files;
             CampaignFileDefinition selection = null;
             Button selectionRow = null;
-            CampaignChapter? group = null;
-            foreach (CampaignFileDefinition file in (definitions ?? Array.Empty<CampaignFileDefinition>()).Where(x => x != null)
-                         .Where(x => campaign.State.HasFile(x.id)).OrderBy(x => x.chapter).ThenBy(x => x.order))
+            var state = campaign.State;
+            foreach (var chapter in MissingFilesList.For(campaign.ContentCatalog, state.discoveredFiles,
+                         state.chapter, state.phase == CampaignPhase.Completed))
             {
-                if (group != file.chapter) { group = file.chapter; AddGroup(CampaignRules.ChapterName(file.chapter).ToUpperInvariant(), null); }
-                bool unread = (viewedFiles & CampaignState.FileBit(file.id)) == 0;
-                Button row = AddRow(file.title, file.required ? "Evidence" : "Optional", null, () => SelectFile(file), unread);
-                if (selection == null || file.id == selectedFile) { selection = file; selectionRow = row; }
+                AddGroup(CampaignRules.ChapterName(chapter.Chapter) + $" · {chapter.Found.Length}/{chapter.Total}", null);
+                foreach (var file in chapter.Found)
+                {
+                    bool unread = (viewedFiles & CampaignState.FileBit(file.id)) == 0;
+                    Button row = AddRow(file.title, file.required ? "Evidence" : "Optional", null, () => SelectFile(file), unread);
+                    if (selection == null || file.id == selectedFile) { selection = file; selectionRow = row; }
+                }
+                foreach (var file in chapter.Missing)
+                    AddUnavailableRow(file.title, file.required ? "Not recovered · Evidence" : "Not recovered · Optional");
+                if (chapter.HiddenMissingCount > 0)
+                {
+                    int count = chapter.HiddenMissingCount;
+                    AddUnavailableRow(count == 1 ? "1 file not recovered" : $"{count} files not recovered");
+                }
             }
             AddGroup("RECORD", null);
             var recordRow = AddRow("Campaign record", "Radio log", null, SelectCampaignRecord);
@@ -395,6 +437,21 @@ namespace FPS
             readingRecord = false;
             ShowSheet((CampaignRules.ChapterName(file.chapter) + " · FILE").ToUpperInvariant(), file.title,
                 CampaignTextHighlight.FormatFileRecord(file, Theme, onPaper: true));
+        }
+
+        private void PopulateControls()
+        {
+            foreach (var card in ControlsGuide.Cards)
+            {
+                string keys = string.Join("  ", ControlsGuide.Keys(card, input));
+                string description = card.Action == "ObjectiveScan" ? "Shows waypoints." : string.Empty;
+                Action show = () => ShowDetail(null, card.Label, keys, description);
+                Button row = AddRow(card.Label, keys, null, show);
+                if (selectedRow != null) continue;
+                selectedRow = row;
+                StyleRow(row, true);
+                show();
+            }
         }
 
         private void PopulateMissions()
@@ -426,7 +483,7 @@ namespace FPS
                     bool tracked = trackingHud != null && trackingHud.TrackedObjectiveId == objective.id;
                     string state = done ? "Complete" : tracked ? "Tracking" : available ? "Available" : "Locked";
                     Action show = () => { selectedObjective = objective.id; ShowMission(objective); };
-                    var row = AddRow(InteractionPromptView.Sentence(objective.title), state, MissionIcon(done, available), show);
+                    var row = AddRow(InteractionPromptView.Sentence(HintKeyText.Format(objective.title)), state, MissionIcon(done, available), show);
                     // A mouse click also tracks, as before; the keyboard previews and tracks with T.
                     row.onClick.AddListener(() => { if (available) trackingHud?.TryTrackObjective(objective.id); });
                     StyleRow(row, false);
@@ -459,7 +516,11 @@ namespace FPS
             bool tracked = trackingHud != null && trackingHud.TrackedObjectiveId == objective.id;
             string body = objective.instructions + (done ? "\n\nRecorded for the squad."
                 : available ? "" : "\n\nRequires: " + CampaignRules.Availability(campaign.State, objective.id).Reason.Replace(" / ", " — "));
-            ShowDetail(null, InteractionPromptView.Sentence(objective.title), done ? "COMPLETE" : tracked ? "TRACKING" : available ? "AVAILABLE" : "LOCKED", CampaignTextHighlight.Format(body, Theme));
+            string answer = trackingHud?.JournalHintAnswer(objective.id);
+            if (!string.IsNullOrWhiteSpace(answer)) body += "\n\nAnswer\n" + answer;
+            ShowDetail(null, InteractionPromptView.Sentence(HintKeyText.Format(objective.title)),
+                done ? "COMPLETE" : tracked ? "TRACKING" : available ? "AVAILABLE" : "LOCKED",
+                CampaignTextHighlight.Format(HintKeyText.Format(body), Theme));
         }
 
         private static Sprite MissionIcon(bool done, bool available) => HudSkin.Get(done ? "Complete" : available ? "Mission" : "Locked");
@@ -513,10 +574,15 @@ namespace FPS
             return button;
         }
 
-        private void AddEmptyRow(string label)
+        private void AddEmptyRow(string label) => AddUnavailableRow(label);
+
+        private void AddUnavailableRow(string label, string status = "")
         {
-            Button button = AddRow(label, "", null, () => { });
+            Button button = AddRow(label, status, null, () => { });
             button.interactable = false;
+            previews.Remove(button.gameObject);
+            var row = button.GetComponent<TeamInventoryRowView>();
+            row.Label.color = row.Status.color = Theme.Muted;
         }
 
         private void ClearRows()
