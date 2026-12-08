@@ -1,0 +1,25 @@
+{
+  "commands": [
+    {
+      "id": "compile-and-edit-mode",
+      "argv": [
+        "python",
+        "-c",
+        "import os\nfrom pathlib import Path\nfrom runpy import run_path\nimport sys\nimport time\nfrom urllib.error import HTTPError, URLError\nimport xml.etree.ElementTree as ET\n\ndef summarize(root, suites):\n    cases = list(root.iter('test-case'))\n    totals = dict.fromkeys(suites, 0)\n    unpassed = []\n    outside = []\n    passed = 0\n    for case in cases:\n        name = case.attrib['fullname']\n        result = case.attrib['result']\n        suite = next((suite for suite in suites if name.startswith(suite + '.')), None)\n        if suite:\n            totals[suite] += 1\n            if result == 'Passed':\n                passed += 1\n            else:\n                unpassed.append(f'{name} ({result})')\n        elif result == 'Failed':\n            outside.append(name)\n    missing = [suite for suite, count in totals.items() if not count]\n    return passed, sum(totals.values()), unpassed, outside, missing\n\ndef run(suites):\n    os.environ['FPS_UNITY_SKILLS_URL'] = 'http://127.0.0.1:8091'\n    unity = run_path('Tools/verify_campaign_session_recovery.py')\n    skill, wait = unity['skill'], unity['wait_for_import']\n    def save_gate():\n        assert not skill('editor_get_state')['isPlaying'], 'Editor is in Play Mode'\n        assert not any(scene['isDirty'] for scene in skill('scene_get_loaded')['scenes']), 'Save Gate: a scene is dirty'\n        assert skill('editor_execute_menu', menuPath=unity['SAVE_GATE'])['executed'], 'Save Gate did not execute'\n        assert not any(scene['isDirty'] for scene in skill('scene_get_loaded')['scenes']), 'Save Gate left a scene dirty'\n\n    wait()\n    save_gate()\n    project = skill('project_get_info')\n    assert Path(project['projectPath']).resolve() in (Path.cwd(), Path.cwd() / 'Assets'), 'REST serves a different project'\n    xml = Path(os.environ['LOCALAPPDATA']).parent / 'LocalLow' / project['companyName'] / project['productName'] / 'TestResults.xml'\n    try:\n        if True:\n            log = Path('Logs/Editor.log')\n            offset = log.stat().st_size\n            try:\n                skill('asset_refresh')\n            except HTTPError as error:\n                if error.code != 503:\n                    raise\n            wait()\n            assert not skill('editor_get_state')['isCompiling'], 'Unity is compiling'\n            with log.open('rb') as stream:\n                if log.stat().st_size >= offset:\n                    stream.seek(offset)\n                errors = [line for line in stream.read().decode(errors='replace').splitlines() if 'error CS' in line]\n            assert not errors, '\\n'.join(errors[:10])\n        before = xml.stat().st_mtime_ns if xml.exists() else 0\n        job = skill('test_run', testMode='EditMode', filter='FPS.Tests')['jobId']\n        deadline = time.monotonic() + 245\n        while time.monotonic() < deadline:\n            try:\n                result = skill('test_get_result', jobId=job)\n            except (URLError, TimeoutError):\n                time.sleep(10)\n                continue\n            if result['status'] == 'completed':\n                try:\n                    if xml.stat().st_mtime_ns > before:\n                        root = ET.parse(xml).getroot()\n                        if all(int(root.get(key, '-1')) == result[value] for key, value in\n                               (('total', 'totalTests'), ('passed', 'passedTests'), ('failed', 'failedTests'))):\n                            break\n                except (OSError, ET.ParseError):\n                    pass\n            elif result['status'] not in ('queued', 'running', 'pending'):\n                raise RuntimeError(f'Edit Mode job {job}: {result[\"status\"]} {result.get(\"error\") or \"\"}')\n            time.sleep(10)\n        else:\n            raise RuntimeError(f'Edit Mode job {job}: no matching fresh XML before timeout')\n        assert result['totalTests'] > 0, 'FPS.Tests matched no tests'\n        passed, total, unpassed, outside, missing = summarize(root, suites)\n        print(f'Edit Mode {job}: {result[\"passedTests\"]}/{result[\"totalTests\"]} overall | {passed}/{total} in task suites'\n              f' | task issues: {\"; \".join(unpassed + [f\"missing {suite}\" for suite in missing]) or \"none\"}'\n              f' | outside failures: {\"; \".join(outside) or \"none\"}', flush=True)\n        return int(bool(unpassed or missing))\n    finally:\n        wait()\n        save_gate()\n\nif __name__ == '__main__':\n    sys.exit(run(sys.argv[1:]))\n",
+        "FPS.Tests.SessionExit.SessionExitPolicyTests",
+        "FPS.Tests.SessionExit.CampaignSaveNoticeTests",
+        "FPS.Tests.JournalIntegrationTests"
+      ],
+      "timeout_seconds": 295
+    }
+  ],
+  "required": [
+    "compile-and-edit-mode"
+  ],
+  "manual": [
+    "host-client-playmode",
+    "standalone-host-window-close",
+    "captures-1080p-4k"
+  ],
+  "review": false
+}
