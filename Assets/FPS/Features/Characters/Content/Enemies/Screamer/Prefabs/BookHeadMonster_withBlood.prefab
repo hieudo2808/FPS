@@ -181,9 +181,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967291
   screamSound: {fileID: 8300000, guid: 4a03b58a10c7bba48bd291c711099992, type: 3}
-  screamOverride: {fileID: 0}
-  attackOverride: {fileID: 0}
-  deathOverride: {fileID: 0}
+  screamOverride: {fileID: 8300000, guid: ad3f3283685f4426bd0c8cb356978321, type: 3}
+  attackOverride: {fileID: 8300000, guid: 49bded361a1f4e0b9cb1369f5c7344f6, type: 3}
+  deathOverride: {fileID: 8300000, guid: 93230565a28244c1867bad9a7de9ed1d, type: 3}
   screamVolume: 1
 --- !u!195 &7934733258330937316
 NavMeshAgent:

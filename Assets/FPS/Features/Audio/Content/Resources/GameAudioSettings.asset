@@ -35,8 +35,8 @@ MonoBehaviour:
   menuScenes:
   - MainMenu
   - LobbyScene
-  radioSquelch: {fileID: 0}
-  radioVoiceBed: {fileID: 0}
-  hitConfirm: {fileID: 0}
-  footstepMetal: {fileID: 0}
-  footstepGravel: {fileID: 0}
+  radioSquelch: {fileID: 11400000, guid: 69e61a118c4e448791f81a03c443724f, type: 2}
+  radioVoiceBed: {fileID: 11400000, guid: 31a72596c9594af8ae58767962fb6278, type: 2}
+  hitConfirm: {fileID: 11400000, guid: 551e254492d94ee594485bebabb1f0fd, type: 2}
+  footstepMetal: {fileID: 11400000, guid: 6808cff07e9d462c89d41c9820936168, type: 2}
+  footstepGravel: {fileID: 11400000, guid: 6a270679dff946afa9e4ae7920cdcb65, type: 2}

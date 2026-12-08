@@ -537222,9 +537222,9 @@ MonoBehaviour:
   doorModel: {fileID: 2136238690}
   doorOpen: {fileID: 7400000, guid: 3768c9d429b661b4c94b35278a5a93cc, type: 2}
   doorClose: {fileID: 7400000, guid: dc46f39e5ad7ea047b68c16080be499e, type: 2}
-  rotorLoop: {fileID: 0}
-  doorOpenSound: {fileID: 0}
-  doorCloseSound: {fileID: 0}
+  rotorLoop: {fileID: 11400000, guid: 1a7dc254da4c4c118c7ae54de9fd5875, type: 2}
+  doorOpenSound: {fileID: 11400000, guid: fa597a306b6e4ae6805079d325a9642b, type: 2}
+  doorCloseSound: {fileID: 11400000, guid: 4ba4f3898ab04b34a91b7057ba420055, type: 2}
   ropeAnchors:
   - {fileID: 1546850350}
   - {fileID: 1620211606}

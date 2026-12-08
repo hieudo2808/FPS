@@ -2958,9 +2958,9 @@ MonoBehaviour:
   implantWindupSound: {fileID: 8300000, guid: 71afa108ae5503844bc31d5fe3b6c371, type: 3}
   implantStabSound: {fileID: 8300000, guid: ac3946f179c7d92439981ff323baa334, type: 3}
   roarSound: {fileID: 8300000, guid: 4a03b58a10c7bba48bd291c711099992, type: 3}
-  acquisitionOverride: {fileID: 0}
-  approachOverride: {fileID: 0}
-  deathOverride: {fileID: 0}
+  acquisitionOverride: {fileID: 8300000, guid: 9d4e88665726433ebe096c02bd53fb96, type: 3}
+  approachOverride: {fileID: 8300000, guid: e8a2318777164a0996ada1bb9e65769d, type: 3}
+  deathOverride: {fileID: 8300000, guid: c3cdc667033f4ade99ca87de97e0311d, type: 3}
   audioVolume: 1
 --- !u!82 &415596807852044921
 AudioSource:
