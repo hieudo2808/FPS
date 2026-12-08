@@ -23,7 +23,7 @@ namespace FPS.EditorTools
                 string projectRoot = Path.GetDirectoryName(Application.dataPath);
                 if (!TryRunGit(projectRoot, "rev-parse --short=12 HEAD", out string sha)
                     || string.IsNullOrWhiteSpace(sha)
-                    || !TryRunGit(projectRoot, "status --porcelain --untracked-files=no", out string status))
+                    || !TryRunGit(projectRoot, "status --porcelain --untracked-files=normal", out string status))
                     return false;
 
                 builtUtc = DateTime.UtcNow.ToString("yyyy-MM-ddTHH:mm:ssZ", CultureInfo.InvariantCulture);

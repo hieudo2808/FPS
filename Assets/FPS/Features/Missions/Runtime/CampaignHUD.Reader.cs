@@ -60,6 +60,11 @@ namespace FPS
         public void OpenPaperFile(CampaignInteractable document)
         {
             if (document == null || IsReaderOpen || Campaign == null || Campaign.BlocksInput) return;
+            if (!CampaignRules.FileUnlocked(Campaign.State, document.fileId))
+            {
+                ShowMessage("Requires: " + CampaignRules.FileLockReason(document.fileId));
+                return;
+            }
             Close();
             readerFile = document.fileId;
             OpenReader(ReaderSkin.Paper, null);
@@ -232,6 +237,7 @@ namespace FPS
         private void RenderReader()
         {
             if (readerSkin == ReaderSkin.None) return;
+            if (!CampaignRules.FileUnlocked(Campaign.State, CurrentReaderFile)) { Close(); return; }
             if (focused == null) { RenderLooseFile(); return; }
             var state = Campaign.State;
             var objective = focused.objectiveId;
@@ -260,7 +266,8 @@ namespace FPS
                 _ => CampaignFileId.None
             };
             var reference = Campaign.ContentCatalog?.FindFile(referenceId);
-            if (!paper && reference != null && state.HasFile(referenceId))
+            if ((!paper || objective == CampaignObjectiveId.AsylumTransfer) && reference != null && state.HasFile(referenceId)
+                && CampaignRules.FileUnlocked(state, referenceId))
                 page += "\n\nCross-reference: " + reference.title + "\n" + CampaignTextHighlight.FormatFileRecord(reference, Theme, onPaper: paper);
             readerBody.text = page;
 
@@ -287,7 +294,7 @@ namespace FPS
             readerStatus.text = done ? "Recorded by squad"
                 : !sourceReady ? "Recording the source document…"
                 : result != CampaignResult.Accepted ? "Requires: " + CampaignRules.LockReason(state, objective)
-                : first < 0 || second < 0 ? (paper ? "Mark one line to continue" : "Select an entry to continue")
+                : first < 0 || second < 0 ? MissingReaderSelection(objective, paper)
                 : rejected ? "Release rejected: " + CampaignRules.ShippingGroupNames(shippingErrors) + " do not match the manifest." : "";
             // A terminal that can confirm keeps the status line reserved, so the rows do not move when the hold starts.
             if (readerStatus.text.Length == 0 && canConfirm && !paper) readerStatus.text = " ";
@@ -396,11 +403,17 @@ namespace FPS
             _ => "Confirming…"
         };
 
+        private static string MissingReaderSelection(CampaignObjectiveId objective, bool paper)
+        {
+            if (objective == CampaignObjectiveId.AsylumTransfer) return "Mark an intake time and a transfer finding to continue";
+            return paper ? "Mark one line to continue" : "Select an entry to continue";
+        }
+
         private static string ChoiceQuestion(CampaignObjectiveId id, bool secondary) => id switch
         {
             CampaignObjectiveId.FactoryShipping => secondary ? "Where and when is it received?" : "Which shipment and seal?",
             CampaignObjectiveId.AsylumPatient => "Which patient entry matches?",
-            CampaignObjectiveId.AsylumTransfer => "What do the records show?",
+            CampaignObjectiveId.AsylumTransfer => secondary ? "What do the transfer records show?" : "When was P046 admitted?",
             CampaignObjectiveId.LabArchive => "Which archive entry matches?",
             _ => "Select one"
         };
@@ -612,7 +625,8 @@ namespace FPS
         {
             var campaign = Campaign;
             var id = CurrentReaderFile;
-            return campaign != null && id != CampaignFileId.None && campaign.State.HasFile(id) &&
+            return campaign != null && id != CampaignFileId.None && campaign.State.HasFile(id)
+                && CampaignRules.FileUnlocked(campaign.State, id) &&
                 !string.IsNullOrWhiteSpace(campaign.ContentCatalog?.FindFile(id)?.summary);
         }
 

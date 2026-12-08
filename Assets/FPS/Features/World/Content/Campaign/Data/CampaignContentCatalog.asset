@@ -159,27 +159,27 @@ MonoBehaviour:
     audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
     preview: {fileID: 0}
-    autoDiscoverAfter: 12
+    autoDiscoverAfter: 0
     order: 5
   - id: 6
     chapter: 1
     required: 1
     title: Mortuary and Freight Lift Entries
-    summary: '• Mortuary register: **P046**, Group **C12**, wristband **W-0246**, *deceased*
+    summary: '• Mortuary register: **P046**, Group **C12**, *deceased*
       **03:05**
 
       • Freight lift log: wristband **W-0246** to **B2** at **03:50**, *vitals monitored*
 
       • Attached: **B2 Lift Access Card**'
-    body: 'Security review copy. Mortuary register: patient **P046**, group **C12**,
-      wristband **W-0246**. Status *deceased*, entered **03:05**. Drawer 7 assigned; found
+    body: 'Security review copy. Mortuary register: patient **P046**, group **C12**.
+      Status *deceased*, entered **03:05**. Drawer 7 assigned; found
       empty at audit. Freight lift log, B2 service car: wristband **W-0246**, departed
       **03:50** for **B2**. Load: one observation trolley, *vitals monitored*, security
       escort. Lift operator: M. Reed. Both entries were made from the ward terminal under
       the same night account. The **B2 access card** used for the 03:50 trip is held with
       this copy pending review. — M. Hale, Security.'
     bodyVietnamese: 'Bản dành cho an ninh thẩm tra. Sổ nhà xác: bệnh nhân **P046**, nhóm
-      **C12**, vòng tay **W-0246**. Trạng thái *đã tử vong*, ghi lúc **03:05**. Được xếp vào
+      **C12**. Trạng thái *đã tử vong*, ghi lúc **03:05**. Được xếp vào
       ngăn số 7. Khi kiểm tra, ngăn trống. Nhật ký thang hàng xuống B2: vòng tay **W-0246**,
       khởi hành lúc **03:50** đến **B2**. Tải: một xe cáng theo dõi, *có theo dõi dấu hiệu
       sinh tồn*, an ninh hộ tống. Người vận hành thang: M. Reed. Cả hai mục được nhập tại
@@ -1136,23 +1136,23 @@ MonoBehaviour:
     secondVoice: 0
     cues:
     - role: 0
-      english: 'Same wristband, same P046.
+      english: 'The intake sheet ties the wristband to P046.
 
         Dead at 03:05. Breathing at 03:50.'
-      vietnamese: 'Cùng vòng tay, cùng mã P046.
+      vietnamese: 'Phiếu tiếp nhận nối vòng tay với P046.
 
         03:05 ghi chết. 03:50 vẫn thở.'
       variants:
       - voice: 1
         english: 'Logged dead at 03:05. Moved
 
-          to B2 at 03:50. Same wristband.'
+          to B2 at 03:50. The intake sheet matches the band.'
       - voice: 2
-        english: 'Same wristband, same P046.
+        english: 'The intake sheet ties the wristband to P046.
 
           Dead at 03:05. Breathing at 03:50.'
       - voice: 3
-        english: 'Same band on both entries. Dead
+        english: 'That band belongs to P046. Logged dead
 
           at 03:05, on the lift at 03:50.'
       - voice: 4
@@ -2087,18 +2087,21 @@ MonoBehaviour:
     title: Verify the mortuary transfer
     targetLabel: Mortuary transfer form
     instructions: Compare the mortuary register with the freight lift log and the intake
-      sheet, then record what the entries show.
+      sheet, then mark the intake time and what the entries show.
     result: Contradiction logged. B2 Access Card acquired.
     hint: Read the mortuary and freight lift entries at the mortuary desk.
     hint2: Match the wristband on the intake sheet to the entries, then compare the
       recorded times and conditions.
-    hint3: Confirm the contradiction (Death 03:05 vs Live Transfer 03:50) to claim
-      the B2 Access Card.
+    hint3: Select the 02:40 intake and confirm the contradiction (Death 03:05 vs Live
+      Transfer 03:50) to claim the B2 Access Card.
     choices:
+    - '01:20'
+    - '02:40'
+    - '04:20'
+    secondaryChoices:
     - P046 was moved alive after being logged dead
     - 'P046''s body was moved to B2 after death'
     - Two patients were logged under one wristband
-    secondaryChoices: []
     file: 6
   - id: 14
     title: Call the B2 freight lift

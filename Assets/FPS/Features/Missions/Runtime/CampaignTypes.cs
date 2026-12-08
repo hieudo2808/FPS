@@ -273,7 +273,11 @@ namespace FPS
             if (!actorAlive) return CampaignResult.InvalidActor;
             if (!sourceBound) return CampaignResult.Prerequisite;
             if (!sourceReachable) return CampaignResult.OutOfRange;
-            return state.HasFile(file.id) ? CampaignResult.AlreadyDone : CampaignResult.Accepted;
+            if (state.HasFile(file.id)) return CampaignResult.AlreadyDone;
+            if ((file.id == CampaignFileId.AsylumPatientRecord && !CanReadComparisonSource(state, CampaignObjectiveId.AsylumPatient))
+                || (file.id == CampaignFileId.AsylumMortuaryTransfer && !CanReadComparisonSource(state, CampaignObjectiveId.AsylumTransfer)))
+                return CampaignResult.Prerequisite;
+            return CampaignResult.Accepted;
         }
 
         // The one thing each chapter is for; shown on the tracker and as the Missions group title.
@@ -460,14 +464,19 @@ namespace FPS
         };
         public static bool CanReadComparisonSource(CampaignState state, CampaignObjectiveId id) => state != null
             && id != CampaignObjectiveId.FactoryShipping && ComparisonSource(id) != CampaignFileId.None
-            && !state.HasFile(ComparisonSource(id)) && CanUsePrerequisites(state, id) == CampaignResult.Accepted;
+            && !state.HasFile(ComparisonSource(id)) && (CanUsePrerequisites(state, id) == CampaignResult.Accepted
+                || id == CampaignObjectiveId.AsylumPatient && state.chapter == CampaignChapter.Asylum
+                    && state.phase == CampaignPhase.Exploring && state.Has(id) && state.Has(CampaignObjectiveId.AsylumPower));
 
         public static CampaignResult CanUse(CampaignState s, CampaignObjectiveId id)
         {
             var result = CanUsePrerequisites(s, id);
             var source = ComparisonSource(id);
-            return result == CampaignResult.Accepted && source != CampaignFileId.None && !s.HasFile(source)
-                ? CampaignResult.Prerequisite : result;
+            if (result != CampaignResult.Accepted) return result;
+            if ((source != CampaignFileId.None && !s.HasFile(source))
+                || (id == CampaignObjectiveId.AsylumTransfer && !s.HasFile(CampaignFileId.AsylumPatientRecord)))
+                return CampaignResult.Prerequisite;
+            return CampaignResult.Accepted;
         }
 
         private static CampaignResult CanUsePrerequisites(CampaignState s, CampaignObjectiveId id)
@@ -520,10 +529,13 @@ namespace FPS
                 return new(result, "read " + (id switch
                 {
                     CampaignObjectiveId.AsylumPatient => "Intake Record",
-                    CampaignObjectiveId.AsylumTransfer => "Mortuary Transfer Record",
+                    CampaignObjectiveId.AsylumTransfer => "Mortuary and Freight Lift Entries",
                     CampaignObjectiveId.LabPower => "Emergency Power Allocation",
                     _ => "Original Incident Archive"
                 }), file: ComparisonSource(id));
+            if (id == CampaignObjectiveId.AsylumTransfer && s.Has(CampaignObjectiveId.AsylumPatient)
+                && !s.HasFile(CampaignFileId.AsylumPatientRecord))
+                return new(result, "read Upper Records Intake Sheet", new[] { CampaignObjectiveId.AsylumPatient }, CampaignFileId.AsylumPatientRecord);
             if (id == CampaignObjectiveId.FactoryBackup)
                 return new(result, "pull the production lever first", new[] { CampaignObjectiveId.FactoryIsolate });
             if (id == CampaignObjectiveId.FactoryGenerator)
@@ -561,13 +573,12 @@ namespace FPS
         {
             CampaignResult allowed = CanUse(s, id);
             if (allowed != CampaignResult.Accepted) return allowed;
-            if (id == CampaignObjectiveId.FactoryShipping && ShippingMissing(first, second) != CampaignShippingGroup.None)
-                return CampaignResult.MissingSelection;
+            if (NeedsAnswerSelection(id, first, second)) return CampaignResult.MissingSelection;
             bool answer = id switch
             {
                 CampaignObjectiveId.FactoryShipping => ShippingMismatch(first, second) == CampaignShippingGroup.None,
                 CampaignObjectiveId.AsylumPatient => first == 1,
-                CampaignObjectiveId.AsylumTransfer => first == 0,
+                CampaignObjectiveId.AsylumTransfer => first == 1 && second == 0,
                 CampaignObjectiveId.LabPower => IsPowerAnswer(first),
                 CampaignObjectiveId.LabArchive => first == 1,
                 _ => true
@@ -583,6 +594,13 @@ namespace FPS
             s.revision++;
             return CampaignResult.Accepted;
         }
+
+        public static bool NeedsAnswerSelection(CampaignObjectiveId id, int first, int second) => id switch
+        {
+            CampaignObjectiveId.FactoryShipping => ShippingMissing(first, second) != CampaignShippingGroup.None,
+            CampaignObjectiveId.AsylumTransfer => first < 0 || second < 0,
+            _ => false
+        };
 
         public static bool IsPowerAnswer(int mask) => mask == 13;
         public static int Load(int mask) => ((mask & 1) != 0 ? 2 : 0) + ((mask & 2) != 0 ? 4 : 0) + ((mask & 4) != 0 ? 2 : 0) + ((mask & 8) != 0 ? 2 : 0);

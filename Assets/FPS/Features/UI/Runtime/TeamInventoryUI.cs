@@ -152,7 +152,11 @@ namespace FPS
         private void UnbindSources()
         {
             if (campaign != null) campaign.Changed -= OnCampaignChanged;
-            if (trackingHud != null) trackingHud.TrackingChanged -= ForceRefresh;
+            if (trackingHud != null)
+            {
+                trackingHud.TrackingChanged -= ForceRefresh;
+                trackingHud.JournalRecordChanged -= RefreshRadioLog;
+            }
             if (input != null) input.PromptBindingsChanged -= OnPromptBindingsChanged;
             if (match != null) match.GameplayPauseChanged -= UpdatePauseStatus;
         }
@@ -164,7 +168,11 @@ namespace FPS
             match = NetworkMatchStateManager.Instance;
             if (match != null) match.GameplayPauseChanged += UpdatePauseStatus;
             if (campaign != null) campaign.Changed += OnCampaignChanged;
-            if (trackingHud != null) trackingHud.TrackingChanged += ForceRefresh;
+            if (trackingHud != null)
+            {
+                trackingHud.TrackingChanged += ForceRefresh;
+                trackingHud.JournalRecordChanged += RefreshRadioLog;
+            }
             if (input != null) input.PromptBindingsChanged += OnPromptBindingsChanged;
             UpdateClosePrompt(); forceRefresh = true; OnCampaignChanged();
         }
@@ -174,10 +182,18 @@ namespace FPS
         }
         private void OnCampaignChanged()
         {
-            if (pinnedFile != CampaignFileId.None && (campaign == null || !campaign.State.HasFile(pinnedFile))) UnpinFile();
+            if (pinnedFile != CampaignFileId.None && !CanShowFile(pinnedFile)) UnpinFile();
+            if (selectedFile != CampaignFileId.None && !CampaignRules.FileUnlocked(campaign?.State, selectedFile))
+            {
+                selectedFile = CampaignFileId.None;
+                sheetBody.text = string.Empty;
+                forceRefresh = true;
+            }
+            if (pendingJournalFile != CampaignFileId.None && !CampaignRules.FileUnlocked(campaign?.State, pendingJournalFile))
+                CancelPendingJournalFile();
             if (IsOpen && (campaign == null || campaign.BlocksInput)) Close();
             Refresh();
-            if (pendingJournalFile != CampaignFileId.None && campaign != null && campaign.State.HasFile(pendingJournalFile))
+            if (CanShowFile(pendingJournalFile))
             { var id = pendingJournalFile; pendingJournalFile = CampaignFileId.None; OpenFile(id); }
             // A picked-up file is read on paper in the world; the squad inventory never opens by itself.
             if (pendingFile != CampaignFileId.None && campaign != null && campaign.State.revision >= pendingRevision) CancelPendingFile();
@@ -229,9 +245,12 @@ namespace FPS
             Open(Tab.Missions, UiScreen.Journal);
         }
 
+        private bool CanShowFile(CampaignFileId id) => id != CampaignFileId.None && campaign != null
+            && CampaignRules.FileUnlocked(campaign.State, id) && campaign.State.HasFile(id);
+
         public void OpenFile(CampaignFileId id)
         {
-            if (root == null || campaign == null || !campaign.State.HasFile(id)) return;
+            if (root == null || !CanShowFile(id)) return;
             pendingJournalFile = CampaignFileId.None;
             selectedFile = id;
             readingRecord = false;
@@ -243,7 +262,12 @@ namespace FPS
         public void OpenFileWhenDiscovered(CampaignFileId id)
         {
             if (campaign == null || id == CampaignFileId.None) { OpenJournal(); return; }
-            if (campaign.State.HasFile(id)) OpenFile(id);
+            if (!CampaignRules.FileUnlocked(campaign.State, id))
+            {
+                trackingHud?.ShowMessage("Requires: " + CampaignRules.FileLockReason(id));
+                return;
+            }
+            if (CanShowFile(id)) OpenFile(id);
             else { pendingJournalFile = id; trackingHud?.ShowMessage("Recording file for the journal…"); }
         }
         public void CancelPendingJournalFile() => pendingJournalFile = CampaignFileId.None;
@@ -258,7 +282,7 @@ namespace FPS
         public bool PinFile(CampaignFileId id)
         {
             var file = campaign?.ContentCatalog?.FindFile(id);
-            if (id == CampaignFileId.None || campaign == null || !campaign.State.HasFile(id) || string.IsNullOrWhiteSpace(file?.summary)) return false;
+            if (!CanShowFile(id) || string.IsNullOrWhiteSpace(file?.summary)) return false;
             pinnedFile = id; PinnedFileChanged?.Invoke(); UpdatePinButton(); return true;
         }
 
@@ -271,7 +295,7 @@ namespace FPS
         {
             if (pinButton == null) return;
             bool available = journalMode && tab == Tab.Files && !readingRecord && campaign != null
-                && campaign.State.HasFile(selectedFile) && !string.IsNullOrWhiteSpace(campaign.ContentCatalog?.FindFile(selectedFile)?.summary);
+                && CanShowFile(selectedFile) && !string.IsNullOrWhiteSpace(campaign.ContentCatalog?.FindFile(selectedFile)?.summary);
             pinButton.gameObject.SetActive(available);
             pinLabel.text = pinnedFile == selectedFile ? "Unpin KEY DATA" : "Pin KEY DATA to HUD";
         }
@@ -398,7 +422,10 @@ namespace FPS
             CampaignFileDefinition selection = null;
             Button selectionRow = null;
             var state = campaign.State;
-            foreach (var chapter in MissingFilesList.For(campaign.ContentCatalog, state.discoveredFiles,
+            ulong discovered = state.discoveredFiles;
+            if (!CampaignRules.FileUnlocked(state, CampaignFileId.LabOriginalArchive))
+                discovered &= ~CampaignState.FileBit(CampaignFileId.LabOriginalArchive);
+            foreach (var chapter in MissingFilesList.For(campaign.ContentCatalog, discovered,
                          state.chapter, state.phase == CampaignPhase.Completed))
             {
                 AddGroup(CampaignRules.ChapterName(chapter.Chapter) + $" · {chapter.Found.Length}/{chapter.Total}", null);
@@ -423,6 +450,12 @@ namespace FPS
             else { selectedRow = selectionRow; StyleRow(selectedRow, true); SelectFile(selection); }
         }
 
+        private void RefreshRadioLog()
+        {
+            if (IsOpen && tab == Tab.Files && readingRecord && sheet.gameObject.activeSelf && trackingHud != null)
+                sheetBody.text = CampaignTextHighlight.Format(trackingHud.JournalRecordText(), Theme, onPaper: true);
+        }
+
         private void SelectCampaignRecord()
         {
             readingRecord = true;
@@ -432,6 +465,7 @@ namespace FPS
 
         private void SelectFile(CampaignFileDefinition file)
         {
+            if (!CanShowFile(file.id)) return;
             viewedFiles |= CampaignState.FileBit(file.id);
             selectedFile = file.id;
             readingRecord = false;

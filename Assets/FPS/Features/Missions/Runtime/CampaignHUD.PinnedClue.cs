@@ -17,9 +17,14 @@ namespace FPS
             var id = boundInventory != null ? boundInventory.PinnedFileId : CampaignFileId.None;
             var file = Campaign?.ContentCatalog?.FindFile(id);
             bool visible = HudLayout.GameplayVisible && Campaign != null && Campaign.State.HasFile(id)
-                && !string.IsNullOrWhiteSpace(file?.summary);
+                && CampaignRules.FileUnlocked(Campaign.State, id) && !string.IsNullOrWhiteSpace(file?.summary);
             pinnedClue.gameObject.SetActive(visible);
-            if (!visible) return;
+            if (!visible)
+            {
+                pinnedHeading.text = string.Empty;
+                pinnedData.text = string.Empty;
+                return;
+            }
             float width = Mathf.Min(FactoryTrackerWidth, safeArea.rect.width / TrackerScale);
             pinnedHeading.text = "KEY DATA · " + file.title;
             pinnedData.text = CampaignTextHighlight.Format(file.summary, Theme);

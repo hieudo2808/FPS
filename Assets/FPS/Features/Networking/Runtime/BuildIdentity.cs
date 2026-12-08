@@ -15,6 +15,7 @@ namespace FPS
 
         public static string Id => identity.Value.Id;
         public static string BuiltUtc => identity.Value.BuiltUtc;
+        public static string MenuLabel => $"{Application.version} · {Id} · Protocol {NetworkProtocol.Version}";
 
         public static string PayloadVersion(string applicationVersion, string id)
         {

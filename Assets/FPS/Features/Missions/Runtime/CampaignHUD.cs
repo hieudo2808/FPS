@@ -167,6 +167,7 @@ namespace FPS
             InputManager.CampaignInputBlocked = Campaign != null && Campaign.BlocksInput;
             if (Campaign != null)
             {
+                if (IsReaderOpen && !CampaignRules.FileUnlocked(Campaign.State, CurrentReaderFile)) Close();
                 if (shippingErrors != CampaignShippingGroup.None && (shippingErrorFiles != Campaign.State.discoveredFiles
                     || shippingErrorCompleted != Campaign.State.completed || shippingErrorPhase != Campaign.State.phase))
                 {
@@ -275,6 +276,8 @@ namespace FPS
         {
             if (item == null || IsReaderOpen || Campaign == null || Campaign.BlocksInput) return;
             // A locked objective has nothing to operate: say what it needs and keep the player in the world.
+            if (!item.documentOnly && item.LinkedFile is { } linkedFile && !CampaignRules.FileUnlocked(Campaign.State, linkedFile.id))
+            { ShowMessage("Requires: " + CampaignRules.FileLockReason(linkedFile.id)); return; }
             if (!item.documentOnly && IsLockedForPanel(item.objectiveId))
             { ShowMessage("Requires: " + CampaignRules.LockReason(Campaign.State, item.objectiveId)); return; }
             ClearShippingErrors();
@@ -326,6 +329,7 @@ namespace FPS
             && Campaign.State.powerSelection != devicePowerSelection;
 
         // Completion state lives in Missions; this record keeps only received transmissions.
+        public event System.Action JournalRecordChanged;
         public string JournalRecordText() => CampaignDialogue.Journal(Campaign.State, radio.Transcript).TrimStart();
         public void Close()
         {ClearShippingErrors();CancelHold();CancelAid();focused=null;handHold=false;journal=false;SetInteractionText("");panel.gameObject.SetActive(false);UiStateStack.Remove(UiScreen.Document);CloseReader();ClearControls();RefreshHintTarget();}
@@ -401,7 +405,9 @@ namespace FPS
             radio.Clear();
             if (newSession)
             {
+                bool hadTranscript = radio.Transcript.Count > 0;
                 radio.ResetTranscript();
+                if (hadTranscript) JournalRecordChanged?.Invoke();
                 openingControls.Reset();
                 hintPacer.Observe(null, CampaignObjectiveId.None);
                 rememberedReaderScroll = null;
@@ -561,10 +567,12 @@ namespace FPS
         }
         private void UpdateSubtitles()
         {
+            int previousCueCount = radio.Transcript.Count;
             if (!radio.Advance((float)GameplayClock.Now(), Campaign.State.chapter, Campaign.State.phase, out string text, out var clip)) return;
             subtitle.text = CampaignTextHighlight.Format(text, Theme);
             RefreshPresentation();
             radioAudio.Present(text, clip);
+            if (radio.Transcript.Count != previousCueCount) JournalRecordChanged?.Invoke();
         }
         private bool readySent;
         private float readyHoldStart = -1;

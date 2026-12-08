@@ -64,7 +64,7 @@ namespace FPS
         public bool CanInspect => documentOnly
             ? CampaignMissionController.Instance != null && !CampaignMissionController.Instance.State.HasFile(fileId)
             : CampaignObjectiveSelection.CanInspect(CampaignMissionController.Instance?.State, objectiveId)
-                && CampaignRules.CanUse(CampaignMissionController.Instance?.State, objectiveId) != CampaignResult.AlreadyDone;
+                || CampaignRules.CanReadComparisonSource(CampaignMissionController.Instance?.State, objectiveId);
         public Vector3 TargetPosition => interactionBody != null ? interactionBody.bounds.center
             : interactionPoint != null ? interactionPoint.position : transform.position;
         public Vector3 Point => TargetPosition;

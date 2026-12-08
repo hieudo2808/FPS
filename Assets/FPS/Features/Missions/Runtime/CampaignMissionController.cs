@@ -834,7 +834,7 @@ namespace FPS
             var result = CampaignRules.CanUse(state, id);
             if (!actor.CanUseCombat || BlocksInput) return;
             if (item == null || result != CampaignResult.Accepted) { ObjectiveFeedback(client, id, result, first, second); return; }
-            if (id == CampaignObjectiveId.FactoryShipping && CampaignRules.ShippingMissing(first, second) != CampaignShippingGroup.None)
+            if (CampaignRules.NeedsAnswerSelection(id, first, second))
             { ObjectiveFeedback(client, id, CampaignResult.MissingSelection, first, second); return; }
             if (!item.InReach(actor, settings.interactionRange)) { Feedback(client, CampaignResult.OutOfRange); return; }
             // Refused on the first heartbeat, not after the whole hold, so the player learns why at once.

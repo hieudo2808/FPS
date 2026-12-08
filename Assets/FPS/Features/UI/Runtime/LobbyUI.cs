@@ -31,6 +31,7 @@ namespace FPS
         [SerializeField] private Button saveNameBtn;
         [SerializeField] private TMP_InputField playerNameInput;
 
+        private GameObject buildIdentityLabel;
         private bool initialized;
         private bool connectionPending;
 
@@ -44,6 +45,7 @@ namespace FPS
 
         private void Start()
         {
+            AddBuildIdentityLabel();
             // Initial Window State
             OpenMainMenu();
 
@@ -73,6 +75,27 @@ namespace FPS
                 UpdateStatus(reason, true);
             }
             initialized = true;
+        }
+
+        private void AddBuildIdentityLabel()
+        {
+            if (mainPanel == null || mainContent == null) return;
+            var label = new GameObject("Build identity", typeof(RectTransform), typeof(TextMeshProUGUI));
+            label.transform.SetParent(mainPanel.transform, false);
+            var text = label.GetComponent<TextMeshProUGUI>();
+            text.font = statusText != null ? statusText.font : text.font;
+            text.fontSize = MenuTheme.Small;
+            text.color = MenuTheme.Muted;
+            text.alignment = TextAlignmentOptions.BottomRight;
+            text.textWrappingMode = TextWrappingModes.NoWrap;
+            text.raycastTarget = false;
+            text.text = BuildIdentity.MenuLabel;
+            var rect = text.rectTransform;
+            rect.anchorMin = new Vector2(0, 0);
+            rect.anchorMax = rect.pivot = new Vector2(1, 0);
+            rect.offsetMin = new Vector2(40, 26);
+            rect.offsetMax = new Vector2(-40, 68);
+            buildIdentityLabel = label;
         }
 
         private void OnEnable()
@@ -220,6 +243,7 @@ namespace FPS
                 group.blocksRaycasts = enabled;
             }
             if (mainContent != null) mainContent.SetActive(enabled);
+            if (buildIdentityLabel != null) buildIdentityLabel.SetActive(enabled);
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
