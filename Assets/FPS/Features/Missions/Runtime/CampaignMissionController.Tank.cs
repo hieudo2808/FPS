@@ -133,7 +133,7 @@ namespace FPS
                 var weapons = player.GetComponent<WeaponFireHandler>();
                 var manager = player.GetComponent<WeaponManager>();
                 BalanceTrace.TankActive(player.StablePlayerId.Value, tankTraceChapter, tankTracePartySize,
-                    weapons != null ? weapons.ServerCarriedReserveFraction : null,
+                    weapons != null ? weapons.ServerCarriedAmmoFraction : null,
                     manager != null ? manager.ActivePrimaryWeaponId : null, tankTraceEncounter);
             }
         }
@@ -153,7 +153,7 @@ namespace FPS
                     ulong id = player.StablePlayerId.Value;
                     if (hadActiveTank ? !tankTracePlayers.Remove(id) : !IsTankTraceParticipant(player)) continue;
                     var weapons = player.GetComponent<WeaponFireHandler>();
-                    BalanceTrace.TankEnd(id, chapter, partySize, weapons != null ? weapons.ServerCarriedReserveFraction : null,
+                    BalanceTrace.TankEnd(id, chapter, partySize, weapons != null ? weapons.ServerCarriedAmmoFraction : null,
                         duration, outcome, encounter);
                 }
                 // Keep start/end pairs for disconnected players, whose ending ammo cannot be sampled.

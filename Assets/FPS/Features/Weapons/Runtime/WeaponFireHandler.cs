@@ -652,23 +652,27 @@ namespace FPS
         }
 
         /// <summary>Reserve carried across every held weapon, 0..1. A squad low on this is running dry.</summary>
-        public float ServerCarriedReserveFraction
+        public float ServerCarriedReserveFraction => GetServerCarriedAmmoFraction(includeMagazine: false);
+        internal float ServerCarriedAmmoFraction => GetServerCarriedAmmoFraction(includeMagazine: true);
+
+        private float GetServerCarriedAmmoFraction(bool includeMagazine)
         {
-            get
+            if (weaponManager == null) weaponManager = GetComponent<WeaponManager>();
+            if (weaponManager == null) return 1f;
+            int carried = 0, capacity = 0;
+            for (int slot = 0; slot < weaponManager.WeaponCount; slot++)
             {
-                if (weaponManager == null) weaponManager = GetComponent<WeaponManager>();
-                if (weaponManager == null) return 1f;
-                int carried = 0, capacity = 0;
-                for (int slot = 0; slot < weaponManager.WeaponCount; slot++)
-                {
-                    WeaponData data = weaponManager.GetWeapon(slot)?.Data;
-                    if (data == null || data.ReserveCapacity <= 0) continue;
-                    // A slot the server has not touched yet still holds its full starting reserve.
-                    carried += Mathf.Min(GetServerState(slot, false)?.ReserveAmmo ?? data.ReserveCapacity, data.ReserveCapacity);
-                    capacity += data.ReserveCapacity;
-                }
-                return capacity > 0 ? (float)carried / capacity : 1f;
+                WeaponData data = weaponManager.GetWeapon(slot)?.Data;
+                if (data == null) continue;
+                var slotState = GetServerState(slot, false);
+                // A slot the server has not touched yet still holds its full starting load.
+                carried += Mathf.Min(slotState?.ReserveAmmo ?? data.ReserveCapacity, data.ReserveCapacity);
+                capacity += data.ReserveCapacity;
+                if (!includeMagazine) continue;
+                carried += Mathf.Min(slotState?.MagazineAmmo ?? data.magazineSize, data.magazineSize);
+                capacity += data.magazineSize;
             }
+            return capacity > 0 ? (float)carried / capacity : 1f;
         }
 
         /// <summary>A supply crate refills whatever the operator is holding. Whole packs only, like every other ammo source.</summary>
