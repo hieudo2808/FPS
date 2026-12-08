@@ -38,35 +38,14 @@ namespace FPS.Tests.HudGuidance
             }
         }
 
-        [TestCase(-1, 0, 0)]
-        [TestCase(0, 0, 3)]
-        [TestCase(11.99, 0, 3)]
-        [TestCase(12, 5, 2)]
-        [TestCase(29.99, 5, 2)]
-        [TestCase(30, 7, 3)]
-        [TestCase(59.99, 7, 3)]
-        [TestCase(60, 0, 0)]
-        public void OpeningCards_FollowTheFactoryTimeline(double seconds, int start, int count)
+        [Test]
+        public void ControlCards_CoverTheGuideActionsInOrder()
         {
-            Assert.That(ControlsGuide.OpeningCards(seconds), Is.EqualTo((start, count)));
             Assert.That(ControlsGuide.Cards.Select(card => card.Action), Is.EqualTo(new[]
             {
                 "Move", "Look", "Sprint", "Crouch", "Jump", "Interact", "ObjectiveScan",
                 "Journal", "Inventory", "Reload", "Aim", "Fire"
             }));
-        }
-
-        [Test]
-        public void OpeningCombat_DismissesCardsUntilTheNextSession()
-        {
-            var opening = new OpeningControls();
-            Assert.That(opening.Observe(CampaignChapter.Factory, CampaignPhase.Insertion, 25, 0, false).count, Is.Zero);
-            Assert.That(opening.Observe(CampaignChapter.Factory, CampaignPhase.Exploring, 28, 25, false).count, Is.EqualTo(3));
-            Assert.That(opening.Observe(CampaignChapter.Factory, CampaignPhase.Exploring, 29, 25, true).count, Is.Zero);
-            Assert.That(opening.Observe(CampaignChapter.Factory, CampaignPhase.Exploring, 30, 25, false).count, Is.Zero);
-            opening.Reset();
-            Assert.That(opening.Observe(CampaignChapter.Factory, CampaignPhase.Exploring, 100, 65, false), Is.EqualTo((7, 3)));
-            Assert.That(opening.Observe(CampaignChapter.Asylum, CampaignPhase.Exploring, 101, 100, false).count, Is.Zero);
         }
 
         [Test]

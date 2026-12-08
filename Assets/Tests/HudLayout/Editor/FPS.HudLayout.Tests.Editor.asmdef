@@ -1,6 +1,6 @@
 {
     "name": "FPS.HudLayout.Tests.Editor",
-    "references": ["FPS", "Unity.TextMeshPro", "UnityEngine.UI"],
+    "references": ["FPS"],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"],
     "autoReferenced": false

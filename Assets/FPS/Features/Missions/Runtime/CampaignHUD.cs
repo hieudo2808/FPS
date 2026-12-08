@@ -88,7 +88,6 @@ namespace FPS
             UnbindSources(); CancelInvoke(); ClearMessage(); Close(); InputManager.CampaignInputBlocked = false;
             if (canvas != null) canvas.enabled = false;
             ResetNavigation();
-            if (openingGuide != null) openingGuide.gameObject.SetActive(false);
             SetInteractionText("");
         }
         private void OnDestroy() { if (Instance == this) { Instance = null; InteractionMessageChanged?.Invoke(); } }
@@ -118,7 +117,6 @@ namespace FPS
             if (boundInput != null) boundInput.PromptBindingsChanged += RefreshPromptBindings;
             if (boundOwner != null) boundOwner.CombatAvailabilityChanged += OnCombatChanged;
             if (boundOwner != null) boundOwner.DamageFeedbackReceived += OnDamageReceived;
-            openingBindingsChanged = true;
             RefreshCampaign();
         }
         private void OnCombatChanged(bool available)
@@ -134,12 +132,10 @@ namespace FPS
             RememberReaderScroll();
             if (TeamInventoryUI.IsOpen) TeamInventoryUI.Instance?.Close();
             Close();
-            ShowMessage("Document lowered.", 2f);
         }
 
         private void RefreshPromptBindings()
         {
-            openingBindingsChanged = true;
             RefreshHintTarget();
             RefreshPresentation();
             if (IsReaderOpen && !holding) RenderDocument();
@@ -244,8 +240,6 @@ namespace FPS
             PlaceNarrowBands();
             documentViewport.anchorMin = new Vector2(.04f, IsDocumentOpen ? Mathf.Clamp(.30f
                 + (feedback.rectTransform.rect.height + 12) / Mathf.Max(1, panel.rect.height), .36f, .8f) : .36f);
-            PlaceOpeningGuide();
-            if (!HudLayout.GameplayVisible && openingGuide != null) openingGuide.gameObject.SetActive(false);
             progress.enabled = HudLayout.GameplayVisible;
             feedback.enabled = HudLayout.GameplayVisible || (IsDocumentOpen && !TeamInventoryUI.IsOpen
                 && !InputManager.CinematicInputBlocked && !CampaignStatusUI.IsDebriefOpen);
@@ -409,7 +403,6 @@ namespace FPS
                 bool hadTranscript = radio.Transcript.Count > 0;
                 radio.ResetTranscript();
                 if (hadTranscript) JournalRecordChanged?.Invoke();
-                openingControls.Reset();
                 hintPacer.Observe(null, CampaignObjectiveId.None);
                 rememberedReaderScroll = null;
                 nearbyThreat = false;
@@ -432,11 +425,11 @@ namespace FPS
         }
         private void Update()
         {
-            if (!string.IsNullOrEmpty(message) && Time.unscaledTime >= messageUntil) { ClearMessage(); PlaceOpeningGuide(); }
+            if (!string.IsNullOrEmpty(message) && Time.unscaledTime >= messageUntil) ClearMessage();
             if (shippingErrors != CampaignShippingGroup.None && Time.unscaledTime >= shippingErrorsUntil) ExpireShippingErrors();
             if (Campaign != null && Campaign.IsSpawned) UpdateSubtitles();
             if (InGameMenuUI.IsMenuOpen) { CancelHold(); CancelAid(); return; }
-            if (Campaign == null || !Campaign.IsSpawned) { UpdateOpeningGuide(null, false); return; }
+            if (Campaign == null || !Campaign.IsSpawned) return;
             var owner = Owner;
             var size = ((RectTransform)canvas.transform).rect.size;
             if (layoutSize != size) { layoutSize = size; RefreshPresentation(); }
@@ -445,7 +438,6 @@ namespace FPS
             var input = InputManager.Instance; var actions = input?.ActionsAsset;
             bool fire = actions?.FindAction("Fire")?.WasPressedThisFrame() == true;
             if (owner != null) ObserveThreat(owner, fire && !mouseHeld && HudLayout.GameplayVisible);
-            UpdateOpeningGuide(owner, HintCombat);
             if(!UiStateStack.BackConsumed && input?.GetPauseInputDown()!=true && owner != null && owner.CanUseCombat)
             {
                 if (actions?.FindAction("Inventory")?.WasPressedThisFrame() == true) TeamInventoryUI.Instance?.Toggle();

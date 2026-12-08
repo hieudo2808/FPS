@@ -410,7 +410,6 @@ namespace FPS
             markerObstacles[7] = ScreenBounds(playerHud?.VisibleInteractionPrompt);
             markerObstacles[8] = ScreenBounds(playerHud?.VisibleUsePrompt);
             markerObstacles[9] = ScreenBounds(playerHud?.VisibleThreatWarning);
-            markerObstacles[10] = ScreenBounds(VisibleOpeningGuide);
         }
 
         private static string DestinationLabel(string name, Vector3 destination, Vector3 feet)

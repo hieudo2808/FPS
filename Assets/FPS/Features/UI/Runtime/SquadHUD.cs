@@ -109,7 +109,6 @@ namespace FPS
                 }
                 if (!connected || row.player == null)
                 {
-                    row.name.color = Theme.Text;
                     row.status.text = "Reconnecting";
                     row.status.color = Theme.Muted;
                     row.health.fillAmount = 0;
@@ -119,7 +118,7 @@ namespace FPS
 
                 float health = row.player.MaxHealth > 0 ? Mathf.Clamp01(row.player.CurrentHealth / row.player.MaxHealth) : 0;
                 row.health.fillAmount = health;
-                row.name.color = row.health.color = CombatClusterRules.TeammateTone(health) == HudTone.Danger ? Theme.Danger : Theme.Text;
+                row.health.color = health <= .25f ? Theme.Danger : health <= .5f ? Theme.Accent : Theme.Text;
 
                 string label;
                 Color color = Theme.Text;

@@ -26,8 +26,8 @@ namespace FPS
         public Color SelectionPressed => WithAlpha(Text, Mathf.GammaToLinearSpace(.24f));
         public float Small = 18, Body = 24, Title = 36;
         [Header("Gameplay HUD · 1920 × 1080")]
-        public float HudSmall = 24, HudBody = 32, HudTitle = 42;
-        public float HudNumber = 92, HudReserve = 42;
+        public float HudSmall = 28, HudBody = 32, HudTitle = 42;
+        public float HudNumber = 92, HudReserve = 53;
         public float HudRailOpacity = .84f;
         public TMP_FontAsset HudNumericFont => HudSkin.FontAsset();
         public Color HudMuted => Color.Lerp(Muted, Text, .6f);

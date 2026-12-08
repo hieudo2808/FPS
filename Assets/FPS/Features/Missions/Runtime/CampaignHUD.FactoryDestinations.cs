@@ -212,7 +212,6 @@ namespace FPS
             factoryTextObstacles[4] = ScreenBounds(playerHud?.VisibleUsePrompt);
             factoryTextObstacles[5] = ScreenBounds(playerHud?.VisibleThreatWarning);
             factoryTextObstacles[6] = ScreenBounds(PinnedClueRect);
-            factoryTextObstacles[7] = ScreenBounds(VisibleOpeningGuide);
             for (int i = 0; i < 3; i++) factoryMarkerObstacles[i] = markerObstacles[i];
             for (int i = 0; i < factoryTextObstacles.Length; i++) factoryMarkerObstacles[i + 3] = factoryTextObstacles[i];
             bool showPower = ProjectFactoryDestination(powerHud, camera, bounds, scale, out var power);

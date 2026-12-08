@@ -1,7 +1,6 @@
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
-using UnityEngine.InputSystem;
 using UnityEngine.UI;
 
 namespace FPS
@@ -38,7 +37,7 @@ namespace FPS
         [Header("Ammo")]
         [SerializeField] private TextMeshProUGUI currentAmmo;
         [SerializeField] private TextMeshProUGUI reservedAmmo;
-        [SerializeField] private TMP_Text ammoStatusText;
+        [SerializeField] private TextMeshProUGUI ammoStatusText;
         [SerializeField] private Image ammoTypeUI;
 
         [Header("Weapon")]
@@ -120,12 +119,6 @@ namespace FPS
         private Vector2 validatedHudSize;
         private bool crosshairAlignmentWarningIssued;
         private InputManager promptInput;
-        private InputAction weapon1Action, weapon2Action;
-        private Weapon ammoSource;
-        private int magazineSize, ammoCount, reserveCount;
-        private bool reloading, reserveVisible, ammoWindowOpen, holsteredVisible;
-        private float lastAmmoEvent = float.NegativeInfinity, lastWeaponSwitch = float.NegativeInfinity;
-        private float ammoLeft = HudLayout.CombatWidth;
 
         private AIDirector boundDirector;
         private DifficultyManager boundDifficulty;
@@ -139,7 +132,6 @@ namespace FPS
             UiStateStack.Changed += UpdateHudVisibility;
             CampaignHUD.InteractionMessageChanged += UpdateInteractionPromptVisibility;
             SpecialThreatSignal.Raised += OnSpecialThreatRaised;
-            ConfigureCombatText();
             BindSources();
         }
 
@@ -162,9 +154,6 @@ namespace FPS
         {
             UnbindSources();
             promptInput = InputManager.Instance;
-            var actions = promptInput != null ? promptInput.ActionsAsset : null;
-            weapon1Action = actions?.FindAction("Weapon1");
-            weapon2Action = actions?.FindAction("Weapon2");
             if (promptInput != null) promptInput.PromptBindingsChanged += UpdateWeaponPromptBindings;
             TryAcquireLocalPlayerHealth();
             TryAcquireWeaponManager();
@@ -284,81 +273,40 @@ namespace FPS
             BindSources();
         }
 
-        private void ConfigureCombatText()
-        {
-            if (currentAmmo != null)
-            {
-                currentAmmo.enableAutoSizing = false;
-                currentAmmo.fontSize = Theme.HudNumber;
-                currentAmmo.alignment = TextAlignmentOptions.MidlineRight;
-            }
-            if (reservedAmmo != null)
-            {
-                reservedAmmo.enableAutoSizing = false;
-                reservedAmmo.fontSize = Theme.HudReserve;
-                reservedAmmo.alignment = TextAlignmentOptions.MidlineRight;
-            }
-            if (ammoSlash != null)
-            {
-                ammoSlash.enableAutoSizing = false;
-                ammoSlash.fontSize = Theme.HudReserve;
-                ammoSlash.alignment = TextAlignmentOptions.Midline;
-                ammoSlash.color = MutedColor;
-            }
-            FitWeaponName(weaponNameText, Theme.HudBody);
-            FitWeaponName(unusedWeaponNameText, Theme.HudSmall);
-            if (primaryKeyLabel != null) CombatHudArt.FitBinding(primaryKeyLabel);
-            if (secondaryKeyLabel != null) CombatHudArt.FitBinding(secondaryKeyLabel);
-
-            const float StatusWidth = 160f, StatusHeight = 28f;
-            float left = HudLayout.CombatWidth - StatusWidth;
-            float top = HudLayout.CombatRailY + 6f;
-            if (ammoStatusText == null && currentAmmo != null)
-                ammoStatusText = CombatHudArt.Text(currentAmmo.transform.parent, "AmmoStatusText",
-                    left, top, StatusWidth, StatusHeight, Theme.HudSmall, TextAlignmentOptions.MidlineRight);
-            else if (ammoStatusText != null)
-            {
-                ammoStatusText.enableAutoSizing = false;
-                ammoStatusText.fontSize = Theme.HudSmall;
-                ammoStatusText.alignment = TextAlignmentOptions.MidlineRight;
-                CombatHudArt.Place(ammoStatusText.rectTransform, left, top, StatusWidth, StatusHeight);
-            }
-        }
-
-        private static void FitWeaponName(TMP_Text label, float fontSize)
-        {
-            if (label == null) return;
-
-            // Leave the ammo rail and icon fixed as long names fit the remaining space.
-            label.fontSize = fontSize;
-            label.fontSizeMax = fontSize;
-            label.fontSizeMin = fontSize * (2f / 3f);
-            label.enableAutoSizing = true;
-        }
-
         private void PlaceAmmoNumbers()
         {
-            float left = CombatHudArt.PlaceAmmoNumbers(currentAmmo, reservedAmmo, ammoSlash, reserveVisible);
-            if (ammoLeft == left) return;
-            ammoLeft = left;
-            FitWeaponBindings();
+            if (currentAmmo == null || reservedAmmo == null || ammoSlash == null) return;
+            float reserveWidth = Mathf.Ceil(reservedAmmo.GetPreferredValues().x) + 2;
+            float slashLeft = HudLayout.CombatWidth - reserveWidth - 38;
+            CombatHudArt.Place(reservedAmmo.rectTransform, HudLayout.CombatWidth - reserveWidth, 263, reserveWidth, 70);
+            CombatHudArt.Place(ammoSlash.rectTransform, slashLeft, 267, 28, 48);
+            CombatHudArt.Place(currentAmmo.rectTransform, slashLeft - 152, 223, 142, 104);
         }
 
         private void FitWeaponBindings()
         {
-            float keyWidth = CombatHudArt.WeaponKeyWidth(primaryKeyLabel, secondaryKeyLabel);
-            CombatHudArt.PlaceWeaponBinding(primaryKeyLabel, weaponNameText, equippedKeycap,
-                weaponIcon != null ? weaponIcon.rectTransform : null, keyWidth, ammoLeft, true);
-            CombatHudArt.PlaceWeaponBinding(secondaryKeyLabel, unusedWeaponNameText, holsteredKeycap,
-                unusedWeaponIcon != null ? unusedWeaponIcon.rectTransform : null, keyWidth, ammoLeft, false);
+            if (primaryKeyLabel == null || secondaryKeyLabel == null) return;
+            float keyWidth = Mathf.Clamp(Mathf.Max(primaryKeyLabel.GetPreferredValues().x,
+                secondaryKeyLabel.GetPreferredValues().x) + 10, 39, 128);
+            // Icon box ends at keyWidth + 139; the name starts 12 units later. Icons are centred on the keycap.
+            const float CapHeight = 39, NameLeft = 151;
+            void PlaceRow(TMP_Text key, TMP_Text label, Image icon, bool equipped, float y)
+            {
+                var cap = equipped ? equippedKeycap : holsteredKeycap;
+                if (cap != null) CombatHudArt.Place(cap, 0, y + 1, keyWidth, CapHeight);
+                CombatHudArt.Place(key.rectTransform, 2, y, keyWidth - 4, 41);
+                float iconHeight = equipped ? 49 : 40;
+                if (icon != null) CombatHudArt.Place(icon.rectTransform, keyWidth + 19,
+                    y + 1 + (CapHeight - iconHeight) * .5f, equipped ? 120 : 96, iconHeight);
+                if (label != null) CombatHudArt.Place(label.rectTransform, keyWidth + NameLeft, y,
+                    468 - keyWidth - NameLeft, 42);
+            }
+            PlaceRow(primaryKeyLabel, weaponNameText, weaponIcon, true, 250);
+            PlaceRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, false, 304);
         }
 
         private void Update()
         {
-            float now = Time.unscaledTime;
-            if (ammoWindowOpen && now - lastAmmoEvent >= CombatClusterRules.RecentSeconds)
-                UpdateReserveVisibility(now);
-            if (unusedWeapon != null || holsteredVisible) UpdateHolsteredVisibility(now);
             ValidateCrosshairAlignmentIfNeeded();
             UpdateCombatFeedback();
             UpdateSpecialThreatWarning();
@@ -521,11 +469,8 @@ namespace FPS
             GameObject currentObj = manager != null ? manager.CurrentWeapon : null;
             GameObject unusedObj = manager != null ? manager.UnusedWeapon : null;
 
-            var previousWeapon = currentWeapon;
             currentWeapon = currentObj != null ? currentObj.GetComponent<Weapon>() : null;
             unusedWeapon = unusedObj != null && unusedObj != currentObj ? unusedObj.GetComponent<Weapon>() : null;
-            if (currentWeapon != null && previousWeapon != null && currentWeapon != previousWeapon)
-                lastWeaponSwitch = lastAmmoEvent = Time.unscaledTime;
 
             if (isActiveAndEnabled && currentWeapon != null) currentWeapon.AmmoChanged += UpdateAmmoInfo;
             UpdateWeaponVisuals();
@@ -534,76 +479,55 @@ namespace FPS
 
         public void UpdateAmmoInfo()
         {
+            if (ammoTypeUI != null) ammoTypeUI.enabled = currentWeapon != null;
             if (currentWeapon == null)
             {
                 SetAmmoUnavailable();
                 return;
             }
 
-            int current = currentWeapon.CurrentAmmo;
-            int reserve = currentWeapon.ReservedAmmo;
-            int magazine = currentWeapon.Data != null ? currentWeapon.Data.magazineSize : Mathf.Max(current, 1);
-            bool isReloading = currentWeapon.IsReloading;
-            bool sourceChanged = ammoSource != currentWeapon;
-            bool currentChanged = sourceChanged || current != ammoCount;
-            bool reserveChanged = sourceChanged || reserve != reserveCount;
-            if (!currentChanged && !reserveChanged && magazine == magazineSize && isReloading == reloading) return;
+            int magazine = currentWeapon.Data != null ? currentWeapon.Data.magazineSize : Mathf.Max(currentWeapon.CurrentAmmo, 1);
+            float ammoPercent = magazine > 0 ? currentWeapon.CurrentAmmo / (float)magazine : 0f;
+            Color ammoColor = ammoPercent <= 0f ? CriticalColor : ammoPercent <= 0.25f ? WarningColor : TextColor;
 
-            float now = Time.unscaledTime;
-            if (!sourceChanged && ((reloading && !isReloading) || reserve > reserveCount))
-                lastAmmoEvent = now;
-
-            ammoSource = currentWeapon;
-            ammoCount = current;
-            reserveCount = reserve;
-            magazineSize = magazine;
-            reloading = isReloading;
-
-            bool low = magazine <= 0 || current <= magazine * .25f;
-            if (ammoTypeUI != null) ammoTypeUI.enabled = true;
             if (currentAmmo != null)
             {
-                if (currentChanged) currentAmmo.text = current.ToString();
-                currentAmmo.color = current <= 0 ? CriticalColor : low ? AccentColor : TextColor;
+                currentAmmo.text = currentWeapon.CurrentAmmo.ToString();
+                currentAmmo.color = ammoColor;
             }
-            if (reservedAmmo != null && reserveChanged)
+
+            if (reservedAmmo != null)
             {
-                reservedAmmo.text = reserve.ToString();
-                reservedAmmo.color = MutedColor;
+                reservedAmmo.text = currentWeapon.ReservedAmmo.ToString();
+                reservedAmmo.color = currentWeapon.ReservedAmmo <= 0 ? WarningColor : MutedColor;
             }
+
             if (ammoStatusText != null)
             {
-                bool dry = !reloading && current <= 0 && reserve <= 0;
-                ammoStatusText.text = reloading ? "Reloading" : dry ? "DRY" : low ? "Low ammo" : string.Empty;
-                ammoStatusText.color = dry ? CriticalColor : AccentColor;
+                if (currentWeapon.IsReloading) { ammoStatusText.text = "Reloading"; ammoStatusText.color = WarningColor; }
+                else if (currentWeapon.CurrentAmmo <= 0 && currentWeapon.ReservedAmmo <= 0)
+                {
+                    ammoStatusText.text = "DRY";
+                    ammoStatusText.color = CriticalColor;
+                }
+                else if (ammoPercent <= 0.25f)
+                {
+                    ammoStatusText.text = "Low ammo";
+                    ammoStatusText.color = WarningColor;
+                }
+                else
+                {
+                    ammoStatusText.text = "";
+                    ammoStatusText.color = AccentColor;
+                }
             }
 
-            UpdateReserveVisibility(now, currentChanged || (reserveVisible && reserveChanged));
-        }
-
-        private void UpdateReserveVisibility(float now, bool numbersChanged = false)
-        {
-            float elapsed = now - lastAmmoEvent;
-            ammoWindowOpen = elapsed < CombatClusterRules.RecentSeconds;
-            bool visible = reservedAmmo != null && ammoSlash != null
-                && CombatClusterRules.ShowReserve(magazineSize, ammoCount, reserveCount, reloading, elapsed);
-            if (!numbersChanged && visible == reserveVisible) return;
-            SetReserveVisible(visible);
             PlaceAmmoNumbers();
-        }
-
-        private void SetReserveVisible(bool visible)
-        {
-            reserveVisible = visible;
-            if (reservedAmmo != null) reservedAmmo.gameObject.SetActive(visible);
-            if (ammoSlash != null) ammoSlash.gameObject.SetActive(visible);
+            UpdateWeaponVisuals();
         }
 
         private void SetAmmoUnavailable()
         {
-            ammoSource = null;
-            ammoWindowOpen = false;
-            lastAmmoEvent = lastWeaponSwitch = float.NegativeInfinity;
             if (ammoTypeUI != null) ammoTypeUI.enabled = false;
             if (currentAmmo != null)
             {
@@ -611,9 +535,18 @@ namespace FPS
                 currentAmmo.color = MutedColor;
             }
 
-            SetReserveVisible(false);
+            if (reservedAmmo != null)
+            {
+                reservedAmmo.text = "--";
+                reservedAmmo.color = MutedColor;
+            }
+
             PlaceAmmoNumbers();
-            if (ammoStatusText != null) ammoStatusText.text = string.Empty;
+            if (ammoStatusText != null)
+            {
+                ammoStatusText.text = "";
+                ammoStatusText.color = MutedColor;
+            }
 
             if (weaponNameText != null)
             {
@@ -642,23 +575,8 @@ namespace FPS
             if (unusedWeaponNameText != null)
             {
                 unusedWeaponNameText.text = GetWeaponName(unusedWeapon, "Empty");
-                unusedWeaponNameText.color = MutedColor;
+                unusedWeaponNameText.color = Theme.HudMuted;
             }
-            UpdateHolsteredVisibility(Time.unscaledTime, true);
-        }
-
-        private void UpdateHolsteredVisibility(float now, bool force = false)
-        {
-            float elapsed = now - lastWeaponSwitch;
-            bool switchKeyHeld = elapsed >= CombatClusterRules.RecentSeconds && !InputManager.GameplayInputBlocked
-                && (weapon1Action?.IsPressed() == true || weapon2Action?.IsPressed() == true);
-            bool visible = CombatClusterRules.ShowHolstered(unusedWeapon != null, elapsed, switchKeyHeld);
-            if (!force && holsteredVisible == visible) return;
-            holsteredVisible = visible;
-            if (unusedWeaponIcon != null) unusedWeaponIcon.gameObject.SetActive(visible);
-            if (unusedWeaponNameText != null) unusedWeaponNameText.gameObject.SetActive(visible);
-            if (secondaryKeyLabel != null) secondaryKeyLabel.gameObject.SetActive(visible);
-            if (holsteredKeycap != null) holsteredKeycap.gameObject.SetActive(visible);
         }
 
         private void UpdateWeaponPromptBindings()
@@ -699,7 +617,7 @@ namespace FPS
             Sprite icon = weapon != null ? weapon.WeaponIcon : null;
             target.sprite = icon;
             target.enabled = icon != null;
-            target.color = target == weaponIcon ? TextColor : MutedColor;
+            target.color = target == weaponIcon ? Theme.Text : SelectedUiTheme.WithAlpha(Theme.Text, .72f);
         }
 
         private string GetWeaponName(Weapon weapon, string fallback)
@@ -757,8 +675,7 @@ namespace FPS
 
         private void UpdateInfectionUI(float previous, float current, InfectionStage stage)
         {
-            int percent = Mathf.FloorToInt(100f * Mathf.Clamp01(current / PlayerInfectionController.MaxInfection));
-            Color color = CombatClusterRules.InfectionTone(percent) == HudTone.Danger ? CriticalColor : TextColor;
+            Color color = stage == InfectionStage.Sepsis ? Theme.Danger : current > 0 ? Theme.Accent : Theme.Text;
             if (infectionIcon != null)
             {
                 infectionIcon.enabled = true;
@@ -766,6 +683,7 @@ namespace FPS
             }
             if (infectionStageText != null)
             {
+                int percent = Mathf.CeilToInt(100f * Mathf.Clamp01(current / PlayerInfectionController.MaxInfection));
                 infectionStageText.text = $"Infection {percent}%";
                 infectionStageText.color = color;
                 infectionStageText.enabled = true;

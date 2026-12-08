@@ -19,11 +19,11 @@ MonoBehaviour:
   Small: 18
   Body: 24
   Title: 36
-  HudSmall: 24
+  HudSmall: 28
   HudBody: 32
   HudTitle: 42
   HudNumber: 92
-  HudReserve: 42
+  HudReserve: 53
   HudRailOpacity: 0.84
   PanelAlpha: 0.9899772
   LegacyBody: {fileID: 12800000, guid: e3265ab4bf004d28a9537516768c1c75, type: 3}
