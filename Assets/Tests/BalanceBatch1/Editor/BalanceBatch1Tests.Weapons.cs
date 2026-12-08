@@ -17,6 +17,35 @@ namespace FPS.Tests
         }
 
         [Test]
+        public void OwnerAmmoBeforeWeaponStarts_KeepsLatestStateForThatWeapon()
+        {
+            var player = new GameObject("Owner");
+            var odin = new GameObject("Odin");
+            try
+            {
+                odin.transform.SetParent(player.transform);
+                odin.SetActive(false);
+                var manager = player.AddComponent<WeaponManager>();
+                var weapon = odin.AddComponent<Weapon>();
+                manager.AddWeapon(odin);
+
+                manager.ApplyAuthoritativeWeaponState(new WeaponOwnerState { magazineAmmo = 100, reserveAmmo = 25 });
+                manager.ApplyAuthoritativeWeaponState(new WeaponOwnerState { magazineAmmo = 100, reserveAmmo = 0 });
+
+                var pendingAmmo = typeof(WeaponManager).GetField("ammoBeforeWeaponStart",
+                    BindingFlags.Instance | BindingFlags.NonPublic);
+                Assert.That(pendingAmmo.GetValue(manager), Is.EqualTo((
+                    weapon, new WeaponOwnerState { magazineAmmo = 100, reserveAmmo = 0 })));
+                Assert.That(weapon.CurrentAmmo, Is.EqualTo(100));
+                Assert.That(weapon.ReservedAmmo, Is.Zero);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(player);
+            }
+        }
+
+        [Test]
         public void CarryOver_FullLoadIsFullLoad()
         {
             var capacities = new (int Magazine, int Reserve)[]

@@ -31,3 +31,9 @@
 - Ca Edit Mode mở bản preview của GameScene, đưa toàn bộ ID đăng ký vào checkpoint cuối chiến dịch và gọi validator dùng khi ghi và đọc. Các ca phục hồi sẵn có kiểm tra đọc schema 1–4. [Kiểm thử sức chứa](../Assets/Tests/BalanceBatch1/Editor/BalanceBatch1Tests.Supply.cs) · [Kiểm thử migration](../Assets/Tests/CampaignRadio/Editor/CampaignSessionRecoveryTests.cs#L65)
 - Quick-use còn mở ở lô C. Suy luận từ hunk và mã hiện tại, thay đổi chỉ điều khiển khi nào nhãn thao tác xuất hiện, cùng vị trí và màu hiển thị. Hành vi dùng vật phẩm lấy từ inventory và input. [Hunk lô C](QA-UI-LoC-HUD-2026-12-08.md#L630)
 - Kiểm chứng qua Unity Skills và Universal Dev Kit dưới khóa Unity, với Save Gate và kiểm thử Edit Mode. Playtest host/client, ảnh prompt 1080p và 4K, cùng các lượt telemetry đầu tiên vẫn chờ.
+
+## Hồi quy đạn khi đổi giá súng
+
+- Server đã công bố đạn sau khi thay súng. Khi Odin được bật lần đầu, bước khởi tạo của vũ khí có thể ghi đè đạn vừa nhận bằng mức mặc định. WeaponManager giữ bản đồng bộ mới nhất cho đúng vũ khí và áp dụng lại sau bước khởi tạo. Quy tắc quy đổi đạn tiếp tục chạy trên server. [Đồng bộ đạn](../Assets/FPS/Features/Weapons/Runtime/WeaponManager.cs) · [Khởi tạo vũ khí](../Assets/FPS/Features/Weapons/Runtime/Weapon.cs#L127)
+- Unity 6000.5.6f1 tạo lại hai assembly FPS và FPS.BalanceBatch1.Tests.Editor. Edit Mode job bfa26f73 đạt 625/626 toàn namespace, 305/305 trong nhóm xác minh của task, gồm 56/56 ca Balance. Ca AudioContent trượt vì SOURCE.md của Weapons đã bị xóa trong working tree. Save Gate kết thúc sạch. [Ca hồi quy](../Assets/Tests/BalanceBatch1/Editor/BalanceBatch1Tests.Weapons.cs)
+- Mục 1.13 vẫn mở. Cần đo Odin 100+0 ngay sau đổi giá trên host và client, rồi kiểm các ca frag, Tank và telemetry còn lại. Hai prompt 1080p và 4K đã có bằng chứng ở lượt trước. [Lượt Play Mode](QA-Pass-PlayMode-2026-12-08.md)

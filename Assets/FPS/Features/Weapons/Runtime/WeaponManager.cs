@@ -50,6 +50,7 @@ namespace FPS
         private bool networkCallbacksRegistered;
         private bool primaryWeaponSelectionPrepared;
         private (int Magazine, int Reserve)? pendingPrimaryPickupAmmo;
+        private (Weapon Weapon, WeaponOwnerState State)? ammoBeforeWeaponStart;
         private bool thirdPersonReloadActive;
         private double thirdPersonReloadCompleteTime = -1d;
         private WeaponReloadTimeline thirdPersonReloadTimeline;
@@ -135,6 +136,7 @@ namespace FPS
                 playerHealth.LifeStateChanged -= HandleLifeStateChanged;
             }
             networkCallbacksRegistered = false;
+            ammoBeforeWeaponStart = null;
         }
 
         private void Update()
@@ -166,6 +168,20 @@ namespace FPS
             }
 
             TriggerAnimation("EquipComplete");
+        }
+
+        private void LateUpdate()
+        {
+            if (!ammoBeforeWeaponStart.HasValue)
+                return;
+
+            var (weapon, state) = ammoBeforeWeaponStart.Value;
+            if (weapon != null && !weapon.didStart)
+                return;
+
+            ammoBeforeWeaponStart = null;
+            if (weapon != null && weapon == GetWeapon(state.slotIndex))
+                ApplyAuthoritativeAmmo(weapon, state);
         }
 
         private void ApplyOwnerStateToWeapons()
@@ -493,13 +509,20 @@ namespace FPS
                 state.reloadCompleteTime,
                 state.equipCompleteTime);
             Weapon weapon = GetWeapon(state.slotIndex);
-            weapon?.SetLocalAmmoState(state.magazineAmmo, state.reserveAmmo, state.isReloading);
+            // A rack can activate a candidate for the first time while the owner
+            // state is being received. Its Start still initializes the local ammo.
+            ammoBeforeWeaponStart = weapon != null && !weapon.didStart ? (weapon, state) : null;
+            ApplyAuthoritativeAmmo(weapon, state);
             weapon?.ReconcileStability(state);
             weapon?.ApplyAuthoritativePresentation(
                 state.equipCompleteTime, state.isReloading, state.reloadCompleteTime, state.reloadTimeline);
             Audio.SyncReload(weapon != null ? weapon.Data : null, state.isReloading, state.reloadTimeline,
                 GetPresentationTime());
+        }
 
+        private void ApplyAuthoritativeAmmo(Weapon weapon, WeaponOwnerState state)
+        {
+            weapon?.SetLocalAmmoState(state.magazineAmmo, state.reserveAmmo, state.isReloading);
             if (IsOwner && HUDManager.HasInstance)
                 HUDManager.Instance.UpdateAmmoInfo();
         }
