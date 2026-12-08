@@ -1,0 +1,100 @@
+# QA Play Mode và ảnh Game View ngày 08/12/2026
+
+Kiểm tra sáu task đã duyệt trên Unity 6000.5.6f1. Host chạy trong Editor và client chạy bản Development qua loopback với callback duyệt kết nối của game. Harness thiết lập trực tiếp những mốc cần kiểm tra, gồm chương, pha, vị trí, đạn và một số bit nhiệm vụ. Hai peer vẫn chạy logic runtime và truyền trạng thái qua NGO. Những lượt này chưa thay thế lượt chơi campaign liền mạch.
+
+## Kiểm tra chờ người dùng xác nhận
+
+| Task | ID trong `checks.json` | Kết quả | Bằng chứng |
+| --- | --- | --- | --- |
+| balance-batch-1 | `host-client-balance-playtest` | FAIL | Odin của client hiển thị 100+100 thay vì 100+0 ngay sau đổi giá. Đổi qua Classic rồi về Odin làm client khớp server. RPC thùng ưu tiên súng chính, tỉ lệ tăng nhiễm và số thùng theo cỡ đội đều đạt. |
+| balance-batch-1 | `prompt-captures-1080p-4k` | PASS | Ngắm trực tiếp giá Odin và thùng Factory để hiện “Take Odin” và “Primary ammo” ở 1080p và 4K. |
+| balance-batch-1 | `telemetry-first-runs` | not automatable trong lượt này | CSV có cặp `tank_active` và `tank_end` cho hai người sau kích hoạt trace từ fixture. Còn lượt đánh Tank thật cho đội 1–4 người, số hit thực và dữ liệu DDA. |
+| tech-batch-4 | `host-client-build-id-smoke` | PASS | Editor ghi `id=editor`; client ghi `id=7f04aec2a8c6-dirty`; host ghi `client=1 build=0.1+7f04aec2a8c6-dirty protocol=17 -> Approved`. |
+| tech-batch-4 | `director-benchmark-four-peers` | not automatable trong lượt này | Analyzer self-test đạt. Quy trình benchmark mặc định cần chín lượt Relay, mỗi lượt warm-up 30 giây và đo 60 giây. Hướng dẫn yêu cầu đóng Editor để thu số liệu so sánh được. [Quy trình](../Tools/DirectorBenchmark/README.md) |
+| tech-batch-4 | `navmesh-zombie-playtest` | not automatable trong lượt này | CSV hiện có ghi 22/26 hướng `PathComplete`. Bốn hướng `PathPartial` ở `workshop-annex-stairs` và `static-hangar-v1-half` còn cần zombie chạy thực địa. [NavMesh probe](NavMeshProbe-2026-12-08.csv) |
+| campaign-content-qa | `host-client-playtest-deferred` | not automatable đầy đủ trong lượt này | Đồng hồ Factory/B2 dừng rồi chạy tiếp trên cả hai peer, Journal lưu cue đã hiện và host/client cùng nhận mask B2 bằng 5. Còn xác nhận panel client vẽ đúng mask, chuỗi cue đầy đủ và tuyến chơi từ đầu đến cuối. |
+| qa-ui-session-exits | `host-client-playmode` | not automatable đầy đủ trong lượt này | Host dùng End session từ debrief thua, cả hai về MainMenu và client nhận `HostEndedSession`. Overlay hiện khi đứt link thật trong fixture. Còn debrief thắng, Retry, Esc/Cancel, Leave ở lobby, popup lý do, Retry save và phục hồi slot. |
+| qa-ui-session-exits | `standalone-host-window-close` | FAIL | Hai player đã kết nối, gửi WM_CLOSE thành công và host thoát. Sau 12 giây client vẫn ở MainMenu của fixture, còn báo kết nối và chưa ghi `HostEndedSession`. Lặp lại hai lượt. |
+| qa-ui-session-exits | `captures-1080p-4k` | not automatable đầy đủ trong lượt này | Có cặp ảnh sau thay đổi cho debrief, xác nhận End session, overlay reconnect và toast lỗi lưu. Còn ảnh trước thay đổi, xác nhận Leave ở lobby và Retry save. |
+| qa-ui-hud-guidance | `host-client-playmode` | FAIL | Host hiện keycap thật, prompt Hold hiện trước khi giữ, Journal lưu radio và marker B2 trỏ đúng vùng boarding. Reader đang mở chặn đầu vào di chuyển. |
+| qa-ui-hud-guidance | `captures-1080p-4k` | not automatable đầy đủ trong lượt này | Có ảnh sau thay đổi của thẻ hướng dẫn, Hold và marker B2. Còn ảnh trước thay đổi và các góc gameplay phía client. |
+| qa-ui-hud-layout | `waypoint-play-mode` | PASS | Chấm Factory Power của host hiện đúng vị trí chiếu, sai số 0,00 px. Lượt `CampaignWaypointPlayModeTests.VerifyFactoryWaypointAfterFix` đạt 1/1 và kiểm cả hai nhánh ở 1080p, 4K và 4:3. |
+| qa-ui-hud-layout | `host-client-playmode` | FAIL | Khung combat trên host nằm trong màn hình và hai cụm tách nhau. Ảnh hiện chữ quick-use bị rút thành “Equi…” và “Switc…”. Còn chạy đủ các trạng thái trên client. |
+| qa-ui-hud-layout | `captures-1080p-4k` | not automatable đầy đủ trong lượt này | Có ảnh sau thay đổi của cụm combat và waypoint host ở hai độ phân giải. Còn ảnh trước và các trạng thái đạn thấp, nạp đạn, đổi súng trên cả hai peer. |
+
+## Bằng chứng cụ thể
+
+- **Đạn giá súng.** Hai lần thử cùng kết quả. Mỗi actor có 10+40 trên sức chứa 100 khi cầm Vandal. Server nhận pickup Odin và giữ 100+0 trên sức chứa 200 cho host lẫn client. Client nhìn thấy 100+100 cho đến khi đổi qua súng phụ rồi quay lại. [Xử lý thay súng](../Assets/FPS/Features/Weapons/Runtime/WeaponManager.cs#L199) · [Áp dụng đạn từ server](../Assets/FPS/Features/Weapons/Runtime/WeaponManager.cs#L488)
+- **Thùng và frag.** Khi host cầm Classic, RPC `Factory_2_0` đánh dấu thùng đã nhận và thêm 38 viên cho Vandal, 0 cho Classic. Registry runtime có 3/6/9/12 thùng thường theo đội 1–4 ở cả ba chương, tính cả thùng chọn thưởng B2. Hai thùng Tank hiện khi fixture thiết lập pha Active với đội hai người và cả hai ẩn khi thoát pha. Hàm sát thương ở tâm cho 100/135/170/205 với hệ số zombie thường. Chưa đo một vụ nổ trên zombie đang sống. [RPC cấp đạn](../Assets/FPS/Features/Missions/Runtime/CampaignMissionController.cs#L954) · [Quy tắc supply](../Assets/FPS/Features/Missions/Runtime/CampaignMissionController.Supply.cs#L55) · [Frag](../Assets/FPS/Features/Survival/Runtime/SurvivalDamage.cs#L20)
+- **Nhiễm và Tank CSV.** Client tăng từ 35,000 lên 35,716 khi giá trị server tăng từ 35,022 lên 35,726 với tốc độ 0,100 điểm/giây. Lượt trace thiết lập sẵn có hai hàng start và hai hàng end. Hàng end chứa tỉ lệ đạn, số hit 0, thời lượng, ID encounter và kết quả `qa-fixture`. [Nguồn tăng nhiễm](../Assets/FPS/Features/Characters/Player/Runtime/PlayerInfectionController.cs) · [Định dạng trace](../Assets/FPS/Features/Missions/Runtime/BalanceTrace.cs)
+- **Cao trào và Journal.** Ở Factory, cả hai đồng hồ giữ khoảng 56 giây lúc vắng người và giảm hơn một giây sau khi host quay vào. B2 lượt hai có các mốc 86,91 → 86,87 → 85,56 giây phía server, và 86,96 → 86,87 → 85,87 phía client. Cả hai Journal có cue “Mason: B2. Not on any floor plan. Eyes up. It's too quiet.” sau khi hai peer hiện cùng phụ đề. [Điều kiện dừng đồng hồ](../Assets/FPS/Features/Missions/Runtime/CampaignMissionController.cs#L497) · [Journal](../Assets/FPS/Features/Missions/Runtime/CampaignHUD.cs#L328)
+- **Power và Hold.** Panel host cập nhật 3 → 5 và client nhận mask 5. Sau khi seed đủ điều kiện của Lab Transmit, yêu cầu ngoài tầm giữ không mở hold phía server và HUD không xuất hiện “Sending…”. Trước khi bấm ở Factory, prompt hiện “[F] Hold to pull the production lever”, hold 2,0 giây. [Cập nhật panel](../Assets/FPS/Features/Missions/Runtime/CampaignHUD.Reader.cs#L237) · [Tạo prompt](../Assets/FPS/Features/Missions/Runtime/CampaignInteractable.cs#L72)
+- **Reader.** Log ghi `reader=True screen=Document GameplayInputBlocked=True` khi mở delivery manifest trên host. Khi cờ này bật, `PlayerMovement` xóa đầu vào di chuyển trước khi đọc input. Cần tách di chuyển khỏi các hành động vẫn bị khóa trong lúc đọc. [UI stack](../Assets/FPS/Features/UI/Runtime/UiStateStack.cs#L127) · [Movement](../Assets/FPS/Features/Characters/Player/Runtime/PlayerMovement.cs#L281)
+- **B2 waypoint.** Khi `evidenceTransmitted=true`, marker hiện với đích (149,19, −18,00, 302,89) khớp tâm sàn vùng boarding. Tracker vẫn báo “Route unavailable” ở vị trí test, và marker hiện “B2 freight lift”. Còn kiểm chứng tính liên tục của đường dẫn qua cửa trong lượt chơi tự nhiên. [1080p](QA-Pass-2026-12-08/b2-waypoint-1080.png) · [4K](QA-Pass-2026-12-08/b2-waypoint-2160.png)
+- **Reconnect.** Editor đổi vai làm client, fixture dừng process host loopback và client hiện “Connection to the host lost / Reconnecting… 1:00 / [Esc] Return to menu”. Reservation và join code được dựng để kiểm UI khi đứt kết nối. Chưa kiểm việc Relay nối lại thành công. [1080p](QA-Pass-2026-12-08/reconnect-1080.png) · [4K](QA-Pass-2026-12-08/reconnect-2160.png)
+- **Cụm combat.** Ở 3840×2160, WeaponPanel có rect (2720, 80, 1040, 500) và HealthPanel (80, 80, 860, 340). Hai rect nằm trong vùng màn hình và không chồng nhau. Chữ “Equi…” và “Switc…” xuất hiện trên ảnh HUD ở dạng cụt. [1080p](QA-Pass-2026-12-08/cluster-1080.png) · [4K](QA-Pass-2026-12-08/cluster-2160.png)
+
+## Ảnh Game View
+
+| Trạng thái sau thay đổi | 1920×1080 | 3840×2160 |
+| --- | --- | --- |
+| Debrief thua, Retry và End session | [1080p](QA-Pass-2026-12-08/debrief-1080.png) | [4K](QA-Pass-2026-12-08/debrief-2160.png) |
+| Hộp xác nhận End session | [1080p](QA-Pass-2026-12-08/leave-confirm-1080.png) | [4K](QA-Pass-2026-12-08/leave-confirm-2160.png) |
+| Overlay reconnect của client | [1080p](QA-Pass-2026-12-08/reconnect-1080.png) | [4K](QA-Pass-2026-12-08/reconnect-2160.png) |
+| Toast lỗi lưu được kích bằng `CampaignSaveNotice` | [1080p](QA-Pass-2026-12-08/save-toast-1080.png) | [4K](QA-Pass-2026-12-08/save-toast-2160.png) |
+| Điều khiển trực tiếp ở đầu Factory | [1080p](QA-Pass-2026-12-08/hints-1080.png) | [4K](QA-Pass-2026-12-08/hints-2160.png) |
+| Prompt Hold trước khi nhấn | [1080p](QA-Pass-2026-12-08/hold-1080.png) | [4K](QA-Pass-2026-12-08/hold-2160.png) |
+| Cụm combat Factory | [1080p](QA-Pass-2026-12-08/cluster-1080.png) | [4K](QA-Pass-2026-12-08/cluster-2160.png) |
+| Chấm Factory Power | [1080p](QA-Pass-2026-12-08/waypoint-1080.png) | [4K](QA-Pass-2026-12-08/waypoint-2160.png) |
+| Đích B2 sau khi truyền bằng chứng | [1080p](QA-Pass-2026-12-08/b2-waypoint-1080.png) | [4K](QA-Pass-2026-12-08/b2-waypoint-2160.png) |
+| Prompt giá Odin | [1080p](QA-Pass-2026-12-08/rack-prompt-1080.png) | [4K](QA-Pass-2026-12-08/rack-prompt-2160.png) |
+| Prompt thùng đạn khi cầm Classic | [1080p](QA-Pass-2026-12-08/crate-prompt-1080.png) | [4K](QA-Pass-2026-12-08/crate-prompt-2160.png) |
+
+## Hunk cho chủ sở hữu Weapon.cs
+
+`Weapon.cs` nằm trong phạm vi `tech-batch-2`. Suy luận từ giá trị client bằng đúng đạn mặc định của Odin và đường khởi tạo tại `Start()`: lần kích hoạt đầu có thể ghi đè gói đạn đã áp dụng từ server. Hunk đề xuất giữ đạn đã áp dụng. Cần tái chạy ca pickup với peer Development sau khi tích hợp để kiểm tra thứ tự cập nhật giữa lựa chọn súng và đạn. [Mã khởi tạo](../Assets/FPS/Features/Weapons/Runtime/Weapon.cs#L127) · [Mã áp dụng đạn](../Assets/FPS/Features/Weapons/Runtime/Weapon.cs#L1187)
+
+```diff
+--- a/Assets/FPS/Features/Weapons/Runtime/Weapon.cs
++++ b/Assets/FPS/Features/Weapons/Runtime/Weapon.cs
+@@ -73,6 +73,7 @@
+         private bool reportedReload;
+         private int currentAmmo;
+         private int reservedAmmo;
++        private bool hasAuthoritativeAmmoState;
+
+         private bool canShoot = true;
+         private double autoNextFireTime;
+@@ -135,8 +136,11 @@
+                 return;
+             }
+
+-            currentAmmo  = weaponData.magazineSize;
+-            reservedAmmo = weaponData.totalAmmo - currentAmmo;
++            if (!hasAuthoritativeAmmoState)
++            {
++                currentAmmo = weaponData.magazineSize;
++                reservedAmmo = weaponData.totalAmmo - currentAmmo;
++            }
+             ReportCombatTelemetry();
+         }
+
+@@ -1186,6 +1190,7 @@
+
+         public void SetLocalAmmoState(int magazineAmmo, int reserveAmmo, bool reloading)
+         {
++            hasAuthoritativeAmmoState = true;
+             bool canPresentCombat = HasCombatPermission();
+             if (!canPresentCombat)
+                 SetCombatAvailability(false);
+```
+
+## Kiểm thử và dọn dẹp
+
+- Bản peer `7f04aec2a8c6-dirty` có `buildId` trong `build-result.txt`. Unity ghi `Succeeded`, 348 giây, 2 errors và 23 warnings trong báo cáo build. REST hết hạn khi chờ menu, sau đó kết quả build và log khởi động trên peer xác nhận bản mới chạy được.
+- Play Mode hai lượt host/client `c36a6106` và `598c1d9f` đều chạy được 1/1 harness. Lượt hai vượt cửa sổ polling 287 giây, truy vấn lại trả `completed`, 1/1. Từng kiểm tra sản phẩm dùng kết quả `[QaPass]` riêng trong bảng.
+- Waypoint gốc `5fb100e6` đạt 1/1 trong 141 giây. Lượt đo thùng và Reader `5dd51456` đạt 1/1 trong 165 giây. Lượt chụp prompt theo hướng ngắm thật `c8d04771` đạt 1/1 trong 112 giây. Đã kiểm kích thước và CRC của 22 PNG.
+- Self-test của hai analyzer Balance Trace và Director Benchmark đều đạt.
+- Sau khi xóa harness, probe và hai tệp meta, Editor refresh với 0 lỗi C# mới. Một lượt Edit Mode filter `FPS.Tests` đạt 624/625, không skip, job `5b3bfd3f`. Ca trượt duy nhất là `AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote` do `Assets/FPS/Features/Audio/Content/Weapons/SOURCE.md` đã bị xóa trong working tree trước đợt QA. XML cùng lượt ghi 256/256 ca thuộc 14 suite liên quan, gồm Balance 55/55, Tech 18/18, Benchmark Config 9/9, Hud Guidance 21/21, Hud Layout 55/55 và hai suite Session Exit 38/38.
+- Save Gate của Unity Skills chạy trước và sau kiểm thử. Các fixture phục hồi checkpoint, bản `.previous`, `.tmp` và lựa chọn độ phân giải Game View. `GameScene` sạch trong Editor; Git vẫn có đúng hunk 7 dòng xóa đã tồn tại trước đợt QA. `ProjectSettings` và `UserSettings` không có thay đổi Git. Bản peer trong `Builds/` là build kiểm tra có probe opt-in.
+- Đã đánh dấu ca waypoint host ở lô C và mục ghi nhận các kiểm tra thủ công ở lô A. Các mục cần lượt chơi thật hoặc ảnh trước thay đổi vẫn mở. Đợt này chỉ commit báo cáo và ảnh QA.
