@@ -92,6 +92,7 @@ namespace FPS
     public sealed class CampaignRadioCue
     {
         public CampaignRadioRole role;
+        public bool focusInsertionSquad;
         [TextArea(2, 2)] public string english;
         [TextArea(2, 2)] public string vietnamese;
 

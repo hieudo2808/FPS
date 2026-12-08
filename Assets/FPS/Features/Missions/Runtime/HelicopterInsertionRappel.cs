@@ -10,6 +10,7 @@ namespace FPS
     {
         public const float AuthoredDuration = 28f;
         private const float RopeRetractStart = 17.8f, RopeRetractEnd = 19.8f;
+        private const float SquadPushInSeconds = .8f;
         private const float DoorOpenStart = 5.5f, DoorCloseStart = 20f;
         private const float CabinExitDuration = .65f;
         private const float CabinRevealTime = CabinExitDuration * .66f;
@@ -135,7 +136,9 @@ namespace FPS
             // Weapon presentation can re-enable its camera in Update between visibility scans.
             foreach (var camera in hiddenPlayerCameras.Keys) if (camera != null) camera.enabled = false;
             float seconds = (float)(campaign.Now - campaign.PhaseStarted);
-            Evaluate(seconds * AuthoredDuration / Mathf.Max(.01f, campaign.settings.insertionSeconds));
+            float scale = AuthoredDuration / Mathf.Max(.01f, campaign.settings.insertionSeconds);
+            float focusStart = CampaignHUD.Instance?.InsertionSquadFocusSeconds ?? float.PositiveInfinity;
+            Evaluate(seconds * scale, focusStart * scale);
         }
 
         /// <summary>Consumes the replicated roster; editor preview uses the same path with explicit sample participants.</summary>
@@ -176,7 +179,7 @@ namespace FPS
         }
 
         /// <summary>Deterministic sampling also used by the editor review; no NetworkObject is moved.</summary>
-        public void Evaluate(float seconds)
+        public void Evaluate(float seconds, float squadFocusStart = float.PositiveInfinity)
         {
             Initialize();
             presenting = true;
@@ -287,7 +290,25 @@ namespace FPS
                 Vector3 eye, target;
                 if (t < 5.5f) { eye=transform.position+new Vector3(8,5,-18); target=transform.position+Vector3.up*2; }
                 else if (t < 8.2f) { eye=hover.position+flightOffset+new Vector3(4,2.4f,-11); target=ropeAnchors[0].position-Vector3.up*.8f; }
-                else if (t < 21.2f) { eye=center+new Vector3(-7,4.0f,-10); target=center+Vector3.up*Mathf.Lerp(5.2f,1.2f,Smooth((t-10.4f)/6f)); }
+                else if (t < 21.2f)
+                {
+                    eye = center + new Vector3(-7, 4f, -10);
+                    target = center + Vector3.up * Mathf.Lerp(5.2f, 1.2f, Smooth((t - 10.4f) / 6f));
+                    float upperRopeFraming = 0f;
+                    if (participants.Count > 2)
+                    {
+                        float lastDescent = DescentStart(participants.Count - 1) + CabinExitDuration;
+                        upperRopeFraming = Smooth((t - DescentStart(2) + CabinExitDuration) / CabinExitDuration)
+                            * (1f - Smooth((t - lastDescent) / duration));
+                        bool bothRopes = participants.Count == 4;
+                        target += Vector3.up * ((bothRopes ? 1.6f : 1.2f) * upperRopeFraming);
+                        if (bothRopes) eye += new Vector3(-.7f, 0f, -1f) * upperRopeFraming;
+                    }
+                    float pushIn = Smooth((t - squadFocusStart) / SquadPushInSeconds);
+                    float pullBack = Smooth((t - RopeRetractStart) / (RopeRetractEnd - RopeRetractStart));
+                    float closeUp = Mathf.Lerp(.25f, .12f, upperRopeFraming);
+                    eye = Vector3.Lerp(eye, target, closeUp * pushIn * (1f - pullBack));
+                }
                 else { eye=center+new Vector3(-9,3,-15); target=Vector3.Lerp(center+Vector3.up*2,transform.position+Vector3.up*2,Smooth((t-21.2f)/2)); }
                 shotCamera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye,Vector3.up));
             }

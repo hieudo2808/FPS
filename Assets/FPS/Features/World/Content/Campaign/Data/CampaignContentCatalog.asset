@@ -690,6 +690,7 @@ MonoBehaviour:
 
         Bring it or read the numbers?'
     - role: 2
+      focusInsertionSquad: 1
       english: 'Bring it with the case.
 
         We need where T9-17 went next.'
