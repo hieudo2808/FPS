@@ -29,6 +29,29 @@ Ngày 08/12/2026. Task UDK `factory-loading-helicopter-merge`, duyệt mã `16E4
    - Main đã viết lại đoạn thoại mở đầu thành hai câu, nên câu "Command: Bring it with the case." mà nhánh dùng làm mốc không còn nữa. Cờ `focusInsertionSquad` được chuyển sang câu đáp của Vanguard ("Shutters sealed behind us…") [CODE Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset].
    - Test radio cho thấy câu này hiện ở khoảng giây 3,9, tức trước khi ai rời cabin (8,2 s). Theo phương án dự phòng đã duyệt, camera chờ đến lúc người đầu tiên chạm đất (khoảng 10,65 s) mới tiến vào. Camera lùi lại trong lúc thu dây như bản của nhánh.
 
+## Bản sửa 2 sau khi xem video (duyệt mã `EF2E41`)
+
+Người dùng xem video đầu và nêu bốn lỗi: cabin không tối khi bay, dây nghiêng, tay khi trượt dây, và tay giơ lên sau khi chạm đất. Cả bốn được sửa trong cùng task.
+
+1. **Cabin tối khi bay.** Từ khung đầu đến khi cửa đóng xong, hai ô vật liệu `Interior` và `Cabin` của `HelicopterBody` được làm tối bằng `MaterialPropertyBlock` theo màu của `InsertionCabinScreen`. Khi dừng cảnh, block bị xoá. Vật liệu dùng chung và file scene không đổi [CODE `HelicopterInsertionRappel.SetInteriorDark`].
+   - Render từng ô riêng ở 2 s cho thấy `Interior` là buồng lái và khoang mũi, còn `Cabin` là khoang khách nhìn qua cửa sổ hông. Cả hai đều là phần bên trong, nên giữ cả hai [PLAYTEST render Edit Mode, `v2-cabin-slots-2s.png`].
+   - Khoang mũi của model có các ô hở. Khi tối, chúng hiện thành mảng đen ở mũi (`v2-cabin-before-after-2s.png`).
+2. **Dây thẳng đứng.** Đầu dưới của dây nằm ngay dưới điểm neo, chỉ còn võng và lắc nhẹ. Đã bỏ phần dây vung sang mốc của cặp sau. Người lính chạm đất dưới dây, rồi đi tới mốc của mình trong 1,35 s bằng `StepToArrival` có sẵn của main. Người cuối chạm đất lúc 15,95 s và tới mốc trước khi thu dây lúc 17,8 s [CODE `HelicopterInsertionRappel.Evaluate`].
+3. **Tay bám dây khi trượt.** `HelicopterRappellerPose.GripRope` đặt tay trái và tay phải lên hai điểm của đường cong dây, cao hơn xương chậu 0,72 m và 0,42 m. Thân người được dời để dây chạy trước ngực 0,2 m, khuỷu tay chĩa ra và xuống. Tư thế treo cũ có tay trái cao hơn đầu và đã bị thay [CODE `HelicopterRappellerPose`].
+4. **Tay sau khi chạm đất.** Không thêm IK cho súng.
+   - So sánh file: phía trên thắt lưng, clip `*_InsertionArmedIdle` khớp với tư thế gameplay góc nhìn thứ ba (Idle cộng layer `Vandal Hold` qua mask thân trên). Điểm gắn súng và tư thế tĩnh của súng cũng giống. Gameplay không có IK tay [CODE controller `BrimstoneVandal_GenericPathBound`].
+   - Render đặt cạnh nhau `BrimstonePlayer` trong gameplay (Grounded, Speed 0, cầm Vandal) và người rappel đã chạm đất. Vị trí xương trùng nhau, ví dụ tay trái (0,04; 1,63; 0,71), tay phải (0,19; 1,60; 0,39) [PLAYTEST render Edit Mode, `gameplay-vs-rappel-armed.png`].
+   - **Nguyên nhân hình "tay không cầm súng" ở +1,85 s trong video đầu là lỗi của cách render, không phải của game.** Khi gọi `camera.Render()` nhiều lần trong một tick của Editor, Unity không skin lại `SkinnedMeshRenderer`. Xương và súng đã đúng vị trí, nhưng lưới thân người vẫn giữ tư thế cũ. Tắt rồi bật lại `SkinnedMeshRenderer` trước mỗi khung thì hình khớp gameplay. Video mới dùng cách này.
+   - [SUY LUẬN] Trong Play Mode, Unity skin lại mỗi khung sau `LateUpdate`, nên game thật không bị lỗi này. Điều này chưa được kiểm chứng bằng Play Mode.
+   - Clip trang bị súng của gameplay hạ súng xuống trước rồi mới giơ lên ngắm, trong khoảng một giây sau khi chạm đất. Đây là chuyển động của clip gốc và được giữ nguyên.
+
+Test mới trong `HelicopterInsertionTests`:
+- dây thẳng đứng (lệch dưới 1°);
+- mỗi tay cách dây dưới 8 cm khi đang trượt;
+- người lính chạm đất dưới dây, rồi đi về mốc;
+- với cả bốn nhân vật, từ 0,3 s sau khi chạm đất súng đã ra và hai tay thấp hơn đầu;
+- cabin tối ở 2 s và trở lại bình thường sau khi cửa đóng.
+
 ## Kiểm chứng đã chạy
 
 - Unity 6000.5.6f1 biên dịch được qua Unity Skills REST, 0 lỗi `error CS`, ở cả hai lần: sau merge và sau phần nối loading.
@@ -37,6 +60,7 @@ Ngày 08/12/2026. Task UDK `factory-loading-helicopter-merge`, duyệt mã `16E4
   - Test lỗi duy nhất nằm ngoài task: `AudioContentTests.EveryEventHasClipsAndEveryClipFolderHasASourceNote`. Nguyên nhân là một session khác đang xoá `SOURCE.md` trong `Audio/Content/Player` và `Audio/Content/Weapons` mà chưa commit. Task này không đụng tới phần đó.
 - Câu thoại tiếng Việt 42 ký tự mà báo cáo của nhánh nêu không còn trên main. Test giới hạn độ dài thoại đạt.
 - Scene đang mở (GameScene) không bị đánh dấu dirty sau khi chạy Save Gate.
+- Bản sửa 2: biên dịch 0 lỗi; `HelicopterInsertionTests` đạt 15/15 khi chạy riêng. Kết quả lệnh `compile-and-edit-mode` trên bốn bộ test được ghi ở mục cuối sau khi chạy `devkit verify`.
 
 ## Video và ảnh xem lại
 
@@ -60,14 +84,26 @@ Thư mục [QA-Pass-2026-12-08/loading-helicopter-merge](QA-Pass-2026-12-08/load
   - mẹo trên màn loading là một mẹo ngẫu nhiên.
 - Người dùng đã bỏ yêu cầu chạy Play Mode và chơi thử host và client. Họ chỉ cần xem từ màn loading đến hết cảnh.
 
+Bản sửa 2 (cùng thư mục):
+- `loading-to-insertion-v2.mp4`: 31 s, 1280×720, 20 hình/giây. Video dùng lại 3 s màn loading của video đầu, rồi render lại toàn bộ cảnh 0–28 s, đội 4 người, mốc camera ở 3,9 s.
+  - Các khung được render trong preview scene của GameScene (`EditorSceneManager.OpenPreviewScene`), nên scene đang mở không bị đụng tới.
+  - `SkinnedMeshRenderer` được skin lại trước mỗi khung, như mô tả ở mục 4 phía trên.
+- Ảnh tĩnh `v2-still-{2.0,9.6,11.5,16.0}s` ở 1080p và 4K, kèm ảnh ghép `v2-stills-montage.png`:
+  - 2 s: cabin tối khi bay;
+  - 9,6 s và 11,5 s: dây thẳng đứng, người lính bám dây;
+  - 16 s: ba người đã cầm súng bằng hai tay. Người cuối vừa chạm đất (15,95 s) và đang buông dây.
+- `v2-cabin-before-after-2s.png` (trên: video đầu, dưới: bản sửa 2) và `v2-cabin-slots-2s.png` (cả hai ô, chỉ `Interior`, chỉ `Cabin`).
+- Các script Editor tạm dùng để render và so sánh đã xoá.
+
 ## Chưa kiểm chứng
 
-- Bộ Play Mode `HelicopterInsertionPlayModeTests` và `MatchLoadingHostTests`, và buổi chơi thử host và client đoạn mở đầu Factory. Người dùng chọn không chạy.
+- Bộ Play Mode `HelicopterInsertionPlayModeTests` và `MatchLoadingHostTests`, và buổi chơi thử host và client đoạn mở đầu Factory. Người dùng chọn không chạy, cả ở bản gộp lẫn bản sửa 2.
+- Tư thế tay sau khi chạm đất trong Play Mode thật. Bằng chứng hiện có là vị trí xương và render Edit Mode có skin lại từng khung.
 - Âm thanh cánh quạt và cửa theo mốc mới, và thời điểm thật của câu thoại được đánh dấu khi chạy mạng. Hai điểm này mới chỉ có test EditMode.
 - Bằng chứng ảnh trong báo cáo của nhánh trỏ tới máy của tác giả (`C:/Users/trinh/...`), không có trong repo.
 
 ## Quy tắc áp dụng
 
-- **Universal Dev Kit:** task Full với spec, `checks.json` riêng và duyệt mã `16E406`. Chỉ `git add` từng file theo tên. Không động tới thay đổi chưa commit của session khác.
+- **Universal Dev Kit:** task Full với spec, `checks.json` riêng, duyệt mã `16E406` cho bản gộp và `EF2E41` cho bản sửa 2. Chỉ `git add` từng file theo tên. Không động tới thay đổi chưa commit của session khác.
 - **AGENTS.md:** điều khiển Editor qua REST ở chế độ nền và chạy Save Gate trước và sau khi test. Không sửa file `.unity` trên đĩa. Không vào Play Mode khi chưa được phép.
 - **Netcode:** server vẫn quyết định thời lượng pha Insertion. Client chỉ hiển thị.

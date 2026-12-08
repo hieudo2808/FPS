@@ -61,10 +61,11 @@ namespace FPS
             float height=Vector3.Distance(pelvis.position,transform.position);
             // Targets are relative to the pelvis in metres; solve each limb in world space
             // to avoid assuming the bone's local twist axis is the same across characters.
-            Limb(leftShoulder,leftElbow,leftHand,Vector3.Lerp(new Vector3(-.4f,.05f,.02f),new Vector3(-.5f,.55f,.05f),hanging),
-                Vector3.Lerp(new Vector3(-.3f,-.14f,.08f),new Vector3(-.018f,.92f,.26f),hanging));
-            Limb(rightShoulder,rightElbow,rightHand,Vector3.Lerp(new Vector3(.4f,.05f,.02f),new Vector3(.5f,.3f,.02f),hanging),
-                Vector3.Lerp(new Vector3(.3f,-.14f,.08f),new Vector3(.018f,.55f,.26f),hanging));
+            // Hanging hands sit on the rope line in front of the face and chest, elbows out and down.
+            Limb(leftShoulder,leftElbow,leftHand,Vector3.Lerp(new Vector3(-.4f,.05f,.02f),new Vector3(-.45f,.3f,.3f),hanging),
+                Vector3.Lerp(new Vector3(-.3f,-.14f,.08f),new Vector3(-.02f,RopeUpperGrip,RopeClearance),hanging));
+            Limb(rightShoulder,rightElbow,rightHand,Vector3.Lerp(new Vector3(.4f,.05f,.02f),new Vector3(.45f,.1f,.3f),hanging),
+                Vector3.Lerp(new Vector3(.3f,-.14f,.08f),new Vector3(.02f,RopeLowerGrip,RopeClearance),hanging));
             Limb(leftHip,leftKnee,leftFoot,new Vector3(-.19f,-.38f,.16f*hanging),
                 new Vector3(-.21f,-height+.12f+.08f*hanging,.07f));
             Limb(rightHip,rightKnee,rightFoot,new Vector3(.19f,-.38f,.12f*hanging),
@@ -100,6 +101,19 @@ namespace FPS
                 pelvis.position+=Vector3.up*(transform.position.y+footSoleHeight-Mathf.Min(leftFoot.position.y,rightFoot.position.y))*plant;
             }
         }
+        /// <summary>Pelvis-relative heights of the upper and lower rope grip, and the rope's distance in front of the body.</summary>
+        internal const float RopeUpperGrip = .72f, RopeLowerGrip = .42f, RopeClearance = .2f;
+
+        /// <summary>Places the left hand on <paramref name="upper"/> and the right hand on <paramref name="lower"/>.</summary>
+        internal void GripRope(Vector3 upper, Vector3 lower, float weight)
+        {
+            if (pelvis == null || weight <= 0f) return;
+            SolveLimb(leftShoulder, leftElbow, leftHand, pelvis.position + transform.rotation * new Vector3(-.45f, .3f, .3f),
+                Vector3.Lerp(leftHand != null ? leftHand.position : upper, upper, weight));
+            SolveLimb(rightShoulder, rightElbow, rightHand, pelvis.position + transform.rotation * new Vector3(.45f, .1f, .3f),
+                Vector3.Lerp(rightHand != null ? rightHand.position : lower, lower, weight));
+        }
+
         internal void StepToArrival(Vector3 landing, Vector3 arrival, float progress)
         {
             var travel = Vector3.ProjectOnPlane(arrival - landing, Vector3.up);

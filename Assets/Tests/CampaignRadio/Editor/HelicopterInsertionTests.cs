@@ -7,8 +7,8 @@ using UnityEngine.SceneManagement;
 namespace FPS.Tests
 {
     /// <summary>
-    /// Factory insertion on the merged collaborator timeline: ropes bend toward each landing marker,
-    /// the cabin is masked while the door is open, and every party size uses one fixed schedule.
+    /// Factory insertion on the merged collaborator timeline: ropes hang straight down, operators grip them
+    /// and walk to their markers, the cabin stays dark until the door closes, and every party size uses one fixed schedule.
     /// </summary>
     public sealed class HelicopterInsertionTests
     {
@@ -44,12 +44,13 @@ namespace FPS.Tests
                 var rope = insertion.ropes[lane];
                 Assert.That(actor.gameObject.activeInHierarchy, Is.True);
                 Assert.That(rope.gameObject.activeInHierarchy, Is.True);
-                // The rope runs from its anchor toward this rider's marker; sag and sway stay within a hand's reach.
-                Vector3 top = insertion.ropeAnchors[lane].position;
-                Vector3 bottom = party[lane].arrival;
-                Vector3 grip = (actor.leftHand.position + actor.rightHand.position) * .5f;
-                Vector3 onRope = Vector3.Lerp(top, bottom, Mathf.InverseLerp(top.y, bottom.y, grip.y));
-                Assert.That(Vector3.ProjectOnPlane(grip - onRope, Vector3.up).magnitude, Is.LessThan(.35f));
+                Assert.That(Vector3.Angle(rope.up, Vector3.up), Is.LessThan(1f), "The rope hangs straight down.");
+                foreach (var hand in new[] { actor.leftHand, actor.rightHand })
+                {
+                    Vector3 onRope = insertion.RopePointAtHeight(lane, hand.position.y);
+                    Assert.That(Vector3.ProjectOnPlane(hand.position - onRope, Vector3.up).magnitude, Is.LessThan(.08f),
+                        hand.name + " holds the rope.");
+                }
             }
 
             insertion.Evaluate(13.4f);
@@ -87,6 +88,66 @@ namespace FPS.Tests
             Assert.That(insertion.shotCamera.enabled, Is.True);
             insertion.Evaluate(HelicopterInsertionRappel.AuthoredDuration);
             Assert.That(insertion.shotCamera.enabled, Is.False, "Offline sampling ends the shot at the authored handoff.");
+        }
+
+        [Test]
+        public void OperatorsLandUnderTheRopeThenWalkToTheirMarker()
+        {
+            // In a full squad the first marker sits beside the rope, so the operator has to walk to it.
+            var party = Cast(4);
+            float touchdown = ExitStarts[0] + CabinExit + insertion.descentSeconds;
+            insertion.Evaluate(touchdown + .1f);
+            Vector3 anchor = insertion.ropeAnchors[0].position;
+            Vector3 root = insertion.Actors[0].transform.position;
+            Assert.That(Vector3.ProjectOnPlane(root - anchor, Vector3.up).magnitude, Is.LessThan(.3f), "Lands under the rope.");
+            Assert.That(Vector3.ProjectOnPlane(root - party[0].arrival, Vector3.up).magnitude, Is.GreaterThan(.5f));
+            insertion.Evaluate(touchdown + 1.2f);
+            Vector3 walking = insertion.Actors[0].transform.position;
+            Assert.That(Vector3.Distance(walking, root), Is.GreaterThan(.2f), "Walks toward the marker.");
+        }
+
+        [TestCase(0)]
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        public void LandedOperatorsLowerTheirHandsToTheRifle(int slot)
+        {
+            Cast(4);
+            float touchdown = ExitStarts[slot] + CabinExit + insertion.descentSeconds;
+            var actor = insertion.Actors[slot];
+            var head = Shallowest(actor, "Head");
+            // Seek back and forth: each sample must give the authored equip and hold pose, not a leftover rope grip.
+            foreach (float after in new[] { 2f, .3f, 1.2f, .6f })
+            {
+                insertion.Evaluate(touchdown + after);
+                Assert.That(actor.IsArmed, Is.True);
+                foreach (var hand in new[] { actor.leftHand, actor.rightHand })
+                    Assert.That(hand.position.y, Is.LessThan(head.position.y - .1f), $"{actor.name} {hand.name} at +{after}s");
+            }
+        }
+
+        [Test]
+        public void CabinInteriorStaysDarkUntilTheDoorCloses()
+        {
+            Cast(1);
+            var slots = insertion.visuals.GetComponentsInChildren<Renderer>(true)
+                .SelectMany(renderer => renderer.sharedMaterials.Select((material, slot) => (renderer, material, slot)))
+                .Where(entry => entry.material != null && entry.material.name == "Interior").ToArray();
+            Assert.That(slots, Is.Not.Empty, "The helicopter has interior material slots.");
+            var block = new MaterialPropertyBlock();
+            insertion.Evaluate(2f);
+            foreach (var (renderer, _, slot) in slots)
+            {
+                renderer.GetPropertyBlock(block, slot);
+                Assert.That(block.isEmpty, Is.False);
+                Assert.That(block.GetColor("_Color").maxColorComponent, Is.LessThan(.1f), renderer.name);
+            }
+            insertion.Evaluate(22f);
+            foreach (var (renderer, _, slot) in slots)
+            {
+                renderer.GetPropertyBlock(block, slot);
+                Assert.That(block.isEmpty, Is.True, renderer.name + " is restored after the door closes.");
+            }
         }
 
         [Test]
@@ -156,6 +217,15 @@ namespace FPS.Tests
             Assert.That(Vector3.Distance(root, actor.transform.position), Is.LessThan(.001f));
             Assert.That(Vector3.Distance(hand, actor.rightHand.position), Is.LessThan(.001f));
             Assert.That(insertion.Actors[0].gameObject.activeSelf, Is.False);
+        }
+
+        private static Transform Shallowest(Component actor, string name)
+        {
+            var match = actor.GetComponentsInChildren<Transform>(true).Where(bone => bone.name == name)
+                .OrderBy(bone => { int depth = 0; for (var p = bone.parent; p != null; p = p.parent) depth++; return depth; })
+                .FirstOrDefault();
+            Assert.That(match, Is.Not.Null, actor.name + " has " + name);
+            return match;
         }
 
         private CampaignInsertionParticipant[] Cast(int count)
