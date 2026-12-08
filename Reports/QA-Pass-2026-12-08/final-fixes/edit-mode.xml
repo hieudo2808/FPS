@@ -1,0 +1,132 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="15" result="Passed" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-08 13:22:50Z" end-time="2026-12-08 13:22:51Z" duration="1.0854826">
+  <test-suite type="TestSuite" id="2680" name="Outbreak Protocol" fullname="Outbreak Protocol" runstate="Runnable" testcasecount="1342" result="Passed" start-time="2026-12-08 13:22:50Z" end-time="2026-12-08 13:22:51Z" duration="1.085483" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="EditMode" />
+    </properties>
+    <test-suite type="Assembly" id="1607" name="FPS.QaFinal.Tests.Editor.dll" fullname="E:/Unity/Project/FPS/Library/ScriptAssemblies/FPS.QaFinal.Tests.Editor.dll" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-08 13:22:50Z" end-time="2026-12-08 13:22:51Z" duration="0.984010" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="40576" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="EditMode" />
+        <property name="EditorOnly" value="True" />
+      </properties>
+      <test-suite type="TestSuite" id="1608" name="FPS" fullname="FPS" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-08 13:22:50Z" end-time="2026-12-08 13:22:51Z" duration="0.879875" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1609" name="Tests" fullname="FPS.Tests" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-08 13:22:50Z" end-time="2026-12-08 13:22:51Z" duration="0.770809" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestSuite" id="1610" name="QaFinal" fullname="FPS.Tests.QaFinal" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-08 13:22:50Z" end-time="2026-12-08 13:22:51Z" duration="0.661671" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-suite type="TestSuite" id="1611" name="Editor" fullname="FPS.Tests.QaFinal.Editor" runstate="Runnable" testcasecount="15" result="Passed" start-time="2026-12-08 13:22:50Z" end-time="2026-12-08 13:22:51Z" duration="0.549337" total="15" passed="15" failed="0" inconclusive="0" skipped="0" asserts="0">
+              <properties />
+              <test-suite type="TestFixture" id="1588" name="ArchiveAndRadioTests" fullname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests" classname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests" runstate="Runnable" testcasecount="3" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.172265" total="3" passed="3" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1589" name="ArchiveDiscovery_RequiresVerificationEvenWithStaleDiscoveryBit" fullname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests.ArchiveDiscovery_RequiresVerificationEvenWithStaleDiscoveryBit" methodname="ArchiveDiscovery_RequiresVerificationEvenWithStaleDiscoveryBit" classname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests" runstate="Runnable" seed="1983072714" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.041353" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1591" name="MenuBuildIdentity_UsesTheRuntimeIdentityAndProtocol" fullname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests.MenuBuildIdentity_UsesTheRuntimeIdentityAndProtocol" methodname="MenuBuildIdentity_UsesTheRuntimeIdentityAndProtocol" classname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests" runstate="Runnable" seed="914217059" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.002441" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1590" name="Radio_RecordsStoryInPlaybackOrderThroughWarningAndRetry" fullname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests.Radio_RecordsStoryInPlaybackOrderThroughWarningAndRetry" methodname="Radio_RecordsStoryInPlaybackOrderThroughWarningAndRetry" classname="FPS.Tests.QaFinal.Editor.ArchiveAndRadioTests" runstate="Runnable" seed="1243834846" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.008638" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+              </test-suite>
+              <test-suite type="TestFixture" id="1592" name="MortuaryTransferTests" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" testcasecount="12" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.266895" total="12" passed="12" failed="0" inconclusive="0" skipped="0" asserts="0">
+                <properties />
+                <test-case id="1606" name="Catalog_SplitsWristbandMappingFromFreightObservationInBothBodies" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.Catalog_SplitsWristbandMappingFromFreightObservationInBothBodies" methodname="Catalog_SplitsWristbandMappingFromFreightObservationInBothBodies" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="699260387" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.007440" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-case id="1605" name="IntakeDiscovery_RequiresPoweredRecords" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.IntakeDiscovery_RequiresPoweredRecords" methodname="IntakeDiscovery_RequiresPoweredRecords" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="1041199959" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000802" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1595" name="MissingSource_BlocksConfirmationAndLift" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.MissingSource_BlocksConfirmationAndLift" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" testcasecount="2" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.101143" total="2" passed="2" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1593" name="MissingSource_BlocksConfirmationAndLift(AsylumPatientRecord)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.MissingSource_BlocksConfirmationAndLift(AsylumPatientRecord)" methodname="MissingSource_BlocksConfirmationAndLift" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="240267037" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.002204" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1594" name="MissingSource_BlocksConfirmationAndLift(AsylumMortuaryTransfer)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.MissingSource_BlocksConfirmationAndLift(AsylumMortuaryTransfer)" methodname="MissingSource_BlocksConfirmationAndLift" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="181088449" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000291" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                </test-suite>
+                <test-case id="1604" name="OlderCheckpoint_CanReadIntakeAgainWithoutReopeningCompletedTransfer" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.OlderCheckpoint_CanReadIntakeAgainWithoutReopeningCompletedTransfer" methodname="OlderCheckpoint_CanReadIntakeAgainWithoutReopeningCompletedTransfer" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="2051076954" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000441" asserts="0">
+                  <properties>
+                    <property name="retryIteration" value="0" />
+                    <property name="repeatIteration" value="0" />
+                  </properties>
+                </test-case>
+                <test-suite type="ParameterizedMethod" id="1603" name="RejectedAnswer_PreservesFilesAndCanBeRetried" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.111510" total="7" passed="7" failed="0" inconclusive="0" skipped="0" asserts="0">
+                  <properties />
+                  <test-case id="1596" name="RejectedAnswer_PreservesFilesAndCanBeRetried(-1,0,MissingSelection)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried(-1,0,MissingSelection)" methodname="RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="1441582219" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.003162" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1597" name="RejectedAnswer_PreservesFilesAndCanBeRetried(1,-1,MissingSelection)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried(1,-1,MissingSelection)" methodname="RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="1333936559" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000525" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1598" name="RejectedAnswer_PreservesFilesAndCanBeRetried(0,0,WrongAnswer)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried(0,0,WrongAnswer)" methodname="RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="165157279" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000681" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1599" name="RejectedAnswer_PreservesFilesAndCanBeRetried(2,0,WrongAnswer)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried(2,0,WrongAnswer)" methodname="RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="1650958121" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000244" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1600" name="RejectedAnswer_PreservesFilesAndCanBeRetried(1,1,WrongAnswer)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried(1,1,WrongAnswer)" methodname="RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="783729199" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000232" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1601" name="RejectedAnswer_PreservesFilesAndCanBeRetried(1,2,WrongAnswer)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried(1,2,WrongAnswer)" methodname="RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="419898535" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000128" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                  </test-case>
+                  <test-case id="1602" name="RejectedAnswer_PreservesFilesAndCanBeRetried(1,3,WrongAnswer)" fullname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests.RejectedAnswer_PreservesFilesAndCanBeRetried(1,3,WrongAnswer)" methodname="RejectedAnswer_PreservesFilesAndCanBeRetried" classname="FPS.Tests.QaFinal.Editor.MortuaryTransferTests" runstate="Runnable" seed="1517888650" result="Passed" start-time="2026-12-08 13:22:51Z" end-time="2026-12-08 13:22:51Z" duration="0.000114" asserts="0">
+                    <properties>
+                      <property name="retryIteration" value="0" />
+                      <property name="repeatIteration" value="0" />
+                    </properties>
+                    <output><![CDATA[Saving results to: C:/Users/hieud/AppData/LocalLow/HieuDHM/Outbreak Protocol\TestResults.xml
+]]></output>
+                  </test-case>
+                </test-suite>
+              </test-suite>
+            </test-suite>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -1,0 +1,1 @@
+Play Mode. LoadingScene -> WaitingForSquad -> Hidden. Authored MainMenu canvas rendered offscreen at 1920x1080 and 3840x2160. Baseline uses original authored sprite. Editor menu: 0.2.0 · editor · Protocol 17
