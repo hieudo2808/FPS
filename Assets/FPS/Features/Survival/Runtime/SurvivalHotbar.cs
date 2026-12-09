@@ -96,7 +96,9 @@ namespace FPS
                 if (input != null) input.PromptBindingsChanged += MarkDirty;
                 dirty = true;
             }
-            bool visible = HudLayout.GameplayVisible && inventory != null;
+            var owner = PlayerHealth.LocalInstance;
+            bool visible = HudLayout.GameplayVisible && inventory != null
+                && (!CampaignStatusUI.HasLifePanels || owner == null || owner.LifeState == PlayerLifeState.Alive);
             if (content.gameObject.activeSelf != visible) content.gameObject.SetActive(visible);
             if (!visible) return;
             bool usingItem = inventory.IsUsingItem;

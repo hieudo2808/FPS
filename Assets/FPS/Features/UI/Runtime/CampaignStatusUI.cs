@@ -16,12 +16,19 @@ namespace FPS
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         public static CampaignStatusUI Instance { get; private set; }
         public static bool IsDebriefOpen => UiStateStack.Contains(UiScreen.Debrief);
+        internal static bool HasLifePanels => Instance != null && Instance.downedPanel != null
+            && Instance.spectatingPanel != null && CampaignMissionController.Instance != null;
+        internal static bool ShowsSpectating(PlayerHealth player) => HasLifePanels && player != null
+            && player.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating;
         private CampaignMissionController campaign;
         private PlayerHealth owner;
+        private InputManager promptInput;
         // Authored in GameScene under CampaignStatusCanvas (scene authoring phase 3).
         [SerializeField] private Canvas canvas;
         [SerializeField] private TMP_Text phaseText;
         [SerializeField] private TMP_Text lifeText;
+        [SerializeField] private GameObject downedPanel, spectatingPanel;
+        [SerializeField] private TMP_Text bleedOutTime, nextOperatorKey, previousOperatorKey;
         [SerializeField] private GameObject debriefPanel;
         [SerializeField] private RectTransform debriefContent;
         [SerializeField] private TMP_Text debriefText, debriefDescription;
@@ -110,6 +117,7 @@ namespace FPS
         {
             if (campaign != null) campaign.Changed -= Refresh;
             if (owner != null) owner.LifeStateChanged -= OnLifeChanged;
+            if (promptInput != null) promptInput.PromptBindingsChanged -= UpdateSpectatorKeys;
         }
         private void BindSources()
         {
@@ -117,6 +125,8 @@ namespace FPS
             campaign = CampaignMissionController.Instance; owner = PlayerHealth.LocalInstance;
             if (campaign != null) campaign.Changed += Refresh;
             if (owner != null) owner.LifeStateChanged += OnLifeChanged;
+            promptInput = InputManager.Instance;
+            if (promptInput != null) promptInput.PromptBindingsChanged += UpdateSpectatorKeys;
             Refresh();
         }
         private void OnLifeChanged(PlayerLifeState before, PlayerLifeState after) => Refresh();
@@ -146,16 +156,11 @@ namespace FPS
 
             bool downed = owner.LifeState == PlayerLifeState.Downed;
             bool dead = owner.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating;
-            lifeText.gameObject.SetActive(downed || dead);
-            if (downed)
-                lifeText.text = $"Downed\nBleed out in {Mathf.Max(0, Mathf.CeilToInt((float)(owner.LifeStateDeadline - campaign.Now)))}\nWait for revive";
-            else if (dead)
-                lifeText.text = campaign.State.phase == CampaignPhase.Failed ? "Mission failed" : "Spectating\nFire / Aim  ·  change operator";
-
             bool finished = campaign.State.phase is CampaignPhase.Completed or CampaignPhase.Failed;
             finished &= campaign.State.phase != CampaignPhase.Completed || (CampaignHUD.Instance?.HasEndingDialogue != true
                 && campaign.Now - campaign.PhaseStarted >= campaign.settings.endingSeconds);
             finished &= campaign.RunSummary != null;
+            RenderLifeState(downed, dead, finished);
             if (finished) UiStateStack.Push(UiScreen.Debrief, debriefPanel, () => {}, OnDebriefBack);
             else UiStateStack.Remove(UiScreen.Debrief);
             HideFirstPersonRig(finished);
@@ -175,6 +180,30 @@ namespace FPS
                 RenderSummary(summary, optionalTotal);
                 UiStateStack.RefreshFocus(UiScreen.Debrief);
             }
+        }
+
+        private void RenderLifeState(bool downed, bool dead, bool finished)
+        {
+            bool failed = campaign.State.phase == CampaignPhase.Failed;
+            bool showDowned = downed && !finished;
+            bool showSpectating = dead && !failed && !finished;
+            int seconds = downed ? Mathf.Max(0, Mathf.CeilToInt((float)(owner.LifeStateDeadline - campaign.Now))) : 0;
+            if (downedPanel != null) downedPanel.SetActive(showDowned);
+            if (spectatingPanel != null) spectatingPanel.SetActive(showSpectating);
+            if (showDowned && bleedOutTime != null) bleedOutTime.SetText("{0}<size=60%>s</size>", seconds);
+            if (showSpectating) UpdateSpectatorKeys();
+            if (lifeText == null) return;
+            lifeText.gameObject.SetActive(!finished && (downed && downedPanel == null || dead && (failed || spectatingPanel == null)));
+            if (lifeText.gameObject.activeSelf)
+                lifeText.text = downed ? $"Downed\nBleed out in {seconds}\nWait for revive"
+                    : failed ? "Mission failed" : "Spectating\nFire / Aim  ·  change operator";
+        }
+
+        private void UpdateSpectatorKeys()
+        {
+            if (spectatingPanel == null || !spectatingPanel.activeSelf) return;
+            if (nextOperatorKey != null) nextOperatorKey.text = SurvivalHotbar.Key("Fire", "LMB");
+            if (previousOperatorKey != null) previousOperatorKey.text = SurvivalHotbar.Key("Aim", "RMB");
         }
 
         private void RenderSummary(CampaignRunSummary summary, int optionalTotal)

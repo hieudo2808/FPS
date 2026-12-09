@@ -175,9 +175,9 @@ namespace FPS.UI.Editor
             outline.fillCenter = false;
         }
 
-        static void OutbreakMetalPanel(RectTransform rect)
+        static void OutbreakMetalPanel(RectTransform rect, bool raycast = true)
         {
-            OutbreakImage(rect, "WeaponFrame", raycast: true).pixelsPerUnitMultiplier = 1.7f;
+            OutbreakImage(rect, "WeaponFrame", raycast: raycast).pixelsPerUnitMultiplier = 1.7f;
             Hide(rect, "OutbreakOutline");
         }
 

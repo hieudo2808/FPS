@@ -20,6 +20,8 @@ namespace FPS
         [SerializeField] private Button confirmButton;
         [SerializeField] private Button cancelButton;
         [SerializeField] private MenuHint cancelHint;
+        [SerializeField] private Image confirmOutline;
+        [SerializeField] private Image warningIcon;
 
         private Action confirmed, cancelled;
         private readonly FocusMemory focus = new();
@@ -41,6 +43,13 @@ namespace FPS
             if (confirmLabel != null) confirmLabel.text = copy.Confirm;
             if (cancelLabel != null) cancelLabel.text = cancelText;
             if (cancelHint != null) cancelHint.Text = copy.Hint;
+            if (warningIcon != null) warningIcon.enabled = copy.Destructive;
+            if (confirmOutline != null)
+            {
+                confirmOutline.color = copy.Destructive ? MenuTheme.Danger : MenuTheme.Muted;
+                if (confirmButton.TryGetComponent<SurvivalMenuItem>(out var action))
+                    action.Tone = copy.Destructive ? MenuTone.Danger : MenuTone.Normal;
+            }
             confirmed = onConfirm; cancelled = onCancel;
             openedFrame = Time.frameCount;
             gameObject.SetActive(true);

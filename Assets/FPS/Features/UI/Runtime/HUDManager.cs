@@ -216,7 +216,7 @@ namespace FPS
 
         private void UpdateHudVisibility()
         {
-            bool visible = isActiveAndEnabled && HudLayout.GameplayVisible;
+            bool visible = isActiveAndEnabled && HudLayout.GameplayVisible && !CampaignStatusUI.ShowsSpectating(playerHealth);
             UpdateInteractionPromptVisibility();
             if (adsReticleRect != null) adsReticleRect.GetComponent<Image>().enabled = visible;
             if (scopeOverlayImage != null) scopeOverlayImage.enabled = visible;
@@ -765,7 +765,7 @@ namespace FPS
                 matchStateText.gameObject.SetActive(showState);
             }
 
-            bool showRespawn = playerHealth != null && playerHealth.IsDead;
+            bool showRespawn = playerHealth != null && playerHealth.IsDead && !CampaignStatusUI.HasLifePanels;
             float remaining = matchManager != null ? matchManager.LocalRespawnRemainingSeconds : 0f;
             string respawnText = remaining > 0f
                 ? $"Respawn in {Mathf.CeilToInt(remaining)}"
@@ -917,6 +917,7 @@ namespace FPS
         private void OnLocalLifeStateChanged(PlayerLifeState previous, PlayerLifeState current)
         {
             RefreshMatch();
+            UpdateHudVisibility();
             ClearCombatFeedback();
             UpdateHealthUI(playerHealth.CurrentHealth, playerHealth.MaxHealth);
         }
