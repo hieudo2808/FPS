@@ -280,7 +280,7 @@ namespace FPS.Tests
                 var settings = new ViewSettings();
                 foreach (var view in views)
                 {
-                    settings.ids.Add(view.GetEntityId().ToString());
+                    settings.ids.Add(view.GetInstanceID().ToString());
                     settings.options.Add(Convert.ToInt32(Behavior.GetValue(view)));
                 }
                 UnityEditor.SessionState.SetString(Key, JsonUtility.ToJson(settings));
@@ -304,7 +304,7 @@ namespace FPS.Tests
                 var settings = JsonUtility.FromJson<ViewSettings>(json);
                 foreach (var view in Resources.FindObjectsOfTypeAll(ViewType))
                 {
-                    int index = settings.ids.IndexOf(view.GetEntityId().ToString());
+                    int index = settings.ids.IndexOf(view.GetInstanceID().ToString());
                     if (index >= 0) Behavior.SetValue(view, Enum.ToObject(Behavior.PropertyType, settings.options[index]));
                 }
                 UnityEditor.SessionState.EraseString(Key);

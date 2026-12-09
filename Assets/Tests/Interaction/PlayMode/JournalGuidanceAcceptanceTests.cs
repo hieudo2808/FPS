@@ -465,9 +465,9 @@ namespace FPS.Tests
             if (mouse != null) mouse.enabled = false;
             Assert.That(interaction, Is.Not.Null);
 
-            var supplies = Object.FindObjectsByType<CampaignSupply>();
-            var options = Object.FindObjectsByType<CampaignSupplyOption>();
-            var pickups = Object.FindObjectsByType<PickupItem>();
+            var supplies = Object.FindObjectsByType<CampaignSupply>(FindObjectsSortMode.None);
+            var options = Object.FindObjectsByType<CampaignSupplyOption>(FindObjectsSortMode.None);
+            var pickups = Object.FindObjectsByType<PickupItem>(FindObjectsSortMode.None);
             var supplyObjects = supplies.Cast<Component>().Concat(options).ToArray();
             var missing = supplyObjects.Where(s => !HasOutline(s)).Select(s => s.name).ToArray();
             Assert.That(missing, Is.Empty, "Campaign supply models without an outline shell");
@@ -490,7 +490,7 @@ namespace FPS.Tests
             Quaternion aimed = Quaternion.LookRotation(target - eye);
             Quaternion nearby = Quaternion.Euler(0, 13, 0) * aimed;
 
-            var nearbyItems = Object.FindObjectsByType<SurvivalPickupPresentation>()
+            var nearbyItems = Object.FindObjectsByType<SurvivalPickupPresentation>(FindObjectsSortMode.None)
                 .Select(item => (item, range: item.NearbyRange)).ToArray();
             foreach (Vector2Int resolution in new[] { new Vector2Int(1920, 1080), new Vector2Int(3840, 2160) })
             {
@@ -617,7 +617,7 @@ namespace FPS.Tests
             {
                 string[] parts = entry.Split(':');
                 if (parts.Length != 2) continue;
-                var view = Resources.FindObjectsOfTypeAll(type).FirstOrDefault(v => v.GetEntityId().ToString() == parts[0]);
+                var view = Resources.FindObjectsOfTypeAll(type).FirstOrDefault(v => v.GetInstanceID().ToString() == parts[0]);
                 if (view != null) behavior.SetValue(view, Enum.Parse(behavior.PropertyType, parts[1]));
             }
             UnityEditor.SessionState.EraseString(key);

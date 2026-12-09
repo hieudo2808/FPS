@@ -24,7 +24,7 @@ namespace FPS.Tests
             if (views.Length == 0) { Debug.LogError("Keep an existing Game view open before preparing background acceptance."); return; }
             var behavior = type.BaseType.GetProperty("enterPlayModeBehavior", flags);
             var previous = new List<string>();
-            foreach (var view in views) previous.Add(view.GetEntityId().ToString() + ":" + behavior.GetValue(view));
+            foreach (var view in views) previous.Add(view.GetInstanceID().ToString() + ":" + behavior.GetValue(view));
             if (string.IsNullOrEmpty(UnityEditor.SessionState.GetString(key, "")))
                 UnityEditor.SessionState.SetString(key, string.Join(";", previous));
             foreach (var view in views) behavior.SetValue(view, Enum.Parse(behavior.PropertyType, "PlayUnfocused"));

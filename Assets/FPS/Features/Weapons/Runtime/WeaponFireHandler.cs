@@ -557,8 +557,8 @@ namespace FPS
                 serverStates[slot] = state;
             }
 
-            // Unity 6000.5 removed the legacy instance-ID API; entity IDs remain stable for this runtime state key.
-            state.Restore(snapshot, weapon.GetEntityId().GetHashCode());
+            // Use the runtime instance ID as the weapon state key.
+            state.Restore(snapshot, weapon.GetInstanceID());
             state.CompleteReloadIfReady(weapon.Data, GetServerTime());
         }
 
@@ -896,7 +896,7 @@ namespace FPS
             if (weapon == null || weapon.Data == null)
                 return null;
 
-            GetCurrentServerState(true)?.EnsureInitialized(weapon.GetEntityId().GetHashCode(), weapon.Data);
+            GetCurrentServerState(true)?.EnsureInitialized(weapon.GetInstanceID(), weapon.Data);
             return weapon;
         }
 
@@ -924,7 +924,7 @@ namespace FPS
             {
                 Weapon weapon = GetWeapon(slot);
                 if (weapon != null && weapon.Data != null)
-                    state.EnsureInitialized(weapon.GetEntityId().GetHashCode(), weapon.Data);
+                    state.EnsureInitialized(weapon.GetInstanceID(), weapon.Data);
             }
 
             return state;

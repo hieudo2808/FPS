@@ -54,7 +54,7 @@ namespace FPS
         {
             SelectedUiTheme theme = SelectedUiTheme.Current;
             if (theme == null) return;
-            foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include))
+            foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include, FindObjectsSortMode.None))
             {
                 if (!canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
                 foreach (Image image in canvas.GetComponentsInChildren<Image>(true))

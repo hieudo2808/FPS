@@ -201,7 +201,7 @@ namespace Unity.Cinemachine
                 DestroyCanvas();
         }
 
-        string CanvasName => "_CM_canvas" + gameObject.GetEntityId().GetHashCode();
+        string CanvasName => "_CM_canvas" + gameObject.GetInstanceID();
 
         void CameraUpdatedCallback(CinemachineBrain brain)
         {

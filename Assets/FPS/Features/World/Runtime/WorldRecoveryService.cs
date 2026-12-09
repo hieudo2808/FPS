@@ -55,7 +55,7 @@ namespace FPS
 
             ulong key = playerObject != null
                 ? playerObject.NetworkObjectId
-                : unchecked((ulong)movement.GetEntityId().GetHashCode());
+                : unchecked((ulong)movement.GetInstanceID());
             double now = networkActive ? NetworkManager.ServerTime.Time : Time.timeAsDouble;
             if (nextAllowedRecoveryTime.TryGetValue(key, out double allowedAt) && now < allowedAt)
                 return false;

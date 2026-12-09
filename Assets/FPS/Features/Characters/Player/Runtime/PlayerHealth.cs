@@ -434,7 +434,7 @@ namespace FPS
             if (weapon == null || weapon.Data == null)
                 return default;
             var state = new WeaponServerState();
-            state.EnsureInitialized(weapon.GetEntityId().GetHashCode(), weapon.Data);
+            state.EnsureInitialized(weapon.GetInstanceID(), weapon.Data);
             return state.Capture(index, weapon.Data);
         }
 

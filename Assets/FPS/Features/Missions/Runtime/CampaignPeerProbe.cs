@@ -207,7 +207,7 @@ namespace FPS
                 ? (int)grenades.SelectedThrowable.Value : -1;
             status.otherGrenadeAiming = false;
             status.otherHeldGrenade = -1;
-            foreach (var other in FindObjectsByType<PlayerLifePresenter>(FindObjectsInactive.Exclude))
+            foreach (var other in FindObjectsByType<PlayerLifePresenter>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
                 var otherHealth = other.GetComponent<PlayerHealth>();
                 if (otherHealth == null || otherHealth == player) continue;

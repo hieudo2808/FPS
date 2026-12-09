@@ -353,7 +353,7 @@ namespace FPS
 
         private static void ApplyCameraRenderingSettings()
         {
-            Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include);
+            Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include, FindObjectsSortMode.None);
             for (int i = 0; i < cameras.Length; i++)
             {
                 Camera camera = cameras[i];

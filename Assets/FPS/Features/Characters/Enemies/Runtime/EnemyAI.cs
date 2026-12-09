@@ -1086,7 +1086,7 @@ namespace FPS
             if (controller == null)
                 return;
 
-            int controllerId = controller.GetEntityId().GetHashCode();
+            int controllerId = controller.GetInstanceID();
             if (AnimatorParameterSupportByController.TryGetValue(
                     controllerId,
                     out cachedAnimatorParameterSupport))
@@ -1145,7 +1145,7 @@ namespace FPS
             if (cachedAnimatorController == null)
                 return;
 
-            long warningKey = ((long)cachedAnimatorController.GetEntityId().GetHashCode() << 32)
+            long warningKey = ((long)cachedAnimatorController.GetInstanceID() << 32)
                 ^ (uint)parameterHash;
             if (!WarnedMissingAnimatorParameters.Add(warningKey))
                 return;

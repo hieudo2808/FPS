@@ -25,10 +25,10 @@ namespace Unity.Cinemachine.Editor
             return asset;
         }
 
-        class CreateAssetAction : UnityEditor.ProjectWindowCallback.AssetCreationEndAction
+        class CreateAssetAction : UnityEditor.ProjectWindowCallback.EndNameEditAction
         {
             public Type TypeToCreate;
-            public override void Action(EntityId instanceId, string pathName, string resourceFile)
+            public override void Action(int instanceId, string pathName, string resourceFile)
             {
                 var asset = CreateAt(TypeToCreate, pathName);
                 if (asset != null)
@@ -52,7 +52,7 @@ namespace Unity.Cinemachine.Editor
             var action = ScriptableObject.CreateInstance<CreateAssetAction>();
             action.TypeToCreate = typeof(T);
             var icon = EditorGUIUtility.IconContent("ScriptableObject Icon").image as Texture2D;
-            ProjectWindowUtil.StartNameEditingIfProjectWindowExists(EntityId.None, action, $"{defaultName}.asset", icon , null);
+            ProjectWindowUtil.StartNameEditingIfProjectWindowExists(0, action, $"{defaultName}.asset", icon, null);
         }
     }
 }

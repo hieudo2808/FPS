@@ -117,9 +117,9 @@ namespace Unity.Cinemachine.Editor
             string[] movedFromAssetPaths, bool didDomainReload)
         {
             if (didDomainReload)
-                EditorApplication.hierarchyWindowItemByEntityIdOnGUI += (instanceID, r) =>
+                EditorApplication.hierarchyWindowItemOnGUI += (instanceID, r) =>
                 {
-                    var instance = EditorUtility.EntityIdToObject(instanceID) as GameObject;
+                    var instance = EditorUtility.InstanceIDToObject(instanceID) as GameObject;
                     if (instance == null)
                         return; // object in process of being deleted
 

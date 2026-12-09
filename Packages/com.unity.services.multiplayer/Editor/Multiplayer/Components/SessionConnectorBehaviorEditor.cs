@@ -85,7 +85,7 @@ namespace Unity.Services.Multiplayer.Editor.Components
         string GetUniqueId()
         {
 #if UNITY_6000_4_OR_NEWER
-            return target.GetEntityId().ToString();
+            return target.GetInstanceID().ToString();
 #else
             return target.GetInstanceID().ToString();
 #endif

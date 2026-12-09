@@ -57,7 +57,7 @@ namespace FPS
             targets.Clear();
 
             DistanceRenderTarget[] foundTargets = FindObjectsByType<DistanceRenderTarget>(
-                FindObjectsInactive.Exclude);
+                FindObjectsInactive.Exclude, FindObjectsSortMode.None);
 
             for (int i = 0; i < foundTargets.Length; i++)
             {

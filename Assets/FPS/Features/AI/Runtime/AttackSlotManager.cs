@@ -213,8 +213,8 @@ namespace FPS
             Promote(recipient, now);
             group.NextSwap = now + RetryInterval;
             if (showDebugGizmos)
-                Debug.Log($"[AttackSlots] frame={Time.frameCount} actor={group.Target.GetEntityId()} "
-                    + $"turn {donor.Zombie.GetEntityId()} → {recipient.Zombie.GetEntityId()}, count={group.TurnCount}/{limit}");
+                Debug.Log($"[AttackSlots] frame={Time.frameCount} actor={group.Target.GetInstanceID()} "
+                    + $"turn {donor.Zombie.GetInstanceID()} → {recipient.Zombie.GetInstanceID()}, count={group.TurnCount}/{limit}");
         }
 
         private Assignment FindWaiter(TargetSlots group, bool close, float now, float maxDistance = float.PositiveInfinity)

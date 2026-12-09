@@ -696,7 +696,7 @@ namespace FPS.Tests
         {
             var screen = new Rect(0, 0, Screen.width, Screen.height);
             var items = new List<Item>();
-            foreach (var graphic in Object.FindObjectsByType<Graphic>(FindObjectsInactive.Exclude))
+            foreach (var graphic in Object.FindObjectsByType<Graphic>(FindObjectsInactive.Exclude, FindObjectsSortMode.None))
             {
                 var canvas = graphic.canvas;
                 if (canvas == null || !canvas.isActiveAndEnabled || canvas.renderMode == RenderMode.WorldSpace) continue;
