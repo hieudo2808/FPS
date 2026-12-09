@@ -438,7 +438,7 @@ namespace FPS
             var input = InputManager.Instance; var actions = input?.ActionsAsset;
             bool fire = actions?.FindAction("Fire")?.WasPressedThisFrame() == true;
             if (owner != null) ObserveThreat(owner, fire && !mouseHeld && HudLayout.GameplayVisible);
-            if(!UiStateStack.BackConsumed && input?.GetPauseInputDown()!=true && owner != null && owner.CanUseCombat)
+            if(!UiStateStack.BackConsumed && !InputManager.MenuBackPressed && owner != null && owner.CanUseCombat)
             {
                 if (actions?.FindAction("Inventory")?.WasPressedThisFrame() == true) TeamInventoryUI.Instance?.Toggle();
                 else if (actions?.FindAction("Journal")?.WasPressedThisFrame() == true)

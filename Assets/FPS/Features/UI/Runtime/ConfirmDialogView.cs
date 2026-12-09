@@ -72,10 +72,7 @@ namespace FPS
         {
             // The key that opened the dialog must not also close it.
             if (Time.frameCount == openedFrame) return;
-            bool back = InputManager.Instance != null
-                ? InputManager.Instance.GetPauseInputDown()
-                : UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true;
-            if (back) Cancel();
+            if (InputManager.MenuBackPressed) Cancel();
         }
 
         public void Confirm()

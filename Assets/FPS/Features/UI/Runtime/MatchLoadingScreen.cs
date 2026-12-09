@@ -95,7 +95,7 @@ namespace FPS
         {
             if (overlay == null || !overlay.activeSelf || !reconnecting) return;
             RenderReconnect();
-            if (InputManager.Instance != null && InputManager.Instance.GetPauseInputDown()) sessions.CancelReconnect();
+            if (InputManager.MenuBackPressed) sessions.CancelReconnect();
         }
     }
 }
