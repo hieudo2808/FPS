@@ -18,10 +18,10 @@ MonoBehaviour:
     value: 1
   intensity:
     overrideState: 1
-    value: 0.35
+    value: 0.42
   threshold:
     overrideState: 1
-    value: 1.2
+    value: 1.12
   softKnee:
     overrideState: 0
     value: 0.5
@@ -62,16 +62,16 @@ MonoBehaviour:
   active: 1
   enabled:
     overrideState: 1
-    value: 0
-  colored:
-    overrideState: 0
     value: 1
+  colored:
+    overrideState: 1
+    value: 0
   intensity:
     overrideState: 1
-    value: 0.08
+    value: 0.22
   size:
-    overrideState: 0
-    value: 1
+    overrideState: 1
+    value: 1.22
   lumContrib:
     overrideState: 0
     value: 0.8
@@ -117,7 +117,7 @@ MonoBehaviour:
     defaultState: 1
   tonemapper:
     overrideState: 1
-    value: 1
+    value: 2
   toneCurveToeStrength:
     overrideState: 0
     value: 0
@@ -145,10 +145,10 @@ MonoBehaviour:
     value: 1
   temperature:
     overrideState: 1
-    value: -6
+    value: 11
   tint:
-    overrideState: 0
-    value: 0
+    overrideState: 1
+    value: 4
   colorFilter:
     overrideState: 0
     value: {r: 1, g: 1, b: 1, a: 1}
@@ -157,7 +157,7 @@ MonoBehaviour:
     value: 0
   saturation:
     overrideState: 1
-    value: -12
+    value: -24
   brightness:
     overrideState: 0
     value: 0
@@ -166,7 +166,7 @@ MonoBehaviour:
     value: 0
   contrast:
     overrideState: 1
-    value: 8
+    value: 7
   mixerRedOutRedIn:
     overrideState: 0
     value: 100
@@ -195,14 +195,14 @@ MonoBehaviour:
     overrideState: 0
     value: 100
   lift:
-    overrideState: 0
-    value: {x: 1, y: 1, z: 1, w: 0}
+    overrideState: 1
+    value: {x: 0.97, y: 0.99, z: 1.08, w: 0.012}
   gamma:
-    overrideState: 0
-    value: {x: 1, y: 1, z: 1, w: 0}
+    overrideState: 1
+    value: {x: 1.02, y: 1, z: 0.97, w: 0}
   gain:
-    overrideState: 0
-    value: {x: 1, y: 1, z: 1, w: 0}
+    overrideState: 1
+    value: {x: 1.09, y: 1.01, z: 0.9, w: 0}
   masterCurve:
     overrideState: 0
     value:
@@ -1430,10 +1430,10 @@ MonoBehaviour:
     value: {x: 0.5, y: 0.5}
   intensity:
     overrideState: 1
-    value: 0.15
+    value: 0.2
   smoothness:
     overrideState: 1
-    value: 0.65
+    value: 0.67
   roundness:
     overrideState: 0
     value: 1
