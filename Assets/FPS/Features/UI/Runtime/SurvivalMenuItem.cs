@@ -27,6 +27,7 @@ namespace FPS
         private float focus;
 
         public MenuTone Tone { get => tone; set { tone = value; Apply(); } }
+        internal bool SelectOnHover { get; set; }
 
         private void Awake() => button = GetComponent<Button>();
         private void OnEnable() { hovered = selected = false; focus = 0; Apply(); }
@@ -34,7 +35,7 @@ namespace FPS
         private void Update()
         {
             bool interactable = Interactable;
-            float target = (hovered || selected) && interactable ? 1 : 0;
+            float target = (selected || hovered && !SelectOnHover) && interactable ? 1 : 0;
             // Repaint when the button is enabled/disabled too (e.g. Deploy once everyone is ready).
             if (Mathf.Approximately(focus, target) && interactable == wasInteractable) return;
             wasInteractable = interactable;
@@ -73,9 +74,21 @@ namespace FPS
             }
         }
 
-        public void OnPointerEnter(PointerEventData _) => hovered = true;
+        public void OnPointerEnter(PointerEventData _)
+        {
+            if (SelectOnHover) FocusMemory.Select(button);
+            else hovered = true;
+        }
+
         public void OnPointerExit(PointerEventData _) => hovered = false;
         public void OnSelect(BaseEventData _) => selected = true;
-        public void OnDeselect(BaseEventData _) => selected = false;
+        public void OnDeselect(BaseEventData _)
+        {
+            selected = false;
+            if (!SelectOnHover) return;
+            // Title clears its previous rectangle before fading in the new selection.
+            focus = 0;
+            Apply();
+        }
     }
 }

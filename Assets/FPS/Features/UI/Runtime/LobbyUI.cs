@@ -45,6 +45,10 @@ namespace FPS
 
         private void Start()
         {
+            foreach (var button in new[] { openPlayBtn, openSettingsBtn, quitBtn })
+                if (button != null && button.TryGetComponent<SurvivalMenuItem>(out var item))
+                    item.SelectOnHover = true;
+
             AddBuildIdentityLabel();
             // Initial Window State
             OpenMainMenu();
