@@ -257,14 +257,14 @@ namespace FPS.UI.Editor
             var logo = Node(block, "OutbreakLogo");
             At(logo, TL, 0, -47, 560, 180);
             OutbreakImage(logo, "Logo_Complete_Weathered").preserveAspect = true;
-            var buttons = new[] { ("openPlayBtn", "Play online"), ("openSettingsBtn", "Settings"), ("quitBtn", "Quit to desktop") };
+            var buttons = new[] { ("openPlayBtn", "Load Game"), ("openSettingsBtn", "Setting"), ("quitBtn", "Quit") };
             for (int index = 0; index < buttons.Length; index++)
             {
                 var (field, value) = buttons[index];
                 var rect = (RectTransform)((Button)serialized.FindProperty(field).objectReferenceValue).transform;
                 rect.SetParent(block, false);
                 At(rect, TL, 3, -278 - index * 60, 424, 57);
-                OutbreakButton(rect, value, 30, MenuTone.Normal, false, "Menu_Focus");
+                OutbreakButton(rect, value, 30, MenuTone.Normal, false, "Menu_Focus", uppercase: false);
                 Fill(rect.GetComponentInChildren<TMP_Text>(true).rectTransform, 42, 1, 8, 1);
             }
             OutbreakFace(Find(content.transform, "ArtCredits")?.GetComponent<TMP_Text>());
