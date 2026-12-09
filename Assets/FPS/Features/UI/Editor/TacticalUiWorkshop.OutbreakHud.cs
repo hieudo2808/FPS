@@ -213,7 +213,7 @@ namespace FPS.UI.Editor
             OutbreakHotbarHint(data, "antidoteHint", 341, 37, 86, null);
             HudRef<TMP_Text>(data, "grenadeHeader").gameObject.SetActive(false);
             var prompt = HudRef<TMP_Text>(data, "prompt");
-            At(prompt.rectTransform, TL, 0, 34, 440, 29);
+            At(prompt.rectTransform, TL, 0, HudLayout.HotbarUsePromptRise, 440, 29);
             OutbreakHudText(prompt, 19, TextAlignmentOptions.Center);
             data.ApplyModifiedPropertiesWithoutUndo();
         }

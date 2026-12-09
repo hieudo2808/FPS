@@ -14,8 +14,9 @@ namespace FPS
         internal const float CombatInset = 22f;
         internal const float LoadoutHeight = 126f, VitalsHeight = 146f;
         internal const float HotbarWidth = 440f, HotbarHeight = 136f;
+        public const float HotbarUsePromptRise = 34f;
         internal const float SquadBottom = 280f, SquadWidth = 410f, SquadHeight = 148f;
-        public const float SubtitleBottom = HotbarHeight + 20f;
+        public const float SubtitleBottom = HotbarHeight + HotbarUsePromptRise + 20f;
         public const float SubtitleHeight = 128f;
         public const float InteractionBottom = 160f;
         public const float InteractionHeight = 64f;
