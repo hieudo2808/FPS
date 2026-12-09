@@ -12,7 +12,7 @@ namespace FPS
         [SerializeField] private RectTransform content;
         [SerializeField] private Image[] icons = new Image[4], rings = new Image[4];
         [SerializeField] private TMP_Text[] counts = new TMP_Text[4], names = new TMP_Text[4];
-        [SerializeField] private TMP_Text[] selection = new TMP_Text[2];
+        [SerializeField] private Image[] selection = new Image[4];
         [SerializeField] private Hint throwHint, confirmThrowHint, cancelThrowHint, switchHint, medkitHint, antidoteHint;
         [SerializeField] private TMP_Text prompt;
         [SerializeField] private TMP_Text grenadeHeader;
@@ -24,6 +24,7 @@ namespace FPS
 
         internal RectTransform VisibleUsePrompt => prompt != null && prompt.isActiveAndEnabled
             && !string.IsNullOrEmpty(prompt.text) ? prompt.rectTransform : null;
+        internal RectTransform VisiblePanel => content != null && content.gameObject.activeInHierarchy ? content : null;
 
         [System.Serializable]
         private sealed class Hint
@@ -42,20 +43,21 @@ namespace FPS
             public void SetKey(string value)
             {
                 key.text = value;
-                float verbWidth = Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, width - 47);
-                float keyWidth = Mathf.Clamp(Mathf.Ceil(key.GetPreferredValues().x) + 10, 39, width - verbWidth - 8);
+                float height = root.rect.height;
+                float keyWidth = Mathf.Clamp(Mathf.Ceil(key.GetPreferredValues().x) + 10, 19, width * .5f);
+                float verbWidth = verb.enabled ? Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, width - keyWidth - 8) : 0;
                 float spare = width - verbWidth - keyWidth - 8;
                 float left = centered ? spare * .5f : alignEnd ? spare : 0;
-                CombatHudArt.Place(cap.rectTransform, left, .5f, keyWidth, 39);
-                CombatHudArt.Place(key.rectTransform, left + 2, 0, keyWidth - 4, 40);
+                CombatHudArt.Place(cap.rectTransform, left, .5f, keyWidth, height - 1);
+                CombatHudArt.Place(key.rectTransform, left + 2, 0, keyWidth - 4, height);
                 float verbLeft = left + keyWidth + 8;
-                CombatHudArt.Place(verb.rectTransform, verbLeft, 0, verbWidth, 40);
+                CombatHudArt.Place(verb.rectTransform, verbLeft, 0, verbWidth, height);
                 if (leftLine != null)
                 {
                     float lineWidth = Mathf.Max(0, left - 12);
                     leftLine.enabled = rightLine.enabled = lineWidth >= 16;
-                    CombatHudArt.Place(leftLine.rectTransform, 0, 19.5f, lineWidth, 1);
-                    CombatHudArt.Place(rightLine.rectTransform, width - lineWidth, 19.5f, lineWidth, 1);
+                    CombatHudArt.Place(leftLine.rectTransform, 0, height * .5f, lineWidth, 1);
+                    CombatHudArt.Place(rightLine.rectTransform, width - lineWidth, height * .5f, lineWidth, 1);
                 }
             }
         }
@@ -79,8 +81,11 @@ namespace FPS
             if (input != null) input.PromptBindingsChanged -= MarkDirty;
         }
 
-        // Kept for the authored preview. The shared canvas also scales this layout at runtime.
-        public void AdaptToCanvasScale(float canvasScale) { }
+        internal void FitBetweenCorners(float width)
+        {
+            float available = width - 2 * (HudLayout.CombatWidth + HudLayout.CombatInset + 8);
+            transform.localScale = Vector3.one * Mathf.Clamp(available / HudLayout.HotbarWidth, .65f, 1f);
+        }
 
         private void Update()
         {
@@ -118,7 +123,7 @@ namespace FPS
                 bool selected = i < 2 ? throwable == i : usingItem && active == i;
                 names[i].text = Labels[i];
                 names[i].color = selected ? Theme.Accent : count > 0 ? Theme.Text : Theme.Muted;
-                if (i < 2) selection[i].gameObject.SetActive(selected);
+                if (i < selection.Length && selection[i] != null) selection[i].gameObject.SetActive(selected);
                 PlaceColumn(i);
             }
             throwHint.SetKey(Key("Grenade", "G"));
@@ -135,38 +140,19 @@ namespace FPS
             prompt.text = usingItem ? (inventory.IsSelfUse ? "Self: " : "Assist: ") + Labels[active] : "";
         }
 
-        // Column grid (hotbar-local units from the column's top-left): the icon keeps its sprite aspect inside
-        // IconBox, and the icon + count pair is centred on the column with both centres on IconRowMiddle.
-        private static readonly Vector2 IconBox = new Vector2(80, 60);
-        private const float IconRowMiddle = 82, PairGap = 10, CountHeight = 36, ChevronGap = 2;
-
         private void PlaceColumn(int i)
         {
             var icon = icons[i].rectTransform;
             float columnWidth = ((RectTransform)icon.parent).rect.width;
-            float iconWidth = IconBox.x, iconHeight = IconBox.y;
-            var sprite = icons[i].sprite;
-            if (sprite != null)
-            {
-                float aspect = sprite.rect.width / sprite.rect.height;
-                iconWidth = Mathf.Min(IconBox.x, IconBox.y * aspect);
-                iconHeight = iconWidth / aspect;
-            }
-            float countWidth = Mathf.Ceil(counts[i].GetPreferredValues().x);
-            float left = (columnWidth - iconWidth - PairGap - countWidth) * .5f;
-            CombatHudArt.Place(icon, left, IconRowMiddle - iconHeight * .5f, iconWidth, iconHeight);
-            CombatHudArt.Place(counts[i].rectTransform, left + iconWidth + PairGap, IconRowMiddle - CountHeight * .5f,
-                countWidth + 4, CountHeight);
+            const float IconMiddle = 36;
+            CombatHudArt.Place(icon, (columnWidth - 58) * .5f, IconMiddle - 24, 58, 48);
+            float countWidth = Mathf.Ceil(counts[i].GetPreferredValues().x) + 2;
+            CombatHudArt.Place(counts[i].rectTransform, columnWidth - countWidth - 7, 62, countWidth, 24);
+            CombatHudArt.Place(names[i].rectTransform, 8, 62, columnWidth - countWidth - 17, 24);
             var ring = rings[i].rectTransform;
             Vector2 ringSize = ring.sizeDelta;
-            CombatHudArt.Place(ring, left + (iconWidth - ringSize.x) * .5f, IconRowMiddle - ringSize.y * .5f,
+            CombatHudArt.Place(ring, (columnWidth - ringSize.x) * .5f, IconMiddle - ringSize.y * .5f,
                 ringSize.x, ringSize.y);
-            if (i >= selection.Length) return;
-            // The chevron ends just before the centred label's ink, so toggling it never moves the label.
-            var chevron = selection[i].rectTransform;
-            Vector2 at = chevron.anchoredPosition;
-            at.x = (columnWidth - Mathf.Ceil(names[i].GetPreferredValues().x)) * .5f - ChevronGap - chevron.sizeDelta.x;
-            chevron.anchoredPosition = at;
         }
 
         public static string Key(string action, string fallback) => InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName(action) : fallback;

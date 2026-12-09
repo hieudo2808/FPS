@@ -13,6 +13,7 @@ namespace FPS
         [SerializeField] private GameObject centerHudRoot;
         [SerializeField] private TMP_Text selectedHealthCaption;
         [SerializeField] private TMP_Text ammoSlash;
+        [SerializeField] private Image equippedWeaponFade, ammoWarningIcon;
         [SerializeField] private TMP_Text primaryKeyLabel, secondaryKeyLabel;
         [SerializeField] private RectTransform equippedKeycap, holsteredKeycap;
         [SerializeField] private RectTransform adsReticleRect;
@@ -86,6 +87,7 @@ namespace FPS
         public bool HasInteractionPrompt => interactionPromptRequested && interactionPromptText != null;
         internal RectTransform VisibleInteractionPrompt => promptView != null ? promptView.VisibleRect : null;
         internal RectTransform VisibleUsePrompt => survivalHotbar != null ? survivalHotbar.VisibleUsePrompt : null;
+        internal RectTransform VisibleHotbar => survivalHotbar != null ? survivalHotbar.VisiblePanel : null;
         internal RectTransform VisibleThreatWarning => specialThreatWarningText != null && specialThreatWarningText.isActiveAndEnabled
             ? specialThreatWarningText.rectTransform : null;
         [SerializeField] private GameObject waveAnnouncementPanel;
@@ -277,32 +279,41 @@ namespace FPS
         {
             if (currentAmmo == null || reservedAmmo == null || ammoSlash == null) return;
             float reserveWidth = Mathf.Ceil(reservedAmmo.GetPreferredValues().x) + 2;
-            float slashLeft = HudLayout.CombatWidth - reserveWidth - 38;
-            CombatHudArt.Place(reservedAmmo.rectTransform, HudLayout.CombatWidth - reserveWidth, 263, reserveWidth, 70);
-            CombatHudArt.Place(ammoSlash.rectTransform, slashLeft, 267, 28, 48);
-            CombatHudArt.Place(currentAmmo.rectTransform, slashLeft - 152, 223, 142, 104);
+            float reserveLeft = HudLayout.CombatWidth - 21 - reserveWidth;
+            float slashLeft = reserveLeft - 16;
+            float magazineWidth = Mathf.Min(104, Mathf.Ceil(currentAmmo.GetPreferredValues().x) + 2);
+            float magazineLeft = slashLeft - magazineWidth - 3;
+            CombatHudArt.Place(reservedAmmo.rectTransform, reserveLeft, 61, reserveWidth, 44);
+            CombatHudArt.Place(ammoSlash.rectTransform, slashLeft, 61, 14, 44);
+            CombatHudArt.Place(currentAmmo.rectTransform, magazineLeft, 30, magazineWidth, 77);
+            if (ammoTypeUI != null) CombatHudArt.Place(ammoTypeUI.rectTransform, magazineLeft - 32, 53, 25, 32);
+            if (ammoWarningIcon != null && ammoStatusText != null)
+            {
+                ammoWarningIcon.enabled = !string.IsNullOrEmpty(ammoStatusText.text);
+                float statusWidth = Mathf.Ceil(ammoStatusText.GetPreferredValues().x);
+                CombatHudArt.Place(ammoWarningIcon.rectTransform, HudLayout.CombatWidth - statusWidth - 46, -23, 19, 19);
+                ammoWarningIcon.color = ammoStatusText.color;
+            }
         }
 
         private void FitWeaponBindings()
         {
             if (primaryKeyLabel == null || secondaryKeyLabel == null) return;
             float keyWidth = Mathf.Clamp(Mathf.Max(primaryKeyLabel.GetPreferredValues().x,
-                secondaryKeyLabel.GetPreferredValues().x) + 10, 39, 128);
-            // Icon box ends at keyWidth + 139; the name starts 12 units later. Icons are centred on the keycap.
-            const float CapHeight = 39, NameLeft = 151;
+                secondaryKeyLabel.GetPreferredValues().x) + 9, 32, 65);
+            const float CapHeight = 28, Left = 18;
             void PlaceRow(TMP_Text key, TMP_Text label, Image icon, bool equipped, float y)
             {
                 var cap = equipped ? equippedKeycap : holsteredKeycap;
-                if (cap != null) CombatHudArt.Place(cap, 0, y + 1, keyWidth, CapHeight);
-                CombatHudArt.Place(key.rectTransform, 2, y, keyWidth - 4, 41);
-                float iconHeight = equipped ? 49 : 40;
-                if (icon != null) CombatHudArt.Place(icon.rectTransform, keyWidth + 19,
-                    y + 1 + (CapHeight - iconHeight) * .5f, equipped ? 120 : 96, iconHeight);
-                if (label != null) CombatHudArt.Place(label.rectTransform, keyWidth + NameLeft, y,
-                    468 - keyWidth - NameLeft, 42);
+                if (cap != null) CombatHudArt.Place(cap, Left, y, keyWidth, CapHeight);
+                CombatHudArt.Place(key.rectTransform, Left + 2, y, keyWidth - 4, CapHeight);
+                float iconLeft = Left + keyWidth + 9;
+                if (icon != null) CombatHudArt.Place(icon.rectTransform, iconLeft, y - 3, 94, 34);
+                if (label != null) CombatHudArt.Place(label.rectTransform, iconLeft + 101, y - 3,
+                    302 - iconLeft - 101, 34);
             }
-            PlaceRow(primaryKeyLabel, weaponNameText, weaponIcon, true, 250);
-            PlaceRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, false, 304);
+            PlaceRow(primaryKeyLabel, weaponNameText, weaponIcon, true, 24);
+            PlaceRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, false, 77);
         }
 
         private void Update()
@@ -513,7 +524,7 @@ namespace FPS
                 else if (ammoPercent <= 0.25f)
                 {
                     ammoStatusText.text = "Low ammo";
-                    ammoStatusText.color = WarningColor;
+                    ammoStatusText.color = Theme.Danger;
                 }
                 else
                 {
@@ -541,12 +552,13 @@ namespace FPS
                 reservedAmmo.color = MutedColor;
             }
 
-            PlaceAmmoNumbers();
             if (ammoStatusText != null)
             {
                 ammoStatusText.text = "";
                 ammoStatusText.color = MutedColor;
             }
+            PlaceAmmoNumbers();
+            if (equippedWeaponFade != null) equippedWeaponFade.enabled = false;
 
             if (weaponNameText != null)
             {
@@ -565,6 +577,7 @@ namespace FPS
             UpdateWeaponPromptBindings();
             SetWeaponIcon(weaponIcon, currentWeapon);
             SetWeaponIcon(unusedWeaponIcon, unusedWeapon);
+            if (equippedWeaponFade != null) equippedWeaponFade.enabled = currentWeapon != null;
 
             if (weaponNameText != null)
             {
@@ -653,8 +666,9 @@ namespace FPS
                 healthText.color = healthColor;
                 if (selectedHealthCaption != null)
                 {
-                    float captionLeft = 64 + Mathf.Ceil(healthText.GetPreferredValues().x) + 10;
-                    CombatHudArt.Place(selectedHealthCaption.rectTransform, captionLeft, 44, 50, 40);
+                    selectedHealthCaption.SetText("/ {0} HP", Mathf.CeilToInt(max));
+                    float captionLeft = 49 + Mathf.Ceil(healthText.GetPreferredValues().x) + 8;
+                    CombatHudArt.Place(selectedHealthCaption.rectTransform, captionLeft, 35, 120, 42);
                 }
             }
 
@@ -687,6 +701,11 @@ namespace FPS
                 infectionStageText.text = $"Infection {percent}%";
                 infectionStageText.color = color;
                 infectionStageText.enabled = true;
+            }
+            if (infectionFill != null)
+            {
+                infectionFill.fillAmount = Mathf.Clamp01(current / PlayerInfectionController.MaxInfection);
+                infectionFill.color = color;
             }
             if (sepsisWarning != null)
                 sepsisWarning.SetActive(stage == InfectionStage.Sepsis);
@@ -868,6 +887,7 @@ namespace FPS
             validatedCrosshairScreenWidth = Screen.width;
             validatedCrosshairScreenHeight = Screen.height;
             validatedHudSize = hudSize;
+            if (survivalHotbar != null && hudSize.x > 0) survivalHotbar.FitBetweenCorners(hudSize.x);
             RefreshInteractionLayout(CampaignHUD.Instance != null ? CampaignHUD.Instance.InteractionBandBottom : HudLayout.InteractionBottom);
             if (ValidateCrosshairAlignment(out float pixelError))
             {

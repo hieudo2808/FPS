@@ -11,7 +11,7 @@ using Object = UnityEngine.Object;
 namespace FPS.UI.Editor
 {
     /// <summary>Explicit, repeatable UI authoring. Existing controllers and references are retained.</summary>
-    public static class TacticalUiWorkshop
+    public static partial class TacticalUiWorkshop
     {
         const string UiPath = "Assets/FPS/Features/UI/Content/";
         static TMP_FontAsset Heading => AssetDatabase.LoadAssetAtPath<TMP_FontAsset>(UiPath + "Resources/HudSkin/Fonts/Teko-Bold SDF.asset");

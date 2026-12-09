@@ -21,16 +21,15 @@ namespace FPS
             readiness.color = ready ? MenuTheme.Text : MenuTheme.Muted;
         }
 
-        /// <summary>One quiet line standing in for every free seat.</summary>
-        public void SetOpenSlots(int open)
+        public void SetOpenSlot()
         {
             playerName.gameObject.SetActive(false);
-            detail.text = open == 1 ? "1 open slot" : open + " open slots";
+            detail.text = "Open slot";
             detail.color = MenuTheme.Muted;
             readiness.text = "";
-            if (TryGetComponent<LayoutElement>(out var element)) element.preferredHeight = element.minHeight = 52;
+            if (TryGetComponent<LayoutElement>(out var element)) element.preferredHeight = element.minHeight = 38;
             var rect = detail.rectTransform;
-            rect.offsetMin = new Vector2(rect.offsetMin.x, -44); rect.offsetMax = new Vector2(rect.offsetMax.x, -12);
+            rect.offsetMin = new Vector2(rect.offsetMin.x, -34); rect.offsetMax = new Vector2(rect.offsetMax.x, -4);
         }
     }
 }

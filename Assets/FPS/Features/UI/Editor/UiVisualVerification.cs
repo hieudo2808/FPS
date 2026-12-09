@@ -42,6 +42,7 @@ namespace FPS.UI.Editor
                 rect.position = Vector3.zero; rect.rotation = Quaternion.identity; rect.localScale = Vector3.one;
                 rect.sizeDelta = new Vector2(width / scale, height / scale);
                 SetActive(clone.transform, "PlayPopup", screen == "play");
+                SetActive(clone.transform, "MenuContent", screen != "play");
                 SetActive(clone.transform, "PausePanel", screen == "pause");
                 bool settings = screen == "audio" || screen == "graphics" || screen == "controls";
                 SetActive(clone.transform, "SettingsPanel", settings);
@@ -66,7 +67,8 @@ namespace FPS.UI.Editor
                     var entry = (GameObject)serialized.FindProperty("playerEntryPrefab").objectReferenceValue;
                     // Stress the longest supported player name, character and readiness independently.
                     Object.Instantiate(entry, list).GetComponent<PlayerRosterEntryView>().SetPlayer("Survivor_With_Long_Name24", true, true, PlayerCharacterId.Brimstone);
-                    Object.Instantiate(entry, list).GetComponent<PlayerRosterEntryView>().SetOpenSlots(3);
+                    for (int i = 0; i < 3; i++)
+                        Object.Instantiate(entry, list).GetComponent<PlayerRosterEntryView>().SetOpenSlot();
                     Find(clone.transform, "PlayerCountText").GetComponent<TMP_Text>().text = "1 / 4";
                 }
                 if (screen == "survival")
@@ -76,7 +78,7 @@ namespace FPS.UI.Editor
                     // The hotbar is authored in the GameScene HUD (scene authoring phase 2).
                     var bar = clone.GetComponentInChildren<SurvivalHotbar>(true);
                     bar.Bind(inventory);
-                    bar.AdaptToCanvasScale(scale);
+                    SetActive(bar.transform, "QuickUse", true);
                     foreach (var t in bar.GetComponentsInChildren<Transform>(true)) t.gameObject.layer = 5;
                     foreach (string legacy in new[] { "FragSlot", "IncendiarySlot", "MedkitSlot", "AntidoteSlot" }) SetActive(clone.transform, legacy, false);
                 }

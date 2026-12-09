@@ -194,8 +194,8 @@ namespace FPS
         private void PlaceNarrowBands()
         {
             if (!NarrowGameplay || subtitleBand == null) return;
-            float top = (tracker != null && tracker.gameObject.activeInHierarchy ? tracker.rect.height * TrackerScale : 0) + 12;
-            if (PinnedClueRect != null) top += PinnedClueRect.rect.height * TrackerScale + 12;
+            float top = (tracker != null && tracker.gameObject.activeInHierarchy ? tracker.rect.height : 0) + 12;
+            if (PinnedClueRect != null) top += PinnedClueRect.rect.height * PinnedClueScale + 12;
             float height = subtitleBand.rect.height;
             HudLayout.TopBand(subtitleBand, canvas, top, height);
             bool speaking = subtitle != null && subtitle.text.Length > 0;

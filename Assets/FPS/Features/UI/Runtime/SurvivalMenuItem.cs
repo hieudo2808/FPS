@@ -16,9 +16,10 @@ namespace FPS
         ISelectHandler, IDeselectHandler
     {
         [SerializeField] private TMP_Text label;
-        [SerializeField] private Image marker; // Legacy side marker: always hidden.
+        [SerializeField] private Image marker;
         [SerializeField] private Image background;
         [SerializeField] private Image smear;
+        [SerializeField] private bool useBroadcastArt;
         [SerializeField] private MenuTone tone;
         [SerializeField] private bool plate;
         private Button button;
@@ -48,14 +49,23 @@ namespace FPS
             bool enabled = Interactable;
             if (label != null)
             {
-                Color rest = tone == MenuTone.Primary ? MenuTheme.Accent
+                Color rest = tone == MenuTone.Primary ? (useBroadcastArt ? MenuTheme.Text : MenuTheme.Accent)
                     : tone == MenuTone.Danger ? MenuTheme.Danger
-                    : plate ? MenuTheme.Muted : MenuTheme.Quiet;
+                    : plate || useBroadcastArt ? MenuTheme.Muted : MenuTheme.Quiet;
                 Color focused = tone == MenuTone.Normal ? MenuTheme.Text : rest;
                 label.color = enabled ? Color.Lerp(rest, focused, focus) : MenuTheme.Disabled;
             }
-            if (marker != null) marker.enabled = false;
-            if (smear != null) smear.color = MenuTheme.WithAlpha(Color.white, (plate ? MenuTheme.SmearAlpha : MenuTheme.TextSmearAlpha) * focus);
+            float art = enabled ? tone == MenuTone.Primary ? 1 : focus : 0;
+            if (marker != null)
+            {
+                marker.enabled = useBroadcastArt && art > 0;
+                marker.color = MenuTheme.WithAlpha(Color.white, art);
+            }
+            if (smear != null)
+            {
+                float alpha = useBroadcastArt ? art : (plate ? MenuTheme.SmearAlpha : MenuTheme.TextSmearAlpha) * focus;
+                smear.color = MenuTheme.WithAlpha(Color.white, alpha);
+            }
             if (background != null)
             {
                 if (plate) background.color = enabled ? Color.Lerp(MenuTheme.PlateRest, MenuTheme.PlateFocus, focus) : MenuTheme.PlateDisabled;

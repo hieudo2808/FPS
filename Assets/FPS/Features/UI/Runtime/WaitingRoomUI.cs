@@ -262,14 +262,15 @@ namespace FPS
             nameText.color = ready ? new Color(0.54f, 1.0f, 0.72f, 1.0f) : Color.white;
         }
 
-        // One quiet line for every free seat instead of a card per seat.
         private void CreateOpenSlots(int open)
         {
-            if (open <= 0 || playerEntryPrefab == null || playerListContainer == null) return;
-            GameObject entry = Instantiate(playerEntryPrefab, playerListContainer);
-            if (entry.TryGetComponent<PlayerRosterEntryView>(out var view)) { view.SetOpenSlots(open); return; }
-            TextMeshProUGUI nameText = entry.GetComponentInChildren<TextMeshProUGUI>();
-            if (nameText != null) nameText.text = open == 1 ? "1 open slot" : $"{open} open slots";
+            if (playerEntryPrefab == null || playerListContainer == null) return;
+            for (int i = 0; i < open; i++)
+            {
+                GameObject entry = Instantiate(playerEntryPrefab, playerListContainer);
+                if (entry.TryGetComponent<PlayerRosterEntryView>(out var view)) view.SetOpenSlot();
+                else if (entry.GetComponentInChildren<TextMeshProUGUI>() is { } nameText) nameText.text = "Open slot";
+            }
         }
 
         private void HandleDifficultyChanged(DifficultyLevel previousValue, DifficultyLevel newValue)

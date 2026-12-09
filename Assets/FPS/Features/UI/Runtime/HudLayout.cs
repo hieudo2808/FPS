@@ -9,12 +9,13 @@ namespace FPS
     public static class HudLayout
     {
         public const float Margin = 28f;
-        public const float VitalsWidth = 430f;
-        public const float CombatWidth = 750f;
-        internal const float CombatInset = 40f;
-        internal const float LoadoutHeight = 348f, VitalsHeight = 170f;
+        public const float VitalsWidth = 376f;
+        public const float CombatWidth = 490f;
+        internal const float CombatInset = 22f;
+        internal const float LoadoutHeight = 126f, VitalsHeight = 146f;
+        internal const float HotbarWidth = 440f, HotbarHeight = 136f;
         internal const float SquadBottom = 280f, SquadWidth = 410f, SquadHeight = 148f;
-        public const float SubtitleBottom = 16f;
+        public const float SubtitleBottom = HotbarHeight + 20f;
         public const float SubtitleHeight = 128f;
         public const float InteractionBottom = 160f;
         public const float InteractionHeight = 64f;
@@ -61,7 +62,7 @@ namespace FPS
         public static bool IsNarrow(Canvas canvas)
         {
             float width = PeripheralRoot(canvas).rect.width;
-            return width - CombatInset - CombatWidth - 24f - (CombatInset + SquadWidth + 24f) < 360f;
+            return width < 1500f;
         }
 
         /// <summary>Centre band hung from the top edge, used on narrow views where the bottom centre is taken.</summary>

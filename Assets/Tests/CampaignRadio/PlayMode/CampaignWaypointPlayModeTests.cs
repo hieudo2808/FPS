@@ -277,7 +277,7 @@ namespace FPS.Tests
         {
             var loadout = GameObject.Find("WeaponPanel").transform;
             var vitals = GameObject.Find("HealthPanel").transform;
-            var quick = loadout.Find("SurvivalHotbar/QuickUse");
+            var quick = loadout.parent.Find("SurvivalHotbar/QuickUse");
             var inventory = player.GetComponent<SurvivalInventory>();
             var infection = player.GetComponent<PlayerInfectionController>();
             var weapons = player.GetComponent<WeaponManager>();

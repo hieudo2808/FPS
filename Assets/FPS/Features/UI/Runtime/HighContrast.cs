@@ -8,7 +8,7 @@ namespace FPS
 {
     internal sealed class HighContrast : MonoBehaviour
     {
-        internal static bool Enabled => SettingsManager.HasInstance && SettingsManager.Instance.HighContrast;
+        internal static bool Enabled => SettingsManager.HasInstance && SettingsManager.Instance is { } manager && manager.HighContrast;
 
         private readonly Dictionary<Image, Color> plates = new();
         private readonly Dictionary<TMP_Text, Color> labels = new();

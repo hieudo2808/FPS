@@ -7,25 +7,24 @@ namespace FPS
     public sealed partial class CampaignHUD
     {
         private const float BranchLabelWidth = 260, FactoryDotSize = 20, FactoryArrowExtent = 39;
-        private const float FactoryTrackerWidth = 750;
-        // The tracker column (tracker + pinned clue) is drawn smaller as one unit (approved 2026-12-02, about 430 px
-        // wide at 1080p) so it reads as a corner note, not a panel; its layout keeps the unscaled units below.
-        private const float TrackerScale = .62f;
-        private const float FactoryTextLeft = 62, FactoryTextRight = 40;
-        private const float BranchStepLeft = 162, BranchCountWidth = 64;
+        private const float FactoryTrackerWidth = 476;
+        private const float FactoryTextLeft = 20, FactoryTextRight = 24;
+        private const float BranchStepLeft = 12, BranchCountWidth = 50;
         // Non-breaking spaces keep the done mark on the same line as the end of the step.
         private const string DoneSuffix = "  ·  Done";
         private const float DoneTickRoom = 36;
-        private const float FactoryShadeAlpha = .66f;
+        private const float FactoryShadeAlpha = .94f;
         [SerializeField] private Image trackerSurface;
+        [SerializeField] private RectTransform trackerRail;
         private readonly Rect[] factoryTextObstacles = new Rect[8];
-        private readonly Rect[] factoryMarkerObstacles = new Rect[11];
+        private readonly Rect[] factoryMarkerObstacles = new Rect[12];
 
         [System.Serializable]
         private sealed class FactoryBranchHud
         {
             public RectTransform row, marker, arrow;
             public TMP_Text name, count, step, label;
+            public Image highlight;
             [System.NonSerialized] public CampaignInteractable target;
             [System.NonSerialized] public bool atEdge;
             [System.NonSerialized] public Vector2 lastBearing;
@@ -41,27 +40,35 @@ namespace FPS
         {
             tracker.anchoredPosition = Vector2.zero;
             stepDoneIcon.gameObject.SetActive(false);
-            locationLabel.text = CampaignRules.ChapterName(state.chapter);
+            locationLabel.text = "Main quest · " + CampaignRules.ChapterName(state.chapter);
             // Aiming or firing keeps the chapter name and the title in place; only the route note gives way.
             locationLabel.gameObject.SetActive(true);
             // The chapter goal is a plain headline; phase titles keep their Tank danger highlight.
             string title = TrackerTitle(state);
             status.text = state.phase == CampaignPhase.Exploring && !CampaignRules.TankIsNext(state)
                 ? title : CampaignTextHighlight.Format(title, Theme);
-            const float titleTop = 48;
             float titleWidth = FactoryTrackerWidth - FactoryTextLeft - FactoryTextRight;
+            const float chapterTop = 10;
+            float chapterHeight = Mathf.Ceil(locationLabel.GetPreferredValues(locationLabel.text, titleWidth, 0).y) + 2;
+            CombatHudArt.Place(locationLabel.rectTransform, FactoryTextLeft, chapterTop, titleWidth, chapterHeight);
+            float titleTop = Mathf.Max(38, chapterTop + chapterHeight + 2);
             float titleHeight = status.GetPreferredValues(status.text, titleWidth, 0).y;
             float wrapWidth = BalancedWidth(status, titleWidth, titleHeight);
-            status.rectTransform.offsetMin = new Vector2(FactoryTextLeft, 0);
-            status.rectTransform.offsetMax = new Vector2(-(FactoryTrackerWidth - FactoryTextLeft - wrapWidth), -titleTop);
-            float top = titleTop + 7 + Mathf.Ceil(titleHeight);
+            float top = titleTop + Mathf.Ceil(titleHeight);
+            CombatHudArt.Place(status.rectTransform, FactoryTextLeft, titleTop, wrapWidth, titleHeight + 2);
+            if (trackerRail != null)
+                CombatHudArt.Place(trackerRail, FactoryTextLeft, top + 8, titleWidth, 5);
+            top += 21;
             powerHud.row.gameObject.SetActive(branches);
             logisticsHud.row.gameObject.SetActive(branches);
             routeNote.gameObject.SetActive(false);
             if (branches)
             {
-                top = UpdateFactoryRow(powerHud, state, CampaignFactoryBranch.Power, 3, top);
-                top = UpdateFactoryRow(logisticsHud, state, CampaignFactoryBranch.Logistics, 2, top);
+                var tracked = CampaignRules.FactoryBranchOf(TrackedObjectiveId);
+                bool focusPower = tracked == CampaignFactoryBranch.Power
+                    || tracked == CampaignFactoryBranch.None && !CampaignRules.UtilitiesReady(state);
+                top = UpdateFactoryRow(powerHud, state, CampaignFactoryBranch.Power, 3, top, focusPower);
+                top = UpdateFactoryRow(logisticsHud, state, CampaignFactoryBranch.Logistics, 2, top, !focusPower);
                 nextHud.row.gameObject.SetActive(false);
             }
             else
@@ -70,8 +77,8 @@ namespace FPS
                 nextHud.row.gameObject.SetActive(step.Length != 0);
                 if (step.Length != 0)
                 {
-                    nextHud.name.text = label;
-                    top = PlaceTrackerRow(nextHud, step, count, StepDoneActive, top);
+                    nextHud.name.text = label == "Next" ? "Next step" : label;
+                    top = PlaceTrackerRow(nextHud, step, count, StepDoneActive, top, true);
                     if (routeUnavailable && !StepDoneActive && !reduced)
                     {
                         routeNote.gameObject.SetActive(true);
@@ -81,7 +88,7 @@ namespace FPS
                     }
                 }
             }
-            tracker.sizeDelta = new Vector2(FactoryTrackerWidth, top + 9);
+            tracker.sizeDelta = new Vector2(FactoryTrackerWidth, top + 21);
             RefreshPinnedClue();
             PlaceNarrowBands(); // The narrow-view subtitles hang under the tracker, so follow its height.
         }
@@ -147,28 +154,38 @@ namespace FPS
             return total == 0 ? "" : $"{done}/{total}";
         }
 
-        private float UpdateFactoryRow(FactoryBranchHud hud, CampaignState state, CampaignFactoryBranch branch, int total, float top)
+        private float UpdateFactoryRow(FactoryBranchHud hud, CampaignState state, CampaignFactoryBranch branch, int total, float top, bool focused)
         {
             var next = CampaignRules.FactoryNext(state, branch);
             hud.target = next == CampaignObjectiveId.None ? null : Campaign.Objective(next);
             int progress = CampaignRules.FactoryProgress(state, branch);
             bool done = StepDoneActive && CampaignRules.FactoryBranchOf(stepDone) == branch;
             string step = done ? ObjectiveAction(stepDone) + DoneSuffix : progress == total ? "Complete" : ObjectiveAction(next);
-            return PlaceTrackerRow(hud, step, $"{progress}/{total}", done, top);
+            hud.name.text = (focused ? "Next step · " : "") + branch;
+            return PlaceTrackerRow(hud, step, $"{progress}/{total}", done, top, focused);
         }
 
-        private float PlaceTrackerRow(FactoryBranchHud hud, string step, string count, bool done, float top)
+        private float PlaceTrackerRow(FactoryBranchHud hud, string step, string count, bool done, float top, bool focused)
         {
+            const float StepTop = 24;
             hud.step.text = CampaignTextHighlight.Format(step, Theme);
-            hud.step.color = done ? Theme.Muted : Theme.Text;
+            hud.step.color = done || !focused ? Theme.Muted : Theme.Text;
+            hud.step.fontSize = focused ? 23 : 19;
+            hud.name.color = focused ? Theme.Accent : Theme.Muted;
             hud.count.text = count;
+            hud.count.fontSize = focused ? 30 : 24;
+            hud.count.color = focused ? Theme.Text : Theme.Muted;
+            if (hud.highlight != null) hud.highlight.gameObject.SetActive(focused);
             // A finished step keeps room at the right for the tick so it never touches the count.
             hud.step.margin = new Vector4(0, 0, done ? DoneTickRoom : 0, 0);
-            float stepWidth = hud.step.rectTransform.rect.width;
+            float rowWidth = FactoryTrackerWidth - FactoryTextLeft - FactoryTextRight;
+            float stepWidth = rowWidth - BranchStepLeft - BranchCountWidth - 7;
             var preferred = hud.step.GetPreferredValues(hud.step.text, stepWidth - (done ? DoneTickRoom : 0), 0);
-            float height = Mathf.Max(38, Mathf.Ceil(preferred.y));
-            hud.row.offsetMin = new Vector2(FactoryTextLeft, -top - height);
-            hud.row.offsetMax = new Vector2(-FactoryTextRight, -top);
+            float height = StepTop + Mathf.Max(22, Mathf.Ceil(preferred.y)) + 6;
+            CombatHudArt.Place(hud.row, FactoryTextLeft, top, rowWidth, height);
+            CombatHudArt.Place(hud.name.rectTransform, BranchStepLeft, 4, stepWidth, 19);
+            CombatHudArt.Place(hud.step.rectTransform, BranchStepLeft, StepTop, stepWidth, height - StepTop - 4);
+            CombatHudArt.Place(hud.count.rectTransform, rowWidth - BranchCountWidth - 6, 0, BranchCountWidth, height);
             if (done)
             {
                 // The tick sits right after the last character, on whichever line the step ends.
@@ -183,7 +200,7 @@ namespace FPS
                     y = hud.step.rectTransform.rect.yMax - info.lineInfo[c.lineNumber].ascender;
                     break;
                 }
-                stepDoneIcon.rectTransform.anchoredPosition = new Vector2(FactoryTextLeft + BranchStepLeft + x + 10, -top - y - 7);
+                stepDoneIcon.rectTransform.anchoredPosition = new Vector2(FactoryTextLeft + BranchStepLeft + x + 6, -top - StepTop - y);
                 stepDoneIcon.gameObject.SetActive(true);
             }
             return top + height + 6;
@@ -212,6 +229,7 @@ namespace FPS
             factoryTextObstacles[4] = ScreenBounds(playerHud?.VisibleUsePrompt);
             factoryTextObstacles[5] = ScreenBounds(playerHud?.VisibleThreatWarning);
             factoryTextObstacles[6] = ScreenBounds(PinnedClueRect);
+            factoryTextObstacles[7] = ScreenBounds(playerHud?.VisibleHotbar);
             for (int i = 0; i < 3; i++) factoryMarkerObstacles[i] = markerObstacles[i];
             for (int i = 0; i < factoryTextObstacles.Length; i++) factoryMarkerObstacles[i + 3] = factoryTextObstacles[i];
             bool showPower = ProjectFactoryDestination(powerHud, camera, bounds, scale, out var power);
@@ -291,7 +309,7 @@ namespace FPS
                 point = new Vector2(Mathf.Clamp(point.x, slideBounds.xMin, slideBounds.xMax),
                     Mathf.Clamp(point.y, slideBounds.yMin, slideBounds.yMax));
             }
-            factoryMarkerObstacles[10] = otherIcon;
+            factoryMarkerObstacles[^1] = otherIcon;
             var footprint = new Rect(-extent, -extent, extent * 2, extent * 2);
             bool visible = HudMarkerProjection.TryAvoidHud(point, slideBounds, factoryMarkerObstacles, footprint,
                 hud.atEdge ? float.PositiveInfinity : LocalHudMove * scale, out var placement);
