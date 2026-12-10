@@ -147,12 +147,6 @@ namespace FPS
                     return SpawnZombie(anchorPosition, Quaternion.identity, hpMod, speedMod, damageMod);
             }
 
-            if (InfluenceMapManager.Instance != null)
-            {
-                if (InfluenceMapManager.Instance.TryGetBestSpawnPosition(out Vector3 smartPos))
-                    return SpawnZombie(smartPos, Quaternion.identity, hpMod, speedMod, damageMod);
-            }
-
             if (ZombieRegistry.Instance != null)
             {
                 if (TryGetFairRegistrySpawnPosition(out Vector3 registryPos))
@@ -179,13 +173,6 @@ namespace FPS
 
         public GameObject SpawnZombieAtFairPressurePosition(int playerIndex, float hpMod = 1f, float speedMod = 1f, float damageMod = 1f)
         {
-            if (CampaignMissionController.Instance != null) return SpawnZombieAtSmartPosition(hpMod, speedMod, damageMod);
-            if (InfluenceMapManager.Instance != null &&
-                InfluenceMapManager.Instance.TryGetFairPressurePositionNearPlayer(playerIndex, out Vector3 pos))
-            {
-                return SpawnZombie(pos, Quaternion.identity, hpMod, speedMod, damageMod);
-            }
-
             return SpawnZombieAtSmartPosition(hpMod, speedMod, damageMod);
         }
 
@@ -193,28 +180,15 @@ namespace FPS
         {
             position = Vector3.zero;
             if (ZombieRegistry.Instance == null) return false;
-
-            System.Func<Vector3, bool> validator = null;
             if (PlayerProfiler.Instance != null && PlayerProfiler.Instance.PlayerCount > 0)
-            {
-                if (InfluenceMapManager.Instance == null)
-                    return false;
+                return false;
 
-                validator = InfluenceMapManager.Instance.IsFairSpawnPoint;
-            }
-
-            return ZombieRegistry.Instance.TryGetSpawnPosition(out position, validator);
+            return ZombieRegistry.Instance.TryGetSpawnPosition(out position);
         }
 
         private bool IsFairPosition(Vector3 position)
         {
-            if (position == Vector3.zero)
-                return PlayerProfiler.Instance == null || PlayerProfiler.Instance.PlayerCount == 0;
-
-            if (PlayerProfiler.Instance == null || PlayerProfiler.Instance.PlayerCount == 0)
-                return true;
-
-            return InfluenceMapManager.Instance != null && InfluenceMapManager.Instance.IsFairSpawnPoint(position);
+            return PlayerProfiler.Instance == null || PlayerProfiler.Instance.PlayerCount == 0;
         }
 
         private static bool TryGetNavMeshSpawnPosition(Vector3 position, out Vector3 navMeshPosition)

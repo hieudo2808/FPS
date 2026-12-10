@@ -5,22 +5,17 @@ using UnityEngine.UI;
 
 namespace FPS
 {
-    public class HUDManager : SceneSingleton<HUDManager>
+    public partial class HUDManager : SceneSingleton<HUDManager>
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         [Header("Authored Layout")]
         [SerializeField] private RectTransform peripheralRoot;
         [SerializeField] private GameObject centerHudRoot;
-        [SerializeField] private TMP_Text selectedHealthCaption;
-        [SerializeField] private TMP_Text ammoSlash;
         [SerializeField] private TMP_Text primaryKeyLabel, secondaryKeyLabel;
-        [SerializeField] private RectTransform equippedKeycap, holsteredKeycap;
         [SerializeField] private RectTransform adsReticleRect;
-        [SerializeField] private Outline adsReticleOutline;
+        [SerializeField] private UnityEngine.UI.Outline adsReticleOutline;
         [SerializeField] private SurvivalHotbar survivalHotbar;
         [SerializeField] private InteractionPromptView promptView;
-        [Header("Legacy Disconnect")]
-        [SerializeField] private Button disconnectButton;
 
         [Header("Health")]
         [SerializeField] private TextMeshProUGUI healthText;
@@ -29,7 +24,6 @@ namespace FPS
         [SerializeField] private Image healthDangerBackground;
 
         [Header("Infection")]
-        [SerializeField] private Image infectionFill;
         [SerializeField] private Image infectionIcon;
         [SerializeField] private TextMeshProUGUI infectionStageText;
         [SerializeField] private GameObject sepsisWarning;
@@ -49,14 +43,10 @@ namespace FPS
         [Header("Throwables")]
         [SerializeField] private TextMeshProUGUI grenadeKeyText;
         [SerializeField] private TextMeshProUGUI grenadeCount;
-        [SerializeField] private TextMeshProUGUI incendiaryCount;
-        [SerializeField] private TextMeshProUGUI medkitCount;
-        [SerializeField] private TextMeshProUGUI antidoteCount;
 
         [Header("Combat Info")]
         [SerializeField] private TextMeshProUGUI killCountText;
         [SerializeField] private TextMeshProUGUI zombieCountText;
-        [SerializeField] private TextMeshProUGUI phaseText;
         [SerializeField] private TextMeshProUGUI difficultyText;
         [SerializeField] private TextMeshProUGUI playerCountText;
 
@@ -69,27 +59,17 @@ namespace FPS
         [SerializeField] private float hitMarkerDuration = 0.18f;
         [SerializeField] private Image[] directionalDamageIndicators = new Image[4];
 
-        [Header("Weapon Prompts")]
-        [SerializeField] private Image firePromptIcon;
-        [SerializeField] private Image aimPromptIcon;
-        [SerializeField] private TextMeshProUGUI firePromptText;
-        [SerializeField] private TextMeshProUGUI aimPromptText;
-
         [Header("Aiming")]
         [SerializeField] private GameObject crosshairRoot;
         [SerializeField] private GameObject scopeOverlayRoot;
         [SerializeField] private Image scopeOverlayImage;
 
-        [Header("Prompts")]
-        [SerializeField] private TextMeshProUGUI interactionPromptText;
         private bool interactionPromptRequested;
-        public bool HasInteractionPrompt => interactionPromptRequested && interactionPromptText != null;
+        public bool HasInteractionPrompt => interactionPromptRequested;
         internal RectTransform VisibleInteractionPrompt => promptView != null ? promptView.VisibleRect : null;
         internal RectTransform VisibleUsePrompt => survivalHotbar != null ? survivalHotbar.VisibleUsePrompt : null;
         internal RectTransform VisibleThreatWarning => specialThreatWarningText != null && specialThreatWarningText.isActiveAndEnabled
             ? specialThreatWarningText.rectTransform : null;
-        [SerializeField] private GameObject waveAnnouncementPanel;
-        [SerializeField] private TextMeshProUGUI waveAnnouncementText;
 
         [Header("Special Threat")]
         [SerializeField] private TextMeshProUGUI specialThreatWarningText;
@@ -111,13 +91,10 @@ namespace FPS
         private float damageFlashAlpha;
         private struct DamageCue { public Vector3 source; public float until; }
         private readonly DamageCue[] damageCues = new DamageCue[4];
-        private readonly float[] damageCornerRemaining = new float[4];
+        [SerializeField] private RectMask2D[] damageStains = new RectMask2D[4];
+        [SerializeField] private Image[] damageStainImages = new Image[4];
         private float specialThreatWarningUntil;
         private Vector3 specialThreatWorldPosition;
-        private int validatedCrosshairScreenWidth = -1;
-        private int validatedCrosshairScreenHeight = -1;
-        private Vector2 validatedHudSize;
-        private bool crosshairAlignmentWarningIssued;
         private InputManager promptInput;
 
         private AIDirector boundDirector;
@@ -130,7 +107,6 @@ namespace FPS
             HudSignals.SourcesChanged += BindSources;
             InputManager.InputStateChanged += UpdateHudVisibility;
             UiStateStack.Changed += UpdateHudVisibility;
-            CampaignHUD.InteractionMessageChanged += UpdateInteractionPromptVisibility;
             SpecialThreatSignal.Raised += OnSpecialThreatRaised;
             BindSources();
         }
@@ -140,14 +116,12 @@ namespace FPS
             HudSignals.SourcesChanged -= BindSources;
             InputManager.InputStateChanged -= UpdateHudVisibility;
             UiStateStack.Changed -= UpdateHudVisibility;
-            CampaignHUD.InteractionMessageChanged -= UpdateInteractionPromptVisibility;
             SpecialThreatSignal.Raised -= OnSpecialThreatRaised;
             UnbindSources();
             CancelInvoke(nameof(UpdateMatchFlowInfo));
             UpdateHudVisibility();
             ClearCombatFeedback();
             if (specialThreatWarningText != null) specialThreatWarningText.enabled = false;
-            if (interactionPromptText != null) interactionPromptText.gameObject.SetActive(false);
         }
 
         private void BindSources()
@@ -172,10 +146,7 @@ namespace FPS
             }
             boundMatch = NetworkMatchStateManager.Instance;
             if (boundMatch != null)
-            {
                 boundMatch.OnStateChanged += OnMatchChanged;
-                boundMatch.RespawnDeadlineChanged += RefreshMatch;
-            }
             UpdateWeaponPromptBindings(); UpdateCombatInfo(); RefreshMatch(); UpdateHudVisibility();
         }
 
@@ -193,10 +164,7 @@ namespace FPS
                 boundNetwork.OnClientDisconnected -= UpdateCombatInfo;
             }
             if (boundMatch != null)
-            {
                 boundMatch.OnStateChanged -= OnMatchChanged;
-                boundMatch.RespawnDeadlineChanged -= RefreshMatch;
-            }
             UnsubscribeInfection(); UnsubscribeHealth();
             weaponManager = null; currentWeapon = unusedWeapon = null; survivalInventory = null;
         }
@@ -215,7 +183,6 @@ namespace FPS
         private void UpdateHudVisibility()
         {
             bool visible = isActiveAndEnabled && HudLayout.GameplayVisible;
-            UpdateInteractionPromptVisibility();
             if (adsReticleRect != null) adsReticleRect.GetComponent<Image>().enabled = visible;
             if (scopeOverlayImage != null) scopeOverlayImage.enabled = visible;
             if (peripheralRoot != null) peripheralRoot.gameObject.SetActive(visible);
@@ -224,124 +191,26 @@ namespace FPS
 
         private void Start()
         {
-            if (firePromptText != null) firePromptText.transform.parent.gameObject.SetActive(false);
-            if (aimPromptText != null) aimPromptText.transform.parent.gameObject.SetActive(false);
-            // Director phases are internal pacing state, not player-facing HUD information.
-            if (phaseText != null)
-            {
-                phaseText.text = string.Empty;
-                phaseText.gameObject.SetActive(false);
-            }
             SetAimHudVisible(false, false);
-            weaponManager = WeaponManager.LocalInstance;
-            if (weaponManager != null)
-            {
-                UpdateWeaponUI();
-            }
-
-            if (disconnectButton != null)
-            {
-                disconnectButton.onClick.AddListener(OnDisconnectClicked);
-            }
-
-            if (interactionPromptText != null)
-            {
-                interactionPromptText.gameObject.SetActive(false);
-            }
-
-            if (waveAnnouncementPanel != null)
-            {
-                waveAnnouncementPanel.SetActive(false);
-            }
-
-            if (waveAnnouncementText != null && string.IsNullOrEmpty(waveAnnouncementText.text))
-            {
-                waveAnnouncementText.text = "Incoming horde";
-            }
-
             ClearCombatFeedback();
-
-            if (respawnCountdownText != null)
-            {
-                respawnCountdownText.gameObject.SetActive(false);
-            }
-
+            if (respawnCountdownText != null) respawnCountdownText.gameObject.SetActive(false);
             UpdateHealthUI(100f, 100f);
             UpdateInfectionUI(0f, 0f, InfectionStage.None);
             UpdateAmmoInfo();
             UpdateCombatInfo();
-            BindSources();
-        }
-
-        private void PlaceAmmoNumbers()
-        {
-            if (currentAmmo == null || reservedAmmo == null || ammoSlash == null) return;
-            float reserveWidth = Mathf.Ceil(reservedAmmo.GetPreferredValues().x) + 2;
-            float slashLeft = HudLayout.CombatWidth - reserveWidth - 38;
-            CombatHudArt.Place(reservedAmmo.rectTransform, HudLayout.CombatWidth - reserveWidth, 263, reserveWidth, 70);
-            CombatHudArt.Place(ammoSlash.rectTransform, slashLeft, 267, 28, 48);
-            CombatHudArt.Place(currentAmmo.rectTransform, slashLeft - 152, 223, 142, 104);
-        }
-
-        private void FitWeaponBindings()
-        {
-            if (primaryKeyLabel == null || secondaryKeyLabel == null) return;
-            float keyWidth = Mathf.Clamp(Mathf.Max(primaryKeyLabel.GetPreferredValues().x,
-                secondaryKeyLabel.GetPreferredValues().x) + 10, 39, 128);
-            // Icon box ends at keyWidth + 139; the name starts 12 units later. Icons are centred on the keycap.
-            const float CapHeight = 39, NameLeft = 151;
-            void PlaceRow(TMP_Text key, TMP_Text label, Image icon, bool equipped, float y)
-            {
-                var cap = equipped ? equippedKeycap : holsteredKeycap;
-                if (cap != null) CombatHudArt.Place(cap, 0, y + 1, keyWidth, CapHeight);
-                CombatHudArt.Place(key.rectTransform, 2, y, keyWidth - 4, 41);
-                float iconHeight = equipped ? 49 : 40;
-                if (icon != null) CombatHudArt.Place(icon.rectTransform, keyWidth + 19,
-                    y + 1 + (CapHeight - iconHeight) * .5f, equipped ? 120 : 96, iconHeight);
-                if (label != null) CombatHudArt.Place(label.rectTransform, keyWidth + NameLeft, y,
-                    468 - keyWidth - NameLeft, 42);
-            }
-            PlaceRow(primaryKeyLabel, weaponNameText, weaponIcon, true, 250);
-            PlaceRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, false, 304);
         }
 
         private void Update()
         {
-            ValidateCrosshairAlignmentIfNeeded();
             UpdateCombatFeedback();
             UpdateSpecialThreatWarning();
-        }
-
-        private void UpdateInteractionPromptVisibility()
-        {
-            if (interactionPromptText != null)
-                interactionPromptText.gameObject.SetActive(false);
         }
 
         protected override void OnDestroy()
         {
             UnbindSources();
-            base.OnDestroy();
-            if (promptInput != null) promptInput.PromptBindingsChanged -= UpdateWeaponPromptBindings;
-
-            if (disconnectButton != null)
-            {
-                disconnectButton.onClick.RemoveListener(OnDisconnectClicked);
-            }
-
-            UnsubscribeHealth();
-            UnsubscribeInfection();
-            if (survivalInventory != null)
-                survivalInventory.InventoryChanged -= UpdateSurvivalInventoryUI;
             SpecialThreatSignal.Raised -= OnSpecialThreatRaised;
-            if (adsReticleRect != null && !adsReticleRect.IsChildOf(transform))
-            {
-                if (Application.isPlaying)
-                    Destroy(adsReticleRect.gameObject);
-                else
-                    DestroyImmediate(adsReticleRect.gameObject);
-            }
-
+            base.OnDestroy();
         }
 
         private void OnSpecialThreatRaised(Vector3 worldPosition, float durationSeconds)
@@ -457,11 +326,6 @@ namespace FPS
             }
         }
 
-        private void OnDisconnectClicked()
-        {
-            NetworkGameManager.Instance?.Disconnect();
-        }
-
         public void UpdateWeaponUI()
         {
             var manager = weaponManager != null ? weaponManager : WeaponManager.LocalInstance;
@@ -522,7 +386,6 @@ namespace FPS
                 }
             }
 
-            PlaceAmmoNumbers();
             UpdateWeaponVisuals();
         }
 
@@ -541,7 +404,6 @@ namespace FPS
                 reservedAmmo.color = MutedColor;
             }
 
-            PlaceAmmoNumbers();
             if (ammoStatusText != null)
             {
                 ammoStatusText.text = "";
@@ -585,29 +447,6 @@ namespace FPS
             bool second = weaponManager != null && weaponManager.CurrentWeaponIndex == 1;
             if (primaryKeyLabel != null) primaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon2" : "Weapon1", second ? "2" : "1");
             if (secondaryKeyLabel != null) secondaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon1" : "Weapon2", second ? "1" : "2");
-            FitWeaponBindings();
-            UpdateActionPrompt("Fire", "Fire", firePromptIcon, firePromptText);
-            UpdateActionPrompt("Aim", "AIM", aimPromptIcon, aimPromptText);
-        }
-
-        private void UpdateActionPrompt(string action, string caption, Image icon, TMP_Text label)
-        {
-            string path = promptInput != null ? promptInput.GetPromptBindingPath(action) : string.Empty;
-            string sprite = path.ToLowerInvariant() switch
-            {
-                "<mouse>/leftbutton" => "FPSSample/UI_HUD_LMB",
-                "<mouse>/rightbutton" => "FPSSample/UI_HUD_RMB",
-                _ => null
-            };
-            if (icon != null)
-            {
-                icon.enabled = sprite != null;
-                icon.sprite = sprite != null ? HudSkin.Get(sprite) : null;
-            }
-            if (label == null) return;
-            label.text = sprite != null ? caption : (promptInput != null ? promptInput.GetPromptDisplayName(action) : "--") + " " + caption;
-            label.rectTransform.anchoredPosition = new Vector2(sprite != null ? 28 : 0, 0);
-            label.rectTransform.sizeDelta = new Vector2(sprite != null ? 148 : 176, 24);
         }
 
         private void SetWeaponIcon(Image target, Weapon weapon)
@@ -632,10 +471,6 @@ namespace FPS
 
         public void SetInteractionPrompt(string text, bool visible)
         {
-            if (interactionPromptText == null)
-                return;
-            // The legacy band text stays hidden; the prompt is drawn under the crosshair.
-            interactionPromptText.gameObject.SetActive(false);
             if (promptView != null) promptView.SetWorld(text, visible);
             interactionPromptRequested = visible;
         }
@@ -651,11 +486,6 @@ namespace FPS
             {
                 healthText.SetText("{0}", currentRounded);
                 healthText.color = healthColor;
-                if (selectedHealthCaption != null)
-                {
-                    float captionLeft = 64 + Mathf.Ceil(healthText.GetPreferredValues().x) + 10;
-                    CombatHudArt.Place(selectedHealthCaption.rectTransform, captionLeft, 44, 50, 40);
-                }
             }
 
             if (healthStateText != null)
@@ -730,7 +560,7 @@ namespace FPS
             if (grenadeKeyText != null)
             {
                 grenadeKeyText.text = InputManager.Instance != null
-                    ? FormatKeyName(InputManager.Instance.GetKeyForAction("Grenade"))
+                    ? InputManager.Instance.GetPromptDisplayName("Grenade")
                     : "G";
             }
         }
@@ -747,10 +577,7 @@ namespace FPS
             }
 
             bool showRespawn = playerHealth != null && playerHealth.IsDead;
-            float remaining = matchManager != null ? matchManager.LocalRespawnRemainingSeconds : 0f;
-            string respawnText = remaining > 0f
-                ? $"Respawn in {Mathf.CeilToInt(remaining)}"
-                : "Down";
+            const string respawnText = "Down";
 
             if (respawnCountdownText != null)
             {
@@ -824,73 +651,6 @@ namespace FPS
             }
         }
 
-        public void SetScopeVisible(bool visible)
-        {
-            SetAimHudVisible(visible, visible);
-        }
-
-        public bool ValidateCrosshairAlignment(out float pixelError)
-        {
-            RectTransform crosshairRect = crosshairRoot != null
-                ? crosshairRoot.GetComponent<RectTransform>()
-                : null;
-            Canvas canvas = crosshairRect != null
-                ? crosshairRect.GetComponentInParent<Canvas>(true)
-                : null;
-            if (crosshairRect == null || canvas == null)
-            {
-                pixelError = float.PositiveInfinity;
-                return false;
-            }
-
-            Canvas.ForceUpdateCanvases();
-            Camera uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay
-                ? null
-                : canvas.worldCamera;
-            Vector3 crosshairWorldCenter = crosshairRect.TransformPoint(crosshairRect.rect.center);
-            Vector2 crosshairPixel = RectTransformUtility.WorldToScreenPoint(
-                uiCamera,
-                crosshairWorldCenter);
-            Vector2 screenCenter = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
-            pixelError = Vector2.Distance(crosshairPixel, screenCenter);
-            return pixelError <= 0.5f;
-        }
-
-        private void ValidateCrosshairAlignmentIfNeeded()
-        {
-            Vector2 hudSize = peripheralRoot != null ? peripheralRoot.rect.size : Vector2.zero;
-            if (validatedCrosshairScreenWidth == Screen.width
-                && validatedCrosshairScreenHeight == Screen.height && validatedHudSize == hudSize)
-            {
-                return;
-            }
-
-            validatedCrosshairScreenWidth = Screen.width;
-            validatedCrosshairScreenHeight = Screen.height;
-            validatedHudSize = hudSize;
-            RefreshInteractionLayout(CampaignHUD.Instance != null ? CampaignHUD.Instance.InteractionBandBottom : HudLayout.InteractionBottom);
-            if (ValidateCrosshairAlignment(out float pixelError))
-            {
-                crosshairAlignmentWarningIssued = false;
-                return;
-            }
-
-            if (crosshairAlignmentWarningIssued || float.IsPositiveInfinity(pixelError))
-                return;
-
-            crosshairAlignmentWarningIssued = true;
-            GameLog.Warning(() =>
-                $"[HUD] Crosshair is {pixelError:F2}px away from screen center at {Screen.width}x{Screen.height}; allowed error is 0.5px.");
-        }
-
-        public float RefreshInteractionLayout(float bottom)
-        {
-            if (interactionPromptText == null) return HudLayout.InteractionHeight;
-            // The prompt lives under the crosshair now; the band below keeps its base height for campaign hints.
-            HudLayout.CentralBand(interactionPromptText.rectTransform, interactionPromptText.canvas, bottom, HudLayout.InteractionHeight);
-            return HudLayout.InteractionHeight;
-        }
-
         private bool LocalPlayerAlive => playerHealth != null && playerHealth.IsOwner && playerHealth.IsSpawned
             && !playerHealth.IsDead && playerHealth.LifeState == PlayerLifeState.Alive;
 
@@ -909,6 +669,7 @@ namespace FPS
             if (hitMarker != null) hitMarker.enabled = false;
             if (healthDangerBackground != null) healthDangerBackground.enabled = false;
             ClearDirectionalCues();
+            ClearThreatCues();
         }
 
         private void ClearDirectionalCues()
@@ -918,6 +679,8 @@ namespace FPS
                 damageCues[i] = default;
                 if (i < directionalDamageIndicators.Length && directionalDamageIndicators[i] != null)
                     directionalDamageIndicators[i].enabled = false;
+                if (damageStains != null && i < damageStains.Length && damageStains[i] != null)
+                    damageStains[i].gameObject.SetActive(false);
             }
         }
 
@@ -938,45 +701,55 @@ namespace FPS
 
         private void OnDirectionalDamageReceived(Vector3 source)
         {
-            if (!NetworkMatchStateManager.IsSoloSession) return;
+            // Solo and co-op alike (SA decision 2026-12-09): hits from one side refresh one arc, at most four arcs.
             if (!LocalPlayerAlive || !TryDamageBearing(source, out float bearing)) return;
             float now = Time.unscaledTime;
             int slot = 0;
             for (int i = 0; i < damageCues.Length; i++)
             {
                 if (damageCues[i].until > now && TryDamageBearing(damageCues[i].source, out float existing)
-                    && DamageCornerForBearing(existing) == DamageCornerForBearing(bearing))
+                    && EdgeIndicatorLayout.SameDirection(existing, bearing))
                 {
                     slot = i;
                     break;
                 }
                 if (damageCues[i].until < damageCues[slot].until) slot = i;
             }
-            damageCues[slot] = new DamageCue { source = source, until = now + 1f };
+            damageCues[slot] = new DamageCue { source = source, until = now + EdgeIndicatorLayout.HitLifetimeSeconds };
         }
 
-        private static int DamageCornerForBearing(float angle)
+        private static void PlaceEdgeArc(RectTransform rect, float bearing, Vector2 parentSize)
         {
-            float absolute = Mathf.Abs(angle);
-            if (absolute >= 157.5f) return 2;
-            int side = angle < 0f ? 0 : 1;
-            return absolute <= 112.5f ? side : side + 2;
+            rect.sizeDelta = EdgeIndicatorLayout.ArcSize(parentSize);
+            rect.localRotation = Quaternion.Euler(0f, 0f, EdgeIndicatorLayout.PointerRotation(bearing));
+            rect.anchoredPosition = EdgeIndicatorLayout.ArcCentre(bearing, parentSize);
         }
 
-        private static void PlaceDamageIndicatorAtCorner(RectTransform rect, int corner, float angle)
+        private static void PlaceEdgeStain(RectMask2D mask, Image vignette, float bearing, Vector2 parentSize)
         {
-            bool right = (corner & 1) != 0;
-            bool top = corner < 2;
-            rect.anchorMin = rect.anchorMax = new Vector2(right ? 1f : 0f, top ? 1f : 0f);
-            rect.pivot = new Vector2(.5f, .5f);
-            rect.localScale = Vector3.one;
-            rect.localRotation = Quaternion.Euler(0f, 0f, -angle);
-            float radians = angle * Mathf.Deg2Rad;
-            float sin = Mathf.Abs(Mathf.Sin(radians)), cos = Mathf.Abs(Mathf.Cos(radians));
-            Vector2 half = rect.rect.size * .5f;
-            float x = half.x * cos + half.y * sin + 28f;
-            float y = half.x * sin + half.y * cos + (top ? 146f : 12f);
-            rect.anchoredPosition = new Vector2(right ? -x : x, top ? -y : y);
+            Rect area = EdgeIndicatorLayout.StainRect(bearing, parentSize);
+            var rect = (RectTransform)mask.transform;
+            rect.sizeDelta = area.size;
+            rect.anchoredPosition = area.center;
+            int softness = EdgeIndicatorLayout.StainSoftness(parentSize);
+            mask.softness = new Vector2Int(softness, softness);
+            RectTransform image = vignette.rectTransform;
+            image.sizeDelta = parentSize;
+            image.anchoredPosition = -area.center;
+        }
+
+        private (RectMask2D, Image) CreateEdgeStain(RectTransform parent, string name, int sibling)
+        {
+            var stain = new GameObject(name, typeof(RectTransform), typeof(RectMask2D));
+            stain.transform.SetParent(parent, false);
+            if (sibling >= 0) stain.transform.SetSiblingIndex(sibling);
+            var glow = new GameObject("Vignette", typeof(RectTransform), typeof(Image));
+            glow.transform.SetParent(stain.transform, false);
+            var image = glow.GetComponent<Image>();
+            image.sprite = healthDangerBackground != null ? healthDangerBackground.sprite : null;
+            image.raycastTarget = false;
+            stain.SetActive(false);
+            return (stain.GetComponent<RectMask2D>(), image);
         }
 
         private void OnDamageFeedbackReceived(float amount, Vector3 source, bool hasSource, DamageType damageType)
@@ -984,10 +757,12 @@ namespace FPS
             if (!LocalPlayerAlive || amount <= 0f) return;
             // Keep the hit readable across several captured/rendered frames while still returning quickly.
             var (flashAlpha, applyKick) = DamageFeedbackFor(damageType);
-            if (applyKick && NetworkMatchStateManager.IsSoloSession && hasSource && TryDamageBearing(source, out _))
-                flashAlpha = 0.08f;
+            // A hit with a direction shows its edge arc and stain instead of the full-screen flash.
+            if (applyKick && hasSource && TryDamageBearing(source, out _))
+                flashAlpha = 0f;
             damageFlashAlpha = Mathf.Max(damageFlashAlpha, flashAlpha);
-            if (applyKick) MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource);
+            if (applyKick)
+                MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource, DamageTilt.Strength(amount, playerHealth.MaxHealth));
         }
 
         public static (float flashAlpha, bool applyKick) DamageFeedbackFor(DamageType damageType) =>
@@ -1009,48 +784,30 @@ namespace FPS
                 healthDangerBackground.color = SelectedUiTheme.WithAlpha(Theme.Danger, dangerAlpha);
                 healthDangerBackground.enabled = visible && dangerAlpha > .001f;
             }
-            bool showDirection = NetworkMatchStateManager.IsSoloSession;
-            if (!showDirection) ClearDirectionalCues();
             for (int i = 0; i < directionalDamageIndicators.Length; i++)
             {
                 if (directionalDamageIndicators[i] != null) directionalDamageIndicators[i].enabled = false;
+                if (damageStains != null && i < damageStains.Length && damageStains[i] != null)
+                    damageStains[i].gameObject.SetActive(false);
             }
-            if (!visible || !showDirection) return;
-            System.Array.Clear(damageCornerRemaining, 0, damageCornerRemaining.Length);
-            foreach (DamageCue cue in damageCues)
+            UpdateThreatCues(visible, now);
+            if (!visible) return;
+            for (int i = 0; i < damageCues.Length && i < directionalDamageIndicators.Length; i++)
             {
-                float remaining = cue.until - now;
-                if (remaining <= 0 || !TryDamageBearing(cue.source, out float angle)) continue;
-                int corner = DamageCornerForBearing(angle);
-                if (remaining <= damageCornerRemaining[corner] || corner >= directionalDamageIndicators.Length) continue;
-                Image image = directionalDamageIndicators[corner];
-                if (image == null) continue;
-                damageCornerRemaining[corner] = remaining;
-                image.enabled = true;
-                PlaceDamageIndicatorAtCorner(image.rectTransform, corner, angle);
-                image.color = SelectedUiTheme.WithAlpha(CriticalColor, Mathf.Clamp01(remaining / .3f));
+                float remaining = damageCues[i].until - now;
+                Image arc = directionalDamageIndicators[i];
+                if (arc == null || remaining <= 0 || !TryDamageBearing(damageCues[i].source, out float bearing)) continue;
+                if (arc.transform.parent is not RectTransform parent) continue;
+                Vector2 size = parent.rect.size;
+                float alpha = EdgeIndicatorLayout.HitAlpha(remaining);
+                arc.enabled = true;
+                PlaceEdgeArc(arc.rectTransform, bearing, size);
+                arc.color = SelectedUiTheme.WithAlpha(CriticalColor, alpha);
+                if (damageStains == null || i >= damageStains.Length || damageStains[i] == null || damageStainImages[i] == null) continue;
+                damageStains[i].gameObject.SetActive(true);
+                PlaceEdgeStain(damageStains[i], damageStainImages[i], bearing, size);
+                damageStainImages[i].color = SelectedUiTheme.WithAlpha(CriticalColor, .6f * alpha);
             }
-        }
-
-        private static string FormatKeyName(KeyCode key)
-        {
-            return key switch
-            {
-                KeyCode.Mouse0 => "M0",
-                KeyCode.Mouse1 => "M1",
-                KeyCode.Mouse2 => "M2",
-                KeyCode.Alpha0 => "0",
-                KeyCode.Alpha1 => "1",
-                KeyCode.Alpha2 => "2",
-                KeyCode.Alpha3 => "3",
-                KeyCode.Alpha4 => "4",
-                KeyCode.Alpha5 => "5",
-                KeyCode.Alpha6 => "6",
-                KeyCode.Alpha7 => "7",
-                KeyCode.Alpha8 => "8",
-                KeyCode.Alpha9 => "9",
-                _ => key.ToString().Replace("Keypad", "N")
-            };
         }
     }
 }

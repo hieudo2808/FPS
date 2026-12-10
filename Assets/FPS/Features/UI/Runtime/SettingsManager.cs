@@ -1,6 +1,7 @@
 using System;
 using System.Runtime.CompilerServices;
 using UnityEngine;
+using UnityEngine.Rendering.PostProcessing;
 
 [assembly: InternalsVisibleTo("FPS.SettingsAccess.Tests.Editor")]
 
@@ -42,6 +43,9 @@ namespace FPS
             // Capture the platform's project default before loading saved choices.
             DefaultGraphicsQuality = QualitySettings.GetQualityLevel();
         }
+
+        [Header("Post-Processing")]
+        [SerializeField] private PostProcessVolume exposureVolume;
 
         private bool settingsLoaded;
         private float mouseSensitivity;
@@ -103,6 +107,26 @@ namespace FPS
         public event Action<bool> MotionChanged;
         public event Action<bool> HighContrastChanged;
 
+        public const string PanelOpacityKey = "HudPanelOpacity";
+        public static event Action<float> PanelOpacityChanged;
+        public static float PanelOpacity => Mathf.Clamp01(PlayerPrefs.GetFloat(PanelOpacityKey, 1f));
+
+        public static void SetPanelOpacity(float value)
+        {
+            value = Mathf.Clamp01(value);
+            PlayerPrefs.SetFloat(PanelOpacityKey, value);
+            PlayerPrefs.Save();
+            PanelOpacityChanged?.Invoke(PanelOpacity);
+        }
+
+        public static void SetPanelAlpha(UnityEngine.UI.Image image, float originalAlpha, float opacity)
+        {
+            if (image == null) return;
+            var color = image.color;
+            color.a = HasInstance && Instance.HighContrast ? 1f : originalAlpha * opacity;
+            image.color = color;
+        }
+
         public event Action<float> OnSensitivityChanged;
         public event Action<int> OnGraphicsQualityChanged;
         public event Action<int, int, bool> OnResolutionChanged;
@@ -113,8 +137,7 @@ namespace FPS
             if (Instance != this) return;
             EnsureSettingsLoaded();
             if (!Application.isPlaying) return;
-            gameObject.AddComponent<BrightnessApplier>().Initialize(this);
-            gameObject.AddComponent<HighContrast>().Initialize(this);
+            ApplyBrightness(brightness);
         }
 
         protected override void OnApplicationQuit()
@@ -251,7 +274,18 @@ namespace FPS
             brightness = NormalizeBrightness(value);
             PlayerPrefs.SetFloat(BrightnessKey, brightness);
             PlayerPrefs.Save();
+            ApplyBrightness(brightness);
             BrightnessChanged?.Invoke(brightness);
+        }
+
+        private void ApplyBrightness(float value)
+        {
+            if (exposureVolume == null) return;
+            bool active = !Mathf.Approximately(value, 0f);
+            exposureVolume.enabled = active;
+            if (active && exposureVolume.sharedProfile != null
+                && exposureVolume.sharedProfile.TryGetSettings(out ColorGrading grading))
+                grading.postExposure.value = value;
         }
 
         public void SetReduceMotion(bool enabled)
@@ -270,7 +304,7 @@ namespace FPS
             PlayerPrefs.SetInt(HighContrastKey, enabled ? 1 : 0);
             PlayerPrefs.Save();
             HighContrastChanged?.Invoke(enabled);
-            HudSkin.NotifyPanelOpacityChanged();
+            PanelOpacityChanged?.Invoke(PanelOpacity);
         }
 
         internal static float NormalizeFieldOfView(float value) => float.IsFinite(value)
@@ -336,36 +370,14 @@ namespace FPS
                 QualitySettings.SetQualityLevel(graphicsQuality, applyExpensiveChanges: true);
 
             QualitySettings.resolutionScalingFixedDPIFactor = 1f;
-            // Built-in pipeline quality settings do not automatically opt every
-            // camera into HDR/MSAA. Apply the camera-side switches as well, and
-            // explicitly reset dynamic resolution so a previous session cannot
-            // leave the game rendering into a smaller upscaled buffer.
-            ApplyCameraRenderingSettings();
+            ScalableBufferManager.ResizeBuffers(1f, 1f);
             if (string.Equals(QualitySettings.names[graphicsQuality], "Ultra", StringComparison.OrdinalIgnoreCase))
             {
                 QualitySettings.globalTextureMipmapLimit = 0;
                 QualitySettings.lodBias = 2f;
                 QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
                 QualitySettings.antiAliasing = 4;
-                ApplyCameraRenderingSettings();
             }
-        }
-
-        private static void ApplyCameraRenderingSettings()
-        {
-            Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include);
-            for (int i = 0; i < cameras.Length; i++)
-            {
-                Camera camera = cameras[i];
-                if (camera == null) continue;
-                camera.allowHDR = true;
-                camera.allowMSAA = true;
-                camera.allowDynamicResolution = false;
-            }
-
-            // ScalableBufferManager is global and can remain scaled after a
-            // previous scene or platform preset. Restore native resolution.
-            ScalableBufferManager.ResizeBuffers(1f, 1f);
         }
 
         private void ApplyResolution()

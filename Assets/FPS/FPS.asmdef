@@ -10,7 +10,10 @@
         "Unity.Services.Authentication",
         "Unity.Services.Multiplayer",
         "Unity.Collections",
-        "Unity.Postprocessing.Runtime"
+        "Unity.Postprocessing.Runtime",
+        "Unity.Cinemachine",
+        "Unity.Timeline",
+        "QuickOutline"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],

@@ -203,8 +203,7 @@ namespace FPS
             if (!Enum.IsDefined(typeof(PlayerCharacterId), characterId))
                 return;
 
-            PlayerPrefabCatalog catalog = GetCatalog();
-            if (catalog == null || !catalog.TryGetPrefab(characterId, out _))
+            if (playerPrefabCatalog == null || !playerPrefabCatalog.TryGetPrefab(characterId, out _))
                 return;
 
             for (int i = 0; i < Players.Count; i++)
@@ -240,14 +239,7 @@ namespace FPS
 
         public string GetCharacterDisplayName(PlayerCharacterId id)
         {
-            return GetCatalog()?.GetDisplayName(id) ?? id.ToString();
-        }
-
-        private PlayerPrefabCatalog GetCatalog()
-        {
-            return playerPrefabCatalog != null
-                ? playerPrefabCatalog
-                : Resources.Load<PlayerPrefabCatalog>("PlayerPrefabCatalog");
+            return playerPrefabCatalog != null ? playerPrefabCatalog.GetDisplayName(id) : id.ToString();
         }
 
         // ==========================================
@@ -323,11 +315,9 @@ namespace FPS
             if (!AreAllPlayersReady())
                 return SessionOperationResult.Failure(SessionFailureReason.Busy, "Everyone must be ready before deploying.");
 
-            PlayerPrefabCatalog catalog = GetCatalog();
-            string catalogError = catalog == null ? "Catalog asset is missing." : string.Empty;
-            if (catalog == null || !catalog.IsComplete(out catalogError))
+            if (playerPrefabCatalog == null)
             {
-                GameLog.Warning(() => $"Cannot start match: character catalog is invalid. {catalogError}");
+                GameLog.Warning("[WaitingRoom] Assign PlayerPrefabCatalog on WaitingRoomManager.");
                 return SessionOperationResult.Failure(SessionFailureReason.Unknown, "The squad's character selection could not be loaded.");
             }
 

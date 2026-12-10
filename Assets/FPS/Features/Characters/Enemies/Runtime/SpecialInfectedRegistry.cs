@@ -18,9 +18,6 @@ namespace FPS
         public SpecialType type;
         public GameObject prefab;
         public SpecialImplementationState implementationState = SpecialImplementationState.FrameworkOnly;
-        // Legacy serialized scenes may still carry this; runtime spawn eligibility uses implementationState only.
-        [HideInInspector]
-        public bool isImplemented = false;
         public bool allowedInSolo = true;
         public float spawnWeight = 5f;
         public float cooldown = 60f;
@@ -44,9 +41,6 @@ namespace FPS
         [SerializeField] private float minTimeBetweenSpecials = 30f;
         [SerializeField] private int maxSpecialsAlive = 2;
 
-        [Header("Debug")]
-        [SerializeField] private bool showDebugLogs = false;
-
         private float lastSpecialSpawnTime;
         private List<GameObject> aliveSpecials = new List<GameObject>();
         private readonly List<PlayerTeamHealthSnapshot> teamHealthSnapshots = new List<PlayerTeamHealthSnapshot>(4);
@@ -55,11 +49,6 @@ namespace FPS
 
         private void Awake()
         {
-            // Scene-authored registries keep their serialized list. Runtime-created
-            // registries (and legacy unit fixtures) still need the canonical entries
-            // so explicit promotion APIs can operate without silently doing nothing.
-            InitializeDefaultTypes();
-
             if (Instance == null)
             {
                 Instance = this;
@@ -74,64 +63,6 @@ namespace FPS
         {
             if (Instance == this)
                 Instance = null;
-        }
-
-        private void InitializeDefaultTypes()
-        {
-            if (specialTypes.Count == 0)
-            {
-                specialTypes.Add(new SpecialInfectedData
-                {
-                    displayName = "Stalker",
-                    type = SpecialType.Stalker,
-                    prefab = null,
-                    implementationState = SpecialImplementationState.FrameworkOnly,
-                    allowedInSolo = true,
-                    cooldown = 45f
-                });
-
-                specialTypes.Add(new SpecialInfectedData
-                {
-                    displayName = "Screamer",
-                    type = SpecialType.Screamer,
-                    prefab = null,
-                    implementationState = SpecialImplementationState.FrameworkOnly,
-                    allowedInSolo = true,
-                    cooldown = 60f
-                });
-
-                specialTypes.Add(new SpecialInfectedData
-                {
-                    displayName = "Spitter",
-                    type = SpecialType.Spitter,
-                    prefab = null,
-                    implementationState = SpecialImplementationState.FrameworkOnly,
-                    allowedInSolo = true,
-                    cooldown = 40f
-                });
-
-                specialTypes.Add(new SpecialInfectedData
-                {
-                    displayName = "Tank",
-                    type = SpecialType.Tank,
-                    prefab = null,
-                    implementationState = SpecialImplementationState.FrameworkOnly,
-                    allowedInSolo = true,
-                    spawnWeight = 2f,
-                    cooldown = 120f
-                });
-
-                specialTypes.Add(new SpecialInfectedData
-                {
-                    displayName = "Infector",
-                    type = SpecialType.Infector,
-                    prefab = null,
-                    implementationState = SpecialImplementationState.FrameworkOnly,
-                    allowedInSolo = true,
-                    spawnWeight = 4f,
-                    cooldown = 45f
-                });
-            }
         }
 
         private void Update()
@@ -252,11 +183,7 @@ namespace FPS
 
             var data = GetRandomSpecial(phase);
             if (data == null)
-            {
-                if (showDebugLogs)
-                    GameLog.Info("[SpecialRegistry] No special available to spawn");
                 return null;
-            }
             
             if (CampaignMissionController.Instance != null
                 && (DirectorSpawnService.Instance == null
@@ -269,8 +196,7 @@ namespace FPS
         private static bool AdaptiveGateClosed()
         {
             var director = AIDirector.Instance;
-            return director != null && director.AdaptiveDirectorEnabled && !director.AdaptiveObserveOnly
-                && !director.AdaptiveSpecialGateOpen;
+            return director != null && !director.AdaptiveSpecialGateOpen;
         }
 
         public bool HasLivingSpecial
@@ -318,10 +244,7 @@ namespace FPS
             aliveSpecials.RemoveAll(existing => existing == null || !existing.activeInHierarchy || existing == special);
             aliveSpecials.Add(special);
             OnSpecialSpawned?.Invoke(special);
-            
-            if (showDebugLogs)
-                GameLog.Info(() => $"[SpecialRegistry] Spawned {data.displayName} at {position}");
-            
+
             return special;
         }
 
@@ -451,59 +374,6 @@ namespace FPS
             return special != null
                 && special.IsPlayable
                 && special.prefab != null;
-        }
-
-        public void RegisterSpecialPrefab(SpecialType type, GameObject prefab)
-        {
-            foreach (var special in specialTypes)
-            {
-                if (special.type == type)
-                {
-                    special.prefab = prefab;
-                    special.implementationState = SpecialImplementationState.FrameworkOnly;
-                    special.isImplemented = false;
-                    GameLog.Info(() => $"[SpecialRegistry] Registered {type} prefab");
-                    return;
-                }
-            }
-        }
-
-        public bool RegisterPlayableSpecialPrefab(SpecialType type, GameObject prefab)
-        {
-            if (!CanPromoteToPlayable(type, prefab))
-                return false;
-
-            foreach (var special in specialTypes)
-            {
-                if (special.type == type)
-                {
-                    special.prefab = prefab;
-                    special.implementationState = SpecialImplementationState.Playable;
-                    special.isImplemented = true;
-                    GameLog.Info(() => $"[SpecialRegistry] Registered playable {type} prefab");
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        private static bool CanPromoteToPlayable(SpecialType type, GameObject prefab)
-        {
-            if (prefab == null)
-                return false;
-
-            switch (type)
-            {
-                case SpecialType.Screamer:
-                    return prefab.GetComponent<SI_Screamer>() != null;
-                case SpecialType.Tank:
-                    return prefab.GetComponent<SI_Tank>() != null;
-                case SpecialType.Infector:
-                    return prefab.GetComponent<SI_Infector>() != null;
-                default:
-                    return false;
-            }
         }
     }
 }

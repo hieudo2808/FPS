@@ -28,16 +28,9 @@ namespace FPS
             float width = Mathf.Min(FactoryTrackerWidth, safeArea.rect.width / TrackerScale);
             pinnedHeading.text = "KEY DATA · " + file.title;
             pinnedData.text = CampaignTextHighlight.Format(file.summary, Theme);
-            float headingHeight = pinnedHeading.GetPreferredValues(pinnedHeading.text, width - 48, 200).y;
-            float bodyHeight = pinnedData.GetPreferredValues(pinnedData.text, width - 48, 400).y;
-            float height = headingHeight + bodyHeight + 42;
-            // Same scale as the tracker above it, so the column keeps one width and one text size.
-            HudLayout.Corner(pinnedClue, new Vector2(0, 1), new Vector2(0, -((HasMissionTracker ? tracker.rect.height : 0) + 8) * TrackerScale), new Vector2(width, height));
-            pinnedClue.localScale = Vector3.one * TrackerScale;
-            pinnedHeading.rectTransform.anchorMin = pinnedHeading.rectTransform.anchorMax = pinnedHeading.rectTransform.pivot = new Vector2(0, 1);
-            pinnedHeading.rectTransform.anchoredPosition = new Vector2(24, -14); pinnedHeading.rectTransform.sizeDelta = new Vector2(width - 48, headingHeight);
-            pinnedData.rectTransform.anchorMin = pinnedData.rectTransform.anchorMax = pinnedData.rectTransform.pivot = new Vector2(0, 1);
-            pinnedData.rectTransform.anchoredPosition = new Vector2(24, -22 - headingHeight); pinnedData.rectTransform.sizeDelta = new Vector2(width - 48, bodyHeight);
+            // Same scale as the tracker above it (baked 0.62 in GameScene); VerticalLayoutGroup + ContentSizeFitter size the card height.
+            pinnedClue.anchoredPosition = new Vector2(0, -((HasMissionTracker ? tracker.rect.height : 0) + 8) * TrackerScale);
+            pinnedClue.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
         }
     }
 }

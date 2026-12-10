@@ -41,8 +41,6 @@ namespace FPS
     public static class GameAudio
     {
         private static GameAudioHost host;
-        private static readonly Dictionary<AudioBus, AudioMixerGroup> groups = new();
-        private static AudioMixer groupsMixer;
         private static bool? batchAudioOptIn;
 
         public static int PlayedCount { get; private set; }
@@ -76,8 +74,6 @@ namespace FPS
         private static void ResetStatics()
         {
             host = null;
-            groups.Clear();
-            groupsMixer = null;
             batchAudioOptIn = null;
             PlayedCount = 0;
             counts.Clear();
@@ -134,20 +130,7 @@ namespace FPS
 
         public static AudioMixerGroup Group(AudioBus bus)
         {
-            var settings = GameAudioSettings.Load();
-            AudioMixer mixer = settings != null ? settings.mixer : null;
-            if (mixer == null) return null;
-            if (groupsMixer != mixer) { groups.Clear(); groupsMixer = mixer; }
-            if (groups.TryGetValue(bus, out var group) && group != null) return group;
-            string name = bus.ToString();
-            group = null;
-            foreach (var candidate in mixer.FindMatchingGroups(string.Empty))
-                if (candidate != null && candidate.name == name) { group = candidate; break; }
-            if (group == null && bus != AudioBus.Music)
-                foreach (var candidate in mixer.FindMatchingGroups(string.Empty))
-                    if (candidate != null && candidate.name == "SFX") { group = candidate; break; }
-            groups[bus] = group;
-            return group;
+            return GameAudioSettings.Load()?.GetGroup(bus);
         }
 
         /// <summary>3D sound at a point, optionally following a transform.</summary>

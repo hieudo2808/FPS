@@ -1,7 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.UI;
 
 namespace FPS
 {
@@ -28,7 +27,6 @@ namespace FPS
         [Header("Weapon Data")]
         [SerializeField] private WeaponData weaponData;
 
-        private GameObject thirdPersonMuzzleEffect;
         private RecoilController recoilController;
         private readonly WeaponStabilityPrediction stabilityPrediction = new();
         public WeaponStability PredictedStability => stabilityPrediction.State;
@@ -57,16 +55,8 @@ namespace FPS
         private Camera cachedWeaponCamera;
         private ushort fireSequence;
 
-        [Header("Bullet Pooling")]
-        [Tooltip("Optional pool for bulletPrefab. Empty uses Instantiate/Destroy fallback.")]
-        [SerializeField] private ObjectPooling bulletPool;
-        [SerializeField] private bool allowInstantiateFallbackInDevelopment = true;
-
-        [Header("Magazine Visuals")]
-        [Tooltip("Magazine currently attached to the gun.")]
-        [SerializeField] private GameObject magazineOnGun;
-        [Tooltip("Magazine shown in hand during reload.")]
-        [SerializeField] private GameObject magazineInHand;
+        [Header("Bullet Tracer")]
+        [SerializeField] private ParticleSystem muzzleTracer;
 
         public event System.Action AmmoChanged;
         private int reportedAmmo = -1, reportedReserve = -1;
@@ -79,8 +69,6 @@ namespace FPS
         private bool continuousAutoFire;
         private bool isReloading = false;
         private bool isOwner = false;
-        private Coroutine burstCoroutine;
-        private Coroutine reloadCoroutine;
         private readonly List<AnimatorClipInfo> gunClipInfoBuffer = new List<AnimatorClipInfo>(1);
         private readonly List<AnimatorClipInfo> armsClipInfoBuffer = new List<AnimatorClipInfo>(1);
         private readonly Queue<GameObject> liveSurfaceImpacts = new Queue<GameObject>(64);
@@ -88,7 +76,6 @@ namespace FPS
         private double authoritativeReloadCompleteTime = -1.0;
         private WeaponReloadTimeline reloadPresentationTimeline;
         private float nextReloadRequestTime;
-        private int remainingPerShellPresentationInserts;
         private bool continuousFirePresentationActive;
         private bool combatInputBlocked;
         private bool aimPresentationInitialized;
@@ -202,10 +189,7 @@ namespace FPS
             reloadPresentationTimeline = default;
             canShoot    = weaponData != null;
             isReloading = false;
-            burstCoroutine = null;
-            reloadCoroutine = null;
             pendingServerShots = 0;
-            remainingPerShellPresentationInserts = 0;
             continuousFirePresentationActive = false;
 
             if (isOwner)
@@ -225,11 +209,9 @@ namespace FPS
             reloadPresentationTimeline = default;
             ForceExitAimPresentation();
             StopAllCoroutines();
-            reloadCoroutine = null;
             isReloading = false;
             canShoot    = true;
             pendingServerShots = 0;
-            remainingPerShellPresentationInserts = 0;
             continuousFirePresentationActive = false;
             ReportCombatTelemetry();
         }
@@ -283,18 +265,10 @@ namespace FPS
                 || !InputManager.Instance.GetFireInputDown())
                 return false;
 
-            if (reloadCoroutine != null)
-            {
-                StopCoroutine(reloadCoroutine);
-                reloadCoroutine = null;
-            }
-
             // This is prediction only. The authoritative server performs the
             // same reload cancellation atomically with ammo consumption.
             isReloading = false;
-            remainingPerShellPresentationInserts = 0;
             canShoot = true;
-            InsertMagazine();
             TriggerAnimation("ReloadComplete");
             StartCoroutine(ShootCooldown());
             ReportCombatTelemetry();
@@ -390,57 +364,9 @@ namespace FPS
 
         private void UpdatePerShellReloadPresentation()
         {
-            if (reloadPresentationTimeline.IsValid)
-            {
-                UpdateReloadClockPresentation();
-                if (!isReloading)
-                    CompleteReloadPresentation();
-                return;
-            }
-            if (weaponData == null || weaponData.reloadMode != ReloadMode.PerShell
-                || !isReloading || remainingPerShellPresentationInserts <= 0)
-                return;
-
-            int fpLayer = fpsArmsAnimator != null
-                ? fpsArmsAnimator.GetLayerIndex(GetFirstPersonLayerName())
-                : -1;
-            bool gunReachedEnd = HasReachedSourceFrame(
-                weaponAnimator, 0, "Reload", weaponData.reloadLoopStartFrame,
-                weaponData.reloadLoopEndFrame, gunClipInfoBuffer);
-            bool armsReachedEnd = HasReachedSourceFrame(
-                fpsArmsAnimator, fpLayer, "Reload", weaponData.reloadLoopStartFrame,
-                weaponData.reloadLoopEndFrame, armsClipInfoBuffer);
-            if (!gunReachedEnd && !armsReachedEnd)
-                return;
-
-            remainingPerShellPresentationInserts--;
-            if (remainingPerShellPresentationInserts <= 0)
-                return;
-
-            PlayStateAtSourceFrame(
-                weaponAnimator, 0, "Reload", weaponData.reloadLoopStartFrame, gunClipInfoBuffer);
-            PlayStateAtSourceFrame(
-                fpsArmsAnimator, fpLayer, "Reload", weaponData.reloadLoopStartFrame, armsClipInfoBuffer);
-        }
-
-        private static bool HasReachedSourceFrame(
-            Animator animator,
-            int layer,
-            string stateName,
-            int startFrame,
-            int endFrame,
-            List<AnimatorClipInfo> clipBuffer)
-        {
-            if (!TryGetStateClip(animator, layer, stateName, clipBuffer,
-                    out AnimatorStateInfo stateInfo, out AnimationClip clip))
-                return false;
-
-            int lastFrame = Mathf.Max(1, Mathf.RoundToInt(clip.length * clip.frameRate));
-            int clampedStart = Mathf.Clamp(startFrame, 0, lastFrame - 1);
-            int clampedEnd = endFrame > clampedStart
-                ? Mathf.Clamp(endFrame, clampedStart + 1, lastFrame)
-                : lastFrame;
-            return stateInfo.normalizedTime * lastFrame >= clampedEnd;
+            if (!reloadPresentationTimeline.IsValid) return;
+            UpdateReloadClockPresentation();
+            if (!isReloading) CompleteReloadPresentation();
         }
 
         private static void PlayStateAtSourceFrame(
@@ -535,11 +461,6 @@ namespace FPS
                         }
                     }
                     break;
-
-                case FireMode.Burst:
-                    if (InputManager.Instance != null && InputManager.Instance.GetFireInputDown() && burstCoroutine == null)
-                        burstCoroutine = StartCoroutine(FireBurst());
-                    break;
             }
         }
 
@@ -562,35 +483,6 @@ namespace FPS
             }
 
             yield return new WaitForSeconds(weaponData.FireInterval);
-            canShoot = true;
-        }
-
-        private IEnumerator FireBurst()
-        {
-            if (weaponData == null)
-                yield break;
-
-            canShoot = false;
-            int bulletsLeft = weaponData.burstCount;
-
-            while (bulletsLeft > 0 && currentAmmo > 0)
-            {
-                try
-                {
-                    FireBullet();
-                }
-                catch (System.Exception ex)
-                {
-                    GameLog.Error($"[Weapon] Exception during FireBurst bullet: {ex.Message}\n{ex.StackTrace}");
-                }
-                bulletsLeft--;
-
-                if (bulletsLeft > 0)
-                    yield return new WaitForSeconds(weaponData.FireInterval);
-            }
-
-            yield return new WaitForSeconds(weaponData.FireInterval);
-            burstCoroutine = null;
             canShoot = true;
         }
 
@@ -675,11 +567,8 @@ namespace FPS
                 autoNextFireTime = WeaponFireClock.ShotTime(now, autoNextFireTime,
                     weaponData.FireInterval, continuousAuto) + weaponData.FireInterval;
             spread *= cachedInfection != null ? cachedInfection.WeaponSwayMultiplier : 1f;
-            if (recoilController != null && profile != null)
-            {
-                if (profile.useStabilityCurves) recoilController.Bind(this, aimed, shotSeed);
-                else recoilController.Fire(profile);
-            }
+            if (recoilController != null && profile != null && profile.useStabilityCurves)
+                recoilController.Bind(this, aimed, shotSeed);
             SpawnVisualProjectiles(
                 centerRay.origin,
                 centerRay.direction,
@@ -709,43 +598,15 @@ namespace FPS
 
         public void SpawnVisualBullet(Vector3 position, Vector3 direction)
         {
-            if (weaponData == null || weaponData.bulletPrefab == null) return;
-            if (direction.sqrMagnitude <= 0.0001f) return;
+            if (weaponData == null || muzzleTracer == null || direction.sqrMagnitude <= 0.0001f) return;
 
-            GameObject bulletInstance;
-            if (bulletPool != null)
+            var emit = new ParticleSystem.EmitParams
             {
-                bulletInstance = bulletPool.GetObject();
-                if (bulletInstance == null) return;
-            }
-            else if (CanUseInstantiateFallback())
-            {
-                GameLog.Warning(() => $"[Weapon] Bullet pool is missing for {name}; using editor/development Instantiate fallback.");
-                bulletInstance = Instantiate(weaponData.bulletPrefab);
-            }
-            else
-            {
-                GameLog.Warning(() => $"[Weapon] Bullet pool is missing for {name}; visual bullet skipped in release path.");
-                return;
-            }
-
-            VisualBulletProjectile projectile = bulletInstance.GetComponent<VisualBulletProjectile>();
-            if (projectile == null)
-            {
-                GameLog.Error($"[Weapon] Visual bullet prefab '{weaponData.bulletPrefab.name}' is missing {nameof(VisualBulletProjectile)}.");
-                if (bulletPool != null)
-                    bulletPool.ReturnObject(bulletInstance);
-                else
-                    Destroy(bulletInstance);
-                return;
-            }
-
-            projectile.Launch(
-                position,
-                direction,
-                weaponData.bulletSpeed,
-                weaponData.bulletLiveTime,
-                bulletPool);
+                position = position,
+                velocity = direction.normalized * Mathf.Max(1f, weaponData.bulletSpeed),
+                startLifetime = Mathf.Max(0.02f, weaponData.bulletLiveTime)
+            };
+            muzzleTracer.Emit(emit, 1);
         }
 
         public void SpawnVisualProjectiles(
@@ -850,58 +711,14 @@ namespace FPS
 
         internal void PlayMuzzleEffect(Transform muzzle)
         {
-            GameObject effect = muzzle != null ? EnsureThirdPersonMuzzleEffect(muzzle) : EnsureMuzzleEffect();
-            if (effect == null)
-                return;
+            Transform target = muzzle != null ? muzzle : (muzzleEffect != null ? muzzleEffect.transform : null);
+            if (target == null) return;
 
-            ParticleSystem[] particleSystems = effect.GetComponentsInChildren<ParticleSystem>(true);
-            foreach (ParticleSystem particleSystem in particleSystems)
+            foreach (ParticleSystem particleSystem in target.GetComponentsInChildren<ParticleSystem>(true))
             {
                 particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
                 particleSystem.Play(true);
             }
-        }
-
-        private GameObject EnsureMuzzleEffect()
-        {
-            if (muzzleEffect == null)
-                muzzleEffect = CreateMuzzleEffect(bulletSpawnPoint);
-            return muzzleEffect;
-        }
-
-        private GameObject EnsureThirdPersonMuzzleEffect(Transform muzzle)
-        {
-            if (thirdPersonMuzzleEffect != null)
-            {
-                if (thirdPersonMuzzleEffect.transform.parent == muzzle)
-                    return thirdPersonMuzzleEffect;
-                Destroy(thirdPersonMuzzleEffect);
-            }
-
-            thirdPersonMuzzleEffect = CreateMuzzleEffect(muzzle);
-            return thirdPersonMuzzleEffect;
-        }
-
-        private GameObject CreateMuzzleEffect(Transform muzzle)
-        {
-            if (weaponData == null || weaponData.muzzleFlashPrefab == null || muzzle == null)
-                return null;
-
-            GameObject effect = Instantiate(weaponData.muzzleFlashPrefab, muzzle, false);
-            effect.name = $"{weaponData.weaponName}_MuzzleFlash";
-            effect.transform.localPosition = Vector3.zero;
-            effect.transform.localRotation = Quaternion.Euler(
-                weaponData.muzzleFlashLocalEulerAngles);
-            effect.transform.localScale = Vector3.one * weaponData.muzzleFlashScale;
-            SetLayerRecursively(effect.transform, muzzle.gameObject.layer);
-            return effect;
-        }
-
-        private static void SetLayerRecursively(Transform root, int layer)
-        {
-            root.gameObject.layer = layer;
-            foreach (Transform child in root)
-                SetLayerRecursively(child, layer);
         }
 
         private void TriggerAnimation(string triggerName)
@@ -1055,99 +872,7 @@ namespace FPS
             {
                 cachedFireHandler.RequestReloadServerRpc();
                 nextReloadRequestTime = Time.unscaledTime + 0.25f;
-                return;
             }
-
-            canShoot    = false;
-            isReloading = true;
-            remainingPerShellPresentationInserts = weaponData.reloadMode == ReloadMode.PerShell
-                ? weaponData.GetPerShellRoundsToLoad(currentAmmo, reservedAmmo)
-                : 0;
-            ReportCombatTelemetry();
-
-            reloadCoroutine = StartCoroutine(ReloadCoroutine());
-        }
-
-        private IEnumerator ReloadCoroutine()
-        {
-            if (weaponData == null)
-                yield break;
-
-            float reloadMultiplier = cachedInfection != null
-                ? cachedInfection.ReloadSpeedMultiplier
-                : 1f;
-
-            reloadPresentationTimeline = WeaponReloadTimeline.Begin(GetPresentationTime(), reloadMultiplier,
-                weaponData.GetPerShellRoundsToLoad(currentAmmo, reservedAmmo));
-            cachedWeaponManager?.SetReloadPresentationTimeline(reloadPresentationTimeline);
-            ResolveAudio()?.SyncReload(weaponData, true, reloadPresentationTimeline, GetPresentationTime());
-            UpdateReloadClockPresentation();
-
-            if (weaponData.reloadMode == ReloadMode.PerShell)
-            {
-                int roundsToLoad = weaponData.GetPerShellRoundsToLoad(
-                    currentAmmo,
-                    reservedAmmo);
-                float duration = (weaponData.PerShellOpeningDuration
-                        + roundsToLoad * weaponData.PerShellInterval
-                        + weaponData.PerShellClosingDuration)
-                    * reloadMultiplier;
-                cachedWeaponManager?.ConfigureThirdPersonActionDuration(
-                    "Reload",
-                    duration);
-                TriggerAnimation("Reload");
-                yield return new WaitForSeconds(weaponData.PerShellOpeningDuration * reloadMultiplier);
-                while (currentAmmo < weaponData.magazineSize && reservedAmmo > 0)
-                {
-                    yield return new WaitForSeconds(weaponData.PerShellInterval * reloadMultiplier);
-                    currentAmmo++;
-                    reservedAmmo--;
-                    ReportCombatTelemetry();
-                }
-
-                yield return new WaitForSeconds(weaponData.PerShellClosingDuration * reloadMultiplier);
-
-                isReloading = false;
-                canShoot = true;
-                reloadCoroutine = null;
-                InsertMagazine();
-                CompleteReloadPresentation();
-                ReportCombatTelemetry();
-                yield break;
-            }
-
-            cachedWeaponManager?.ConfigureThirdPersonActionDuration(
-                "Reload",
-                weaponData.ReloadDuration * reloadMultiplier);
-            TriggerAnimation("Reload");
-            yield return new WaitForSeconds(weaponData.ReloadAmmoCommitDuration * reloadMultiplier);
-            CommitMagazineAmmo();
-            yield return new WaitForSeconds(Mathf.Max(
-                0f, (weaponData.ReloadDuration - weaponData.ReloadAmmoCommitDuration) * reloadMultiplier));
-            FinishReload();
-            reloadCoroutine = null;
-        }
-
-        private void CommitMagazineAmmo()
-        {
-            if (weaponData == null) return;
-
-            int bulletsNeeded   = weaponData.magazineSize - currentAmmo;
-            int bulletsToReload = Mathf.Min(bulletsNeeded, reservedAmmo);
-
-            reservedAmmo -= bulletsToReload;
-            currentAmmo  += bulletsToReload;
-
-            InsertMagazine();
-            ReportCombatTelemetry();
-        }
-
-        private void FinishReload()
-        {
-            isReloading = false;
-            canShoot    = true;
-            CompleteReloadPresentation();
-            ReportCombatTelemetry();
         }
 
         private void CompleteReloadPresentation()
@@ -1161,18 +886,6 @@ namespace FPS
         {
             if (reloadPresentationTimeline.IsValid)
                 TriggerAnimation("ReloadComplete");
-        }
-
-        public void GrabMagazine()
-        {
-            if (magazineOnGun != null)  magazineOnGun.SetActive(false);
-            if (magazineInHand != null) magazineInHand.SetActive(true);
-        }
-
-        public void InsertMagazine()
-        {
-            if (magazineOnGun != null)  magazineOnGun.SetActive(true);
-            if (magazineInHand != null) magazineInHand.SetActive(false);
         }
 
         public void AddReserveAmmo(int amount)
@@ -1199,26 +912,17 @@ namespace FPS
             {
                 ForceExitAimPresentation();
                 canShoot = false;
-                remainingPerShellPresentationInserts = weaponData != null
-                    ? weaponData.GetPerShellRoundsToLoad(currentAmmo, reservedAmmo)
-                    : 0;
                 if (canPresentCombat)
                     TriggerAnimation("Reload");
             }
             else if (reloadFinished)
             {
                 canShoot = true;
-                remainingPerShellPresentationInserts = 0;
-                InsertMagazine();
                 if (canPresentCombat)
                     CompleteReloadPresentation();
             }
-            else if (isReloading && reloading && currentAmmo > previousMagazineAmmo)
-            {
-                InsertMagazine();
-            }
             // Network reconciliation owns ammo/reload state only.  The local
-            // fire gate is owned by ShootCooldown/FireBurst; resetting it here
+            // fire gate is owned by ShootCooldown; resetting it here
             // lets every server response bypass the configured fire interval.
             ReportCombatTelemetry();
         }
@@ -1376,14 +1080,10 @@ namespace FPS
             reloadPresentationTimeline = default;
             ForceExitAimPresentation();
             StopAllCoroutines();
-            burstCoroutine = null;
-            reloadCoroutine = null;
             isReloading = false;
             canShoot = false;
             pendingServerShots = 0;
-            remainingPerShellPresentationInserts = 0;
             continuousFirePresentationActive = false;
-            InsertMagazine();
 
             if (weaponAnimator != null && weaponAnimator.isActiveAndEnabled)
                 weaponAnimator.Play("Idle", 0, 0f);
@@ -1577,51 +1277,35 @@ namespace FPS
             if (!viewmodelHipPoseCached)
                 CacheViewmodelHipPose();
 
-            // Always solve from the authored hip pose and unbobbed camera pose.
-            // This prevents repeated RMB toggles or mid-stride head-bob from
-            // baking transient offsets into the aligned ADS sight pose.
-            cachedMouseMovement?.SetHeadBobTemporarilySuppressed(true);
-            try
+            viewmodelRoot.SetLocalPositionAndRotation(
+                hipViewmodelLocalPosition,
+                hipViewmodelLocalRotation);
+
+            if (alignAuthoredSightAxis)
             {
-                viewmodelRoot.SetLocalPositionAndRotation(
-                    hipViewmodelLocalPosition,
-                    hipViewmodelLocalRotation);
+                Vector3 sightDirection = aimSightEnd.position - aimSight.position;
+                if (sightDirection.sqrMagnitude < 0.000001f)
+                    return false;
 
-                if (alignAuthoredSightAxis)
-                {
-                    Vector3 sightDirection = aimSightEnd.position - aimSight.position;
-                    if (sightDirection.sqrMagnitude < 0.000001f)
-                        return false;
-
-                    // Move the complete weapon/hands composition together. Only an
-                    // explicitly authored two-point sight line may opt into this;
-                    // imported skeleton endpoints can point sideways (e.g. Operator).
-                    Vector3 sightUp = Vector3.ProjectOnPlane(aimSight.up, sightDirection.normalized);
-                    if (sightUp.sqrMagnitude < 0.000001f)
-                        return false;
-                    Quaternion sightRotation = Quaternion.LookRotation(sightDirection, sightUp);
-                    viewmodelRoot.rotation = cachedCamera.transform.rotation
-                        * Quaternion.Inverse(sightRotation) * viewmodelRoot.rotation;
-                }
-
-                Vector3 targetSightPosition = cachedCamera.transform.TransformPoint(
-                    aimedSightCameraLocalPosition);
-                Vector3 targetRootPosition = viewmodelRoot.position
-                    + (targetSightPosition - aimSight.position);
-
-                Transform parent = viewmodelRoot.parent;
-                aimedViewmodelLocalPosition = parent != null
-                    ? parent.InverseTransformPoint(targetRootPosition)
-                    : targetRootPosition;
-                // Legacy sockets retain the authored hip rotation. Opt-in sight lines
-                // retain the solved rotation; neither mode changes the gameplay camera.
-                aimedViewmodelLocalRotation = viewmodelRoot.localRotation;
-                return true;
+                Vector3 sightUp = Vector3.ProjectOnPlane(aimSight.up, sightDirection.normalized);
+                if (sightUp.sqrMagnitude < 0.000001f)
+                    return false;
+                Quaternion sightRotation = Quaternion.LookRotation(sightDirection, sightUp);
+                viewmodelRoot.rotation = cachedCamera.transform.rotation
+                    * Quaternion.Inverse(sightRotation) * viewmodelRoot.rotation;
             }
-            finally
-            {
-                cachedMouseMovement?.SetHeadBobTemporarilySuppressed(false);
-            }
+
+            Vector3 targetSightPosition = cachedCamera.transform.TransformPoint(
+                aimedSightCameraLocalPosition);
+            Vector3 targetRootPosition = viewmodelRoot.position
+                + (targetSightPosition - aimSight.position);
+
+            Transform parent = viewmodelRoot.parent;
+            aimedViewmodelLocalPosition = parent != null
+                ? parent.InverseTransformPoint(targetRootPosition)
+                : targetRootPosition;
+            aimedViewmodelLocalRotation = viewmodelRoot.localRotation;
+            return true;
         }
 
         private void ApplyViewmodelAimPose(float blend)
@@ -1629,24 +1313,9 @@ namespace FPS
             if (!viewmodelHipPoseCached || viewmodelRoot == null)
                 return;
 
-            Vector3 basePosition = Vector3.LerpUnclamped(
-                hipViewmodelLocalPosition,
-                aimedViewmodelLocalPosition,
-                blend);
-            Quaternion baseRotation = Quaternion.SlerpUnclamped(
-                hipViewmodelLocalRotation,
-                aimedViewmodelLocalRotation,
-                blend);
-
-            if (isOwner && cachedMouseMovement != null)
-            {
-                basePosition += cachedMouseMovement.HeadBobWeaponPositionOffset;
-                Vector3 weaponBobEuler = cachedMouseMovement.HeadBobWeaponEulerOffset;
-                if (weaponBobEuler.sqrMagnitude > 1e-8f)
-                    baseRotation *= Quaternion.Euler(weaponBobEuler);
-            }
-
-            viewmodelRoot.SetLocalPositionAndRotation(basePosition, baseRotation);
+            viewmodelRoot.SetLocalPositionAndRotation(
+                Vector3.LerpUnclamped(hipViewmodelLocalPosition, aimedViewmodelLocalPosition, blend),
+                Quaternion.SlerpUnclamped(hipViewmodelLocalRotation, aimedViewmodelLocalRotation, blend));
         }
 
         private void OnDestroy()
@@ -1672,11 +1341,5 @@ namespace FPS
 
             return Physics.DefaultRaycastLayers;
         }
-
-        private bool CanUseInstantiateFallback()
-        {
-            return allowInstantiateFallbackInDevelopment && (Application.isEditor || Debug.isDebugBuild);
-        }
-
     }
 }

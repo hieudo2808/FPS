@@ -107,24 +107,6 @@ namespace FPS
                 && assignment.Group.Target == target && assignment.HasTurn;
         }
 
-        // Compatibility entry point for directors that still address a profiler slot.
-        public bool RequestSlot(EnemyAI zombie, int targetPlayerIndex)
-        {
-            Transform target = PlayerProfiler.Instance?.GetProfile(targetPlayerIndex)?.playerTransform;
-            if (target == null) return false;
-            Register(zombie, target);
-            return HasAttackSlot(zombie, target);
-        }
-
-        // Compatibility query for callers that only need the current chase point.
-        public Vector3 GetSlotWorldPosition(EnemyAI zombie, Transform fallbackTarget)
-        {
-            if (fallbackTarget != null) Register(zombie, fallbackTarget);
-            return TryGetChaseDestination(zombie, fallbackTarget, needsNewPath: false, out Vector3 destination)
-                ? destination
-                : fallbackTarget != null ? fallbackTarget.position : zombie.transform.position;
-        }
-
         internal bool CanStartAttack(EnemyAI zombie, Transform target)
         {
             return HasAttackSlot(zombie, target)
@@ -144,11 +126,6 @@ namespace FPS
         internal int GetZombiesTargeting(Transform target)
         {
             return target != null && targets.TryGetValue(target, out TargetSlots group) ? group.Zombies.Count : 0;
-        }
-
-        public int GetZombiesTargeting(int targetPlayerIndex)
-        {
-            return GetZombiesTargeting(PlayerProfiler.Instance?.GetProfile(targetPlayerIndex)?.playerTransform);
         }
 
         private void Update()

@@ -20,26 +20,11 @@ namespace FPS
         public const float InteractionHeight = 64f;
         public const float FeedbackBottom = 236f;
         public const float FeedbackHeight = 40f;
-        public static Color Plate => SelectedUiTheme.Current.Plate;
-
-        public static void ConfigureCanvas(Canvas canvas)
-        {
-            var scaler = canvas.GetComponent<CanvasScaler>() ?? canvas.gameObject.AddComponent<CanvasScaler>();
-            scaler.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize;
-            scaler.referenceResolution = TacticalUiTheme.ReferenceResolution;
-            scaler.screenMatchMode = CanvasScaler.ScreenMatchMode.MatchWidthOrHeight;
-            scaler.matchWidthOrHeight = 1f;
-        }
 
         public static RectTransform PeripheralRoot(Canvas canvas)
         {
             var root = canvas.transform.Find("HudSafeArea") as RectTransform;
-            if (root != null) return root;
-            root = new GameObject("HudSafeArea", typeof(RectTransform), typeof(UiSafeArea)).GetComponent<RectTransform>();
-            root.SetParent(canvas.transform, false);
-            root.anchorMin = Vector2.zero; root.anchorMax = Vector2.one;
-            root.offsetMin = root.offsetMax = Vector2.zero;
-            return root;
+            return root != null ? root : (RectTransform)canvas.transform;
         }
 
         public static void Corner(RectTransform rect, Vector2 anchor, Vector2 position, Vector2 size)
@@ -106,103 +91,5 @@ namespace FPS
 
         public static bool GameplayVisible => !InGameMenuUI.IsMenuOpen && !TeamInventoryUI.IsOpen
             && !CampaignHUD.IsDocumentOpen && !CampaignStatusUI.IsDebriefOpen && !InputManager.CinematicInputBlocked;
-    }
-    // Scene-relative placement for the compact gameplay HUD. Text and sprites do not take pointer input.
-    internal static class CombatHudArt
-    {
-        private static SelectedUiTheme Theme => SelectedUiTheme.Current;
-        internal static float NumericTitle => Theme.HudNumber;
-
-        internal static void Place(RectTransform rect, float x, float y, float width, float height)
-            => HudLayout.Corner(rect, Vector2.up, new Vector2(x, -y), new Vector2(width, height));
-
-        internal static RectTransform Rect(Transform parent, string name, float x, float y, float width, float height)
-        {
-            var rect = new GameObject(name, typeof(RectTransform)).GetComponent<RectTransform>();
-            rect.SetParent(parent, false);
-            Place(rect, x, y, width, height);
-            return rect;
-        }
-
-        internal static TMP_Text Text(Transform parent, string name, float x, float y, float width, float height,
-            float size, TextAlignmentOptions alignment = TextAlignmentOptions.MidlineLeft)
-        {
-            var text = Rect(parent, name, x, y, width, height).gameObject.AddComponent<TextMeshProUGUI>();
-            Style(text, size, alignment);
-            return text;
-        }
-
-        internal static void Style(TMP_Text text, float size, TextAlignmentOptions alignment, bool numeric = false)
-        {
-            if (text == null) return;
-            text.font = numeric ? Theme.HudNumericFont : Theme.BodyFont;
-            text.fontSharedMaterial = text.font.material;
-            text.fontSize = size;
-            text.fontStyle = FontStyles.Normal;
-            text.color = Theme.Text;
-            text.margin = Vector4.zero;
-            text.alignment = alignment;
-            text.raycastTarget = false;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.overflowMode = TextOverflowModes.Ellipsis;
-            text.enableAutoSizing = false;
-            text.richText = false;
-            Shadow(text);
-        }
-
-        internal static void Shadow(TMP_Text text) => UsePreset(text, Theme.HudShadow(text.font.material), "shadow");
-
-        /// <summary>
-        /// Solid dark rim (theme background) instead of the soft drop shadow, for HUD text that must stay readable
-        /// over bright ground. The rim width is bounded by the font's SDF padding.
-        /// </summary>
-        internal static void Outline(TMP_Text text)
-        {
-            if (text == null) return;
-            UsePreset(text, Theme.HudOutline(text.font.material), "outline");
-        }
-
-        private static readonly HashSet<Material> missingPresets = new();
-
-        // Presets are assets on the selected theme (Content/Materials/HudText); a missing one is a theme setup error.
-        private static void UsePreset(TMP_Text text, Material preset, string kind)
-        {
-            var source = text.font.material;
-            if (preset == null)
-            {
-                if (source.HasProperty(ShaderUtilities.ID_UnderlayColor) && missingPresets.Add(source))
-                    Debug.LogError($"[HUD] No {kind} preset for '{source.name}' in the selected UI theme.");
-                return;
-            }
-            text.fontSharedMaterial = preset;
-            text.UpdateMeshPadding();
-        }
-
-        /// <summary>Same dark rim for HUD icons and bars (UGUI Outline effect, theme background colour).</summary>
-        internal static void Outline(Graphic graphic, float width = 2f)
-        {
-            if (graphic == null) return;
-            if (!graphic.TryGetComponent<UnityEngine.UI.Outline>(out var outline))
-                outline = graphic.gameObject.AddComponent<UnityEngine.UI.Outline>();
-            var rim = Theme.Background; rim.a = 1;
-            outline.effectColor = rim;
-            outline.effectDistance = new Vector2(width, -width);
-            outline.useGraphicAlpha = true;
-        }
-
-        internal static Image Picture(Transform parent, string name, Sprite sprite, float x, float y, float width, float height)
-        {
-            var image = Rect(parent, name, x, y, width, height).gameObject.AddComponent<Image>();
-            image.sprite = sprite;
-            image.raycastTarget = false;
-            return image;
-        }
-
-        internal static void FitBinding(TMP_Text text)
-        {
-            text.fontSizeMin = Theme.HudSmall * .72f;
-            text.fontSizeMax = Theme.HudSmall;
-            text.enableAutoSizing = true;
-        }
     }
 }

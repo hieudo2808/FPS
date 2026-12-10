@@ -18,11 +18,8 @@ namespace FPS
             public float fadePerSecond;
         }
 
-        private const int MaxSlots = 48;
-        [Tooltip("Authored voice sources (16 on CoreServices).")]
+        [Tooltip("Authored pooled voice sources (48 on CoreServices).")]
         [SerializeField] private AudioSource[] voices = new AudioSource[0];
-        [Tooltip("Disabled authored voice cloned when every voice is busy, up to 48.")]
-        [SerializeField] private AudioSource voiceTemplate;
         private readonly List<Slot> slots = new();
         private readonly Dictionary<SoundEvent, int> lastTake = new();
         private readonly Dictionary<SoundEvent, float> lastPlay = new();
@@ -47,14 +44,6 @@ namespace FPS
         }
 
         private void OnDestroy() => GameAudio.Unregister(this);
-
-        private Slot CreateSlot()
-        {
-            var source = Instantiate(voiceTemplate, voiceTemplate.transform.parent);
-            source.name = "Voice " + slots.Count;
-            source.gameObject.SetActive(true);
-            return new Slot { source = source };
-        }
 
         internal AudioListener Listener
         {
@@ -167,11 +156,6 @@ namespace FPS
         {
             for (int i = 0; i < slots.Count; i++)
                 if (slots[i].id == 0) return i;
-            if (slots.Count < MaxSlots && voiceTemplate != null)
-            {
-                slots.Add(CreateSlot());
-                return slots.Count - 1;
-            }
             int steal = -1;
             for (int i = 0; i < slots.Count; i++)
                 if (!slots[i].source.loop && (steal < 0 || slots[i].started < slots[steal].started)) steal = i;

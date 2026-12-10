@@ -50,8 +50,6 @@ namespace FPS
             if (data == null || !GameAudio.CanPlay) return;
             FiredCount++;
             if (data.fireSound != null) Emit(data.fireSound);
-            else if (data.shootSound != null)
-                GameAudio.PlayClip(data.shootSound, AudioBus.Weapons, Muzzle, 1f, 6f, 90f, transform, IsLocal);
             if (data.fireCues == null || data.fireCues.Length == 0) return;
             cues.RemoveAll(cue => cue.kind == CueKind.Fire);
             foreach (var cue in data.fireCues) Schedule(cue, 1f, 0f, CueKind.Fire);
@@ -105,11 +103,7 @@ namespace FPS
                 return;
             }
             if (data.reloadStartSound == null && data.reloadInsertSound == null && data.reloadEndSound == null)
-            {
-                if (data.reloadSound != null && elapsed < 0.3f && GameAudio.CanPlay)
-                    GameAudio.PlayClip(data.reloadSound, AudioBus.Weapons, Muzzle, 1f, 3f, 25f, transform, IsLocal);
                 return;
-            }
 
             if (data.reloadMode == ReloadMode.PerShell)
             {

@@ -14,8 +14,8 @@ namespace FPS
         [SerializeField] private Button copyCodeButton;
 
         [Header("Player List")]
-        [SerializeField] private Transform playerListContainer;
-        [SerializeField] private GameObject playerEntryPrefab;
+        [SerializeField] private PlayerRosterEntryView[] rosterSlots;
+        [SerializeField] private PlayerRosterEntryView openSlotsRow;
 
         [Header("Actions")]
         [SerializeField] private Button readyButton;
@@ -33,17 +33,16 @@ namespace FPS
         [SerializeField] private MenuHintBar hintBar;
         [SerializeField] private TMP_Text difficultyLabel;
         [SerializeField] private TMP_Text difficultyDescription;
+        [SerializeField] private string[] difficultyDescriptions;
 
         [Header("Leave confirmation (QA D3-08)")]
-        [SerializeField] private ConfirmDialogView confirmDialogPrefab;
-        private ConfirmDialogView confirmDialog;
-        private CanvasGroup lobbyShellGroup;
+        [SerializeField] private CanvasGroup lobbyShellGroup;
+        [SerializeField] private ConfirmDialogView confirmDialog;
 
         private bool isReady;
         private bool allReady;
         private bool starting;
         private float noticeUntil;
-        private bool initialized;
 
         private static readonly PlayerCharacterId[] CharacterOptions =
         {
@@ -59,83 +58,22 @@ namespace FPS
                 joinCodeText.text = NetworkGameManager.Instance.CurrentJoinCode;
 
             bool isHost = NetworkGameManager.Instance != null && NetworkGameManager.Instance.IsHosting;
-
-            if (startGameButton != null)
-                startGameButton.gameObject.SetActive(isHost);
-            // Clients have no Deploy button; close the gap so Leave sits next to Ready.
-            if (!isHost && startGameButton != null && leaveButton != null
-                && startGameButton.transform.parent == leaveButton.transform.parent)
-                ((RectTransform)leaveButton.transform).anchoredPosition = ((RectTransform)startGameButton.transform).anchoredPosition;
-
-            if (difficultyDropdown != null)
-            {
-                difficultyDropdown.interactable = isHost;
-
-            }
-
-            if (characterDropdown != null)
-            {
-                characterDropdown.ClearOptions();
-                var options = new System.Collections.Generic.List<string>();
-                for (int i = 0; i < CharacterOptions.Length; i++)
-                    options.Add(CampaignCodename.For(CharacterOptions[i]));
-                characterDropdown.AddOptions(options);
-            }
-
-            RegisterUiListeners();
-
+            if (startGameButton != null) startGameButton.gameObject.SetActive(isHost);
+            if (difficultyDropdown != null) difficultyDropdown.interactable = isHost;
             if (difficultyLabel != null)
                 difficultyLabel.text = isHost ? "Difficulty" : "Difficulty  \u00b7  set by leader";
 
             UpdateReadyButtonText();
             UpdateStartButton(false);
-            if (playerListContainer != null && playerListContainer.childCount == 0)
-                CreateOpenSlots(4);
-            // Keyboard and gamepad land on the next action.
             if (readyButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(readyButton.gameObject);
-            initialized = true;
         }
 
-        private void OnEnable()
-        {
-            if (initialized)
-                RegisterUiListeners();
-            InvokeRepeating(nameof(TrySubscribe), 0.1f, 0.5f);
-        }
+        private void OnEnable() => InvokeRepeating(nameof(TrySubscribe), 0.1f, 0.5f);
 
         private void OnDisable()
         {
             CancelInvoke(nameof(TrySubscribe));
-            UnregisterUiListeners();
             Unsubscribe();
-        }
-
-        private void RegisterUiListeners()
-        {
-            copyCodeButton?.onClick.AddListener(CopyJoinCode);
-            readyButton?.onClick.AddListener(OnReadyClicked);
-            startGameButton?.onClick.AddListener(OnStartGameClicked);
-            leaveButton?.onClick.AddListener(OnLeaveClicked);
-
-            bool isHost = NetworkGameManager.Instance != null && NetworkGameManager.Instance.IsHosting;
-            if (isHost)
-                difficultyDropdown?.onValueChanged.AddListener(OnDifficultyDropdownChanged);
-            characterDropdown?.onValueChanged.AddListener(OnCharacterDropdownChanged);
-        }
-
-        private void UnregisterUiListeners()
-        {
-            copyCodeButton?.onClick.RemoveListener(CopyJoinCode);
-            readyButton?.onClick.RemoveListener(OnReadyClicked);
-            startGameButton?.onClick.RemoveListener(OnStartGameClicked);
-            leaveButton?.onClick.RemoveListener(OnLeaveClicked);
-            difficultyDropdown?.onValueChanged.RemoveListener(OnDifficultyDropdownChanged);
-            characterDropdown?.onValueChanged.RemoveListener(OnCharacterDropdownChanged);
-        }
-
-        private void OnDestroy()
-        {
-            UnregisterUiListeners();
         }
 
         private void TrySubscribe()
@@ -166,15 +104,16 @@ namespace FPS
             }
         }
 
-        private void OnDifficultyDropdownChanged(int value)
+        public void OnDifficultyDropdownChanged(int value)
         {
+            if (NetworkGameManager.Instance == null || !NetworkGameManager.Instance.IsHosting) return;
             if (WaitingRoomManager.Instance != null)
             {
                 WaitingRoomManager.Instance.SetDifficultyServerRpc((DifficultyLevel)value);
             }
         }
 
-        private void OnCharacterDropdownChanged(int value)
+        public void OnCharacterDropdownChanged(int value)
         {
             if (value < 0 || value >= CharacterOptions.Length || WaitingRoomManager.Instance == null)
                 return;
@@ -186,12 +125,6 @@ namespace FPS
         private void RefreshPlayerList()
         {
             if (WaitingRoomManager.Instance == null) return;
-
-            if (playerListContainer != null)
-            {
-                for (int i = playerListContainer.childCount - 1; i >= 0; i--)
-                    Destroy(playerListContainer.GetChild(i).gameObject);
-            }
 
             var players = WaitingRoomManager.Instance.Players;
             int count = players.Count;
@@ -223,16 +156,29 @@ namespace FPS
                 characterDropdown.interactable = false;
             }
 
-            for (int i = 0; i < count; i++)
+            if (rosterSlots != null)
             {
-                var data = players[i];
-                PlayerCharacterId character = Enum.IsDefined(typeof(PlayerCharacterId), data.characterId)
-                    ? (PlayerCharacterId)data.characterId
-                    : PlayerCharacterId.Clove;
-                CreatePlayerEntry(data.playerName.ToString(), i == 0, data.isReady, character);
+                for (int i = 0; i < rosterSlots.Length; i++)
+                {
+                    var slot = rosterSlots[i];
+                    if (slot == null) continue;
+                    bool occupied = i < count;
+                    slot.gameObject.SetActive(occupied);
+                    if (!occupied) continue;
+                    var data = players[i];
+                    PlayerCharacterId character = Enum.IsDefined(typeof(PlayerCharacterId), data.characterId)
+                        ? (PlayerCharacterId)data.characterId
+                        : PlayerCharacterId.Clove;
+                    slot.SetPlayer(data.playerName.ToString(), i == 0, data.isReady, character);
+                }
             }
 
-            CreateOpenSlots(4 - count);
+            if (openSlotsRow != null)
+            {
+                int open = 4 - count;
+                openSlotsRow.gameObject.SetActive(open > 0);
+                if (open > 0) openSlotsRow.SetOpenSlots(open);
+            }
 
             if (playerCountText != null)
                 playerCountText.text = $"{count} / 4";
@@ -243,46 +189,16 @@ namespace FPS
                 joinCodeText.text = NetworkGameManager.Instance.CurrentJoinCode;
         }
 
-        private void CreatePlayerEntry(string playerName, bool isHost, bool ready, PlayerCharacterId character)
-        {
-            if (playerEntryPrefab == null || playerListContainer == null) return;
-
-            GameObject entry = Instantiate(playerEntryPrefab, playerListContainer);
-            if (entry.TryGetComponent<PlayerRosterEntryView>(out var view))
-            {
-                view.SetPlayer(playerName, isHost, ready, character);
-                return;
-            }
-            TextMeshProUGUI nameText = entry.GetComponentInChildren<TextMeshProUGUI>();
-            if (nameText == null) return;
-
-            string hostMark = isHost ? " [HOST]" : "";
-            string readyMark = ready ? " [READY]" : " [NOT READY]";
-            nameText.text = $"{playerName} [{CampaignCodename.For(character)}]{hostMark}{readyMark}";
-            nameText.color = ready ? new Color(0.54f, 1.0f, 0.72f, 1.0f) : Color.white;
-        }
-
-        // One quiet line for every free seat instead of a card per seat.
-        private void CreateOpenSlots(int open)
-        {
-            if (open <= 0 || playerEntryPrefab == null || playerListContainer == null) return;
-            GameObject entry = Instantiate(playerEntryPrefab, playerListContainer);
-            if (entry.TryGetComponent<PlayerRosterEntryView>(out var view)) { view.SetOpenSlots(open); return; }
-            TextMeshProUGUI nameText = entry.GetComponentInChildren<TextMeshProUGUI>();
-            if (nameText != null) nameText.text = open == 1 ? "1 open slot" : $"{open} open slots";
-        }
-
         private void HandleDifficultyChanged(DifficultyLevel previousValue, DifficultyLevel newValue)
         {
             if (difficultyDropdown != null)
-            {
                 difficultyDropdown.SetValueWithoutNotify((int)newValue);
-            }
-            if (difficultyDescription != null)
-                difficultyDescription.text = DifficultyCopy.For(newValue);
+            if (difficultyDescription != null && difficultyDescriptions != null
+                && (int)newValue >= 0 && (int)newValue < difficultyDescriptions.Length)
+                difficultyDescription.text = difficultyDescriptions[(int)newValue];
         }
 
-        private void OnReadyClicked()
+        public void OnReadyClicked()
         {
             if (WaitingRoomManager.Instance == null) return;
 
@@ -291,7 +207,7 @@ namespace FPS
             // ready state locally, otherwise a rejected RPC leaves the UI stale.
         }
 
-        private async void OnStartGameClicked()
+        public async void OnStartGameClicked()
         {
             var room = WaitingRoomManager.Instance;
             if (starting || room == null) return;
@@ -313,7 +229,7 @@ namespace FPS
             Invoke(nameof(RefreshStatus), 4.05f);
         }
 
-        private void OnLeaveClicked()
+        public void OnLeaveClicked()
         {
             var network = NetworkManager.Singleton;
             bool host = network != null && network.IsServer;
@@ -324,42 +240,25 @@ namespace FPS
 
         private bool OpenLeaveConfirm(int teammates)
         {
-            if (confirmDialogPrefab == null) return false;
-            var canvas = GetComponentInParent<Canvas>();
-            if (canvas == null) return false;
-            if (confirmDialog == null)
-            {
-                confirmDialog = Instantiate(confirmDialogPrefab, canvas.transform, false);
-                confirmDialog.name = "LeaveConfirmPanel";
-                confirmDialog.gameObject.SetActive(false);
-            }
-            confirmDialog.transform.SetAsLastSibling();
-            SetLobbyBehindDialog(true, canvas.transform);
+            if (confirmDialog == null) return false;
+            SetLobbyBehindDialog(true);
             confirmDialog.Show(LeaveConfirmCopy.ForLobby(teammates),
                 () => NetworkGameManager.Instance?.Disconnect(),
                 () =>
                 {
-                    SetLobbyBehindDialog(false, canvas.transform);
+                    SetLobbyBehindDialog(false);
                     if (leaveButton != null) EventSystem.current?.SetSelectedGameObject(leaveButton.gameObject);
                 });
             return true;
         }
 
-        // The dialog brings its own hint bar; the lobby's hint bar and controls step back while it is open.
-        private void SetLobbyBehindDialog(bool open, Transform canvas)
+        private void SetLobbyBehindDialog(bool open)
         {
             if (hintBar != null) hintBar.gameObject.SetActive(!open);
-            if (lobbyShellGroup == null && leaveButton != null)
-            {
-                Transform shell = leaveButton.transform;
-                while (shell.parent != null && shell.parent != canvas) shell = shell.parent;
-                lobbyShellGroup = shell.GetComponent<CanvasGroup>();
-                if (lobbyShellGroup == null) lobbyShellGroup = shell.gameObject.AddComponent<CanvasGroup>();
-            }
             if (lobbyShellGroup != null) lobbyShellGroup.interactable = lobbyShellGroup.blocksRaycasts = !open;
         }
 
-        private void CopyJoinCode()
+        public void CopyJoinCode()
         {
             if (NetworkGameManager.HasInstance && !string.IsNullOrEmpty(NetworkGameManager.Instance.CurrentJoinCode))
             {
@@ -393,10 +292,11 @@ namespace FPS
         private void RefreshEmphasis()
         {
             bool deployNext = IsHost && allReady && !starting;
-            if (readyButton != null && readyButton.TryGetComponent<SurvivalMenuItem>(out var ready))
-                ready.Tone = deployNext || isReady ? MenuTone.Normal : MenuTone.Primary;
-            if (startGameButton != null && startGameButton.TryGetComponent<SurvivalMenuItem>(out var deploy))
-                deploy.Tone = deployNext ? MenuTone.Primary : MenuTone.Normal;
+            var theme = SelectedUiTheme.Current;
+            if (readyButtonText != null)
+                readyButtonText.color = deployNext || isReady ? theme.Muted : theme.Accent;
+            if (startGameButton != null && startGameButton.GetComponentInChildren<TMP_Text>(true) is { } deployLabel)
+                deployLabel.color = deployNext ? theme.Accent : theme.Muted;
         }
 
         // The status line says what happens next for this player, not a generic wait message.
@@ -427,7 +327,7 @@ namespace FPS
             else if (statusText != null)
             {
                 statusText.text = message;
-                statusText.color = danger ? MenuTheme.Danger : MenuTheme.Muted;
+                statusText.color = danger ? SelectedUiTheme.Current.Danger : SelectedUiTheme.Current.Muted;
             }
         }
     }

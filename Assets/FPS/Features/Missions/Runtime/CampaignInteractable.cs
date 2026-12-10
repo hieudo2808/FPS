@@ -89,32 +89,8 @@ namespace FPS
         public static string ActionPrompt(CampaignObjectiveId id, CampaignContentCatalog catalog)
         {
             string title = catalog?.FindObjective(id)?.title;
-            return string.IsNullOrWhiteSpace(title) ? FallbackActionPrompt(id) : InteractionPromptView.Sentence(title);
+            return string.IsNullOrWhiteSpace(title) ? "Use" : InteractionPromptView.Sentence(title);
         }
-        private static string FallbackActionPrompt(CampaignObjectiveId id) => id switch
-        {
-            CampaignObjectiveId.FactoryIsolate => "Pull isolation lever",
-            CampaignObjectiveId.FactoryBackup => "Switch cold store to backup",
-            CampaignObjectiveId.FactoryGenerator => "Start generator",
-            CampaignObjectiveId.FactoryManifest => "Read delivery manifest",
-            CampaignObjectiveId.FactoryShipping => "Use shipping terminal",
-            CampaignObjectiveId.FactoryCase => "Secure T9-17 case",
-            CampaignObjectiveId.FactoryRoute => "Open service route",
-            CampaignObjectiveId.AsylumAccess => "Use security PC",
-            CampaignObjectiveId.AsylumFuse => "Take service fuse",
-            CampaignObjectiveId.AsylumInstall => "Install service fuse",
-            CampaignObjectiveId.AsylumPower => "Restore service power",
-            CampaignObjectiveId.AsylumPatient => "Read intake record",
-            CampaignObjectiveId.AsylumTransfer => "Read transfer form",
-            CampaignObjectiveId.AsylumLift => "Call B2 freight lift",
-            CampaignObjectiveId.LabTrace => "Use lab terminal",
-            CampaignObjectiveId.LabIndex => "Read archive index",
-            CampaignObjectiveId.LabPower => "Use power console",
-            CampaignObjectiveId.LabArchive => "Use archive workstation",
-            CampaignObjectiveId.LabCase => "Secure E-02 case",
-            CampaignObjectiveId.LabTransmit => "Transmit to BRT",
-            _ => "Use"
-        };
         private string HandActionPrompt()
         {
             string action = ActionPrompt(objectiveId);
@@ -165,7 +141,7 @@ namespace FPS
             bool near = player != null && Vector3.Distance(player.transform.position, TargetPosition) <= 10f;
             bool current = CampaignHUD.Instance != null && CampaignHUD.Instance.TrackedObjectiveId == objectiveId;
             bool active = !complete && near && current;
-            if (presentationLight != null) { presentationLight.transform.position = TargetPosition + Vector3.up * .35f; presentationLight.enabled = active; }
+            if (presentationLight != null) presentationLight.enabled = active;
         }
 
         public void SetRecorded(bool recorded)

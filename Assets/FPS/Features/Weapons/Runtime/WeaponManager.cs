@@ -260,8 +260,6 @@ namespace FPS
             networkedPrimaryWeapon.Value = weaponId;
             if (!networkCallbacksRegistered)
                 OnPrimaryWeaponChanged(previous, weaponId);
-            if (carryOverAmmo)
-                BalanceTrace.WeaponSwap(playerHealth?.StablePlayerId.Value ?? 0, previous, weaponId, roundsBefore, roundsAfter);
             return true;
         }
 
@@ -463,13 +461,7 @@ namespace FPS
             {
                 if (IsServer) GetComponent<WeaponFireHandler>()?.AddReserveAmmoServer(amount);
             }
-            else AddAmmoToCurrentWeaponLocalOnly(amount);
-        }
-
-        public void AddAmmoToCurrentWeaponLocalOnly(int amount)
-        {
-            var weapon = CurrentWeapon?.GetComponent<Weapon>();
-            weapon?.AddReserveAmmo(amount);
+            else CurrentWeapon?.GetComponent<Weapon>()?.AddReserveAmmo(amount);
         }
 
         public void ReportCurrentWeaponTelemetry()
@@ -645,29 +637,6 @@ namespace FPS
             TriggerIfPresent(characterAnimation, triggerName);
             GetComponent<PlayerVisibilityController>()?
                 .TriggerThirdPersonWeaponAnimation(triggerName);
-        }
-
-        public void ConfigureThirdPersonActionDuration(
-            string actionName,
-            float duration)
-        {
-            WeaponData data = CurrentWeapon != null
-                ? CurrentWeapon.GetComponent<Weapon>()?.Data
-                : null;
-            if (data == null || duration <= 0f)
-                return;
-
-            float authoredDuration = actionName == "Reload"
-                ? data.ReloadAnimationDuration
-                : actionName == "Equip"
-                    ? data.EquipAnimationDuration
-                    : 0f;
-            if (authoredDuration <= 0f)
-                return;
-
-            SetThirdPersonActionPlaybackSpeed(
-                actionName,
-                Mathf.Clamp(authoredDuration / duration, 0.05f, 20f));
         }
 
         public void SetReloadPresentationTimeline(WeaponReloadTimeline timeline)

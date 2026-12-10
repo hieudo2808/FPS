@@ -165,37 +165,7 @@ namespace FPS
                 return reachable && CapsuleClear(candidate, .5f, 2f);
             }
 
-            if (PlayerProfiler.Instance == null || PlayerProfiler.Instance.PlayerCount == 0)
-                return NavMesh.SamplePosition(candidate, out _, navMeshSampleRadius, NavMesh.AllAreas);
-
-            bool inUsefulRange = false;
-            bool hasCompletePath = false;
-
-            foreach (PlayerProfile profile in PlayerProfiler.Instance.AllProfiles)
-            {
-                if (profile?.playerTransform == null)
-                    continue;
-                if (profile.cachedHealth != null && profile.cachedHealth.LifeState != PlayerLifeState.Alive)
-                    continue;
-
-                Vector3 playerPosition = profile.playerTransform.position;
-                Vector3 toCandidate = candidate - playerPosition;
-                float distance = toCandidate.magnitude;
-                if (distance < minimumPlayerDistance)
-                    return Reject(anchor, "too close");
-                if (distance <= maximumPlayerDistance)
-                    inUsefulRange = true;
-
-                if (IsInsidePlayerFrustum(profile, candidate, distance))
-                    return Reject(anchor, "frustum");
-                if (HasPhysicalLineOfSight(playerPosition, candidate))
-                    return Reject(anchor, "line of sight");
-
-                if (!hasCompletePath && HasCompletePath(candidate, playerPosition))
-                    hasCompletePath = true;
-            }
-
-            return inUsefulRange && hasCompletePath;
+            return NavMesh.SamplePosition(candidate, out _, navMeshSampleRadius, NavMesh.AllAreas);
         }
 
         private bool HasGround(Vector3 position)
@@ -204,26 +174,6 @@ namespace FPS
             return Physics.Raycast(origin, Vector3.down, out RaycastHit hit,
                 groundProbeDistance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                 && hit.normal.y >= 0.55f;
-        }
-
-        private bool IsInsidePlayerFrustum(PlayerProfile profile, Vector3 candidate, float distance)
-        {
-            Camera playerCamera = profile.playerTransform.GetComponentInChildren<Camera>();
-            if (playerCamera != null && playerCamera.isActiveAndEnabled)
-            {
-                Vector3 viewport = playerCamera.WorldToViewportPoint(candidate + Vector3.up);
-                return viewport.z > 0f
-                    && viewport.x >= 0f && viewport.x <= 1f
-                    && viewport.y >= 0f && viewport.y <= 1f;
-            }
-
-            Vector3 lookDirection = profile.lookDirection.sqrMagnitude > 0.001f
-                ? profile.lookDirection.normalized
-                : profile.playerTransform.forward;
-            Vector3 direction = (candidate - profile.playerTransform.position).normalized;
-            float verticalAllowance = Mathf.Lerp(0.4f, 0.12f, Mathf.InverseLerp(1f, maximumPlayerDistance, distance));
-            return Vector3.Dot(lookDirection, direction) >= Mathf.Cos(fallbackHorizontalFov * 0.5f * Mathf.Deg2Rad)
-                && Mathf.Abs(direction.y) <= verticalAllowance;
         }
 
         private bool HasPhysicalLineOfSight(Vector3 playerPosition, Vector3 candidate)

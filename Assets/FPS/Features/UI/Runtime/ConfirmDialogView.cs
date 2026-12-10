@@ -26,12 +26,6 @@ namespace FPS
         private int openedFrame = -1;
         public bool IsOpen => gameObject.activeSelf;
 
-        private void Awake()
-        {
-            confirmButton?.onClick.AddListener(Confirm);
-            cancelButton?.onClick.AddListener(Cancel);
-        }
-
         public void Show(LeaveConfirmCopy copy, Action onConfirm, Action onCancel,
             Selectable opener = null, string cancelText = "Cancel")
         {

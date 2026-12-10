@@ -76,17 +76,6 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void FlinchRisesThenEasesBackToRest()
-        {
-            Assert.That(EnemyHitReactionPresenter.Envelope(0f, 0.05f, 0.3f), Is.EqualTo(0f));
-            Assert.That(EnemyHitReactionPresenter.Envelope(0.05f, 0.05f, 0.3f), Is.EqualTo(1f).Within(1e-4f));
-            float mid = EnemyHitReactionPresenter.Envelope(0.2f, 0.05f, 0.3f);
-            Assert.That(mid, Is.GreaterThan(0f).And.LessThan(1f));
-            Assert.That(EnemyHitReactionPresenter.Envelope(0.35f, 0.05f, 0.3f), Is.EqualTo(0f).Within(1e-5f));
-            Assert.That(EnemyHitReactionPresenter.Envelope(0.4f, 0.05f, 0.3f), Is.EqualTo(0f));
-        }
-
-        [Test]
         public void ReplicatedStateCarriesTheHit()
         {
             var state = new EnemyReplicatedState

@@ -13,7 +13,7 @@ namespace FPS
         public CampaignDoor entryDoor;
         public CampaignDoor exitDoor;
         public DirectorSpawnAnchor[] anchors;
-        public MapRecoveryPoint[] recoveries;
+        public Transform[] recoveryPoints;
         public CampaignInteractable[] objectives;
         public float spawnMinimumDistance = 12;
         public float spawnMaximumDistance = 95;

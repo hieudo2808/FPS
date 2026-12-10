@@ -20,6 +20,7 @@ namespace FPS
         [SerializeField] private Button quitBtn;
 
         [Header("Play Popup Elements")]
+        [SerializeField] private CanvasGroup playPopupGroup;
         [SerializeField] private Button hostButton;
         [SerializeField] private Button joinButton;
         [SerializeField] private Button closePlayPopupBtn;
@@ -30,8 +31,8 @@ namespace FPS
         [SerializeField] private Button closeSettingsPopupBtn;
         [SerializeField] private Button saveNameBtn;
         [SerializeField] private TMP_InputField playerNameInput;
+        [SerializeField] private TextMeshProUGUI buildIdentityText;
 
-        private GameObject buildIdentityLabel;
         private bool initialized;
         private bool connectionPending;
 
@@ -45,27 +46,14 @@ namespace FPS
 
         private void Start()
         {
-            AddBuildIdentityLabel();
-            // Initial Window State
+            if (buildIdentityText != null) buildIdentityText.text = $"{Application.version} · Protocol {NetworkProtocol.Version}";
             OpenMainMenu();
 
-            // Main Menu Buttons
-            RegisterUiListeners();
-
-            // Play Popup Buttons
-
-            // Settings Popup Buttons
-
-            // Load Player Name from Prefs
             if (playerNameInput != null)
-            {
                 playerNameInput.text = PlayerPrefs.GetString("PlayerName", "Player" + Random.Range(1000, 9999));
-            }
 
-            // Đăng ký callback MỘT LẦN DUY NHẤT
             SubscribeNetworkCallbacks();
 
-            // QA D6-03: say why the player is back in the menu when they did not choose to leave.
             string matchError = DisconnectNoticeCopy.ForMatchLoadError(NetworkGameManager.Instance?.ConsumeMatchLoadError());
             string notice = NetworkGameManager.Instance?.ConsumeMenuNotice();
             string reason = !string.IsNullOrEmpty(matchError) ? matchError : notice;
@@ -77,69 +65,12 @@ namespace FPS
             initialized = true;
         }
 
-        private void AddBuildIdentityLabel()
-        {
-            if (mainPanel == null || mainContent == null) return;
-            var label = new GameObject("Build identity", typeof(RectTransform), typeof(TextMeshProUGUI));
-            label.transform.SetParent(mainPanel.transform, false);
-            var text = label.GetComponent<TextMeshProUGUI>();
-            text.font = statusText != null ? statusText.font : text.font;
-            text.fontSize = MenuTheme.Small;
-            text.color = MenuTheme.Muted;
-            text.alignment = TextAlignmentOptions.BottomRight;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.raycastTarget = false;
-            text.text = BuildIdentity.MenuLabel;
-            var rect = text.rectTransform;
-            rect.anchorMin = new Vector2(0, 0);
-            rect.anchorMax = rect.pivot = new Vector2(1, 0);
-            rect.offsetMin = new Vector2(40, 26);
-            rect.offsetMax = new Vector2(-40, 68);
-            buildIdentityLabel = label;
-        }
-
         private void OnEnable()
         {
-            if (initialized)
-            {
-                RegisterUiListeners();
-                SubscribeNetworkCallbacks();
-            }
+            if (initialized) SubscribeNetworkCallbacks();
         }
 
-        private void OnDisable()
-        {
-            UnregisterUiListeners();
-            UnsubscribeNetworkCallbacks();
-        }
-
-        private void RegisterUiListeners()
-        {
-            openPlayBtn?.onClick.AddListener(OpenPlayPopup);
-            openSettingsBtn?.onClick.AddListener(OpenSettingsPopup);
-            quitBtn?.onClick.AddListener(QuitApplication);
-            closePlayPopupBtn?.onClick.AddListener(OpenMainMenu);
-            hostButton?.onClick.AddListener(OnHostClicked);
-            joinButton?.onClick.AddListener(OnJoinClicked);
-            closeSettingsPopupBtn?.onClick.AddListener(OpenMainMenu);
-            saveNameBtn?.onClick.AddListener(SavePlayerName);
-            playerNameInput?.onEndEdit.AddListener(OnPlayerNameEndEdit);
-            playerNameInput?.onValueChanged.AddListener(OnPlayerNameValueChanged);
-        }
-
-        private void UnregisterUiListeners()
-        {
-            openPlayBtn?.onClick.RemoveListener(OpenPlayPopup);
-            openSettingsBtn?.onClick.RemoveListener(OpenSettingsPopup);
-            quitBtn?.onClick.RemoveListener(QuitApplication);
-            closePlayPopupBtn?.onClick.RemoveListener(OpenMainMenu);
-            hostButton?.onClick.RemoveListener(OnHostClicked);
-            joinButton?.onClick.RemoveListener(OnJoinClicked);
-            closeSettingsPopupBtn?.onClick.RemoveListener(OpenMainMenu);
-            saveNameBtn?.onClick.RemoveListener(SavePlayerName);
-            playerNameInput?.onEndEdit.RemoveListener(OnPlayerNameEndEdit);
-            playerNameInput?.onValueChanged.RemoveListener(OnPlayerNameValueChanged);
-        }
+        private void OnDisable() => UnsubscribeNetworkCallbacks();
 
         private void SubscribeNetworkCallbacks()
         {
@@ -163,11 +94,7 @@ namespace FPS
             NetworkGameManager.Instance.OnConnectionFailed -= HandleConnectionFailed;
         }
 
-        private void OnDestroy()
-        {
-            UnregisterUiListeners();
-            UnsubscribeNetworkCallbacks();
-        }
+        private void OnDestroy() => UnsubscribeNetworkCallbacks();
 
         private void HandleHostStarted()
         {
@@ -193,7 +120,7 @@ namespace FPS
 
         private readonly FocusMemory popupFocus = new();
 
-        private void OpenMainMenu()
+        public void OpenMainMenu()
         {
             if (mainPanel) mainPanel.SetActive(true);
             if (playPopup) playPopup.SetActive(false);
@@ -203,34 +130,25 @@ namespace FPS
             popupFocus.Restore(openPlayBtn);
         }
 
-        private void OpenPlayPopup()
+        public void OpenPlayPopup()
         {
             popupFocus.Push(openPlayBtn);
-            if (mainPanel) mainPanel.SetActive(true); // Keep background
+            if (mainPanel) mainPanel.SetActive(true);
             if (playPopup) playPopup.SetActive(true);
             if (settingsPopup) settingsPopup.SetActive(false);
             SetMainInteraction(false);
-            if (playPopup) playPopup.transform.SetAsLastSibling();
             UpdateStatus("");
-            Select(hostButton);
+            FocusMemory.Select(hostButton);
         }
 
-        private void OpenSettingsPopup()
+        public void OpenSettingsPopup()
         {
             popupFocus.Push(openSettingsBtn);
             if (mainPanel) mainPanel.SetActive(true);
             if (playPopup) playPopup.SetActive(false);
             if (settingsPopup) settingsPopup.SetActive(true);
             SetMainInteraction(false);
-            if (settingsPopup) settingsPopup.transform.SetAsLastSibling();
-            Select(settingsPopup != null ? settingsPopup.GetComponentInChildren<Selectable>() : null);
-        }
-
-        // Keyboard and gamepad always land on a control when a screen opens.
-        private static void Select(Selectable control)
-        {
-            if (control != null && control.isActiveAndEnabled && EventSystem.current != null)
-                EventSystem.current.SetSelectedGameObject(control.gameObject);
+            FocusMemory.Select(settingsPopup != null ? settingsPopup.GetComponentInChildren<Selectable>() : null);
         }
 
         private void SetMainInteraction(bool enabled)
@@ -243,26 +161,26 @@ namespace FPS
                 group.blocksRaycasts = enabled;
             }
             if (mainContent != null) mainContent.SetActive(enabled);
-            if (buildIdentityLabel != null) buildIdentityLabel.SetActive(enabled);
+            if (buildIdentityText != null) buildIdentityText.gameObject.SetActive(enabled);
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
-        private void SavePlayerName()
+        public void SavePlayerName()
         {
             PersistPlayerName(showStatus: true);
         }
 
-        private void OnPlayerNameEndEdit(string _)
+        public void OnPlayerNameEndEdit(string _)
         {
             PersistPlayerName(showStatus: false);
         }
 
-        private void OnPlayerNameValueChanged(string _)
+        public void OnPlayerNameValueChanged(string _)
         {
             PersistPlayerName(showStatus: false);
         }
 
-        private static void QuitApplication()
+        public void QuitApplication()
         {
             Application.Quit();
         }
@@ -292,7 +210,7 @@ namespace FPS
             return name.Length > 24 ? name.Substring(0, 24) : name;
         }
 
-        private void OnHostClicked()
+        public void OnHostClicked()
         {
             EventSystem.current?.SetSelectedGameObject(null);
             PersistPlayerName(showStatus: false);
@@ -308,7 +226,7 @@ namespace FPS
             NetworkGameManager.Instance.StartHostGame();
         }
 
-        private void OnJoinClicked()
+        public void OnJoinClicked()
         {
             EventSystem.current?.SetSelectedGameObject(null);
             PersistPlayerName(showStatus: false);
@@ -334,10 +252,7 @@ namespace FPS
         private void SetButtonsInteractable(bool interactable)
         {
             connectionPending = !interactable;
-            if (hostButton != null) hostButton.interactable = interactable;
-            if (joinButton != null) joinButton.interactable = interactable;
-            if (closePlayPopupBtn != null) closePlayPopupBtn.interactable = interactable;
-            if (joinCodeInput != null) joinCodeInput.interactable = interactable;
+            if (playPopupGroup != null) playPopupGroup.interactable = interactable;
             if (playerNameInput != null) playerNameInput.interactable = interactable;
             if (saveNameBtn != null) saveNameBtn.interactable = interactable;
         }
@@ -346,7 +261,7 @@ namespace FPS
         {
             if (statusText == null) return;
             statusText.text = message;
-            statusText.color = problem ? MenuTheme.Danger : MenuTheme.Muted;
+            statusText.color = problem ? SelectedUiTheme.Current.Danger : SelectedUiTheme.Current.Muted;
         }
     }
 }

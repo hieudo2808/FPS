@@ -12,9 +12,11 @@ namespace FPS
     {
         private const byte NoHitSegment = byte.MaxValue;
         private static readonly int LocomotionStateHash = Animator.StringToHash("Locomotion");
+        private static readonly int AnimHitFlinch = Animator.StringToHash("HitFlinch");
 
         private HitboxSegment[] hitSegments;
-        private EnemyHitReactionPresenter hitPresenter;
+        [Header("Hit Reaction Presentation")]
+        [SerializeField] private ParticleSystem hitBloodVfx;
 
         // Server burst accumulation.
         private bool hasPendingHit;
@@ -37,16 +39,6 @@ namespace FPS
         public int HitReactionCount => serverHitSequence;
 
         private HitboxSegment[] HitSegments => hitSegments ??= GetComponentsInChildren<HitboxSegment>(true);
-
-        private EnemyHitReactionPresenter HitPresenter
-        {
-            get
-            {
-                // Authored on every enemy prefab ([RequireComponent] on EnemyAI).
-                if (hitPresenter == null) TryGetComponent(out hitPresenter);
-                return hitPresenter;
-            }
-        }
 
         private void OnServerDamageApplied(DamageInfo info)
         {
@@ -194,10 +186,23 @@ namespace FPS
                     animator.CrossFadeInFixedTime(LocomotionStateHash, 0.12f, 0);
             }
 
-            HitboxSegment[] segments = HitSegments;
-            HitboxSegment segment = segmentIndex < segments.Length ? segments[segmentIndex] : null;
-            Vector3 travel = transform.rotation * EnemyHitReactionRules.DequantizeYaw(yaw);
-            HitPresenter.Play(segment, new Vector3(x, y, z) * 0.01f, travel, strength / 255f, kind);
+            TrySetAnimatorTrigger(AnimHitFlinch);
+
+            if (hitBloodVfx != null)
+            {
+                HitboxSegment[] segments = HitSegments;
+                HitboxSegment segment = segmentIndex < segments.Length ? segments[segmentIndex] : null;
+                if (segment != null)
+                {
+                    Vector3 travel = transform.rotation * EnemyHitReactionRules.DequantizeYaw(yaw);
+                    Vector3 point = segment.transform.position + segment.transform.rotation * (new Vector3(x, y, z) * 0.01f);
+                    Vector3 outward = point - segment.transform.position;
+                    outward = outward.sqrMagnitude > 0.0001f ? outward.normalized : -travel;
+                    Vector3 dir = (outward - travel * 0.6f).normalized;
+                    hitBloodVfx.transform.SetPositionAndRotation(point, Quaternion.LookRotation(dir.sqrMagnitude > 0.0001f ? dir : -travel));
+                    hitBloodVfx.Play(true);
+                }
+            }
         }
 
         private void ResetHitReaction()
@@ -213,7 +218,7 @@ namespace FPS
             serverHitOffsetX = serverHitOffsetY = serverHitOffsetZ = 0;
             serverHitYaw = serverHitStrength = 0;
             lastPresentedHitSequence = 0;
-            if (hitPresenter != null) hitPresenter.Clear();
+            if (hitBloodVfx != null) hitBloodVfx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
         }
     }
 }

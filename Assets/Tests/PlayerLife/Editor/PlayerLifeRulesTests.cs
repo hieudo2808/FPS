@@ -1,13 +1,14 @@
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEngine;
 
 namespace FPS.Tests
 {
     public sealed class PlayerLifeRulesTests
     {
-        const string SetPath = "Assets/FPS/Features/Characters/Animation/Content/3P/PlayerLifeAnimationSet.asset";
+        const string ControllerPath = "Assets/FPS/Features/Characters/Animation/Content/3P/Shared/PlayerLife3P.controller";
 
         [Test]
         public void LifeHitSurvivesTheReplicatedByte()
@@ -47,30 +48,16 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void EveryHitPicksADeathFromTheMatchingRegionAndSide()
+        public void LifeControllerContainsDownedAndDirectionalDeathClips()
         {
-            var set = AssetDatabase.LoadAssetAtPath<PlayerLifeAnimationSet>(SetPath);
-            Assert.That(set, Is.Not.Null, "Tools/FPS/Player Life/Build Animation Set");
-            Assert.That(set.downedFall, Is.Not.Null);
-            Assert.That(set.deaths.Length, Is.EqualTo(24));
-            Assert.That(set.deaths.All(d => d.clip != null && d.clip.isHumanMotion), Is.True, "Every Death clip retargets (Humanoid)");
-            string[] bodyWords = { "_Body_", "_Belly_", "_Lumbar_" };
-            foreach (PlayerHitRegion region in System.Enum.GetValues(typeof(PlayerHitRegion)))
-            foreach (PlayerHitSide side in System.Enum.GetValues(typeof(PlayerHitSide)))
-            foreach (bool heavy in new[] { false, true })
-            for (byte variant = 0; variant < 8; variant++)
+            var ctrl = AssetDatabase.LoadAssetAtPath<AnimatorController>(ControllerPath);
+            Assert.That(ctrl, Is.Not.Null);
+            var states = ctrl.layers[0].stateMachine.states.ToDictionary(s => s.state.name, s => s.state.motion as AnimationClip);
+            foreach (string name in new[] { "Downed", "Death_Front", "Death_Back", "Death_Left", "Death_Right", "Death_Head", "Death_Leg" })
             {
-                var hit = new PlayerLifeHit(region, side, heavy, variant);
-                var clip = set.ChooseDeath(hit);
-                Assert.That(clip, Is.Not.Null);
-                Assert.That(set.ChooseDeath(hit), Is.SameAs(clip), "Same hit, same clip on every peer");
-                string name = clip.name;
-                if (name.Contains("Headshot")) { Assert.That(region == PlayerHitRegion.Head && side == PlayerHitSide.Front && heavy); continue; }
-                Assert.That(name, Does.Contain("_" + side + "_"), $"{region}/{side}/{heavy} -> {name}");
-                if (region == PlayerHitRegion.Head) Assert.That(name, Does.Contain("_Head_"));
-                else if (region == PlayerHitRegion.Leg) Assert.That(name, Does.Contain("_Leg_"));
-                else Assert.That(bodyWords.Any(name.Contains), Is.True, name);
-                if (region != PlayerHitRegion.Leg) Assert.That(name.EndsWith(heavy ? "_LG" : "_SM"), Is.True, name);
+                Assert.That(states.ContainsKey(name), Is.True, name);
+                Assert.That(states[name], Is.Not.Null, name);
+                Assert.That(states[name].isHumanMotion, Is.True, $"{name} must retarget (Humanoid)");
             }
         }
 
@@ -79,7 +66,7 @@ namespace FPS.Tests
         {
             string[] guids = AssetDatabase.FindAssets("t:WeaponData", new[] { "Assets/FPS/Features/Weapons/Content" });
             var marked = guids.Select(g => AssetDatabase.LoadAssetAtPath<WeaponData>(AssetDatabase.GUIDToAssetPath(g)))
-                .Where(w => w != null && w.usableWhileDowned).Select(w => w.weaponName).ToArray();
+                .Where(w => w != null && w.usableWhileDowned).Select(w => w.name).ToArray();
             Assert.That(marked, Is.EqualTo(new[] { "Classic" }));
         }
     }

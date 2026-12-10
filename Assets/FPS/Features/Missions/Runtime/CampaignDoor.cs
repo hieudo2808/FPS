@@ -8,19 +8,22 @@ namespace FPS
     [DisallowMultipleComponent]
     public sealed class CampaignDoor : MonoBehaviour, INetworkInteractable
     {
+        private static readonly int OpenParam = Animator.StringToHash("Open");
+        private static readonly int OpenState = Animator.StringToHash("Open");
+        private static readonly int ClosedState = Animator.StringToHash("Closed");
+
         public CampaignDoorRule rule;
-        public Transform leaf;
-        public Vector3 openOffset = new(0, 4, 0);
-        public Vector3 closedLocalPosition;
+        public Animator doorAnimator;
         public BoxCollider safetyVolume;
         public NavMeshObstacle navigationBlocker;
-        public float speed = 4;
         [Tooltip("Optional inspection target. Inspecting the door never unlocks it.")]
         public CampaignObjectiveId accessObjective;
         public string displayName;
         private bool requestedOpen;
-        public bool IsOpen => leaf != null && Vector3.Distance(leaf.localPosition, closedLocalPosition + openOffset) < .05f;
-        public bool IsClosed => leaf != null && Vector3.Distance(leaf.localPosition, closedLocalPosition) < .05f;
+        public bool IsOpen => doorAnimator != null && doorAnimator.isInitialized
+            && !doorAnimator.IsInTransition(0) && doorAnimator.GetCurrentAnimatorStateInfo(0).shortNameHash == OpenState;
+        public bool IsClosed => doorAnimator == null || !doorAnimator.isInitialized
+            || (!doorAnimator.IsInTransition(0) && doorAnimator.GetCurrentAnimatorStateInfo(0).shortNameHash == ClosedState);
 
         public void SetOpen(bool value) => requestedOpen = value;
         public bool CanInteract => accessObjective != CampaignObjectiveId.None
@@ -37,10 +40,8 @@ namespace FPS
         private void Update()
         {
             var campaign = CampaignMissionController.Instance;
-            if (leaf == null || campaign == null || !campaign.IsSpawned) return;
-            bool open = campaign.ResolvedDoorOpen(this);
-            Vector3 target = closedLocalPosition + (open ? openOffset : Vector3.zero);
-            leaf.localPosition = Vector3.MoveTowards(leaf.localPosition, target, speed * Time.deltaTime);
+            if (doorAnimator == null || campaign == null || !campaign.IsSpawned) return;
+            doorAnimator.SetBool(OpenParam, campaign.ResolvedDoorOpen(this));
             if (navigationBlocker != null) navigationBlocker.enabled = !IsOpen;
         }
         public bool DesiredOpen(CampaignState s)
@@ -62,9 +63,10 @@ namespace FPS
             if (!open && !IsClosed && safetyVolume != null)
             {
                 Bounds b = safetyVolume.bounds;
+                Transform leaf = doorAnimator != null ? doorAnimator.transform : null;
                 foreach (Collider hit in Physics.OverlapBox(b.center, b.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
                 {
-                    if (hit.transform == leaf || hit.transform.IsChildOf(leaf)) continue;
+                    if (leaf != null && (hit.transform == leaf || hit.transform.IsChildOf(leaf))) continue;
                     if (hit.GetComponentInParent<PlayerHealth>() != null || hit.attachedRigidbody != null) { open = true; break; }
                 }
             }

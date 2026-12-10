@@ -27,15 +27,5 @@ namespace FPS
         public DirectorZone Zone => zone;
         public float SelectionWeight => Mathf.Max(0.01f, selectionWeight);
         public Vector3 SpawnPosition => transform.TransformPoint(spawnOffset);
-
-        public void Configure(
-            DirectorSpawnAnchorType types,
-            DirectorZone owningZone,
-            float weight = 1f)
-        {
-            anchorTypes = types;
-            zone = owningZone;
-            selectionWeight = Mathf.Max(0.01f, weight);
-        }
     }
 }

@@ -23,8 +23,8 @@ namespace FPS
     public class LagCompensatedTarget : MonoBehaviour
     {
         [SerializeField] private HitboxSegment[] hitboxSegments;
-        [SerializeField] private bool autoRefreshSegments = true;
 
+        private Collider[] segmentColliders;
         private HitboxSnapshot[] history;
         private int writeIndex;
         private int sampleCount;
@@ -60,19 +60,6 @@ namespace FPS
 
             Sample(now);
             nextSampleTime = now + (1.0 / NetworkGameplayPolicy.HitboxHistoryHz);
-        }
-
-        public void SetHitboxSegments(HitboxSegment[] segments)
-        {
-            hitboxSegments = segments;
-            autoRefreshSegments = true;
-            AllocateHistory();
-        }
-
-        public void RefreshSegments()
-        {
-            hitboxSegments = GetComponentsInChildren<HitboxSegment>(includeInactive: false);
-            AllocateHistory();
         }
 
         public bool TryGetSnapshotAt(double targetTime, out HitboxSnapshot snapshot)
@@ -114,6 +101,10 @@ namespace FPS
         private void AllocateHistory()
         {
             int segmentCount = hitboxSegments != null ? hitboxSegments.Length : 0;
+            segmentColliders = new Collider[segmentCount];
+            for (int i = 0; i < segmentCount; i++)
+                segmentColliders[i] = hitboxSegments[i] != null ? hitboxSegments[i].GetComponent<Collider>() : null;
+
             int capacity = Mathf.Max(2, Mathf.CeilToInt(
                 NetworkGameplayPolicy.HitboxHistorySeconds * NetworkGameplayPolicy.HitboxHistoryHz) + 2);
 
@@ -145,7 +136,7 @@ namespace FPS
                 if (segment == null || !segment.isActiveAndEnabled)
                     continue;
 
-                Collider collider = segment.GetComponent<Collider>();
+                Collider collider = segmentColliders != null && i < segmentColliders.Length ? segmentColliders[i] : null;
                 if (collider == null || !collider.enabled)
                     continue;
 

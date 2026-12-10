@@ -1,10 +1,11 @@
 # Người chơi: Gục và Chết – 2026-11-14
 
 Phê duyệt và chỉ đạo của người dùng:
+
 1. Yêu cầu gốc: "Death/Downed anim và cơ chế chưa hoàn thiện".
 2. "Death/Downed ở đây là nói người chơi ấy, có các anim Death rồi, bạn xem xem mà áp, với làm anim khi nằm xuống (Down)".
 3. Chọn qua câu hỏi: góc nhìn khi gục là **"Gục nhưng vẫn bắn được Classic khẩu lục ấy"**.
-4. Death là **"dạng Valorant, chết luôn ấy"**, dùng bộ clip người dùng thêm ở `Assets/FPS/Features/Characters/Animation/Content/3P/Death`.
+4. Dealà \***\*chết "luôn"**, dùng bộ clip người dùng thêm ở `Assets/FPS/Features/Characters/Animation/Content/3P/Death`.
 5. Gục: **"trong anim Death có thể capture được transform lúc nằm nửa là được … cho nằm ngửa rồi tay vẫn bắn hướng khác thôi, như l4d2 ấy"**. Bản pose tự dựng trước đó bị từ chối ("gập méo hết cả chân") nên đã xoá.
 
 Trạng thái: **người dùng nghiệm thu 2026-11-14** ("Nghiệm thu, sang tiếp"). Chưa commit.
@@ -18,14 +19,15 @@ Alive ──(hết máu, còn người đứng)──► Downed ──(được 
   │                                    └─(hết 30 s / bị đánh tiếp)──► Dead ──► Spectating
   └──(hết máu, không còn ai đứng)───────────────────────────────────► Dead ──► Spectating
 ```
+
 `[CODE PlayerHealth.cs ApplyDamage]`, `[CODE CampaignMissionController.cs:65 ActivePlayerCount]`
 
-| Chuyển | Góc thứ ba (người khác nhìn) | Góc thứ nhất (chính mình) |
-|---|---|---|
+| Chuyển         | Góc thứ ba (người khác nhìn)                                                                                                                                                                                                                         | Góc thứ nhất (chính mình)                                                                                                                                       |
+| -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Alive → Downed | Clip `Leg_Back_LG` (khuỵu, ngã ngửa gần chỗ đứng), rồi dáng gục dựng trong không gian muscle: nằm ngửa phẳng, chân trái duỗi, gối phải co, cột sống gập để nhổm vai, hai tay chĩa súng theo hướng nhìn (cung 100°), thân nằm yên khi người chơi xoay | Mắt ở chỗ đầu đang nằm (cao 0,45 m, lùi 0,55 m), đầu nghiêng 10°, hơi ngước, thở; quay tối đa ±60° quanh hướng lúc ngã, ngước −55° / cúi 20°; Classic tự rút ra |
-| Downed → Alive | Blend về Animator thường trong 0,45 s | Camera nâng lên, trả lại súng đang cầm trước khi gục |
-| Downed → Dead | Hạ vai, buông tay, nằm hẳn | Spectator như cũ |
-| Alive → Dead | Clip Death theo **vùng trúng × phía bị đánh × mức** (Valorant), giữ khung cuối | Spectator như cũ |
+| Downed → Alive | Blend về Animator thường trong 0,45 s                                                                                                                                                                                                                | Camera nâng lên, trả lại súng đang cầm trước khi gục                                                                                                            |
+| Downed → Dead  | Hạ vai, buông tay, nằm hẳn                                                                                                                                                                                                                           | Spectator như cũ                                                                                                                                                |
+| Alive → Dead   | Clip Death theo **vùng trúng × phía bị đánh × mức**, giữ khung cuối                                                                                                                                                                                  | Spectator như cũ                                                                                                                                                |
 
 ## Bộ clip Death (của người dùng)
 
@@ -39,6 +41,7 @@ Alive ──(hết máu, còn người đứng)──► Downed ──(được 
 
 - Nguyên nhân đo được: ở khung cuối clip, muscle chân bị ép sát/vượt biên (Upper Leg Twist −0,97, Lower Leg Twist 1,08, In-Out 0,68, Spine Front-Back 1,90), nên đùi và cẳng chân bị vặn. Cách bẻ cột sống cũ (xoay xương theo trục thế giới) không kiểm soát được độ xoắn.
 - Cách mới `[CODE PlayerDownedPose.cs]`: tự đặt hông nằm ngửa phẳng (từ tư thế đứng trung tính của avatar, không lấy từ clip), đặt chân/cột sống/cổ bằng **muscle Humanoid** (luôn trong giới hạn khớp, xoắn = 0), giữ nguyên hông sau `SetHumanPose` để chân không bị nhấc. Góc khớp (đùi thẳng, đùi phải gập 45°, gối phải 95°) được **tự hiệu chuẩn** ra muscle cho từng avatar, vì muscle 0 không phải "chân thẳng".
+
 ### Lần 3 – trong game méo hơn bản offline (người dùng: "chân ở ảnh 3 đang đẹp thì bạn lại làm méo đi … upper body cũng bị hỏng animation hold súng")
 
 - Nguyên nhân: trong game, Animator vẫn chạy controller của súng (`CloveClassic_GenericPathBound`). Controller đó điều khiển các **xương phụ** không thuộc Humanoid (xoắn đùi, cẳng tay, xương phụ hông/vai) theo tư thế đứng cầm súng; clip gục chỉ ghi xương Humanoid. Bản render offline không có controller nên sạch.
@@ -65,23 +68,23 @@ Alive ──(hết máu, còn người đứng)──► Downed ──(được 
 
 ## Thay đổi
 
-| File | Việc |
-|---|---|
-| `Player/Runtime/PlayerHealth.cs` | `IsDownedConscious`, `CanUseWeapon(WeaponData)`, biến mạng `networkLifeHit` (1 byte: vùng/phía/mức/biến thể) ghi trước khi đổi trạng thái; `TakeDamage(DamageInfo)` truyền vùng và loại sát thương |
-| `Player/Runtime/PlayerLifeHit.cs` (mới) | Đóng gói phát trúng chí mạng, tính phía bị đánh theo hướng nhìn của nạn nhân |
-| `Player/Runtime/PlayerLifeAnimationSet.cs` (mới) + `.asset` | Bộ clip và luật chọn |
-| `Player/Runtime/PlayerLifePresenter.cs` (mới) | Trình diễn 3P bằng PlayableGraph đè lên Animator nhân vật; giữ súng 3P trong tay phải; hạ camera 1P |
-| `Player/Runtime/PlayerDownedPose.cs` (mới) | Dáng gục trong không gian muscle (hông phẳng, chân hiệu chuẩn, nhổm vai) + hai tay chĩa súng, chạy sau Animator |
-| `Player/Runtime/MouseMovement.cs` | `SetLookConstraint` (giới hạn quay/ngước khi gục), `SetLookOffset` (nghiêng đầu, thở) |
-| `Player/Runtime/PlayerVisibilityController.cs` | `SuspendCharacterProfile`: không đổi controller/avatar theo súng trong lúc clip sống/chết đang chạy |
-| `Player/Runtime/PlayerMovement.cs` | Khi gục vẫn gửi hướng nhìn (di chuyển = 0) để server có hướng ngắm |
-| `Weapons/Runtime/WeaponData.cs`, `Classic.asset` | Cờ `usableWhileDowned`, chỉ Classic bật |
-| `Weapons/Runtime/WeaponManager.cs` | Server: gục thì rút súng có cờ; được cứu thì trả súng cũ; khi gục không đổi súng được |
-| `Weapons/Runtime/WeaponFireHandler.cs`, `Weapon.cs` | Quyền bắn/nạp dùng `CanUseWeapon(súng đang cầm)` |
-| 4 prefab người chơi | Thêm `PlayerLifePresenter` (+20 dòng mỗi file) |
-| `Characters/Editor/PlayerLifeClipImport.cs` (mới) | Menu `Tools/FPS/Player Life/…`: import Humanoid, dựng bộ clip, gắn presenter, báo cáo bind avatar |
-| `Missions/Runtime/CampaignPeerProbe.cs` | Client báo trạng thái gục và những gì nó thấy của người kia |
-| `Assets/Tests/PlayerLife/` (mới) | Test EditMode, PlayMode, host + client |
+| File                                                        | Việc                                                                                                                                                                                               |
+| ----------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `Player/Runtime/PlayerHealth.cs`                            | `IsDownedConscious`, `CanUseWeapon(WeaponData)`, biến mạng `networkLifeHit` (1 byte: vùng/phía/mức/biến thể) ghi trước khi đổi trạng thái; `TakeDamage(DamageInfo)` truyền vùng và loại sát thương |
+| `Player/Runtime/PlayerLifeHit.cs` (mới)                     | Đóng gói phát trúng chí mạng, tính phía bị đánh theo hướng nhìn của nạn nhân                                                                                                                       |
+| `Player/Runtime/PlayerLifeAnimationSet.cs` (mới) + `.asset` | Bộ clip và luật chọn                                                                                                                                                                               |
+| `Player/Runtime/PlayerLifePresenter.cs` (mới)               | Trình diễn 3P bằng PlayableGraph đè lên Animator nhân vật; giữ súng 3P trong tay phải; hạ camera 1P                                                                                                |
+| `Player/Runtime/PlayerDownedPose.cs` (mới)                  | Dáng gục trong không gian muscle (hông phẳng, chân hiệu chuẩn, nhổm vai) + hai tay chĩa súng, chạy sau Animator                                                                                    |
+| `Player/Runtime/MouseMovement.cs`                           | `SetLookConstraint` (giới hạn quay/ngước khi gục), `SetLookOffset` (nghiêng đầu, thở)                                                                                                              |
+| `Player/Runtime/PlayerVisibilityController.cs`              | `SuspendCharacterProfile`: không đổi controller/avatar theo súng trong lúc clip sống/chết đang chạy                                                                                                |
+| `Player/Runtime/PlayerMovement.cs`                          | Khi gục vẫn gửi hướng nhìn (di chuyển = 0) để server có hướng ngắm                                                                                                                                 |
+| `Weapons/Runtime/WeaponData.cs`, `Classic.asset`            | Cờ `usableWhileDowned`, chỉ Classic bật                                                                                                                                                            |
+| `Weapons/Runtime/WeaponManager.cs`                          | Server: gục thì rút súng có cờ; được cứu thì trả súng cũ; khi gục không đổi súng được                                                                                                              |
+| `Weapons/Runtime/WeaponFireHandler.cs`, `Weapon.cs`         | Quyền bắn/nạp dùng `CanUseWeapon(súng đang cầm)`                                                                                                                                                   |
+| 4 prefab người chơi                                         | Thêm `PlayerLifePresenter` (+20 dòng mỗi file)                                                                                                                                                     |
+| `Characters/Editor/PlayerLifeClipImport.cs` (mới)           | Menu `Tools/FPS/Player Life/…`: import Humanoid, dựng bộ clip, gắn presenter, báo cáo bind avatar                                                                                                  |
+| `Missions/Runtime/CampaignPeerProbe.cs`                     | Client báo trạng thái gục và những gì nó thấy của người kia                                                                                                                                        |
+| `Assets/Tests/PlayerLife/` (mới)                            | Test EditMode, PlayMode, host + client                                                                                                                                                             |
 
 ## Lỗi phát hiện khi chạy trong game thật và cách sửa
 
@@ -94,14 +97,14 @@ Alive ──(hết máu, còn người đứng)──► Downed ──(được 
 
 Unity 6000.5.6f1, Unity-Skills `test_run_by_name`. Scene `MainMenu` không dirty trước và sau, đã `File/Save Project`.
 
-| Bộ test | Kết quả |
-|---|---|
-| `PlayerLifeRulesTests` (EditMode) | **9/9**: đóng gói byte, phía bị đánh (kể cả khi nạn nhân quay hướng khác), mọi tổ hợp vùng × phía × mức ra đúng clip và giống nhau trên mọi máy, chỉ Classic dùng được khi gục |
-| `PlayerLifeAvatarScaleTests` (PlayMode, 4 prefab thật) | **1/1**: avatar đã gán bind được, nằm xuống đúng cỡ người |
-| `PlayerDownedPoseTests` (PlayMode, 4 prefab thật) | **1/1**: mọi nhân vật – bàn chân 0,11 m (chạm đất), gối phải 0,53 m, xoắn chân 0,00, chân lệch hướng nhìn 1°, tay lệch 7°, đầu 0,58–0,61 m |
-| `PlayerLifeOutputOrderTests` (PlayMode) | **4/4**: clip đè được AnimatorController 3P, cả sau `Rebind()` |
-| `PlayerLifeHostClientTests` (Editor host + Development Player client) | **1/1**, log dưới |
-| Hồi quy: `EnemyHitReactionRulesTests` 15/15, `EnemyHitReactionPlayTests` 4/4, `EnemyHitReactionHostClientTests` 1/1 | Qua |
+| Bộ test                                                                                                             | Kết quả                                                                                                                                                                        |
+| ------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `PlayerLifeRulesTests` (EditMode)                                                                                   | **9/9**: đóng gói byte, phía bị đánh (kể cả khi nạn nhân quay hướng khác), mọi tổ hợp vùng × phía × mức ra đúng clip và giống nhau trên mọi máy, chỉ Classic dùng được khi gục |
+| `PlayerLifeAvatarScaleTests` (PlayMode, 4 prefab thật)                                                              | **1/1**: avatar đã gán bind được, nằm xuống đúng cỡ người                                                                                                                      |
+| `PlayerDownedPoseTests` (PlayMode, 4 prefab thật)                                                                   | **1/1**: mọi nhân vật – bàn chân 0,11 m (chạm đất), gối phải 0,53 m, xoắn chân 0,00, chân lệch hướng nhìn 1°, tay lệch 7°, đầu 0,58–0,61 m                                     |
+| `PlayerLifeOutputOrderTests` (PlayMode)                                                                             | **4/4**: clip đè được AnimatorController 3P, cả sau `Rebind()`                                                                                                                 |
+| `PlayerLifeHostClientTests` (Editor host + Development Player client)                                               | **1/1**, log dưới                                                                                                                                                              |
+| Hồi quy: `EnemyHitReactionRulesTests` 15/15, `EnemyHitReactionPlayTests` 4/4, `EnemyHitReactionHostClientTests` 1/1 | Qua                                                                                                                                                                            |
 
 Log host + client `[PLAYTEST Reports/PlayerLife-2026-11-14/DownedSidearmReviveAndDirectionalDeathAcrossPeers.txt]`:
 

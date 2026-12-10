@@ -49,7 +49,7 @@ namespace FPS.Tests
         private static int SubtitleLines(string caption)
         {
             var theme = SelectedUiTheme.Current;
-            float width = HudLayout.CentralBandWidth(TacticalUiTheme.ReferenceResolution.x) * .96f;
+            float width = HudLayout.CentralBandWidth(1920f) * .96f;
             var settings = new UnityEngine.TextGenerationSettings
             {
                 font = theme.LegacyBody,

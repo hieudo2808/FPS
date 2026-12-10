@@ -11,6 +11,9 @@ using System.Collections.Generic;
 using System.Linq;
 using UnityEngine;
 
+// FPS: namespaced so it does not shadow UnityEngine.UI.Outline in assemblies that reference it.
+namespace QuickOutline {
+
 [DisallowMultipleComponent]
 
 public class Outline : MonoBehaviour {
@@ -306,4 +309,6 @@ public class Outline : MonoBehaviour {
         break;
     }
   }
+}
+
 }

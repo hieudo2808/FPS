@@ -1,0 +1,41 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a55938dc43bc2f84a94afdde2ee114f9, type: 3}
+  m_Name: AdaptiveDifficultyPolicy
+  m_EditorClassIdentifier: FPS::FPS.AdaptiveDifficultyPolicyAsset
+  headshotWeight: 0.2
+  damageTakenWeight: 0.25
+  downedWeight: 0.3
+  ammoEfficiencyWeight: 0.25
+  neutralScore: 0.5
+  gain: 0.5
+  globalMinMultiplier: 0.6
+  globalMaxMultiplier: 1.5
+  maxStepPerRelax: 0.1
+  minimumShots: 20
+  minimumKills: 8
+  weakestPlayerWeight: 0.4
+  medianPlayerWeight: 0.6
+  weakestPlayerCeilingOffset: 0.25
+  minimumExposureSeconds: 20
+  distressMinExposureSeconds: 5
+  distressMinDamageMaxHealth: 0.3
+  distressTargetDrop: 0.05
+  relaxRecoveryDrift: 0.025
+  easyMinMultiplier: 0.6
+  easyMaxMultiplier: 1
+  mediumMinMultiplier: 0.85
+  mediumMaxMultiplier: 1.15
+  hardMinMultiplier: 0.9
+  hardMaxMultiplier: 1.25
+  pandemoniumMinMultiplier: 1
+  pandemoniumMaxMultiplier: 1.5

@@ -57,56 +57,25 @@ namespace FPS
         public float DirectorSpawnPressureMultiplier { get; }
     }
 
-    /// <summary>
-    /// Stateless balance math. Runtime components own when a player-count snapshot is captured.
-    /// </summary>
+    /// <summary>Stateless balance math reading authored curves from EnemyScalingProfile.asset.</summary>
     public static class EnemyScalingResolver
     {
-        private static readonly PlayerCountCurve DefaultCommonHealth = new(1f, 1.35f, 1.70f, 2.05f);
-        private static readonly PlayerCountCurve DefaultDamage = new(1f, 1.08f, 1.15f, 1.20f);
-        private static readonly PlayerCountCurve DefaultControlResistance = new(1f, 1.15f, 1.30f, 1.45f);
-        private static readonly PlayerCountCurve DefaultAbilityCooldown = new(1f, 0.95f, 0.90f, 0.85f);
-        private static readonly PlayerCountCurve DefaultSpawnPressure = new(1f, 1.20f, 1.40f, 1.60f);
-        private static readonly PlayerCountCurve DefaultScreamerHealth = new(150f, 200f, 250f, 300f);
-        private static readonly PlayerCountCurve DefaultInfectorHealth = new(500f, 750f, 975f, 1200f);
-        private static readonly PlayerCountCurve DefaultTankHealth = new(2500f, 5000f, 7500f, 10000f);
-
         public static int ClampPlayerCount(int playerCount) => Mathf.Clamp(playerCount, 1, 4);
 
         public static float GetCommonHealthMultiplier(int playerCount, EnemyScalingProfile profile = null)
-        {
-            return profile != null
-                ? profile.GetCommonHealthMultiplier(ClampPlayerCount(playerCount))
-                : DefaultCommonHealth.Evaluate(ClampPlayerCount(playerCount));
-        }
+            => profile != null ? profile.GetCommonHealthMultiplier(ClampPlayerCount(playerCount)) : 1f;
 
         public static float GetDamageAndStatusMultiplier(int playerCount, EnemyScalingProfile profile = null)
-        {
-            return profile != null
-                ? profile.GetDamageAndStatusMultiplier(ClampPlayerCount(playerCount))
-                : DefaultDamage.Evaluate(ClampPlayerCount(playerCount));
-        }
+            => profile != null ? profile.GetDamageAndStatusMultiplier(ClampPlayerCount(playerCount)) : 1f;
 
         public static float GetControlResistanceMultiplier(int playerCount, EnemyScalingProfile profile = null)
-        {
-            return profile != null
-                ? profile.GetControlResistanceMultiplier(ClampPlayerCount(playerCount))
-                : DefaultControlResistance.Evaluate(ClampPlayerCount(playerCount));
-        }
+            => profile != null ? profile.GetControlResistanceMultiplier(ClampPlayerCount(playerCount)) : 1f;
 
         public static float GetAbilityCooldownMultiplier(int playerCount, EnemyScalingProfile profile = null)
-        {
-            return profile != null
-                ? profile.GetAbilityCooldownMultiplier(ClampPlayerCount(playerCount))
-                : DefaultAbilityCooldown.Evaluate(ClampPlayerCount(playerCount));
-        }
+            => profile != null ? profile.GetAbilityCooldownMultiplier(ClampPlayerCount(playerCount)) : 1f;
 
         public static float GetDirectorSpawnPressureMultiplier(int playerCount, EnemyScalingProfile profile = null)
-        {
-            return profile != null
-                ? profile.GetDirectorSpawnPressureMultiplier(ClampPlayerCount(playerCount))
-                : DefaultSpawnPressure.Evaluate(ClampPlayerCount(playerCount));
-        }
+            => profile != null ? profile.GetDirectorSpawnPressureMultiplier(ClampPlayerCount(playerCount)) : 1f;
 
         public static float GetSpecialHealth(
             SpecialType type,
@@ -115,16 +84,9 @@ namespace FPS
             EnemyScalingProfile profile = null)
         {
             int count = ClampPlayerCount(playerCount);
-            if (profile != null)
-                return profile.GetSpecialHealth(type, count, fallbackAuthoredHealth);
-
-            return type switch
-            {
-                SpecialType.Screamer => DefaultScreamerHealth.Evaluate(count),
-                SpecialType.Infector => DefaultInfectorHealth.Evaluate(count),
-                SpecialType.Tank => DefaultTankHealth.Evaluate(count),
-                _ => Mathf.Max(1f, fallbackAuthoredHealth * DefaultCommonHealth.Evaluate(count))
-            };
+            return profile != null
+                ? profile.GetSpecialHealth(type, count, fallbackAuthoredHealth)
+                : Mathf.Max(1f, fallbackAuthoredHealth);
         }
 
         public static EnemyScalingSnapshot ResolveSpecial(
@@ -136,10 +98,8 @@ namespace FPS
             EnemyScalingProfile profile = null)
         {
             int count = ClampPlayerCount(playerCount);
-            float health = GetSpecialHealth(type, count, authoredHealth, profile)
-                * Mathf.Max(0.01f, healthDifficultyMultiplier);
-            float damage = GetDamageAndStatusMultiplier(count, profile)
-                * Mathf.Max(0f, damageDifficultyMultiplier);
+            float health = GetSpecialHealth(type, count, authoredHealth, profile) * Mathf.Max(0.01f, healthDifficultyMultiplier);
+            float damage = GetDamageAndStatusMultiplier(count, profile) * Mathf.Max(0f, damageDifficultyMultiplier);
 
             return new EnemyScalingSnapshot(
                 count,

@@ -8,6 +8,7 @@ namespace FPS
     public class MouseMovement : NetworkBehaviour
     {
         private const float MouseDegreesPerUnit = 0.07f;
+        private static readonly int AnimBobWeight = Animator.StringToHash("BobWeight");
 
         [Header("Rotation Limits")]
         [SerializeField] private float minRotationX = -90f;
@@ -18,8 +19,8 @@ namespace FPS
         [SerializeField] private Camera weaponCam;
 
         [Header("Head Bob")]
+        [SerializeField] private Animator headBobAnimator;
         [SerializeField] private bool enableHeadBob = true;
-        [SerializeField] private FirstPersonHeadBobSettings headBobSettings = FirstPersonHeadBobSettings.Default;
 
         private float xRotation = 0f;
         private float yRotation = 0f;
@@ -30,14 +31,9 @@ namespace FPS
         private PlayerMovement playerMovement;
         private PlayerHealth playerHealth;
         private WeaponManager weaponManager;
-        private PlayerLifePresenter lifePresenter;
-        private readonly FirstPersonHeadBob headBob = new FirstPersonHeadBob();
-        private FirstPersonHeadBobOutput headBobOutput;
-        private Vector3 bodyCamRestLocalPosition;
-        private bool bodyCamRestCached;
-        private bool headBobTemporarilySuppressed;
         private Vector2 cosmeticRecoil;
-        private Vector2 damageKick;
+        private Vector2 damageTiltPeak;
+        private float damageTiltStart = float.NegativeInfinity;
         // Downed: the eyes are low, the head is propped on the ground, so turning and pitch are limited.
         private bool lookConstrained;
         private float constraintYaw, constraintHalfYaw, constraintMinPitch, constraintMaxPitch;
@@ -55,25 +51,6 @@ namespace FPS
 
         public Camera BodyCam => bodyCam;
         public bool LookConstrained => lookConstrained;
-        public Vector3 BodyCamRestLocalPosition => bodyCamRestCached ? bodyCamRestLocalPosition : (bodyCam != null ? bodyCam.transform.localPosition : Vector3.zero);
-        public Vector3 HeadBobCameraPositionOffset => headBobTemporarilySuppressed ? Vector3.zero : headBobOutput.cameraPositionOffset;
-        public Vector3 HeadBobCameraEulerOffset => headBobTemporarilySuppressed ? Vector3.zero : headBobOutput.cameraEulerOffset;
-        public Vector3 HeadBobWeaponPositionOffset => headBobTemporarilySuppressed ? Vector3.zero : headBobOutput.weaponPositionOffset;
-        public Vector3 HeadBobWeaponEulerOffset => headBobTemporarilySuppressed ? Vector3.zero : headBobOutput.weaponEulerOffset;
-
-        public void SetHeadBobTemporarilySuppressed(bool suppressed)
-        {
-            if (headBobTemporarilySuppressed == suppressed)
-                return;
-
-            headBobTemporarilySuppressed = suppressed;
-            if (bodyCam != null && bodyCamRestCached)
-            {
-                if (lifePresenter == null || lifePresenter.EyeDrop <= 0.0001f)
-                    bodyCam.transform.localPosition = bodyCamRestLocalPosition + HeadBobCameraPositionOffset;
-                RenderRotation();
-            }
-        }
 
         /// <summary>
         /// Limit the look while lying down: yaw within <paramref name="halfYaw"/> of <paramref name="centerYaw"/>,
@@ -104,12 +81,6 @@ namespace FPS
             playerMovement = GetComponent<PlayerMovement>();
             playerHealth = GetComponent<PlayerHealth>();
             weaponManager = GetComponent<WeaponManager>();
-            lifePresenter = GetComponent<PlayerLifePresenter>();
-            if (bodyCam != null)
-            {
-                bodyCamRestLocalPosition = bodyCam.transform.localPosition;
-                bodyCamRestCached = true;
-            }
         }
 
         private void OnEnable()
@@ -126,7 +97,7 @@ namespace FPS
             ResetDamageKick();
         }
 
-        private void ResetDamageKick() => damageKick = Vector2.zero;
+        private void ResetDamageKick() => damageTiltPeak = Vector2.zero;
 
         public override void OnNetworkSpawn()
         {
@@ -170,11 +141,7 @@ namespace FPS
         {
             bool wasOwner = IsOwner;
             lookSensitivityMultiplier = 1f;
-            headBob.Reset();
-            headBobOutput = default;
-            headBobTemporarilySuppressed = false;
-            if (bodyCam != null && bodyCamRestCached)
-                bodyCam.transform.localPosition = bodyCamRestLocalPosition;
+            if (headBobAnimator != null) headBobAnimator.SetFloat(AnimBobWeight, 0f);
             DisableLocalCameraAndListener();
             if (wasOwner && LocalInstance == this)
             {
@@ -291,18 +258,15 @@ namespace FPS
         public void SetCosmeticRecoil(float pitch) => SetCosmeticRecoil(new Vector2(pitch, 0));
         public void SetCosmeticRecoil(Vector2 offset) => cosmeticRecoil = offset;
 
-        public void ApplyDamageKick(Vector3 source, bool hasSource)
+        /// <summary>Leans the view away from a hit (SA plan A4). A new hit restarts the lean in its own direction; hits never stack.</summary>
+        public void ApplyDamageKick(Vector3 source, bool hasSource, float strength = 1f)
         {
             if (!IsOwner) return;
-
-            Vector3 planarSource = source - transform.position;
-            planarSource.y = 0f;
-            float yaw = 0f;
-            if (hasSource && planarSource.sqrMagnitude > 0.0001f)
-                yaw = Vector3.Dot(transform.right, planarSource.normalized) * 1.4f;
-
-            damageKick = Vector2.ClampMagnitude(damageKick + new Vector2(3.8f, yaw), 4.4f);
+            damageTiltPeak = DamageTilt.Peak(transform.right, transform.forward, source - transform.position, hasSource, strength);
+            damageTiltStart = Time.unscaledTime;
         }
+
+        private Vector2 DamageTiltNow => damageTiltPeak * DamageTilt.Envelope(Time.unscaledTime - damageTiltStart);
 
         private void LateUpdate()
         {
@@ -311,57 +275,33 @@ namespace FPS
 
             UpdateHeadBob();
             RenderRotation();
-            damageKick = Vector2.MoveTowards(damageKick, Vector2.zero, 12f * Time.unscaledDeltaTime);
         }
 
         private void UpdateHeadBob()
         {
-            if (bodyCam != null && !bodyCamRestCached)
-            {
-                bodyCamRestLocalPosition = bodyCam.transform.localPosition;
-                bodyCamRestCached = true;
-            }
+            if (headBobAnimator == null || !headBobAnimator.isActiveAndEnabled) return;
 
-            if (!enableHeadBob || (SettingsManager.HasInstance && SettingsManager.Instance.MotionScale == 0f))
-            {
-                headBob.Reset();
-                headBobOutput = default;
-                if (bodyCam != null && bodyCamRestCached && (lifePresenter == null || lifePresenter.EyeDrop <= 0.0001f))
-                    bodyCam.transform.localPosition = bodyCamRestLocalPosition;
-                return;
-            }
-
-            if (playerMovement == null) playerMovement = GetComponent<PlayerMovement>();
-            if (playerHealth == null) playerHealth = GetComponent<PlayerHealth>();
-            if (weaponManager == null) weaponManager = GetComponent<WeaponManager>();
-            if (lifePresenter == null) lifePresenter = GetComponent<PlayerLifePresenter>();
-
-            Weapon activeWeapon = weaponManager != null && weaponManager.CurrentWeapon != null
-                ? weaponManager.CurrentWeapon.GetComponent<Weapon>()
-                : null;
+            float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
             bool isAlive = playerHealth == null || playerHealth.LifeState == PlayerLifeState.Alive;
-            bool suppressed = !isAlive || lookConstrained || InputManager.GameplayInputBlocked;
+            bool active = enableHeadBob && motionScale > 0f && isAlive && !lookConstrained && !InputManager.GameplayInputBlocked
+                && playerMovement != null && playerMovement.IsGrounded && playerMovement.PlanarSpeed >= 0.15f;
 
-            var input = new FirstPersonHeadBobInput
+            float target = 0f;
+            if (active)
             {
-                planarSpeed = playerMovement != null ? playerMovement.PlanarSpeed : 0f,
-                maxSpeed = playerMovement != null ? playerMovement.MaxMoveSpeed : 5f,
-                moveInput = playerMovement != null ? playerMovement.MoveInput : Vector2.zero,
-                isGrounded = playerMovement != null && playerMovement.IsGrounded,
-                isSprinting = playerMovement != null && playerMovement.IsSprinting,
-                aimBlend = activeWeapon != null ? activeWeapon.AimBlend : 0f,
-                isScopedOverlay = activeWeapon != null && activeWeapon.IsAiming && activeWeapon.Data != null && activeWeapon.Data.showScopeOverlay,
-                isSuppressed = suppressed
-            };
-
-            headBobOutput = headBob.Evaluate(in headBobSettings, in input, Time.deltaTime);
-
-            // When PlayerLifePresenter is absent or idle (standing), apply camera bob directly.
-            // When PlayerLifePresenter runs later in LateUpdate, it composes HeadBobCameraPositionOffset * (1 - k).
-            if (bodyCam != null && bodyCamRestCached && (lifePresenter == null || !lifePresenter.isActiveAndEnabled))
-            {
-                bodyCam.transform.localPosition = bodyCamRestLocalPosition + HeadBobCameraPositionOffset;
+                Weapon activeWeapon = weaponManager != null && weaponManager.CurrentWeapon != null
+                    ? weaponManager.CurrentWeapon.GetComponent<Weapon>()
+                    : null;
+                bool scoped = activeWeapon != null && activeWeapon.IsAiming && activeWeapon.Data != null && activeWeapon.Data.showScopeOverlay;
+                if (!scoped)
+                {
+                    float aim = activeWeapon != null ? activeWeapon.AimBlend : 0f;
+                    float speedNorm = Mathf.Clamp01(playerMovement.PlanarSpeed / Mathf.Max(0.1f, playerMovement.MaxMoveSpeed));
+                    target = (playerMovement.IsSprinting && aim < 0.25f ? 1f : speedNorm * 0.5f) * Mathf.Lerp(1f, 0.15f, aim) * motionScale;
+                }
             }
+
+            headBobAnimator.SetFloat(AnimBobWeight, target, 0.1f, Time.deltaTime);
         }
 
         private void ApplyLookConstraint()
@@ -379,13 +319,13 @@ namespace FPS
         {
             if (bodyCam != null)
             {
-                Vector3 bobEuler = HeadBobCameraEulerOffset;
                 float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
-                Vector2 visualKick = cosmeticRecoil + damageKick * motionScale;
+                Vector2 tilt = DamageTiltNow * motionScale;
+                Vector2 visualKick = cosmeticRecoil + new Vector2(tilt.x, 0f);
                 bodyCam.transform.localRotation = Quaternion.Euler(
-                    Mathf.Clamp(xRotation - visualKick.x, minRotationX, maxRotationX) + lookOffset.x + bobEuler.x,
-                    visualKick.y + lookOffset.y + bobEuler.y,
-                    lookOffset.z + bobEuler.z + damageKick.y * (.65f * motionScale));
+                    Mathf.Clamp(xRotation - visualKick.x, minRotationX, maxRotationX) + lookOffset.x,
+                    visualKick.y + lookOffset.y,
+                    lookOffset.z + tilt.y);
             }
             transform.localRotation = Quaternion.Euler(0f, yRotation, 0f);
         }

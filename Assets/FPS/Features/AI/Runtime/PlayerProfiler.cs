@@ -18,22 +18,18 @@ namespace FPS
         public PlayerCombatTelemetry combatTelemetry;
 
         public List<Vector3> positionHistory = new List<Vector3>();
-        public Vector3 mostFrequentPosition;
         public bool isCamping;
         public float campingDuration;
 
         public int totalKills;
         public int headshotKills;
         public float headshotRatio;
-        public float avgKillDistance;
-        public float avgReactionTime;
 
         public float currentHealth;
         public float currentInfection;
         public InfectionStage currentInfectionStage = InfectionStage.None;
         public float currentAmmoPercent = 1f;
         public bool isReloading;
-        public bool isMoving;
         public Vector3 lookDirection;
 
         public float distanceToNearestAlly;
@@ -64,24 +60,9 @@ namespace FPS
         private float lastPlayerCheck;
         private float lastStateUpdate;
         private float lastTeamMetricsUpdate;
-        private int lastIsMovingHistoryCount;
 
         public List<PlayerProfile> AllProfiles => playerProfiles;
         public int PlayerCount => playerProfiles.Count;
-
-        public int TeamInfectedCount
-        {
-            get
-            {
-                int count = 0;
-                for (int i = 0; i < playerProfiles.Count; i++)
-                {
-                    if (playerProfiles[i] != null && playerProfiles[i].currentInfection > 0.01f)
-                        count++;
-                }
-                return count;
-            }
-        }
 
         public int TeamCriticalInfectedCount
         {
@@ -168,12 +149,7 @@ namespace FPS
         private void RefreshPlayers()
         {
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)
-            {
                 RefreshNetworkPlayers();
-                return;
-            }
-
-            RefreshTaggedPlayers();
         }
 
         private void RefreshNetworkPlayers()
@@ -226,35 +202,6 @@ namespace FPS
             playerProfiles.AddRange(nextProfiles);
 
             CleanupStaleProfiles();
-        }
-
-        private void RefreshTaggedPlayers()
-        {
-            playerProfiles.Clear();
-            profilesByClientId.Clear();
-            profilesByStableId.Clear();
-
-            GameObject[] players = GameObject.FindGameObjectsWithTag("Player");
-            int index = 0;
-            foreach (GameObject player in players)
-            {
-                if (player == null || !player.activeInHierarchy) continue;
-
-                PlayerHealth playerHealth = player.GetComponent<PlayerHealth>();
-                if (playerHealth != null && playerHealth.IsDead) continue;
-
-                PlayerProfile profile = new PlayerProfile
-                {
-                    playerTransform = player.transform,
-                    playerIndex = index++,
-                    cameraTransform = FindCameraTransform(player),
-                    cachedHealth = player.GetComponent<PlayerHealth>(),
-                    cachedInfection = player.GetComponent<PlayerInfectionController>(),
-                    combatTelemetry = player.GetComponent<PlayerCombatTelemetry>()
-                };
-
-                playerProfiles.Add(profile);
-            }
         }
 
         private void CleanupStaleProfiles()
@@ -333,8 +280,6 @@ namespace FPS
             {
                 profile.campingDuration += positionUpdateInterval;
                 profile.isCamping = profile.campingDuration >= campingTimeThreshold;
-                if (profile.isCamping)
-                    profile.mostFrequentPosition = avgPosition;
             }
             else
             {
@@ -345,14 +290,6 @@ namespace FPS
 
         private void UpdateCurrentState()
         {
-            // Dem tong so entry positionHistory de quyet dinh co can tinh isMoving lai khong
-            int totalHistoryCount = 0;
-            foreach (var p in playerProfiles)
-                if (p.positionHistory != null) totalHistoryCount += p.positionHistory.Count;
-
-            bool historyChanged = totalHistoryCount != lastIsMovingHistoryCount;
-            lastIsMovingHistoryCount = totalHistoryCount;
-
             foreach (var profile in playerProfiles)
             {
                 if (!IsProfileValid(profile)) continue;
@@ -367,23 +304,9 @@ namespace FPS
                 }
 
                 UpdateCombatTelemetry(profile);
-
-                if (profile.cameraTransform != null)
-                {
-                    profile.lookDirection = profile.cameraTransform.forward;
-                }
-                else
-                {
-                    profile.lookDirection = profile.playerTransform.forward;
-                }
-
-                // Chi tinh lai isMoving khi positionHistory thuc su thay doi
-                if (historyChanged && profile.positionHistory.Count >= 2)
-                {
-                    Vector3 lastPos = profile.positionHistory[profile.positionHistory.Count - 1];
-                    Vector3 prevPos = profile.positionHistory[profile.positionHistory.Count - 2];
-                    profile.isMoving = Vector3.Distance(lastPos, prevPos) > 0.1f;
-                }
+                profile.lookDirection = profile.cameraTransform != null
+                    ? profile.cameraTransform.forward
+                    : profile.playerTransform.forward;
             }
         }
 
@@ -425,10 +348,6 @@ namespace FPS
 
             profile.headshotRatio = (float)profile.headshotKills / profile.totalKills;
 
-            float distance = Vector3.Distance(profile.playerTransform.position, zombiePosition);
-            profile.avgKillDistance = (profile.avgKillDistance * (profile.totalKills - 1) + distance) / profile.totalKills;
-            profile.avgReactionTime = (profile.avgReactionTime * (profile.totalKills - 1) + reactionTime) / profile.totalKills;
-
             SessionPlayerId stableId = profile.cachedHealth != null
                 ? profile.cachedHealth.StablePlayerId
                 : default;
@@ -456,54 +375,9 @@ namespace FPS
             ReportKill(playerIndex, zombiePosition, damageInfo.isHeadshot, damageInfo.reactionTime);
         }
 
-        public PlayerProfile GetProfile(int index)
-        {
-            if (index >= 0 && index < playerProfiles.Count)
-                return playerProfiles[index];
-            return null;
-        }
-
         public PlayerProfile GetProfileByClientId(ulong clientId)
         {
-            if (profilesByClientId.TryGetValue(clientId, out PlayerProfile profile))
-                return profile;
-
-            foreach (var p in playerProfiles)
-            {
-                if (p.clientId == clientId)
-                    return p;
-            }
-
-            return null;
-        }
-
-        public PlayerProfile GetProfileByStableId(SessionPlayerId playerId)
-        {
-            return playerId.IsValid && profilesByStableId.TryGetValue(playerId.Value, out PlayerProfile profile)
-                ? profile
-                : null;
-        }
-
-        public PlayerProfile GetMostVulnerable()
-        {
-            PlayerProfile mostVulnerable = null;
-            float highestScore = 0f;
-
-            foreach (var profile in playerProfiles)
-            {
-                if (!IsProfileValid(profile)) continue;
-
-                float score = (100f - profile.currentHealth) * 0.3f
-                            + (profile.isIsolated ? 30f : 0f)
-                            + (profile.isReloading ? 25f : 0f)
-                            + (profile.currentAmmoPercent < 0.2f ? 15f : 0f);
-                if (score > highestScore)
-                {
-                    highestScore = score;
-                    mostVulnerable = profile;
-                }
-            }
-            return mostVulnerable;
+            return profilesByClientId.TryGetValue(clientId, out PlayerProfile profile) ? profile : null;
         }
 
         public PlayerProfile GetCarryPlayer()
@@ -524,25 +398,6 @@ namespace FPS
                 }
             }
             return carry;
-        }
-
-        public PlayerProfile GetClosestPlayer(Vector3 position)
-        {
-            PlayerProfile closest = null;
-            float minDist = float.MaxValue;
-
-            foreach (var profile in playerProfiles)
-            {
-                if (!IsProfileValid(profile)) continue;
-
-                float dist = (profile.playerTransform.position - position).sqrMagnitude;
-                if (dist < minDist)
-                {
-                    minDist = dist;
-                    closest = profile;
-                }
-            }
-            return closest;
         }
 
         private static bool IsProfileValid(PlayerProfile profile)

@@ -62,7 +62,7 @@ namespace FPS
                 var people = Players.OrderBy(p => p.OwnerClientId).ToArray();
                 if (people.Length != clients.Count || people.Any(p => !p.IsInputReady)) return false;
                 if (people.Length > 4) throw new InvalidOperationException("Insertion supports at most four players.");
-                var catalog = Resources.Load<PlayerPrefabCatalog>("PlayerPrefabCatalog");
+                var catalog = ResolveCharacterCatalog();
                 var entries = new CampaignInsertionParticipant[people.Length];
                 for (int slot = 0; slot < people.Length; slot++)
                 {

@@ -79,7 +79,7 @@ namespace FPS
         public PickupTransactionService PickupTransactions { get; private set; }
         public ServerTelemetryAggregator Telemetry { get; private set; }
         public AdaptiveDifficultyMetricsCollector AdaptiveMetrics { get; private set; }
-        public NetworkHardeningSettings Settings => settings;
+        public NetworkHardeningConfig Settings => settings;
 
         private readonly Dictionary<ulong, PendingApproval> pendingApprovals = new();
         private readonly Dictionary<ulong, string> connectionPlayerNames = new();
@@ -88,7 +88,7 @@ namespace FPS
 
         private SessionCoordinator sessionCoordinator;
         private PlayerSessionRegistry playerRegistry;
-        private NetworkHardeningSettings settings;
+        private NetworkHardeningConfig settings;
         private ISession currentSession;
         private SessionPlayerId localStablePlayerId;
         private string localReconnectToken = string.Empty;
@@ -129,7 +129,7 @@ namespace FPS
             DontDestroyOnLoad(gameObject);
             Application.wantsToQuit += OnWantsToQuit;
             HudSignals.SourcesChanged += RefreshMatchLoading;
-            settings = hardeningConfig != null ? hardeningConfig.ToSettings() : NetworkHardeningSettings.Default;
+            settings = hardeningConfig != null ? hardeningConfig : NetworkHardeningRuntime.Current;
             NetworkHardeningRuntime.Apply(settings);
             sessionCoordinator = new SessionCoordinator();
             sessionCoordinator.StateChanged += HandleSessionStateChanged;
@@ -691,7 +691,7 @@ namespace FPS
             manager.NetworkConfig.ConnectionData = ConnectionPayload.Encode(new ConnectionPayload
             {
                 protocolVersion = NetworkProtocol.Version,
-                buildVersion = BuildIdentity.PayloadVersion(Application.version, BuildIdentity.Id),
+                buildVersion = Application.version,
                 unityPlayerId = GetLocalUnityPlayerId(),
                 intent = intent,
                 sessionPlayerId = localStablePlayerId.Value,
@@ -712,28 +712,6 @@ namespace FPS
                 DecideConnection(request, response, payload);
             else
                 Reject(response, SessionFailureReason.ProtocolMismatch);
-
-            string buildVersion = string.IsNullOrEmpty(payload.buildVersion)
-                ? "?"
-                : payload.buildVersion.Replace("\r", "\\r").Replace("\n", "\\n");
-            string protocol = payload.protocolVersion != 0 ? payload.protocolVersion.ToString() : "?";
-            string decision = response.Approved ? "Approved" : response.Reason;
-            Debug.Log($"[Session] join client={request.ClientNetworkId} build={buildVersion} protocol={protocol} -> {decision}");
-
-            if (response.Approved)
-            {
-                int separator = buildVersion.IndexOf('+');
-                string peerId = separator >= 0 ? buildVersion.Substring(separator + 1) : string.Empty;
-                if (!string.Equals(peerId, BuildIdentity.Id, StringComparison.Ordinal))
-                {
-                    string message = $"[Session] build ID mismatch: host={BuildIdentity.Id} client={(peerId.Length == 0 ? "?" : peerId)}";
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    GameLog.Warning(message);
-#else
-                    Debug.LogWarning(message);
-#endif
-                }
-            }
         }
 
         private void DecideConnection(
@@ -746,7 +724,7 @@ namespace FPS
                 Reject(response, SessionFailureReason.ProtocolMismatch);
                 return;
             }
-            if (!string.Equals(BuildIdentity.VersionPart(payload.buildVersion), Application.version, StringComparison.Ordinal))
+            if (!string.Equals(payload.buildVersion, Application.version, StringComparison.Ordinal))
             {
                 Reject(response, SessionFailureReason.BuildMismatch);
                 return;
@@ -1353,17 +1331,11 @@ namespace FPS
 
         private bool TryGetPlayerPrefab(PlayerCharacterId characterId, out GameObject prefab)
         {
-            PlayerPrefabCatalog catalog = playerPrefabCatalog != null
-                ? playerPrefabCatalog
-                : Resources.Load<PlayerPrefabCatalog>("PlayerPrefabCatalog");
-            if (catalog != null && catalog.TryGetPrefab(characterId, out prefab))
+            if (playerPrefabCatalog != null && playerPrefabCatalog.TryGetPrefab(characterId, out prefab))
                 return true;
 
-            // NetworkConfig.PlayerPrefab remains a Clove fallback for old scenes,
-            // but it is never used for a non-Clove character.
-            NetworkManager manager = NetworkManager.Singleton;
-            prefab = characterId == PlayerCharacterId.Clove ? manager?.NetworkConfig.PlayerPrefab : null;
-            return prefab != null;
+            prefab = null;
+            return false;
         }
 
         private void SyncLobbyCharacterSelectionsToRegistry()
@@ -1385,10 +1357,7 @@ namespace FPS
         {
             position = Vector3.zero;
             rotation = Quaternion.identity;
-            NetworkSpawnManager.Instance?.TryGetSpawnPose(
-                out position,
-                out rotation,
-                new SpawnRequest(clientId));
+            NetworkSpawnManager.Instance?.TryGetSpawnPose(out position, out rotation);
         }
 
         private Vector3 ResolveSafeReconnectPosition(Vector3 requested, Vector3 fallback)

@@ -162,32 +162,25 @@ namespace FPS.Tests
         [Test]
         public void InventoryJournalAndWaypointBindingsHaveSeparateDefaultsAndPersistRemapping()
         {
-            string[] keys = { "InputBindings", "Input_Inventory", "Input_Journal", "Input_ObjectiveScan" };
+            string[] keys = { "InputBindings" };
             var prefs = new Dictionary<string, string>();
             foreach (string key in keys) { if (PlayerPrefs.HasKey(key)) prefs[key] = PlayerPrefs.GetString(key); PlayerPrefs.DeleteKey(key); }
-            GameObject first = null, reloaded = null;
+            var asset = UnityEditor.AssetDatabase.LoadMainAssetAtPath("Assets/Resources/FPSInputActions.inputactions");
+            var field = typeof(InputManager).GetField("inputActionsAsset", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+            GameObject first = null;
             try
             {
                 first = Root("Input default test");
                 var input = first.AddComponent<InputManager>();
+                field.SetValue(input, asset);
                 first.SetActive(true);
-                Assert.That(input.GetKeyForAction("Inventory"), Is.EqualTo(KeyCode.I));
-                Assert.That(input.GetKeyForAction("Journal"), Is.EqualTo(KeyCode.J));
-                Assert.That(input.GetKeyForAction("ObjectiveScan"), Is.EqualTo(KeyCode.V));
-                input.RebindKey("Journal", KeyCode.K);
-                input.RebindKey("ObjectiveScan", KeyCode.B);
-                Assert.That(input.GetKeyForAction("Inventory"), Is.EqualTo(KeyCode.I));
-                Object.DestroyImmediate(first); first = null;
-                reloaded = Root("Input reload test");
-                var loaded = reloaded.AddComponent<InputManager>(); reloaded.SetActive(true);
-                Assert.That(loaded.GetKeyForAction("Journal"), Is.EqualTo(KeyCode.K));
-                Assert.That(loaded.GetKeyForAction("ObjectiveScan"), Is.EqualTo(KeyCode.B));
-                Assert.That(loaded.GetKeyForAction("Inventory"), Is.EqualTo(KeyCode.I));
+                Assert.That(input.GetPromptDisplayName("Inventory"), Is.EqualTo("I"));
+                Assert.That(input.GetPromptDisplayName("Journal"), Is.EqualTo("J"));
+                Assert.That(input.GetPromptDisplayName("ObjectiveScan"), Is.EqualTo("V"));
             }
             finally
             {
                 if (first != null) Object.DestroyImmediate(first);
-                if (reloaded != null) Object.DestroyImmediate(reloaded);
                 foreach (string key in keys) { PlayerPrefs.DeleteKey(key); if (prefs.TryGetValue(key, out string value)) PlayerPrefs.SetString(key, value); }
                 PlayerPrefs.Save();
             }

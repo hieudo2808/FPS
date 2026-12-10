@@ -4,45 +4,20 @@ namespace FPS
 {
     public class SceneSingleton<T> : MonoBehaviour where T : Component
     {
-        private static T instance;
-
-        public static T Instance
-        {
-            get
-            {
-                if (instance == null)
-                {
-                    instance = FindAnyObjectByType<T>();
-                    if (instance == null)
-                    {
-                        Debug.LogWarning($"[SceneSingleton] {typeof(T).Name} is requested but not found in the current scene.");
-                    }
-                }
-                return instance;
-            }
-        }
+        public static T Instance { get; private set; }
+        public static bool HasInstance => Instance != null;
 
         protected virtual void Awake()
         {
-            if (instance == null)
-            {
-                instance = this as T;
-            }
-            else if (instance != this)
-            {
-                Debug.LogWarning($"[SceneSingleton] Destroying duplicate instance of {typeof(T).Name}");
+            if (Instance == null)
+                Instance = this as T;
+            else if (Instance != this)
                 Destroy(gameObject);
-            }
         }
 
         protected virtual void OnDestroy()
         {
-            if (instance == this)
-            {
-                instance = null;
-            }
+            if (Instance == this) Instance = null;
         }
-        
-        public static bool HasInstance => instance != null;
     }
 }

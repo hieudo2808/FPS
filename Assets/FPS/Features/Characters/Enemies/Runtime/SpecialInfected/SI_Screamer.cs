@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using UniBT;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -68,21 +67,9 @@ namespace FPS
         protected override bool AutoTriggerPrimaryAbility => false;
         protected override bool PreserveAuthoredAgentSettings => true;
 
-        protected override void Start()
-        {
-            specialType = SpecialType.Screamer;
-            allowedInSoloMode = true;
-            specialHPMultiplier = 1f;
-            base.Start();
-            DisableBehaviorTreeBrain();
-            if (animator != null)
-                animator.applyRootMotion = false;
-        }
-
         public override void ResetAI()
         {
             CancelScream();
-            specialType = SpecialType.Screamer;
             base.ResetAI();
             screamerState = ScreamerState.DetectTeam;
             isScreaming = false;
@@ -351,13 +338,6 @@ namespace FPS
             if (health == null)
                 profile.playerTransform.TryGetComponent(out health);
             return health != null && !health.IsDead && health.LifeState == PlayerLifeState.Alive;
-        }
-
-        private void DisableBehaviorTreeBrain()
-        {
-            BehaviorTree behaviorTree = GetComponent<BehaviorTree>();
-            if (behaviorTree != null)
-                behaviorTree.enabled = false;
         }
     }
 }

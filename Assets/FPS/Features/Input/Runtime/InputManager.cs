@@ -2,9 +2,6 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
-#if UNITY_EDITOR
-using UnityEditor;
-#endif
 
 namespace FPS
 {
@@ -16,7 +13,6 @@ namespace FPS
     [ExecuteAlways]
     public sealed class InputManager : MonoBehaviour
     {
-        private const string InputAssetResource = "FPSInputActions";
         private const string BindingOverridesKey = "InputBindings";
 
         public static InputManager Instance { get; private set; }
@@ -38,6 +34,8 @@ namespace FPS
             get => menuInputBlocked || MatchInputBlocked || CinematicInputBlocked || CampaignInputBlocked;
             set => SetBlock(ref menuInputBlocked, value);
         }
+
+        [SerializeField] private InputActionAsset inputActionsAsset;
 
         private InputActionAsset actionAsset;
         private InputActionMap gameplayMap;
@@ -114,30 +112,15 @@ namespace FPS
 
         private void InitializeActions()
         {
-            InputActionAsset source = Resources.Load<InputActionAsset>(InputAssetResource);
-#if UNITY_EDITOR
-            // Resources.Load can lag one editor refresh for a newly imported
-            // .inputactions file. AssetDatabase is an editor-only fallback;
-            // player builds continue to use the Resources path above.
-            if (source == null)
-                source = AssetDatabase.LoadAssetAtPath<InputActionAsset>(
-                    "Assets/Resources/FPSInputActions.inputactions");
-#endif
-            actionAsset = source != null ? Instantiate(source) : CreateFallbackAsset();
+            if (inputActionsAsset == null)
+            {
+                Debug.LogError("[InputManager] Assign FPSInputActions.inputactions on InputManager.", this);
+                return;
+            }
+            actionAsset = Instantiate(inputActionsAsset);
             gameplayMap = actionAsset.FindActionMap("Gameplay", throwIfNotFound: false);
             if (gameplayMap == null)
-                gameplayMap = actionAsset.AddActionMap("Gameplay");
-
-            if (gameplayMap.FindAction("Inventory") == null) AddButton(gameplayMap, "Inventory", "<Keyboard>/i");
-            if (gameplayMap.FindAction("Journal") == null) AddButton(gameplayMap, "Journal", "<Keyboard>/j");
-            if (gameplayMap.FindAction("ObjectiveScan") == null) AddButton(gameplayMap, "ObjectiveScan", "<Keyboard>/v");
-            if (gameplayMap.FindAction("CycleGrenade") == null) AddButton(gameplayMap, "CycleGrenade", "<Keyboard>/3");
-            if (gameplayMap.FindAction("Medkit") == null) AddButton(gameplayMap, "Medkit", "<Keyboard>/4");
-            if (gameplayMap.FindAction("Antidote") == null) AddButton(gameplayMap, "Antidote", "<Keyboard>/5");
-            if (gameplayMap.FindAction("Track") == null) AddButton(gameplayMap, "Track", "<Keyboard>/t");
-
-            if (gameplayMap.FindAction("ReadKeyData") == null) AddButton(gameplayMap, "ReadKeyData", "<Keyboard>/space");
-            if (gameplayMap.FindAction("Crouch") == null) AddButton(gameplayMap, "Crouch", "<Keyboard>/leftCtrl");
+                return;
 
             actions.Clear();
             foreach (InputAction action in gameplayMap.actions)
@@ -169,54 +152,6 @@ namespace FPS
                 return;
             try { actionAsset.Disable(); }
             catch (InvalidOperationException) { }
-        }
-
-        private static InputActionAsset CreateFallbackAsset()
-        {
-            InputActionAsset asset = ScriptableObject.CreateInstance<InputActionAsset>();
-            InputActionMap map = asset.AddActionMap("Gameplay");
-
-            InputAction move = map.AddAction("Move", InputActionType.Value);
-            move.expectedControlType = "Vector2";
-            move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w")
-                .With("Down", "<Keyboard>/s")
-                .With("Left", "<Keyboard>/a")
-                .With("Right", "<Keyboard>/d");
-            move.AddBinding("<Gamepad>/leftStick");
-
-            InputAction look = map.AddAction("Look", InputActionType.Value);
-            look.expectedControlType = "Vector2";
-            look.AddBinding("<Mouse>/delta");
-            map.FindAction("Look").AddBinding("<Gamepad>/rightStick");
-
-            AddButton(map, "Fire", "<Mouse>/leftButton");
-            map.FindAction("Fire").AddBinding("<Gamepad>/rightTrigger");
-            AddButton(map, "Reload", "<Keyboard>/r");
-            AddButton(map, "Inspect", "<Keyboard>/y");
-            AddButton(map, "Aim", "<Mouse>/rightButton");
-            AddButton(map, "Weapon1", "<Keyboard>/1");
-            AddButton(map, "Weapon2", "<Keyboard>/2");
-            AddButton(map, "Jump", "<Keyboard>/space");
-            AddButton(map, "Interact", "<Keyboard>/f");
-            AddButton(map, "Grenade", "<Keyboard>/g");
-            AddButton(map, "CycleGrenade", "<Keyboard>/3");
-            AddButton(map, "Medkit", "<Keyboard>/4");
-            AddButton(map, "Antidote", "<Keyboard>/5");
-            AddButton(map, "Track", "<Keyboard>/t");
-            AddButton(map, "Inventory", "<Keyboard>/i");
-            AddButton(map, "Journal", "<Keyboard>/j");
-            AddButton(map, "ObjectiveScan", "<Keyboard>/v");
-            AddButton(map, "Sprint", "<Keyboard>/leftShift");
-            AddButton(map, "Pause", "<Keyboard>/escape");
-            return asset;
-        }
-
-        private static void AddButton(InputActionMap map, string actionName, string binding)
-        {
-            InputAction action = map.AddAction(actionName, InputActionType.Button);
-            action.expectedControlType = "Button";
-            action.AddBinding(binding);
         }
 
         private InputAction GetAction(string actionName)
@@ -375,55 +310,6 @@ namespace FPS
             PromptBindingsChanged?.Invoke();
         }
 
-        /// <summary>
-        /// Compatibility helper for existing editor tests and non-interactive defaults.
-        /// Runtime input still flows through Input System actions.
-        /// </summary>
-        public KeyCode GetKeyForAction(string actionName)
-        {
-            InputAction action = GetAction(actionName);
-            if (action == null)
-                return KeyCode.None;
-
-            for (int i = 0; i < action.bindings.Count; i++)
-            {
-                InputBinding binding = action.bindings[i];
-                if (binding.isComposite || binding.isPartOfComposite)
-                    continue;
-
-                string path = string.IsNullOrEmpty(binding.effectivePath) ? binding.path : binding.effectivePath;
-                return PathToKeyCode(path);
-            }
-
-            return KeyCode.None;
-        }
-
-        /// <summary>
-        /// Compatibility bridge for existing defaults/tests. New UI should use
-        /// StartInteractiveRebind so devices other than keyboards are supported.
-        /// </summary>
-        public void RebindKey(string actionName, KeyCode newKey)
-        {
-            string path = KeyCodeToPath(newKey);
-            if (string.IsNullOrEmpty(path))
-                return;
-
-            InputAction action = GetAction(actionName);
-            if (action == null)
-                return;
-
-            int bindingIndex = FindRebindableBinding(action);
-            if (bindingIndex < 0)
-                return;
-
-            action.ApplyBindingOverride(bindingIndex, path);
-            // Preserve the legacy compatibility key used by existing saves and
-            // editor tooling while the authoritative representation remains the
-            // Input System override JSON.
-            PlayerPrefs.SetString($"Input_{actionName}", newKey.ToString());
-            SaveBindingOverrides();
-        }
-
         public bool StartInteractiveRebind(string actionName, Action<bool> completed) =>
             StartInteractiveRebind(actionName, null, completed);
 
@@ -467,10 +353,7 @@ namespace FPS
                 activeRebind = null;
                 if (enabled) action.Enable();
                 if (accepted)
-                {
-                    if (partName == null) PlayerPrefs.DeleteKey("Input_" + actionName);
                     SaveBindingOverrides();
-                }
                 completed?.Invoke(accepted);
                 if (conflictingAction != null) conflict?.Invoke(conflictingAction);
             }
@@ -506,7 +389,6 @@ namespace FPS
         {
             CancelInteractiveRebind();
             actionAsset.RemoveAllBindingOverrides();
-            foreach (var action in actions.Values) PlayerPrefs.DeleteKey("Input_" + action.name);
             SaveBindingOverrides();
         }
 
@@ -544,116 +426,12 @@ namespace FPS
 
         private void LoadBindingOverrides()
         {
-            if (actionAsset == null)
+            if (actionAsset == null || !PlayerPrefs.HasKey(BindingOverridesKey))
                 return;
 
-            if (PlayerPrefs.HasKey(BindingOverridesKey))
-            {
-                string json = PlayerPrefs.GetString(BindingOverridesKey, string.Empty);
-                if (!string.IsNullOrEmpty(json))
-                    actionAsset.LoadBindingOverridesFromJson(json);
-            }
-
-            // Migrate the pre-Input-System per-action keys when no override for
-            // that action is present in the JSON asset.
-            foreach (InputAction action in actions.Values)
-            {
-                string legacyKey = $"Input_{action.name}";
-                if (!PlayerPrefs.HasKey(legacyKey))
-                    continue;
-
-                if (!Enum.TryParse(PlayerPrefs.GetString(legacyKey), out KeyCode key))
-                    continue;
-
-                string path = KeyCodeToPath(key);
-                int bindingIndex = FindRebindableBinding(action);
-                if (!string.IsNullOrEmpty(path) && bindingIndex >= 0 && !action.bindings[bindingIndex].hasOverrides)
-                    action.ApplyBindingOverride(bindingIndex, path);
-            }
-        }
-
-        private static string KeyCodeToPath(KeyCode key)
-        {
-            return key switch
-            {
-                KeyCode.Mouse0 => "<Mouse>/leftButton",
-                KeyCode.Mouse1 => "<Mouse>/rightButton",
-                KeyCode.Mouse2 => "<Mouse>/middleButton",
-                KeyCode.Space => "<Keyboard>/space",
-                KeyCode.LeftShift => "<Keyboard>/leftShift",
-                KeyCode.Escape => "<Keyboard>/escape",
-                KeyCode.JoystickButton0 => "<Joystick>/button0",
-                KeyCode.JoystickButton1 => "<Joystick>/button1",
-                KeyCode.JoystickButton2 => "<Joystick>/button2",
-                KeyCode.JoystickButton3 => "<Joystick>/button3",
-                KeyCode.JoystickButton4 => "<Joystick>/button4",
-                KeyCode.JoystickButton5 => "<Joystick>/button5",
-                KeyCode.JoystickButton6 => "<Joystick>/button6",
-                KeyCode.JoystickButton7 => "<Joystick>/button7",
-                KeyCode.JoystickButton8 => "<Joystick>/button8",
-                KeyCode.JoystickButton9 => "<Joystick>/button9",
-                KeyCode.Alpha0 => "<Keyboard>/0",
-                KeyCode.Alpha1 => "<Keyboard>/1",
-                KeyCode.Alpha2 => "<Keyboard>/2",
-                KeyCode.Alpha3 => "<Keyboard>/3",
-                KeyCode.Alpha4 => "<Keyboard>/4",
-                KeyCode.Alpha5 => "<Keyboard>/5",
-                KeyCode.Alpha6 => "<Keyboard>/6",
-                KeyCode.Alpha7 => "<Keyboard>/7",
-                KeyCode.Alpha8 => "<Keyboard>/8",
-                KeyCode.Alpha9 => "<Keyboard>/9",
-                _ => key >= KeyCode.A && key <= KeyCode.Z
-                    ? $"<Keyboard>/{key.ToString().ToLowerInvariant()}"
-                    : null
-            };
-        }
-
-        private static KeyCode PathToKeyCode(string path)
-        {
-            if (string.IsNullOrEmpty(path))
-                return KeyCode.None;
-
-            string normalized = path.ToLowerInvariant();
-            return normalized switch
-            {
-                "<mouse>/leftbutton" => KeyCode.Mouse0,
-                "<mouse>/rightbutton" => KeyCode.Mouse1,
-                "<mouse>/middlebutton" => KeyCode.Mouse2,
-                "<keyboard>/space" => KeyCode.Space,
-                "<keyboard>/leftshift" => KeyCode.LeftShift,
-                "<keyboard>/escape" => KeyCode.Escape,
-                "<joystick>/button0" => KeyCode.JoystickButton0,
-                "<joystick>/button1" => KeyCode.JoystickButton1,
-                "<joystick>/button2" => KeyCode.JoystickButton2,
-                "<joystick>/button3" => KeyCode.JoystickButton3,
-                "<joystick>/button4" => KeyCode.JoystickButton4,
-                "<joystick>/button5" => KeyCode.JoystickButton5,
-                "<joystick>/button6" => KeyCode.JoystickButton6,
-                "<joystick>/button7" => KeyCode.JoystickButton7,
-                "<joystick>/button8" => KeyCode.JoystickButton8,
-                "<joystick>/button9" => KeyCode.JoystickButton9,
-                "<keyboard>/0" => KeyCode.Alpha0,
-                "<keyboard>/1" => KeyCode.Alpha1,
-                "<keyboard>/2" => KeyCode.Alpha2,
-                "<keyboard>/3" => KeyCode.Alpha3,
-                "<keyboard>/4" => KeyCode.Alpha4,
-                "<keyboard>/5" => KeyCode.Alpha5,
-                "<keyboard>/6" => KeyCode.Alpha6,
-                "<keyboard>/7" => KeyCode.Alpha7,
-                "<keyboard>/8" => KeyCode.Alpha8,
-                "<keyboard>/9" => KeyCode.Alpha9,
-                _ => ParseLetterKey(normalized)
-            };
-        }
-
-        private static KeyCode ParseLetterKey(string path)
-        {
-            const string prefix = "<keyboard>/";
-            if (!path.StartsWith(prefix, StringComparison.Ordinal) || path.Length != prefix.Length + 1)
-                return KeyCode.None;
-
-            string name = path.Substring(prefix.Length).ToUpperInvariant();
-            return Enum.TryParse(name, out KeyCode key) ? key : KeyCode.None;
+            string json = PlayerPrefs.GetString(BindingOverridesKey, string.Empty);
+            if (!string.IsNullOrEmpty(json))
+                actionAsset.LoadBindingOverridesFromJson(json);
         }
     }
 }

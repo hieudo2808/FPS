@@ -39,7 +39,7 @@ namespace FPS.Tests
             inputBlocked = InputManager.GameplayInputBlocked;
             bindings = PlayerPrefs.HasKey("InputBindings") ? PlayerPrefs.GetString("InputBindings") : null;
             foreach (string key in new[] { "MouseSensitivity", "MouseSensitivity.v2", "master", "master.v2",
-                "music", "music.v2", "sfx", "sfx.v2", HudSkin.PanelOpacityKey })
+                "music", "music.v2", "sfx", "sfx.v2", SettingsManager.PanelOpacityKey })
                 floatPreferences.Add(key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : null);
             foreach (string key in new[] { "GraphicsQuality", "ResolutionWidth", "ResolutionHeight",
                 "Fullscreen", "ResolutionConfigured" })
@@ -124,7 +124,6 @@ namespace FPS.Tests
             var music = Field<Slider>(settings, "musicVolumeSlider");
             var sfx = Field<Slider>(settings, "sfxVolumeSlider");
             var audio = AudioManager.Instance;
-            var legacySfx = Field<AudioSource>(audio, "sfxSource");
             var menuMusic = Field<AudioSource>(audio, "musicSource");
 
             Assert.That(sensitivity.minValue, Is.EqualTo(0.10f));
@@ -152,14 +151,7 @@ namespace FPS.Tests
             Assert.That(AudioListener.volume, Is.EqualTo(0.01f).Within(0.00001f));
             AssertMixer("music", -12.0412f);
             AssertMixer("sfx", -24.0824f);
-            Assert.That(legacySfx.volume, Is.EqualTo(1f));
             Assert.That(menuMusic.volume, Is.EqualTo(1f));
-
-            AudioMixerGroup sfxRoute = legacySfx.outputAudioMixerGroup;
-            legacySfx.outputAudioMixerGroup = null;
-            audio.SetSFXVolume(sfx.value);
-            Assert.That(legacySfx.volume, Is.EqualTo(0.0625f));
-            legacySfx.outputAudioMixerGroup = sfxRoute;
 
             Field<Button>(settings, "resetDefaultsButton").onClick.Invoke();
             Assert.That(sensitivity.value, Is.EqualTo(0.35f).Within(0.00001f));

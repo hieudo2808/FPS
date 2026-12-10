@@ -1,0 +1,38 @@
+{
+  "probe_paths": [".udk-probe/**"],
+  "guard": { "max_files": 5, "max_lines": 150 },
+  "max_retries": 2,
+  "on_stop": [
+    {
+      "id": "no-temp-editor-scripts",
+      "match": ["Assets/Editor/**"],
+      "timeout": 10,
+      "cmd": [
+        "python",
+        "-c",
+        "import glob, sys; bad = glob.glob('Assets/Editor/Batch*Pass.cs') + glob.glob('Assets/Editor/*Probe*.cs'); print('Leftover temp Editor scripts:', bad) if bad else None; sys.exit(1 if bad else 0)"
+      ]
+    },
+    {
+      "id": "no-reports-in-assets",
+      "match": ["Assets/**/*.md"],
+      "timeout": 10,
+      "cmd": [
+        "python",
+        "-c",
+        "import glob, sys; bad = glob.glob('Assets/**/Reports/**/*.md', recursive=True) + glob.glob('Assets/Reports/**/*.md', recursive=True); print('Reports must live under Reports/, not Assets/:', bad) if bad else None; sys.exit(1 if bad else 0)"
+      ]
+    },
+    {
+      "id": "unity-compile-clean",
+      "match": ["Assets/**/*.cs"],
+      "timeout": 10,
+      "cmd": [
+        "python",
+        "-c",
+        "import json, sys, urllib.request; req = urllib.request.Request('http://127.0.0.1:8090/skill/debug_get_errors', data=b'{}', headers={'Content-Type': 'application/json'}); data = None\ntry:\n    with urllib.request.urlopen(req, timeout=2) as r: data = json.loads(r.read().decode('utf-8'))\nexcept Exception:\n    sys.exit(0)\nlogs = (data or {}).get('result', {}).get('logs', []) or []\ncs_errs = [l.get('message', '') for l in logs if 'error CS' in str(l.get('message', ''))]\nif cs_errs:\n    print('\\n'.join(cs_errs[:5])); sys.exit(1)"
+      ]
+    }
+  ],
+  "on_demand": []
+}

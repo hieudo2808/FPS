@@ -7,7 +7,6 @@ namespace FPS
     public class AudioManager : Singleton<AudioManager>
     {
         [SerializeField] private AudioMixer audioMixer;
-        [SerializeField] private AudioSource sfxSource;
         [SerializeField] private AudioSource musicSource;
         [SerializeField] private AudioClip menuMusic;
 
@@ -16,11 +15,7 @@ namespace FPS
         internal const string MasterVolumeKey = "master";
         private const string VolumePreferenceVersion = ".v2";
         private const float MIN_VOLUME_DB = -80f;
-        private const float VOLUME_STEP = 0.1f;
         internal static readonly float DefaultVolume = Mathf.Sqrt(0.5f);
-        private const float VOLUME_ADJUST_DELAY = 0.1f;
-        private float lastVolumeAdjustTime = 0f;
-        private bool masterMuted;
 
         [Tooltip("Authored child with a disabled Camera; keeps audio audible when no player camera listens.")]
         [SerializeField] private AudioListener fallbackAudioListener;
@@ -37,22 +32,12 @@ namespace FPS
         private void Start()
         {
             EnsureFallbackAudioListener();
-            if (sfxSource == null || musicSource == null)
+            if (musicSource == null)
             {
-                Debug.LogError("[AudioManager] Assign the SFX and music AudioSources on the CoreServices prefab.", this);
+                Debug.LogError("[AudioManager] Assign musicSource on the CoreServices prefab.", this);
                 enabled = false;
                 return;
             }
-            musicSource.loop = true;
-            musicSource.spatialBlend = 0f;
-
-            // Menu music and UI one-shots go through the same mixer as gameplay audio.
-            if (audioMixer == null && GameAudioSettings.Load() != null)
-                audioMixer = GameAudioSettings.Load().mixer;
-            if (musicSource.outputAudioMixerGroup == null)
-                musicSource.outputAudioMixerGroup = GameAudio.Group(AudioBus.Music);
-            if (sfxSource.outputAudioMixerGroup == null)
-                sfxSource.outputAudioMixerGroup = GameAudio.Group(AudioBus.UI);
             GameAudio.EnsureRunning();
 
             SetMasterVolume(GetMasterVolume());
@@ -101,17 +86,6 @@ namespace FPS
             }
         }
 
-        public void PlaySFXSound(AudioClip clip, float volume = 1f)
-        {
-            if (sfxSource == null)
-            {
-                Debug.LogError("SFX AudioSource is not assigned in AudioManager!");
-                return;
-            }
-
-            sfxSource.PlayOneShot(clip, Mathf.Clamp01(volume));
-        }
-
         private bool TrySetMixerParameter(string parameter, float value)
         {
             // AudioMixer.SetFloat logs an error when the parameter is not exposed.
@@ -119,27 +93,21 @@ namespace FPS
                 && audioMixer.SetFloat(parameter, value);
         }
 
-        private void SetCategoryVolume(string key, string groupPath, AudioSource source, float volume)
+        private void SetCategoryVolume(string key, AudioSource source, float volume)
         {
             float gain = VolumeGain(WriteVolume(key, volume));
             bool mixed = TrySetMixerParameter(key, GainToDecibels(gain));
-            if (source == null)
-                return;
-
-            AudioMixerGroup route = source.outputAudioMixerGroup;
-            bool gainAlreadyApplied = mixed && route != null && route.audioMixer == audioMixer
-                && System.Array.IndexOf(audioMixer.FindMatchingGroups(groupPath), route) >= 0;
-            source.volume = gainAlreadyApplied ? 1f : gain;
+            if (source != null)
+                source.volume = mixed && source.outputAudioMixerGroup != null ? 1f : gain;
         }
 
-        public void SetSFXVolume(float volume) => SetCategoryVolume(SfxVolumeKey, "SFX", sfxSource, volume);
+        public void SetSFXVolume(float volume) => SetCategoryVolume(SfxVolumeKey, null, volume);
 
-        public void SetMusicVolume(float volume) => SetCategoryVolume(MusicVolumeKey, "Music", musicSource, volume);
+        public void SetMusicVolume(float volume) => SetCategoryVolume(MusicVolumeKey, musicSource, volume);
 
         public void SetMasterVolume(float volume)
         {
-            float gain = VolumeGain(WriteVolume(MasterVolumeKey, volume));
-            AudioListener.volume = masterMuted ? 0f : gain;
+            AudioListener.volume = VolumeGain(WriteVolume(MasterVolumeKey, volume));
         }
 
         private static float NormalizeVolume(float value) => float.IsFinite(value)
@@ -181,61 +149,8 @@ namespace FPS
         public float GetMusicVolume() => ReadVolume(MusicVolumeKey);
         public float GetMasterVolume() => ReadVolume(MasterVolumeKey);
 
-        private void AdjustVolume(System.Action<float> setVolumeAction, System.Func<float> getVolumeFunc, float adjustment)
-        {
-            if (Time.time - lastVolumeAdjustTime < VOLUME_ADJUST_DELAY) return;
-
-            float currentVolume = getVolumeFunc();
-            float newVolume = Mathf.Clamp01(currentVolume + adjustment);
-            setVolumeAction(newVolume);
-            lastVolumeAdjustTime = Time.time;
-        }
-
-        public void IncreaseSFXVolume()
-        {
-            AdjustVolume(SetSFXVolume, GetSFXVolume, VOLUME_STEP);
-        }
-
-        public void DecreaseSFXVolume()
-        {
-            AdjustVolume(SetSFXVolume, GetSFXVolume, -VOLUME_STEP);
-        }
-
-        public void IncreaseMusicVolume()
-        {
-            AdjustVolume(SetMusicVolume, GetMusicVolume, VOLUME_STEP);
-        }
-
-        public void DecreaseMusicVolume()
-        {
-            AdjustVolume(SetMusicVolume, GetMusicVolume, -VOLUME_STEP);
-        }
-
-        public void IncreaseMasterVolume()
-        {
-            AdjustVolume(SetMasterVolume, GetMasterVolume, VOLUME_STEP);
-        }
-
-        public void DecreaseMasterVolume()
-        {
-            AdjustVolume(SetMasterVolume, GetMasterVolume, -VOLUME_STEP);
-        }
-
-        public void MuteAll()
-        {
-            masterMuted = true;
-            AudioListener.volume = 0f;
-        }
-
-        public void UnmuteAll()
-        {
-            masterMuted = false;
-            AudioListener.volume = VolumeGain(GetMasterVolume());
-        }
-
         public void ResetToDefault()
         {
-            masterMuted = false;
             SetSFXVolume(DefaultVolume);
             SetMusicVolume(DefaultVolume);
             SetMasterVolume(DefaultVolume);

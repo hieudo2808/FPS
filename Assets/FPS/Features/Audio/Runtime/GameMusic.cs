@@ -15,6 +15,7 @@ namespace FPS
         public static MusicCue WantedCue { get; private set; }
         public static bool AmbiencePlaying { get; private set; }
 
+        [SerializeField] private GameAudioSettings settings;
         [Tooltip("Two authored looping music sources for crossfades.")]
         [SerializeField] private AudioSource[] music = new AudioSource[2];
         private readonly float[] musicTarget = new float[2];
@@ -39,16 +40,12 @@ namespace FPS
 
         private void Update()
         {
-            if (GameplayClock.IsPaused) return;
-            var settings = GameAudioSettings.Load();
-            if (settings == null) return;
+            if (GameplayClock.IsPaused || settings == null) return;
+            GameAudioSettings activeSettings = settings;
             float now = elapsedSeconds += Time.unscaledDeltaTime;
 
-            music[0].outputAudioMixerGroup = music[1].outputAudioMixerGroup = GameAudio.Group(AudioBus.Music);
-            bed.outputAudioMixerGroup = wind.outputAudioMixerGroup = GameAudio.Group(AudioBus.Ambience);
-
             AIDirector director = AIDirector.Instance;
-            bool gameplay = director != null && !settings.IsMenuScene(SceneManager.GetActiveScene().name);
+            bool gameplay = director != null && !activeSettings.IsMenuScene(SceneManager.GetActiveScene().name);
             if (gameplay && now >= nextTankScan)
             {
                 nextTankScan = now + 0.5f;
@@ -58,10 +55,10 @@ namespace FPS
             MusicCue want = gameplay ? AudioRules.CueFor(director.AdaptivePhase, tankAlive) : MusicCue.None;
             if (want != wanted) { wanted = want; wantedSince = now; }
             WantedCue = wanted;
-            MusicCue next = AudioRules.Settle(playing, wanted, now - wantedSince, settings.stepDownHoldSeconds);
-            if (next != playing) SwitchTo(next, settings);
+            MusicCue next = AudioRules.Settle(playing, wanted, now - wantedSince, activeSettings.stepDownHoldSeconds);
+            if (next != playing) SwitchTo(next, activeSettings);
 
-            float step = Time.unscaledDeltaTime / Mathf.Max(0.1f, settings.crossfadeSeconds);
+            float step = Time.unscaledDeltaTime / Mathf.Max(0.1f, activeSettings.crossfadeSeconds);
             for (int i = 0; i < music.Length; i++)
             {
                 AudioSource source = music[i];
@@ -69,7 +66,7 @@ namespace FPS
                 if (source.isPlaying && musicTarget[i] <= 0f && source.volume <= 0.0001f) source.Stop();
             }
 
-            UpdateAmbience(settings, gameplay);
+            UpdateAmbience(activeSettings, gameplay);
         }
 
         private void SwitchTo(MusicCue cue, GameAudioSettings settings)
@@ -119,8 +116,8 @@ namespace FPS
 
         private static bool AnyTankAlive()
         {
-            foreach (var tank in FindObjectsByType<SI_Tank>(FindObjectsSortMode.None))
-                if (tank != null && tank.isActiveAndEnabled && !tank.PresentsDead) return true;
+            foreach (var enemy in EnemyAI.PressureRoster)
+                if (enemy is SI_Tank tank && tank.isActiveAndEnabled && !tank.PresentsDead) return true;
             return false;
         }
     }

@@ -40,7 +40,7 @@ namespace FPS
         [SerializeField] protected float abilityCooldown = 10f;
         [SerializeField] protected bool allowedInSoloMode = true;
         [SerializeField] protected float specialHPMultiplier = 1.5f;
-        [SerializeField] private EnemyScalingProfile scalingProfile;
+        [SerializeField] protected EnemyScalingProfile scalingProfile;
         
         protected float lastAbilityTime;
         protected bool abilityReady => Time.time - lastAbilityTime >= EffectiveAbilityCooldown;
@@ -69,8 +69,7 @@ namespace FPS
         {
             capturedSpawnPlayerCount = ResolvePlayerCountForSpawn();
             var director = AIDirector.Instance;
-            capturedAdaptiveMultiplier = director != null && director.AdaptiveDirectorEnabled && !director.AdaptiveObserveOnly
-                ? director.AdaptiveDifficultyMultiplier : 1f;
+            capturedAdaptiveMultiplier = director != null ? director.AdaptiveDifficultyMultiplier : 1f;
             DifficultyStats difficulty = DifficultyManager.Instance != null
                 ? DifficultyManager.Instance.GetCurrentStats()
                 : new DifficultyStats { hpMultiplier = 1f, damageMultiplier = 1f };

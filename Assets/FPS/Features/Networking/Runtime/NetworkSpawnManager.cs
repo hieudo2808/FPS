@@ -11,6 +11,8 @@ namespace FPS
         [SerializeField] private Transform[] spawnPoints;
         [SerializeField] private LayerMask enemySafetyMask = Physics.DefaultRaycastLayers;
         [SerializeField] private LayerMask playerSafetyMask = Physics.DefaultRaycastLayers;
+        [SerializeField, Min(0f)] private float avoidEnemiesRadius = 8f;
+        [SerializeField, Min(0f)] private float avoidPlayersRadius = 2f;
 
         private int nextSpawnIndex;
         public void SetCampaignSpawnPoints(Transform[] points)
@@ -28,10 +30,15 @@ namespace FPS
 
         public bool TryGetNextSpawnPose(out Vector3 position, out Quaternion rotation)
         {
-            return TryGetSpawnPose(out position, out rotation, new SpawnRequest(0, 0f, 0f, true));
+            return TryGetSpawnPose(out position, out rotation, 0f, 0f, true);
         }
 
-        public bool TryGetSpawnPose(out Vector3 position, out Quaternion rotation, SpawnRequest request)
+        public bool TryGetSpawnPose(out Vector3 position, out Quaternion rotation)
+        {
+            return TryGetSpawnPose(out position, out rotation, avoidEnemiesRadius, avoidPlayersRadius, true);
+        }
+
+        public bool TryGetSpawnPose(out Vector3 position, out Quaternion rotation, float enemyRadius, float playerRadius, bool allowFallback = true)
         {
             position = Vector3.zero;
             rotation = Quaternion.identity;
@@ -39,10 +46,10 @@ namespace FPS
             if (spawnPoints == null || spawnPoints.Length == 0)
                 return false;
 
-            if (TryGetSafeSpawnPose(out position, out rotation, request))
+            if (TryGetSafeSpawnPose(out position, out rotation, enemyRadius, playerRadius))
                 return true;
 
-            if (!request.allowFallback)
+            if (!allowFallback)
                 return false;
 
             Transform selectedSpawn = GetNextSpawnPoint();
@@ -51,7 +58,7 @@ namespace FPS
             return true;
         }
 
-        private bool TryGetSafeSpawnPose(out Vector3 position, out Quaternion rotation, SpawnRequest request)
+        private bool TryGetSafeSpawnPose(out Vector3 position, out Quaternion rotation, float enemyRadius, float playerRadius)
         {
             position = Vector3.zero;
             rotation = Quaternion.identity;
@@ -66,7 +73,7 @@ namespace FPS
                 if (candidate == null)
                     continue;
 
-                if (!IsSpawnPointSafe(candidate.position, request))
+                if (!IsSpawnPointSafe(candidate.position, enemyRadius, playerRadius))
                     continue;
 
                 position = candidate.position;
@@ -84,16 +91,16 @@ namespace FPS
             return spawnPoints[index];
         }
 
-        private bool IsSpawnPointSafe(Vector3 position, SpawnRequest request)
+        private bool IsSpawnPointSafe(Vector3 position, float enemyRadius, float playerRadius)
         {
-            if (request.avoidEnemiesRadius > 0f
-                && Physics.CheckSphere(position, request.avoidEnemiesRadius, enemySafetyMask, QueryTriggerInteraction.Ignore))
+            if (enemyRadius > 0f
+                && Physics.CheckSphere(position, enemyRadius, enemySafetyMask, QueryTriggerInteraction.Ignore))
             {
                 return false;
             }
 
-            if (request.avoidPlayersRadius > 0f
-                && Physics.CheckSphere(position, request.avoidPlayersRadius, playerSafetyMask, QueryTriggerInteraction.Ignore))
+            if (playerRadius > 0f
+                && Physics.CheckSphere(position, playerRadius, playerSafetyMask, QueryTriggerInteraction.Ignore))
             {
                 return false;
             }

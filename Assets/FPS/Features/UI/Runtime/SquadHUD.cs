@@ -7,7 +7,7 @@ using UnityEngine.UI;
 namespace FPS
 {
     /// <summary>Three stable campaign teammate rows; the local player remains in the existing HUD.</summary>
-    public sealed class SquadHUD : MonoBehaviour
+    public sealed partial class SquadHUD : MonoBehaviour
     {
         [System.Serializable]
         private sealed class Row
@@ -19,6 +19,7 @@ namespace FPS
             public Image track;
             [System.NonSerialized] public ulong playerId;
             [System.NonSerialized] public PlayerHealth player;
+            [System.NonSerialized] public TeammateMarker marker;
         }
 
         [SerializeField] private List<Row> rows = new(3);
@@ -100,13 +101,14 @@ namespace FPS
             for (int i = 0; i < rows.Count; i++)
             {
                 Row row = rows[i];
-                if (!row.root.activeSelf) continue;
                 bool connected = false;
-                for (int slot = 0; slot < campaign.InsertionPartySize; slot++)
+                for (int slot = 0; row.root.activeSelf && slot < campaign.InsertionPartySize; slot++)
                 {
                     CampaignInsertionParticipant entry = campaign.InsertionParticipant(slot);
                     if (entry.playerId == row.playerId) { connected = entry.connected; break; }
                 }
+                UpdateTeammateMarker(row, connected);
+                if (!row.root.activeSelf) continue;
                 if (!connected || row.player == null)
                 {
                     row.status.text = "Reconnecting";

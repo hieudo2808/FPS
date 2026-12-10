@@ -350,7 +350,6 @@ GameObject:
   - component: {fileID: 1203419692041986576}
   - component: {fileID: 4355193169933133302}
   - component: {fileID: 8436429776307821438}
-  - component: {fileID: 5699688957638978856}
   m_Layer: 5
   m_Name: ConfirmBtn
   m_TagString: Untagged
@@ -400,7 +399,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.115, g: 0.115, b: 0.11, a: 0.86}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -436,15 +435,15 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 0
+  m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_NormalColor: {r: 0.115, g: 0.115, b: 0.11, a: 0.86}
+    m_HighlightedColor: {r: 0.2, g: 0.195, b: 0.185, a: 0.92}
+    m_PressedColor: {r: 0.24, g: 0.23, b: 0.22, a: 0.95}
+    m_SelectedColor: {r: 0.2, g: 0.195, b: 0.185, a: 0.92}
+    m_DisabledColor: {r: 0.085, g: 0.085, b: 0.08, a: 0.7}
     m_ColorMultiplier: 1
-    m_FadeDuration: 0.1
+    m_FadeDuration: 0.12
   m_SpriteState:
     m_HighlightedSprite: {fileID: 0}
     m_PressedSprite: {fileID: 0}
@@ -460,25 +459,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 4355193169933133302}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
---- !u!114 &5699688957638978856
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1064173811131324627}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8ee18bc8332c8f743a5b86bac0aaffd0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.SurvivalMenuItem
-  label: {fileID: 7632022480627438102}
-  marker: {fileID: 0}
-  background: {fileID: 4355193169933133302}
-  smear: {fileID: 6693225247090308713}
-  tone: 2
-  plate: 1
+      m_Calls:
+      - m_Target: {fileID: 7682685222460578103}
+        m_TargetAssemblyTypeName: FPS.ConfirmDialogView, FPS
+        m_MethodName: Confirm
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!1 &1180294941332617287
 GameObject:
   m_ObjectHideFlags: 0
@@ -554,7 +547,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.68235296, g: 0.69803923, b: 0.69803923, a: 1}
+  m_fontColor: {r: 0.84705883, g: 0.29411766, b: 0.29411766, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -906,7 +899,6 @@ GameObject:
   - component: {fileID: 4968631139958750832}
   - component: {fileID: 7261418117212781247}
   - component: {fileID: 8565915502392771217}
-  - component: {fileID: 2433347971201590227}
   - component: {fileID: 2991050934656496081}
   m_Layer: 5
   m_Name: CancelBtn
@@ -957,7 +949,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.115, g: 0.115, b: 0.11, a: 0.86}
+  m_Color: {r: 1, g: 1, b: 1, a: 1}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -993,15 +985,15 @@ MonoBehaviour:
     m_SelectOnDown: {fileID: 0}
     m_SelectOnLeft: {fileID: 0}
     m_SelectOnRight: {fileID: 0}
-  m_Transition: 0
+  m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
-    m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_NormalColor: {r: 0.115, g: 0.115, b: 0.11, a: 0.86}
+    m_HighlightedColor: {r: 0.2, g: 0.195, b: 0.185, a: 0.92}
+    m_PressedColor: {r: 0.24, g: 0.23, b: 0.22, a: 0.95}
+    m_SelectedColor: {r: 0.2, g: 0.195, b: 0.185, a: 0.92}
+    m_DisabledColor: {r: 0.085, g: 0.085, b: 0.08, a: 0.7}
     m_ColorMultiplier: 1
-    m_FadeDuration: 0.1
+    m_FadeDuration: 0.12
   m_SpriteState:
     m_HighlightedSprite: {fileID: 0}
     m_PressedSprite: {fileID: 0}
@@ -1017,25 +1009,19 @@ MonoBehaviour:
   m_TargetGraphic: {fileID: 7261418117212781247}
   m_OnClick:
     m_PersistentCalls:
-      m_Calls: []
---- !u!114 &2433347971201590227
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 2519272355308825551}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 8ee18bc8332c8f743a5b86bac0aaffd0, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.SurvivalMenuItem
-  label: {fileID: 5580240136309251699}
-  marker: {fileID: 0}
-  background: {fileID: 7261418117212781247}
-  smear: {fileID: 3552998667060794106}
-  tone: 0
-  plate: 1
+      m_Calls:
+      - m_Target: {fileID: 7682685222460578103}
+        m_TargetAssemblyTypeName: FPS.ConfirmDialogView, FPS
+        m_MethodName: Cancel
+        m_Mode: 0
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: 
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
 --- !u!114 &2991050934656496081
 MonoBehaviour:
   m_ObjectHideFlags: 0

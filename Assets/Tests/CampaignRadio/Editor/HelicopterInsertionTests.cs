@@ -66,7 +66,7 @@ namespace FPS.Tests
         public void EveryPartyUsesTheFixedReelDepartureAndHandoff(int count)
         {
             Cast(count);
-            Assert.That(insertion.DurationForParty(count, 37f), Is.EqualTo(37f).Within(.001f));
+            Assert.That(insertion.Duration, Is.EqualTo(28f).Within(.001f));
             float touchdown = ExitStarts[count - 1] + CabinExit + insertion.descentSeconds;
             var actor = insertion.Actors[count - 1];
             var rope = insertion.ropes[(count - 1) % 2];
@@ -86,24 +86,34 @@ namespace FPS.Tests
             insertion.Evaluate(DepartureStart + 2f);
             Assert.That((insertion.transform.position - hovering).magnitude, Is.GreaterThan(1f));
             Assert.That(insertion.shotCamera.enabled, Is.True);
-            insertion.Evaluate(HelicopterInsertionRappel.AuthoredDuration);
+            insertion.Evaluate(insertion.Duration);
             Assert.That(insertion.shotCamera.enabled, Is.False, "Offline sampling ends the shot at the authored handoff.");
         }
 
-        [Test]
-        public void OperatorsLandUnderTheRopeThenWalkToTheirMarker()
+        [TestCase(1)]
+        [TestCase(2)]
+        [TestCase(3)]
+        [TestCase(4)]
+        public void OperatorsStayOutsideBothRopesWhileWalkingToTheirMarker(int count)
         {
-            // In a full squad the first marker sits beside the rope, so the operator has to walk to it.
-            var party = Cast(4);
-            float touchdown = ExitStarts[0] + CabinExit + insertion.descentSeconds;
-            insertion.Evaluate(touchdown + .1f);
-            Vector3 anchor = insertion.ropeAnchors[0].position;
-            Vector3 root = insertion.Actors[0].transform.position;
-            Assert.That(Vector3.ProjectOnPlane(root - anchor, Vector3.up).magnitude, Is.LessThan(.3f), "Lands under the rope.");
-            Assert.That(Vector3.ProjectOnPlane(root - party[0].arrival, Vector3.up).magnitude, Is.GreaterThan(.5f));
-            insertion.Evaluate(touchdown + 1.2f);
-            Vector3 walking = insertion.Actors[0].transform.position;
-            Assert.That(Vector3.Distance(walking, root), Is.GreaterThan(.2f), "Walks toward the marker.");
+            var party = Cast(count);
+            var towardRope = Vector3.ProjectOnPlane(insertion.hover.right, Vector3.up).normalized;
+            for (int slot = 0; slot < count; slot++)
+            {
+                float touchdown = ExitStarts[slot] + CabinExit + insertion.descentSeconds;
+                var actor = insertion.Actors[slot];
+                foreach (float afterLanding in new[] { .1f, .45f, .9f, 1.35f, 1.8f })
+                {
+                    insertion.Evaluate(touchdown + afterLanding);
+                    for (int lane = 0; lane < Mathf.Min(2, count); lane++)
+                    {
+                        var atChest = insertion.RopePointAtHeight(lane, actor.pelvis.position.y + .42f);
+                        Assert.That(Vector3.Dot(atChest - actor.transform.position, towardRope), Is.GreaterThan(.4f),
+                            $"Slot {slot} at {afterLanding}s after touchdown stays clear of rope {lane}.");
+                    }
+                }
+                AssertAtArrival(slot, party[slot]);
+            }
         }
 
         [TestCase(0)]
@@ -155,8 +165,8 @@ namespace FPS.Tests
         {
             Cast(1);
             insertion.Evaluate(4f);
-            var screen = insertion.doorModel.transform.Find("InsertionCabinScreen(Clone)");
-            Assert.That(screen, Is.Not.Null, "The cabin screen prefab loads from Resources.");
+            var screen = insertion.doorModel.transform.Find("InsertionCabinScreen");
+            Assert.That(screen, Is.Not.Null, "The cabin screen is authored under the helicopter door.");
             Assert.That(screen.gameObject.activeSelf, Is.False);
             insertion.Evaluate(6.8f);
             Assert.That(screen.gameObject.activeSelf, Is.True);

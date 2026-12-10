@@ -1,0 +1,24 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 50b53e4096ca57d42aa6f7fb59788ca7, type: 3}
+  m_Name: StaticDifficulty_Easy
+  m_EditorClassIdentifier: FPS::FPS.StaticDifficultyProfileAsset
+  difficulty: 0
+  stats:
+    hpMultiplier: 0.5
+    damageMultiplier: 0.5
+    speedMultiplier: 0.8
+    maxConcurrentAttackers: 2
+    spawnIntervalMultiplier: 1.25
+    maxAliveMultiplier: 0.7
+    specialSpawnChance: 0.05
+    enableRubberBanding: 0

@@ -167,7 +167,7 @@ namespace FPS
             playerVisibility = GetComponent<PlayerVisibilityController>();
             if (NetworkGameManager.Instance != null)
             {
-                NetworkHardeningSettings settings = NetworkGameManager.Instance.Settings;
+                NetworkHardeningConfig settings = NetworkGameManager.Instance.Settings;
                 ownerCorrectionSmoothTime = settings.OwnerCorrectionSmoothSeconds;
                 ownerHardSnapDistance = settings.OwnerHardSnapDistance;
                 maxRepeatedInputTicks = Mathf.Max(1,
@@ -437,7 +437,7 @@ namespace FPS
             if (!IsFinite(input.move.x) || !IsFinite(input.move.y) || !IsFinite(input.yaw) || !IsFinite(input.pitch))
                 return false;
 
-            NetworkHardeningSettings settings = NetworkHardeningRuntime.Current;
+            NetworkHardeningConfig settings = NetworkHardeningRuntime.Current;
             if (input.tick < nextExpectedTick - settings.MaxPastInputTicks)
                 return false;
 

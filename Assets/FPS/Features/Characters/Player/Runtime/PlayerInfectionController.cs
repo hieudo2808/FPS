@@ -44,8 +44,6 @@ namespace FPS
         [SerializeField] private AudioClip coughSound;
         [SerializeField] private AudioClip criticalCoughSound;
         [SerializeField] private AudioClip sepsisCoughSound;
-        [SerializeField] private AudioClip sepsisHeartbeatSound;
-        [SerializeField] private AudioClip implantHitSound;
 
         // =========================================================
         // REPLICATED NETWORK STATE
@@ -60,23 +58,16 @@ namespace FPS
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
-        private readonly NetworkVariable<float> networkSepsisTimer = new(
-            0f,
-            NetworkVariableReadPermission.Everyone,
-            NetworkVariableWritePermission.Server);
-
         // =========================================================
         // LOCAL TIMERS & STATE
         // =========================================================
         private float lastCoughTime;
         private float lastSepsisNoiseTime;
         private float lastSepsisDrainTime;
-        private float sepsisTimeRemaining;
         private readonly Dictionary<ulong, float> nearbyTeammateExposures = new();
 
         private float localInfection;
         private InfectionStage localStage = InfectionStage.None;
-        private float localSepsisTimer;
 
         // Offline/edit-mode instances do not have a NetworkBehaviour binding. Keep their
         // state in memory instead of writing a NetworkVariable before NGO has spawned them.
@@ -96,7 +87,6 @@ namespace FPS
         public event Action<InfectionStage, InfectionStage> OnStageChanged;
         public event Action<Vector3, float> OnNoiseEmittedServer;
         public event Action<float> OnSepsisDrainServer;
-        public event Action OnSepsisExpiredServer;
 
         // Static event for global AI awareness (zombies listen to this)
         public static event Action<Vector3, float, PlayerInfectionController> GlobalInfectionNoiseServer;
@@ -106,7 +96,6 @@ namespace FPS
         // =========================================================
         public float CurrentInfection => HasBoundNetworkState ? networkInfection.Value : localInfection;
         public InfectionStage CurrentStage => HasBoundNetworkState ? networkStage.Value : localStage;
-        public float SepsisTimeRemaining => HasBoundNetworkState ? networkSepsisTimer.Value : localSepsisTimer;
         public bool IsInfected => CurrentInfection > 0.01f;
         public bool IsCritical => CurrentStage >= InfectionStage.Critical;
         public bool IsSepsis => CurrentStage == InfectionStage.Sepsis;
@@ -172,8 +161,6 @@ namespace FPS
                 enabled = false;
                 return;
             }
-
-            sepsisTimeRemaining = 0f;
         }
 
         public override void OnNetworkSpawn()
@@ -357,23 +344,12 @@ namespace FPS
             if (!CanMutateAuthoritativeState || !float.IsFinite(amount) || amount <= 0f) return;
             float newInfection = Mathf.Clamp(CurrentInfection - amount, 0f, MaxInfection);
             SetInfectionServer(newInfection);
-
-            if (newInfection < SepsisThreshold)
-            {
-                localSepsisTimer = 0f;
-                sepsisTimeRemaining = 0f;
-                if (HasBoundNetworkState) networkSepsisTimer.Value = 0f;
-            }
         }
 
         public void CureServer()
         {
             if (!CanMutateAuthoritativeState) return;
             SetInfectionServer(0f);
-            sepsisTimeRemaining = 0f;
-            localSepsisTimer = 0f;
-            if (HasBoundNetworkState)
-                networkSepsisTimer.Value = 0f;
         }
 
         public void SetInfectionServer(float amount)
@@ -386,16 +362,8 @@ namespace FPS
             float prevInfection = CurrentInfection;
             InfectionStage prevStage = CurrentStage;
 
-            if (prevStage != newStage)
-            {
-                if (newStage == InfectionStage.Sepsis)
-                    lastSepsisDrainTime = lastSepsisNoiseTime = Time.time;
-                else if (prevStage == InfectionStage.Sepsis)
-                {
-                    sepsisTimeRemaining = localSepsisTimer = 0f;
-                    if (HasBoundNetworkState) networkSepsisTimer.Value = 0f;
-                }
-            }
+            if (prevStage != newStage && newStage == InfectionStage.Sepsis)
+                lastSepsisDrainTime = lastSepsisNoiseTime = Time.time;
 
             localInfection = clamped;
             localStage = newStage;
@@ -408,9 +376,6 @@ namespace FPS
                     networkStage.Value = newStage;
                 }
             }
-
-            if (IsServer && prevStage != newStage && cachedHealth != null && cachedHealth.StablePlayerId.IsValid)
-                BalanceTrace.InfectionStage(cachedHealth.StablePlayerId.Value, newStage, clamped);
 
             if (!HasBoundNetworkState)
             {

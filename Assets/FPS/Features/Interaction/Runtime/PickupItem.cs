@@ -59,27 +59,6 @@ namespace FPS
             return "weapon";
         }
 
-        private static string FormatKeyName(KeyCode key)
-        {
-            return key switch
-            {
-                KeyCode.Mouse0 => "Left Mouse",
-                KeyCode.Mouse1 => "Right Mouse",
-                KeyCode.Mouse2 => "Middle Mouse",
-                KeyCode.Alpha0 => "0",
-                KeyCode.Alpha1 => "1",
-                KeyCode.Alpha2 => "2",
-                KeyCode.Alpha3 => "3",
-                KeyCode.Alpha4 => "4",
-                KeyCode.Alpha5 => "5",
-                KeyCode.Alpha6 => "6",
-                KeyCode.Alpha7 => "7",
-                KeyCode.Alpha8 => "8",
-                KeyCode.Alpha9 => "9",
-                _ => key.ToString().Replace("Keypad", "Numpad ")
-            };
-        }
-
         public void Interact(NetworkObject interactorObject)
         {
             TryClaimServer(interactorObject);

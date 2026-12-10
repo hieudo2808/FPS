@@ -1,6 +1,6 @@
 # Factory: giữ thông tin của HUD gốc, bỏ khung thừa · 22/11/2026
 
-[Mở bản so sánh tương tác](./58-hud-factory.html) · [Rà soát toàn bộ UI](./55-danh-gia-hud-va-giao-dien-2026-11-21.md) · [Kế hoạch và tham khảo RE9, Genshin, L4D2, VALORANT](./56-huong-thiet-ke-hud-va-giao-dien-2026-11-22.md).
+[Mở bản so sánh tương tác](./58-hud-factory.html) · [Rà soát toàn bộ UI](./55-danh-gia-hud-va-giao-dien-2026-11-21.md) · [Kế hoạch và tham khảo RE9, Genshin, L4D2](./56-huong-thiet-ke-hud-va-giao-dien-2026-11-22.md).
 
 **Quyết định Q7–9 và phản hồi mới.** HP và infection tách hoàn toàn: ngoại lệ theo chỉ đạo trực tiếp của người dùng đối với quy tắc dự án “merge health and infection into one bar”. Giữ phần task **trong HUD gốc của game**, cả chữ, viền và khoảng đệm. Đội có ba hàng cơ bản, không có tiêu đề SQUAD. Luôn nhìn thấy bốn món, số lượng, súng đang cầm, súng có thể đổi sang và phím tương ứng. Cụm đồ nằm trên danh sách súng như HUD gốc; bỏ khung nền cứng và khung ô quanh món. Đây là mẫu để duyệt, chưa triển khai.
 

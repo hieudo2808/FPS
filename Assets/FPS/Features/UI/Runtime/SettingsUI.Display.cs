@@ -13,22 +13,15 @@ namespace FPS
         [SerializeField] private TMP_Dropdown resolutionDropdown;
         [SerializeField] private TMP_Dropdown windowModeDropdown;
         [SerializeField] private Slider fieldOfViewSlider;
+        [SerializeField] private TextMeshProUGUI fieldOfViewValueText;
         [SerializeField] private Slider brightnessSlider;
+        [SerializeField] private TextMeshProUGUI brightnessValueText;
         [SerializeField] private Toggle reduceMotionToggle;
         [SerializeField] private Toggle highContrastToggle;
-        [SerializeField] private ConfirmDialogView displayConfirmPrefab;
         [SerializeField] private CanvasGroup settingsShell;
-        [SerializeField] private Button[] extraBindingButtons = new Button[0];
-
-        private static readonly (string action, string part)[] ExtraBindings =
-        {
-            ("Move", "up"), ("Move", "down"), ("Move", "left"), ("Move", "right"),
-            ("Jump", null), ("Sprint", null), ("Crouch", null), ("ReadKeyData", null),
-            ("Inspect", null), ("Track", null)
-        };
+        [SerializeField] private ConfirmDialogView displayConfirm;
 
         private List<Resolution> resolutions;
-        private ConfirmDialogView displayConfirm;
         private bool displayPending;
         private float displayDeadline;
         private int secondsRemaining;
@@ -49,8 +42,6 @@ namespace FPS
                 labels.Add($"{resolution.width} × {resolution.height}");
             resolutionDropdown.ClearOptions();
             resolutionDropdown.AddOptions(labels);
-            windowModeDropdown.ClearOptions();
-            windowModeDropdown.AddOptions(new List<string> { "Windowed", "Borderless", "Fullscreen" });
             RefreshDisplaySelection(settings);
             resolutionDropdown.onValueChanged.AddListener(index =>
             {
@@ -60,11 +51,6 @@ namespace FPS
             windowModeDropdown.onValueChanged.AddListener(index => PreviewDisplay(settings.ResolutionWidth,
                 settings.ResolutionHeight, (DisplayWindowMode)index, windowModeDropdown));
 
-            fieldOfViewSlider.minValue = SettingsManager.MinFieldOfView;
-            fieldOfViewSlider.maxValue = SettingsManager.MaxFieldOfView;
-            fieldOfViewSlider.wholeNumbers = true;
-            brightnessSlider.minValue = SettingsManager.MinBrightness;
-            brightnessSlider.maxValue = SettingsManager.MaxBrightness;
             RefreshComfortSelection(settings);
             fieldOfViewSlider.onValueChanged.AddListener(value =>
             {
@@ -84,14 +70,12 @@ namespace FPS
 
         private void UnregisterDisplayAndAccessibility()
         {
-            accessibilityTabButton?.onClick.RemoveAllListeners();
             resolutionDropdown?.onValueChanged.RemoveAllListeners();
             windowModeDropdown?.onValueChanged.RemoveAllListeners();
             fieldOfViewSlider?.onValueChanged.RemoveAllListeners();
             brightnessSlider?.onValueChanged.RemoveAllListeners();
             reduceMotionToggle?.onValueChanged.RemoveAllListeners();
             highContrastToggle?.onValueChanged.RemoveAllListeners();
-            foreach (Button button in extraBindingButtons) button?.onClick.RemoveAllListeners();
             if (SettingsManager.HasInstance)
                 SettingsManager.Instance.HighContrastChanged -= RefreshTabContrast;
         }
@@ -109,7 +93,7 @@ namespace FPS
             var settings = SettingsManager.Instance;
             if (displayPending || (width == settings.ResolutionWidth && height == settings.ResolutionHeight &&
                 mode == settings.WindowMode)) return;
-            if (displayConfirmPrefab == null)
+            if (displayConfirm == null)
             {
                 RefreshDisplaySelection(settings);
                 return;
@@ -120,8 +104,6 @@ namespace FPS
             displayDeadline = Time.unscaledTime + DisplayModes.ConfirmSeconds;
             secondsRemaining = (int)DisplayModes.ConfirmSeconds;
             settings.SetDisplay(width, height, mode, persist: false);
-            if (displayConfirm == null) displayConfirm = Instantiate(displayConfirmPrefab, transform, false);
-            displayConfirm.transform.SetAsLastSibling();
             settingsShell.interactable = settingsShell.blocksRaycasts = false;
             displayConfirm.Show(LeaveConfirmCopy.ForDisplay(CountdownText()),
                 () => CloseDisplayPreview(keep: true), () => CloseDisplayPreview(keep: false), opener, "Revert");
@@ -180,14 +162,12 @@ namespace FPS
 
         private void SetFieldOfViewLabel(float value)
         {
-            var label = FindSliderValueText(fieldOfViewSlider);
-            if (label != null) label.text = $"{value:0}°";
+            if (fieldOfViewValueText != null) fieldOfViewValueText.text = $"{value:0}°";
         }
 
         private void SetBrightnessLabel(float value)
         {
-            var label = FindSliderValueText(brightnessSlider);
-            if (label != null) label.text = value.ToString("+0.0;-0.0;+0.0", CultureInfo.InvariantCulture);
+            if (brightnessValueText != null) brightnessValueText.text = value.ToString("+0.0;-0.0;+0.0", CultureInfo.InvariantCulture);
         }
 
         private void ResetDisplayAndAccessibility()

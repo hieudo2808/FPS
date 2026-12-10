@@ -33,14 +33,10 @@ namespace FPS
             zone = newZone;
             damageMultiplier = multiplier;
             ownerNetworkObject = netObj;
-            damageTarget = target is IDamageable ? target : FindDamageTargetInParents();
+            damageTarget = target is IDamageable ? target : null;
         }
 
-        private void Awake()
-        {
-            ResolveReferences();
-        }
-
+#if UNITY_EDITOR
         private void Reset()
         {
             damageMultiplier = GetDefaultMultiplier(zone);
@@ -64,22 +60,12 @@ namespace FPS
 
         private MonoBehaviour FindDamageTargetInParents()
         {
-            Transform current = transform;
-            while (current != null)
-            {
-                MonoBehaviour[] behaviours = current.GetComponents<MonoBehaviour>();
-                for (int index = 0; index < behaviours.Length; index++)
-                {
-                    MonoBehaviour behaviour = behaviours[index];
-                    if (behaviour != null && behaviour is IDamageable)
-                        return behaviour;
-                }
-
-                current = current.parent;
-            }
-
+            for (Transform current = transform; current != null; current = current.parent)
+                foreach (MonoBehaviour behaviour in current.GetComponents<MonoBehaviour>())
+                    if (behaviour is IDamageable) return behaviour;
             return null;
         }
+#endif
 
         public static float GetDefaultMultiplier(HitboxZone hitboxZone)
         {

@@ -66,13 +66,6 @@ namespace FPS.Tests.QaFinal.Editor
             Assert.That(playback.Transcript, Is.Empty);
         }
 
-        [Test]
-        public void MenuBuildIdentity_UsesTheRuntimeIdentityAndProtocol()
-        {
-            Assert.That(Application.version, Is.EqualTo("0.2.0"));
-            Assert.That(BuildIdentity.MenuLabel, Is.EqualTo($"{Application.version} · {BuildIdentity.Id} · Protocol {NetworkProtocol.Version}"));
-        }
-
         private static CampaignContentCatalog Catalog() => AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(CatalogPath);
     }
 }

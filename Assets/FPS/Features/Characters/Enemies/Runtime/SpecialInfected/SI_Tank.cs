@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using UniBT;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
@@ -128,26 +127,10 @@ namespace FPS
         protected override bool AutoTriggerPrimaryAbility => false;
         protected override bool PreserveAuthoredAgentSettings => true;
 
-        public SI_Tank()
-        {
-            specialType = SpecialType.Tank;
-            allowedInSoloMode = true;
-            specialHPMultiplier = 1f;
-            abilityCooldown = 3f;
-        }
-
         protected override void Start()
         {
-            specialType = SpecialType.Tank;
-            allowedInSoloMode = true;
-            specialHPMultiplier = 1f;
-            abilityCooldown = 3f;
-            staggerDuration = FullStaggerDuration;
             base.Start();
-            DisableBehaviorTreeBrain();
             SubscribeToHealth();
-            if (animator != null)
-                animator.applyRootMotion = false;
         }
 
         protected override void TickCustomServerBrain()
@@ -229,14 +212,13 @@ namespace FPS
             return EnemyScalingResolver.GetSpecialHealth(
                 SpecialType.Tank,
                 playerCount,
-                authoredMaxHealth) * Mathf.Max(0.01f, difficulty);
+                authoredMaxHealth,
+                scalingProfile) * Mathf.Max(0.01f, difficulty);
         }
 
         public static float CalculateTankMaxHealth(int playerCount, float healthPerPlayer = 2500f)
         {
             int count = ClampSupportedPlayerCount(playerCount);
-            if (Mathf.Approximately(healthPerPlayer, 2500f))
-                return EnemyScalingResolver.GetSpecialHealth(SpecialType.Tank, count, healthPerPlayer);
             return Mathf.Max(1f, healthPerPlayer) * count;
         }
 
@@ -849,13 +831,6 @@ namespace FPS
             return IsAgentReady() && !agent.isStopped && agent.hasPath
                 ? EnemyLocomotionState.Moving
                 : EnemyLocomotionState.Idle;
-        }
-
-        private void DisableBehaviorTreeBrain()
-        {
-            BehaviorTree behaviorTree = GetComponent<BehaviorTree>();
-            if (behaviorTree != null)
-                behaviorTree.enabled = false;
         }
     }
 }

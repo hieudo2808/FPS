@@ -19,12 +19,17 @@ namespace FPS
         public void SetStatus(string value, bool danger = false)
         {
             status = value;
-            if (description != null) description.color = danger ? MenuTheme.Danger : MenuTheme.Muted;
+            if (description != null) description.color = danger ? SelectedUiTheme.Current.Danger : SelectedUiTheme.Current.Muted;
             Refresh();
         }
 
-        private void OnEnable() => Refresh();
-        private void LateUpdate() => Refresh();
+        private void OnEnable()
+        {
+            MenuHint.Changed += Refresh;
+            Refresh();
+        }
+
+        private void OnDisable() => MenuHint.Changed -= Refresh;
 
         private void Refresh()
         {

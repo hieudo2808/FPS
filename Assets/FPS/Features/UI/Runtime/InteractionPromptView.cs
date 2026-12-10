@@ -18,7 +18,6 @@ namespace FPS
         /// <summary>Gap between the crosshair centre and the first line: half the 64 px hold ring plus spacing.</summary>
         public const float BelowCrosshair = 44;
         private const int MaxLines = 3;
-        private const float KeyHeight = 44, KeyGap = 12, LineGap = 6;
         private static readonly Regex KeyPattern = new(@"^\[(?<key>[^\]]+)\]\s*", RegexOptions.Compiled);
         private static readonly HashSet<string> KeepUpper = new() { "BRT", "HP", "PC", "CRT", "ID", "UV", "OK" };
 
@@ -65,6 +64,16 @@ namespace FPS
             root = (RectTransform)transform;
             if (shown == null) root.gameObject.SetActive(false);
         }
+        private void OnEnable()
+        {
+            UiStateStack.Changed += Refresh;
+            InputManager.InputStateChanged += Refresh;
+        }
+        private void OnDisable()
+        {
+            UiStateStack.Changed -= Refresh;
+            InputManager.InputStateChanged -= Refresh;
+        }
         private void OnDestroy() { if (Instance == this) Instance = null; }
 
         /// <summary>Prompt from whatever the crosshair is on (pickups, doors, objectives).</summary>
@@ -82,8 +91,6 @@ namespace FPS
             Refresh();
         }
 
-        private void LateUpdate() => Refresh();
-
         private void Refresh()
         {
             string text = !string.IsNullOrWhiteSpace(campaignText) ? campaignText : worldVisible ? worldText : null;
@@ -98,7 +105,6 @@ namespace FPS
         {
             string[] raw = text.Split('\n');
             bool locked = raw[0].StartsWith("\U0001F512", System.StringComparison.Ordinal);
-            float y = 0;
             for (int i = 0; i < MaxLines; i++)
             {
                 var line = lines[i];
@@ -107,33 +113,13 @@ namespace FPS
                 if (!used) continue;
                 Parse(raw[i], out string key, out string label);
                 bool primary = i == 0;
-                float size = primary ? Theme.HudBody : Theme.HudSmall;
-                Color color = primary && !locked ? Theme.Text : Theme.Muted;
-                line.label.fontSize = line.key.fontSize = size;
-                line.label.color = color;
+                line.label.color = primary && !locked ? Theme.Text : Theme.Muted;
                 line.label.text = label;
                 line.key.text = key ?? "";
                 line.cap.gameObject.SetActive(key != null);
                 line.cap.color = SelectedUiTheme.SurfaceTint(locked ? .45f : 1);
                 line.key.color = locked ? Theme.Muted : Theme.Text;
-                float height = primary ? KeyHeight : KeyHeight - 4;
-                float keyWidth = key != null ? Mathf.Max(height - 2, Mathf.Ceil(line.key.GetPreferredValues(key).x) + 18) : 0;
-                float labelWidth = Mathf.Ceil(line.label.GetPreferredValues(label).x) + 2;
-                float width = keyWidth + (key != null ? KeyGap : 0) + labelWidth;
-                line.rect.anchoredPosition = new Vector2(0, -y);
-                line.rect.sizeDelta = new Vector2(width, height);
-                Place(line.cap.rectTransform, 0, keyWidth, height);
-                Place(line.label.rectTransform, width - labelWidth, labelWidth, height);
-                y += height + LineGap;
             }
-        }
-
-        private static void Place(RectTransform rect, float x, float width, float height)
-        {
-            rect.anchorMin = rect.anchorMax = new Vector2(0, .5f);
-            rect.pivot = new Vector2(0, .5f);
-            rect.anchoredPosition = new Vector2(x, 0);
-            rect.sizeDelta = new Vector2(width, height);
         }
 
         /// <summary>"[HOLD F] CALL B2 FREIGHT LIFT" → key F, "Hold to call B2 freight lift".</summary>

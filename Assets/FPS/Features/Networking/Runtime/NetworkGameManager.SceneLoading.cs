@@ -9,6 +9,9 @@ namespace FPS
     {
         private enum LoadingDestination { None, Lobby, Match, Synchronizing, Menu }
 
+        [Header("Loading UI")]
+        [SerializeField] private GameObject loadingScreenPrefab;
+
         private LoadingScreen loadingScreen;
         private LoadingDestination loadingDestination;
         private NetworkSceneManager loadingSceneManager;
@@ -23,8 +26,8 @@ namespace FPS
                 localMatchLoaded = false;
                 loadingDestination = destination;
             }
-            if (loadingScreen == null && Resources.Load<GameObject>("LoadingScreen") is { } prefab)
-                loadingScreen = Instantiate(prefab, transform).GetComponent<LoadingScreen>();
+            if (loadingScreen == null && loadingScreenPrefab != null)
+                loadingScreen = Instantiate(loadingScreenPrefab, transform).GetComponent<LoadingScreen>();
             if (loadingScreen != null) loadingScreen.Show();
         }
 

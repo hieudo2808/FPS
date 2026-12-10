@@ -25,7 +25,7 @@ namespace FPS.Tests
     /// Review footage, not a pass/fail test: the Editor hosts GameScene with the built peer as teammate and records
     /// each weapon in first person, each enemy type, and going down, with every sound logged against the frames.
     /// </summary>
-    public sealed class AudioVisualCapture
+    public sealed partial class AudioVisualCapture
     {
         const BindingFlags Private = BindingFlags.Instance | BindingFlags.NonPublic;
         const string Evidence = "Reports/Audio-2026-11-14/";
@@ -132,7 +132,7 @@ namespace FPS.Tests
             clientPlayer = hostOnly ? null : network.ConnectedClients[remote].PlayerObject.GetComponent<PlayerHealth>();
             foreach (var p in hostOnly ? new[] { hostPlayer } : new[] { hostPlayer, clientPlayer })
                 typeof(PlayerHealth).GetField("campaignProtectionUntil", Private)?.SetValue(p, campaign.Now + 1e6);
-            if (!hostOnly) yield return WaitFor(() => Read()?.hasPlayer == true, 60, "the client to own its player");
+            if (!hostOnly) yield return WaitFor(() => clientPlayer != null, 60, "the client to own its player");
         }
 
         [UnityTearDown]
@@ -458,16 +458,6 @@ namespace FPS.Tests
             victim.TakeDamage(new DamageInfo(amount, ulong.MaxValue, -1, victim.transform.position + Vector3.up,
                 damageType: DamageType.Melee, hitZone: zone, sourcePosition: victim.transform.position + (sourceDirection ?? victim.transform.forward) * 2f));
 
-        CampaignPeerProbe.Status Read()
-        {
-            try
-            {
-                string path = Path.Combine(exchange, "status.json");
-                return File.Exists(path) ? JsonUtility.FromJson<CampaignPeerProbe.Status>(File.ReadAllText(path)) : null;
-            }
-            catch (IOException) { return null; }
-        }
-
         static IEnumerator Pause(float seconds)
         {
             float until = Time.realtimeSinceStartup + seconds;
@@ -481,9 +471,7 @@ namespace FPS.Tests
             {
                 if (Time.realtimeSinceStartup >= until)
                 {
-                    var seen = Read();
                     string detail = $"TIMEOUT waiting {seconds:0}s for {what} | host clients={NetworkManager.Singleton?.ConnectedClientsList.Count}"
-                        + (seen != null ? $" | client seq={seen.sequence} connected={seen.connected} scene={seen.scene} player={seen.hasPlayer} hits={seen.enemyHitsPresented} msg={seen.lastMessage}" : " | client wrote no status")
                         + (player != null && player.HasExited ? $" | client process exited with {player.ExitCode}" : "");
                     Clock(detail);
                     Assert.Fail(detail);

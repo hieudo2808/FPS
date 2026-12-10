@@ -19,7 +19,6 @@ namespace FPS
         [SerializeField] private bool showDebugRay = false;
 
         private IInteractable currentInteractable;
-        private ItemOutline currentOutline;
         private SurvivalPickupPresentation currentPickupPresentation;
         private NetworkObject currentNetworkObject;
         private SurvivalInventory survivalInventory;
@@ -157,8 +156,6 @@ namespace FPS
             currentInteractable = interactable;
             currentNetworkObject = hitTransform.GetComponentInParent<NetworkObject>();
 
-            currentOutline = hitTransform.GetComponentInParent<ItemOutline>();
-            currentOutline?.ShowOutline();
             currentPickupPresentation = hitTransform.GetComponentInParent<SurvivalPickupPresentation>();
             currentPickupPresentation?.Highlight(true);
 
@@ -171,10 +168,8 @@ namespace FPS
         {
             if (currentInteractable == null) return;
 
-            currentOutline?.HideOutline();
             currentPickupPresentation?.Highlight(false);
             currentPickupPresentation = null;
-            currentOutline        = null;
             currentInteractable   = null;
             currentNetworkObject  = null;
 

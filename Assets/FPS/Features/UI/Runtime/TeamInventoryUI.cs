@@ -18,10 +18,6 @@ namespace FPS
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         private enum Tab : byte { KeyItems, Files, Missions, Controls }
         private static readonly Tab[] JournalTabs = { Tab.Missions, Tab.Files, Tab.Controls };
-        private const float W = 1920, H = 1080;
-
-        [SerializeField] private Sprite campaignPanel;
-        public Sprite CampaignPanel => campaignPanel;
 
         public static TeamInventoryUI Instance { get; private set; }
         public static bool IsOpen => UiStateStack.Contains(UiScreen.Inventory) || UiStateStack.Contains(UiScreen.Journal);
@@ -29,12 +25,10 @@ namespace FPS
 
         // Authored in GameScene under TeamInventoryCanvas (scene authoring phase 3).
         [SerializeField] private GameObject root;
-        [SerializeField] private SelectedUiTypography typography;
         [SerializeField] private TMP_Text title, pauseStatus;
         [SerializeField] private Button closeButton;
         [SerializeField] private TMP_Text closeKey;
-        [SerializeField] private Button keyItemsTab, missionsTab, filesTab;
-        private Button controlsTab;
+        [SerializeField] private Button keyItemsTab, missionsTab, filesTab, controlsTab;
         [SerializeField] private GameObject previousTabKey, nextTabKey;
         [SerializeField] private Button pinButton;
         [SerializeField] private TMP_Text pinLabel;
@@ -55,6 +49,8 @@ namespace FPS
         [Header("List row prefabs")]
         [SerializeField] private TeamInventoryRowView rowPrefab;
         [SerializeField] private TeamInventoryGroupView groupPrefab;
+        [Header("Icons")]
+        [SerializeField] private Sprite defaultKeyItemIcon, missionCompleteIcon, missionActiveIcon, missionLockedIcon;
         private Button selectedRow;
         private CampaignHUD trackingHud;
         private InputManager input;
@@ -75,9 +71,7 @@ namespace FPS
         private CampaignKeyItemId selectedItem;
         private bool focusOnRefresh;
         private bool forceRefresh;
-        private CampaignFileId pendingFile;
         private CampaignFileId pendingJournalFile;
-        private uint pendingRevision;
         private readonly List<GameObject> rows = new();
         // What a row shows when keyboard focus lands on it (mouse clicks also run it).
         private readonly Dictionary<GameObject, Action> previews = new();
@@ -87,19 +81,6 @@ namespace FPS
         {
             if (Instance != null && Instance != this) { Destroy(this); return; }
             Instance = this;
-            // Each tab button passes its own tab, so these stay code listeners.
-            AddTabListener(keyItemsTab, Tab.KeyItems);
-            AddTabListener(missionsTab, Tab.Missions);
-            AddTabListener(filesTab, Tab.Files);
-            if (filesTab != null)
-            {
-                controlsTab = Instantiate(filesTab, filesTab.transform.parent, false);
-                controlsTab.name = "ControlsTab";
-                controlsTab.transform.SetSiblingIndex(filesTab.transform.GetSiblingIndex() + 1);
-                controlsTab.GetComponentInChildren<TMP_Text>().text = "CONTROLS";
-                controlsTab.gameObject.SetActive(false);
-                AddTabListener(controlsTab, Tab.Controls);
-            }
             UpdateClosePrompt();
             HudSignals.NotifySourcesChanged();
         }
@@ -112,7 +93,7 @@ namespace FPS
         private void OnDisable()
         {
             HudSignals.SourcesChanged -= BindSources;
-            UnbindSources(); Close(); CancelPendingFile(); CancelPendingJournalFile();
+            UnbindSources(); Close(); CancelPendingJournalFile();
         }
         private void OnDestroy() { if (Instance == this) Instance = null; }
 
@@ -195,19 +176,7 @@ namespace FPS
             Refresh();
             if (CanShowFile(pendingJournalFile))
             { var id = pendingJournalFile; pendingJournalFile = CampaignFileId.None; OpenFile(id); }
-            // A picked-up file is read on paper in the world; the squad inventory never opens by itself.
-            if (pendingFile != CampaignFileId.None && campaign != null && campaign.State.revision >= pendingRevision) CancelPendingFile();
         }
-
-        public void AcknowledgeFile(CampaignFileId id, uint revision)
-        {
-            pendingFile = id; pendingRevision = revision;
-            CancelInvoke(nameof(CancelPendingFile));
-            Invoke(nameof(CancelPendingFile), 3f);
-            OnCampaignChanged();
-        }
-
-        public void CancelPendingFile() { pendingFile = CampaignFileId.None; CancelInvoke(nameof(CancelPendingFile)); }
 
         private void ForceRefresh() { forceRefresh = true; Refresh(); }
         private void OnPromptBindingsChanged()
@@ -220,7 +189,6 @@ namespace FPS
         {
             if (closeKey == null) return;
             closeKey.text = SurvivalHotbar.Key(journalMode ? "Journal" : "Inventory", journalMode ? "J" : "I");
-            FitKeycap(closeKey);
         }
 
         public void Toggle()
@@ -362,7 +330,6 @@ namespace FPS
             SetTabState(filesTab, tab == Tab.Files);
             SetTabState(missionsTab, tab == Tab.Missions);
             SetTabState(controlsTab, tab == Tab.Controls);
-            typography.Refresh();
             resumeButton.gameObject.SetActive(canResume);
 
             switch (tab)
@@ -404,7 +371,7 @@ namespace FPS
                 bool consumed = item.consumedAfter != CampaignObjectiveId.None && campaign.State.Has(item.consumedAfter);
                 if (!item.IsOwned(campaign.State)) continue;
                 string status = consumed ? "Used" : item.persistAfterUse ? "Secured" : "Carried by the squad";
-                Sprite icon = item.icon != null ? item.icon : HudSkin.Get("KeyItem");
+                Sprite icon = item.icon != null ? item.icon : defaultKeyItemIcon;
                 string name = InteractionPromptView.Sentence(item.title);
                 Action show = () => { selectedItem = item.id; ShowDetail(icon, name, status, item.description); };
                 Button row = AddRow(name, status, icon, show);
@@ -558,14 +525,17 @@ namespace FPS
                 CampaignTextHighlight.Format(HintKeyText.Format(body), Theme));
         }
 
-        private static Sprite MissionIcon(bool done, bool available) => HudSkin.Get(done ? "Complete" : available ? "Mission" : "Locked");
+        private Sprite MissionIcon(bool done, bool available)
+            => done ? missionCompleteIcon : available ? missionActiveIcon : missionLockedIcon;
 
         // ---------- layout ----------
 
-        private void AddTabListener(Button button, Tab target)
+        public void SelectTab(int index)
         {
-            if (button == null) return;
-            button.onClick.AddListener(() => { tab = target; if (journalMode) journalTab = tab; focusOnRefresh = true; ForceRefresh(); });
+            tab = (Tab)index;
+            if (journalMode) journalTab = tab;
+            focusOnRefresh = true;
+            ForceRefresh();
         }
 
         /// <summary>Pin button (persistent listener on PinKeyData): pins or unpins the selected file.</summary>
@@ -579,12 +549,6 @@ namespace FPS
         {
             if (campaign == null) return;
             campaign.RequestRetry(true); Close();
-        }
-
-        private static void FitKeycap(TMP_Text key)
-        {
-            var element = key.transform.parent.GetComponent<LayoutElement>();
-            if (element != null) element.preferredWidth = Mathf.Max(38, Mathf.Ceil(key.GetPreferredValues(key.text).x) + 18);
         }
 
         // One list row from TeamInventoryRow.prefab: optional icon, name and a muted status; the selected row gets the keycap outline.
@@ -634,14 +598,8 @@ namespace FPS
             bool withIcon = icon != null && tab == Tab.KeyItems;
             detailFrame.gameObject.SetActive(withIcon);
             detailIcon.sprite = icon;
-            float x = withIcon ? 252 : 0, w = 920 - x;
-            Place(detailTitle.rectTransform, x, 0, w, 96, 920, 620);
             detailTitle.text = heading;
-            float titleHeight = Mathf.Min(96, Mathf.Ceil(detailTitle.GetPreferredValues(heading, w, 200).y));
-            Place(detailStatus.rectTransform, x, titleHeight + 10, w, 24, 920, 620);
             detailStatus.text = status.ToUpperInvariant();
-            float bodyTop = titleHeight + 54;
-            Place((RectTransform)bodyScroll.transform, x, bodyTop, w, 620 - bodyTop, 920, 620);
             detailBody.text = body ?? "";
             detailBody.rectTransform.anchoredPosition = Vector2.zero;
         }
@@ -664,19 +622,11 @@ namespace FPS
         private static void StyleRow(Button button, bool selected)
         {
             if (button == null) return;
-            var colors = ColorBlock.defaultColorBlock;
+            var colors = button.colors;
             colors.normalColor = selected ? Theme.Selection : Color.clear;
-            colors.highlightedColor = colors.selectedColor = Theme.SelectionFocus;
-            colors.pressedColor = Theme.SelectionPressed;
-            colors.disabledColor = Color.clear; colors.fadeDuration = .06f;
             button.colors = colors;
             var row = button.GetComponent<TeamInventoryRowView>();
             if (row != null) row.SelectionFrame.SetActive(selected);
         }
-
-        // ---------- primitives ----------
-
-        private static void Place(RectTransform rect, float x, float y, float width, float height, float parentWidth = W, float parentHeight = H)
-            => SelectedUiTheme.Place(rect, x, y, width, height, parentWidth, parentHeight);
     }
 }

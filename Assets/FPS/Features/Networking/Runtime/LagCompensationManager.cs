@@ -113,7 +113,7 @@ namespace FPS
                 return false;
 
             int ticksOld = serverReceiveTick - clientEstimatedServerTick;
-            NetworkHardeningSettings settings = NetworkHardeningRuntime.Current;
+            NetworkHardeningConfig settings = NetworkHardeningRuntime.Current;
             if (ticksOld < -settings.MaxFutureInputTicks)
                 return false;
 

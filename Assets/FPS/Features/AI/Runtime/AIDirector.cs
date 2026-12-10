@@ -1,4 +1,3 @@
-using System.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -11,36 +10,19 @@ namespace FPS
         public static AIDirector Instance { get; private set; }
         public event System.Action CountersChanged;
 
-        [Header("Pacing Settings")]
-        [SerializeField] private float buildDuration = 45f;
-        [SerializeField] private float peakDuration = 15f;
-        [SerializeField] private float relaxDuration = 20f;
-
         [Header("Spawn Settings")]
         [SerializeField] private float baseSpawnInterval = 2f;
         [SerializeField] private int maxZombiesAlive = 30;
         [SerializeField] private float spawnIntervalMin = 0.5f;
         [SerializeField] private EnemyScalingProfile enemyScalingProfile;
 
-        [Header("Learning Rate")]
-        [SerializeField] private float learningRate = 0.01f;
-        [SerializeField] private float maxHPModifier = 2f;
-        [SerializeField] private float maxSpeedModifier = 1.5f;
-        [SerializeField] private float maxDamageModifier = 1.5f;
-
         [Header("Special Infected")]
         [SerializeField] private bool enableSpecialInfected = true;
-        [SerializeField] private float specialSpawnChance = 0.15f;
 
         [Header("Smart Spawning")]
         [SerializeField] private bool useSmartSpawning = true;
 
-        [Header("Debug")]
-        [SerializeField] private bool showDebugLogs = false;
-
-        [Header("Adaptive Director (opt-in)")]
-        [SerializeField] private bool enableAdaptiveDirector = false;
-        [SerializeField] private bool adaptiveObserveOnly = true;
+        [Header("Adaptive Director")]
         [SerializeField] private AdaptiveDirectorPolicyAsset adaptiveDirectorPolicy;
         [SerializeField] private AdaptiveDifficultyPolicyAsset adaptiveDifficultyPolicy;
 
@@ -62,16 +44,12 @@ namespace FPS
         private NetworkVariable<float> networkAdaptiveMultiplier = new NetworkVariable<float>(
             1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        private float phaseTimer;
         private float intensity;
         private float spawnTimer;
         private int spawnRequestPlayerCount = 1;
         private bool hasSpawnRequestPlayerCount;
         private double forcedCrescendoUntil;
 
-        private float hpModifier = 1f;
-        private float speedModifier = 1f;
-        private float damageModifier = 1f;
         private ZombieFactory subscribedZombieFactory;
         private SpecialInfectedRegistry subscribedSpecialRegistry;
         private GameObject lastCountedSpawnedEnemy;
@@ -96,12 +74,9 @@ namespace FPS
         public float Intensity => intensity;
         public int ZombiesAlive => HasBoundNetworkState ? networkZombiesAlive.Value : localZombiesAlive;
         public int TotalKills => HasBoundNetworkState ? networkTotalKills.Value : localTotalKills;
-        public float HPModifier => hpModifier;
         public float AdaptiveDifficultyMultiplier => HasBoundNetworkState
             ? networkAdaptiveMultiplier.Value
             : adaptiveDifficultyMultiplier;
-        public bool AdaptiveDirectorEnabled => enableAdaptiveDirector;
-        public bool AdaptiveObserveOnly => adaptiveObserveOnly;
         public DirectorPhase AdaptivePhase => HasBoundNetworkState
             ? networkAdaptivePhase.Value
             : localAdaptivePhase;
@@ -118,9 +93,6 @@ namespace FPS
                 return DirectorSpawnAnchorType.Ambient | DirectorSpawnAnchorType.Common;
             }
         }
-
-        public float SpeedModifier => speedModifier;
-        public float DamageModifier => damageModifier;
 
         private void Awake()
         {
@@ -155,83 +127,23 @@ namespace FPS
             networkZombiesAlive.OnValueChanged += OnCountersChanged;
             networkTotalKills.OnValueChanged += OnCountersChanged;
             EnsureSpawnEventSubscriptions();
-            SubscribeTrace();
-
             CountersChanged?.Invoke();
-
-            if (CanRunServerLogic() && NetworkMatchStateManager.IsGameplayActive && (!enableAdaptiveDirector || adaptiveObserveOnly))
-                StartCoroutine(StartFirstWave());
         }
 
         public override void OnNetworkDespawn()
         {
             networkZombiesAlive.OnValueChanged -= OnCountersChanged;
             networkTotalKills.OnValueChanged -= OnCountersChanged;
-            UnsubscribeTrace();
         }
 
         private void Update()
         {
             if (!CanRunServerLogic() || GameplayClock.IsPaused) return;
-            using var profilerScope = DirectorMarker.Auto();
             UpdateOperatingContext();
             if (RunState != DirectorRunState.Active) return;
             EnsureSpawnEventSubscriptions();
-            if (enableAdaptiveDirector)
-            {
-                UpdateAdaptiveDirector();
-                if (!adaptiveObserveOnly)
-                    UpdateAdaptiveSpawning();
-                else
-                {
-                    UpdatePacing();
-                    UpdateSpawning();
-                }
-            }
-            else
-            {
-                UpdatePacing();
-                UpdateSpawning();
-            }
-
-            if (!enableAdaptiveDirector || adaptiveObserveOnly)
-                intensity = Mathf.Clamp(intensity - Time.deltaTime * 2f, 0f, 100f);
-        }
-
-        private void UpdatePacing()
-        {
-            phaseTimer += Time.deltaTime;
-
-            switch (CurrentPhase)
-            {
-                case GamePhase.BUILD:
-                    if (intensity >= 80f || phaseTimer >= buildDuration)
-                        TransitionTo(GamePhase.PEAK);
-                    break;
-
-                case GamePhase.PEAK:
-                    // Anti-death-spiral: chuyển Relax sớm hơn nếu có >= 2 đồng đội bị nhiễm nguy kịch
-                    bool teamCriticallyInfected = PlayerProfiler.Instance != null && PlayerProfiler.Instance.TeamCriticalInfectedCount >= 2;
-                    float effectivePeakDuration = teamCriticallyInfected ? (peakDuration * 0.6f) : peakDuration;
-                    if (GetDirectorTime() >= forcedCrescendoUntil && phaseTimer >= effectivePeakDuration)
-                        TransitionTo(GamePhase.RELAX);
-                    break;
-
-                case GamePhase.RELAX:
-                    if (ZombiesAlive <= 2 || phaseTimer >= relaxDuration)
-                        TransitionTo(GamePhase.BUILD);
-                    break;
-            }
-        }
-
-        private void TransitionTo(GamePhase newPhase)
-        {
-            SetPhase(newPhase);
-            phaseTimer = 0f;
-            ResetSpawnRequestSnapshot();
-
-            if (showDebugLogs)
-                GameLog.Info(() => $"[AIDirector] Phase -> {newPhase}");
+            UpdateAdaptiveDirector();
+            UpdateAdaptiveSpawning();
         }
 
         /// <param name="sustainUntilExpiry">Keep pressure on until the request expires (the
@@ -241,49 +153,10 @@ namespace FPS
             if (!CanRunServerLogic())
                 return;
 
-            if (enableAdaptiveDirector)
-            {
-                InitializeAdaptiveSystems();
-                adaptiveStateMachine.RequestCrescendo(GetDirectorTime() + Mathf.Max(1f, minimumDurationSeconds), sustainUntilExpiry);
-                if (!adaptiveObserveOnly) return;
-            }
-
-            forcedCrescendoUntil = System.Math.Max(
-                forcedCrescendoUntil,
-                GetDirectorTime() + Mathf.Max(1f, minimumDurationSeconds));
-            intensity = Mathf.Max(intensity, 85f);
-            if (CurrentPhase != GamePhase.PEAK)
-                TransitionTo(GamePhase.PEAK);
-
-            if (showDebugLogs)
-                GameLog.Info(() => $"[AIDirector] Crescendo requested: {reason}");
-        }
-
-        private IEnumerator StartFirstWave()
-        {
-            yield return new WaitForSeconds(3f);
-            TransitionTo(GamePhase.BUILD);
-        }
-
-        private void UpdateSpawning()
-        {
-            if (!NetworkMatchStateManager.IsGameplayActive
-                || CurrentPhase == GamePhase.RELAX
-                || ZombiesAlive >= GetMaxZombiesAlive())
-            {
-                ResetSpawnRequestSnapshot();
-                return;
-            }
-
-            spawnTimer += Time.deltaTime;
-            float interval = GetSpawnInterval(GetOrCaptureSpawnRequestPlayerCount());
-
-            if (spawnTimer >= interval)
-            {
-                spawnTimer = 0f;
-                ResetSpawnRequestSnapshot();
-                SpawnZombie();
-            }
+            InitializeAdaptiveSystems();
+            double expiresAt = GetDirectorTime() + Mathf.Max(1f, minimumDurationSeconds);
+            forcedCrescendoUntil = System.Math.Max(forcedCrescendoUntil, expiresAt);
+            adaptiveStateMachine.RequestCrescendo(expiresAt, sustainUntilExpiry);
         }
 
         public void EndCampaignEncounter()
@@ -294,12 +167,11 @@ namespace FPS
             CancelAdaptiveWindow();
             adaptiveStateMachine.End();
             needsFreshWindow = true;
-            spawnTimer = phaseTimer = 0;
+            spawnTimer = 0;
             ResetSpawnRequestSnapshot();
             adaptiveDecision = adaptiveStateMachine.GetDecision();
-            if (enableAdaptiveDirector && !adaptiveObserveOnly)
-                SetAdaptiveState(DirectorPhase.Relax, adaptiveDifficultyMultiplier);
-            TransitionTo(GamePhase.RELAX);
+            SetAdaptiveState(DirectorPhase.Relax, adaptiveDifficultyMultiplier);
+            SetPhase(GamePhase.RELAX);
         }
 
         /// <summary>Reconcile removals that are not kills, such as chapter cleanup and retry.</summary>
@@ -317,49 +189,6 @@ namespace FPS
             ResetSpawnRequestSnapshot();
         }
 
-        private float GetSpawnInterval(int playerCount)
-        {
-            float interval = baseSpawnInterval;
-            if (CurrentPhase == GamePhase.PEAK) interval *= 0.5f;
-            interval *= GetDifficultyStats().spawnIntervalMultiplier;
-
-            interval /= EnemyScalingResolver.GetDirectorSpawnPressureMultiplier(playerCount, enemyScalingProfile);
-
-            // Anti-death-spiral: giảm tốc độ spawn quái thường khi team bị nhiễm nặng
-            if (PlayerProfiler.Instance != null && PlayerProfiler.Instance.TeamCriticalInfectedCount >= 2)
-            {
-                interval *= 1.3f;
-            }
-
-            return Mathf.Max(interval, spawnIntervalMin);
-        }
-
-        private void SpawnZombie()
-        {
-            if (CurrentPhase != GamePhase.RELAX
-                && enableSpecialInfected
-                && Random.value < GetSpecialSpawnChance())
-            {
-                if (TrySpawnSpecial()) return;
-            }
-
-            GameObject zombie = null;
-
-            if (useSmartSpawning)
-            {
-                zombie = ZombieFactory.Instance.SpawnZombieAtSmartPosition(hpModifier, speedModifier, damageModifier);
-            }
-            else
-            {
-                zombie = ZombieFactory.Instance.SpawnZombieAtRandomPoint(hpModifier, speedModifier, damageModifier);
-            }
-
-            if (zombie != null)
-            {
-                intensity += 5f;
-            }
-        }
-
         private void UpdateAdaptiveDirector()
         {
             InitializeAdaptiveSystems();
@@ -368,30 +197,20 @@ namespace FPS
                 BuildDirectorInput(), RunState, GetDirectorTime());
             adaptiveDecision = result.Decision;
             DecisionReason = result.Reason;
-            if (!adaptiveObserveOnly)
-                SetAdaptiveState(result.Phase, adaptiveDifficultyMultiplier);
+            SetAdaptiveState(result.Phase, adaptiveDifficultyMultiplier);
 
             if (result.PhaseChanged)
             {
-                if (!adaptiveObserveOnly)
-                {
-                    SetPhase(MapToLegacyPhase(result.Phase));
-                    spawnTimer = 0;
-                    ResetSpawnRequestSnapshot();
-                }
-                if (showDebugLogs)
-                    GameLog.Info(() => $"[AIDirector] Adaptive phase -> {result.Phase}");
+                SetPhase(MapToLegacyPhase(result.Phase));
+                spawnTimer = 0;
+                ResetSpawnRequestSnapshot();
             }
 
             if (!result.EnteredRelax)
                 return;
 
-            if (result.Reason == DirectorDecisionReason.Protection && !double.IsNaN(lastDamageTime))
-                ProtectionLatencyMilliseconds = (float)((GetDirectorTime() - lastDamageTime) * 1000);
-
             var metrics = NetworkGameManager.Instance?.AdaptiveMetrics;
-            if (metrics != null && metrics.RequestBoundary(DirectorServerTick))
-                boundaryReason = result.Reason;
+            metrics?.RequestBoundary(DirectorServerTick);
         }
 
         private void UpdateAdaptiveSpawning()
@@ -526,8 +345,6 @@ namespace FPS
                 if (netObj != null && !netObj.IsSpawned)
                     netObj.Spawn(true);
 
-                if (!enableAdaptiveDirector || adaptiveObserveOnly) intensity += 15f;
-
                 return true;
             }
 
@@ -546,19 +363,7 @@ namespace FPS
                 return true;
             }
 
-            // Campaign anchors encode chapter and floor membership. A global fallback
-            // could place a special in the closed chapter above the laboratory.
-            if (CampaignMissionController.Instance != null)
-                return false;
-
-            if (InfluenceMapManager.Instance != null)
-                return InfluenceMapManager.Instance.TryGetBestSpawnPosition(out position);
-
-            bool hasProfiledPlayers = PlayerProfiler.Instance != null && PlayerProfiler.Instance.PlayerCount > 0;
-            if (hasProfiledPlayers || ZombieRegistry.Instance == null)
-                return false;
-
-            return ZombieRegistry.Instance.TryGetSpawnPosition(out position);
+            return false;
         }
 
         public void OnZombieDied()
@@ -567,10 +372,6 @@ namespace FPS
 
             SetZombiesAlive(Mathf.Max(0, ZombiesAlive - 1));
             SetTotalKills(TotalKills + 1);
-            if (!enableAdaptiveDirector || adaptiveObserveOnly) intensity -= 3f;
-
-            if (!enableAdaptiveDirector || adaptiveObserveOnly)
-                UpdateLearningModifiers();
         }
 
         public void RegisterSpawnedEnemy(GameObject enemy)
@@ -583,31 +384,6 @@ namespace FPS
             lastCountedSpawnedEnemy = enemy;
             lastCountedSpawnFrame = Time.frameCount;
             SetZombiesAlive(ZombiesAlive + 1);
-        }
-
-        private void UpdateLearningModifiers()
-        {
-            if (PlayerProfiler.Instance == null) return;
-
-            PlayerProfile carry = PlayerProfiler.Instance.GetCarryPlayer();
-            if (carry == null) return;
-
-            float performanceScore =
-                carry.headshotRatio * 0.4f
-                + Mathf.Min(carry.totalKills / 100f, 1f) * 0.3f;
-
-            if (performanceScore > 0.3f)
-            {
-                hpModifier     = Mathf.Min(hpModifier     + learningRate,        maxHPModifier);
-                speedModifier  = Mathf.Min(speedModifier  + learningRate * 0.5f, maxSpeedModifier);
-                damageModifier = Mathf.Min(damageModifier + learningRate,         maxDamageModifier);
-            }
-
-            if (carry.isCamping && carry.campingDuration > 15f)
-                speedModifier = Mathf.Min(speedModifier + learningRate * 2f, maxSpeedModifier);
-
-            if (carry.headshotRatio > 0.5f)
-                hpModifier = Mathf.Min(hpModifier + learningRate * 2f, maxHPModifier);
         }
 
         private void EnsureSpawnEventSubscriptions()
@@ -640,34 +416,11 @@ namespace FPS
             }
         }
 
-        private int GetMaxZombiesAlive()
-        {
-            return Mathf.Max(1, Mathf.RoundToInt(maxZombiesAlive * GetDifficultyStats().maxAliveMultiplier));
-        }
-
-        private float GetSpecialSpawnChance()
-        {
-            if (DifficultyManager.Instance == null)
-                return specialSpawnChance;
-
-            return DifficultyManager.Instance.GetCurrentStats().specialSpawnChance;
-        }
-
         private DifficultyStats GetDifficultyStats()
         {
             return DifficultyManager.Instance != null
                 ? DifficultyManager.Instance.GetCurrentStats()
-                : new DifficultyStats
-                {
-                    hpMultiplier = 1f,
-                    damageMultiplier = 1f,
-                    speedMultiplier = 1f,
-                    maxConcurrentAttackers = 3,
-                    spawnIntervalMultiplier = 1f,
-                    maxAliveMultiplier = 1f,
-                    specialSpawnChance = specialSpawnChance,
-                    enableRubberBanding = false
-                };
+                : StaticDifficultyProfiles.Get(DifficultyLevel.Medium);
         }
 
         private bool CanRunServerLogic()

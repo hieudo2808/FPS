@@ -105,54 +105,6 @@ namespace FPS.Tests
             Assert.That(DynamicDifficultyPolicy.Default.MinimumExposureSeconds, Is.EqualTo(20f));
         }
 
-        // ---- D1-04: DDA trace as CSV
-
-        private static DirectorEvaluationRecord Record(params PlayerPerformanceSample[] samples)
-        {
-            var evaluation = Evaluate(samples);
-            return new DirectorEvaluationRecord("run,1", 2, 3, 300, DirectorDecisionReason.Protection,
-                new List<PlayerPerformanceSample>(samples), evaluation, 1f, true, DynamicDifficultyPolicy.Default);
-        }
-
-        [Test]
-        public void TraceWritesOneRowPerPlayerWithDotDecimals()
-        {
-            CultureInfo previous = CultureInfo.CurrentCulture;
-            try
-            {
-                CultureInfo.CurrentCulture = new CultureInfo("vi-VN");
-                var rows = DirectorEvaluationCsv.ToRows(Record(Strong(1), Support(2, 30f)), DirectorPhase.Relax);
-                Assert.That(rows.Count, Is.EqualTo(2));
-                foreach (string row in rows)
-                {
-                    string[] cells = SplitCsv(row);
-                    Assert.That(cells.Length, Is.EqualTo(DirectorEvaluationCsv.ColumnCount), row);
-                    Assert.That(cells[0], Is.EqualTo("run,1"));
-                    Assert.That(cells[5], Is.EqualTo("Relax"));
-                }
-                string[] strong = SplitCsv(rows[0]);
-                Assert.That(strong[16], Is.EqualTo("0.5"), "headshot ratio must use a dot decimal");
-                Assert.That(strong[25], Is.EqualTo("1"), "strong player has kill evidence");
-                Assert.That(SplitCsv(rows[1])[25], Is.EqualTo("0"));
-            }
-            finally { CultureInfo.CurrentCulture = previous; }
-        }
-
-        [Test]
-        public void TraceWithoutSamplesStillWritesOneRow()
-        {
-            var record = new DirectorEvaluationRecord("run", 1, 1, 10, DirectorDecisionReason.Recovery,
-                new List<PlayerPerformanceSample>(), Evaluate(), 1f, true);
-            var rows = DirectorEvaluationCsv.ToRows(record, DirectorPhase.Relax);
-            Assert.That(rows.Count, Is.EqualTo(1));
-            Assert.That(SplitCsv(rows[0]).Length, Is.EqualTo(DirectorEvaluationCsv.ColumnCount));
-            Assert.That(SplitCsv(rows[0])[14], Is.EqualTo("insufficient-evidence"));
-        }
-
-        [Test]
-        public void TraceFileNameIsSafe() =>
-            Assert.That(DirectorEvaluationCsv.FileName("a/b:c"), Is.EqualTo("a_b_c.csv"));
-
         private static string[] SplitCsv(string row)
         {
             var cells = new List<string>();

@@ -75,17 +75,19 @@ namespace FPS.Tests.IpCredits
                 Set(first, "weaponData", sidearm);
                 Set(second, "weaponData", marksman);
 
+                var classic = Resources.Load<Sprite>("HudSkin/Selected/Classic");
+                var warden = Resources.Load<Sprite>("HudSkin/Selected/Warden");
                 Set(hud, "currentWeapon", first);
                 Set(hud, "unusedWeapon", second);
                 update.Invoke(hud, null);
-                Assert.That(equipped.sprite, Is.SameAs(HudSkin.Get("Selected/Classic")));
-                Assert.That(stowed.sprite, Is.SameAs(HudSkin.Get("Selected/Warden")));
+                Assert.That(equipped.sprite, Is.SameAs(classic));
+                Assert.That(stowed.sprite, Is.SameAs(warden));
 
                 Set(hud, "currentWeapon", second);
                 Set(hud, "unusedWeapon", first);
                 update.Invoke(hud, null);
-                Assert.That(equipped.sprite, Is.SameAs(HudSkin.Get("Selected/Warden")));
-                Assert.That(stowed.sprite, Is.SameAs(HudSkin.Get("Selected/Classic")));
+                Assert.That(equipped.sprite, Is.SameAs(warden));
+                Assert.That(stowed.sprite, Is.SameAs(classic));
             }
             finally
             {

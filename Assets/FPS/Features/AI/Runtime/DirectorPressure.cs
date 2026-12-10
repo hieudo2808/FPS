@@ -98,32 +98,4 @@ namespace FPS
         }
         public void Reset() => actors.Clear();
     }
-
-    /// <summary>Archived before counters are reset; consumers cannot mutate the sample array.</summary>
-    public sealed class DirectorEvaluationRecord
-    {
-        public string RunId { get; }
-        public int AttemptId { get; }
-        public int EncounterId { get; }
-        public int BoundaryTick { get; }
-        public DirectorDecisionReason Reason { get; }
-        public IReadOnlyList<PlayerPerformanceSample> Samples { get; }
-        public DynamicDifficultyEvaluation Evaluation { get; }
-        public float MultiplierBefore { get; }
-        public bool Applied { get; }
-        public DynamicDifficultyPolicy Policy { get; }
-        public string HoldReason { get; }
-        public DirectorEvaluationRecord(string runId, int attemptId, int encounterId, int boundaryTick,
-            DirectorDecisionReason reason, List<PlayerPerformanceSample> samples,
-            DynamicDifficultyEvaluation evaluation, float multiplierBefore, bool applied,
-            DynamicDifficultyPolicy? policy = null)
-        {
-            RunId = runId; AttemptId = attemptId; EncounterId = encounterId; BoundaryTick = boundaryTick;
-            Reason = reason; Samples = samples.AsReadOnly(); Evaluation = evaluation;
-            MultiplierBefore = multiplierBefore; Applied = applied;
-            Policy = policy ?? DynamicDifficultyPolicy.Default;
-            HoldReason = !evaluation.HasEvidence ? "insufficient-evidence"
-                : !applied ? "observe-only" : !evaluation.Updated ? "target-or-tier-limit" : "";
-        }
-    }
 }

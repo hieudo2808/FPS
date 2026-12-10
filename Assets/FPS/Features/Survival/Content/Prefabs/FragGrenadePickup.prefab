@@ -471,6 +471,7 @@ MonoBehaviour:
   primaryWeaponId: 0
   displayName: FragGrenade
   itemAmount: 1
+  reusable: 0
   despawnDelay: 0
 --- !u!114 &2751581087969758235
 MonoBehaviour:
@@ -486,8 +487,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.SurvivalPickupPresentation
   visual: {fileID: 108846855606989030}
   glow: {fileID: 3610616448732189748}
-  outlineMaterial: {fileID: 2100000, guid: dd468518c03a92845852d056e0fc4104, type: 2}
-  animateIdle: 0
+  nearbyOutlineMaterial: {fileID: 2100000, guid: 086a92528c2839345b5f8f34f8cb0086, type: 2}
+  aimedOutlineMaterial: {fileID: 2100000, guid: 5ee3804acc87780408d080923ba5d1ed, type: 2}
   nearbyRange: 4
   outlineRenderers:
   - {fileID: 2249277779902029781}

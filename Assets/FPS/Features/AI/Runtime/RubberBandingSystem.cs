@@ -158,31 +158,10 @@ namespace FPS
 
         private Vector3 GetTeleportPosition()
         {
-            // The influence map knows nothing about chapters; in campaign a warp stays on the
-            // current chapter's anchors (QA audit D1-07).
-            if (CampaignMissionController.Instance != null)
-                return DirectorSpawnService.Instance != null
-                    && DirectorSpawnService.Instance.TryGetCampaignSpawnPosition(special: false, out Vector3 campaignPosition)
-                    ? campaignPosition
-                    : Vector3.zero;
-            if (InfluenceMapManager.Instance != null)
-            {
-                return InfluenceMapManager.Instance.TryGetBestSpawnPosition(out Vector3 smartPosition)
-                    ? smartPosition
-                    : Vector3.zero;
-            }
-
-            bool hasProfiledPlayers = PlayerProfiler.Instance != null && PlayerProfiler.Instance.PlayerCount > 0;
-            if (hasProfiledPlayers)
-                return Vector3.zero;
-
-            if (ZombieRegistry.Instance != null &&
-                ZombieRegistry.Instance.TryGetSpawnPosition(out Vector3 registryPosition))
-            {
-                return registryPosition;
-            }
-
-            return Vector3.zero;
+            return DirectorSpawnService.Instance != null
+                && DirectorSpawnService.Instance.TryGetCampaignSpawnPosition(special: false, out Vector3 campaignPosition)
+                ? campaignPosition
+                : Vector3.zero;
         }
 
         private void UpdateCatchUpSpeed()
@@ -254,9 +233,7 @@ namespace FPS
             Transform nearest = null;
             float minDist = float.MaxValue;
 
-            Vector3 reference = TeamAnalyzer.Instance != null
-                ? TeamAnalyzer.Instance.TeamCentroid
-                : Vector3.zero;
+            Vector3 reference = PlayerProfiler.Instance.GetCentroid();
 
             foreach (var profile in PlayerProfiler.Instance.AllProfiles)
             {
@@ -272,12 +249,5 @@ namespace FPS
 
             return nearest;
         }
-
-        public Transform GetNearestPlayerTo(Vector3 position)
-        {
-            var profile = PlayerProfiler.Instance?.GetNearest(position);
-            return profile?.playerTransform;
-        }
-
     }
 }

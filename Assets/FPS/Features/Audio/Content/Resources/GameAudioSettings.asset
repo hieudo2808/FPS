@@ -13,6 +13,13 @@ MonoBehaviour:
   m_Name: GameAudioSettings
   m_EditorClassIdentifier: FPS::FPS.GameAudioSettings
   mixer: {fileID: 24100000, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  musicGroup: {fileID: 5549140525509016349, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  weaponsGroup: {fileID: -3561542357266065810, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  enemiesGroup: {fileID: 8620877688568082018, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  playerGroup: {fileID: -6166838161314872191, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  ambienceGroup: {fileID: -859423165270687891, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  uiGroup: {fileID: 7193626019507658152, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  sfxFallbackGroup: {fileID: -5980589732119488723, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
   calm:
     clip: {fileID: 8300000, guid: 90421a4e9624be640a4ce6e4b2cc2f68, type: 3}
     volume: 0.55

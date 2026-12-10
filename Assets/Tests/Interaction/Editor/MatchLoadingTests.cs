@@ -19,6 +19,8 @@ namespace FPS.Tests
             root = new GameObject("Match loading test");
             root.SetActive(false);
             sessions = root.AddComponent<NetworkGameManager>();
+            typeof(NetworkGameManager).GetField("loadingScreenPrefab", Private)
+                ?.SetValue(sessions, Resources.Load<GameObject>("LoadingScreen"));
         }
 
         [TearDown]

@@ -112,14 +112,14 @@ namespace FPS.Tests.SettingsAccess
             {
                 "accessibilityTabButton", "accessibilityPanel", "resolutionDropdown", "windowModeDropdown",
                 "fieldOfViewSlider", "brightnessSlider", "reduceMotionToggle", "highContrastToggle",
-                "displayConfirmPrefab", "settingsShell", "hudOpacitySlider"
+                "displayConfirm", "settingsShell", "hudOpacitySlider"
             };
             foreach (string field in fields)
                 Assert.That(ui.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
-            var buttons = ui.FindProperty("extraBindingButtons");
-            Assert.That(buttons.arraySize, Is.EqualTo(10));
-            for (int index = 0; index < buttons.arraySize; index++)
-                Assert.That(buttons.GetArrayElementAtIndex(index).objectReferenceValue, Is.Not.Null);
+            var rows = ui.FindProperty("keybindRows");
+            Assert.That(rows.arraySize, Is.EqualTo(23));
+            for (int index = 0; index < rows.arraySize; index++)
+                Assert.That(rows.GetArrayElementAtIndex(index).FindPropertyRelative("button").objectReferenceValue, Is.Not.Null);
         }
 
         [Test]

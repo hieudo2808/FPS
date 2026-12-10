@@ -10,8 +10,8 @@ namespace FPS
     public partial class SettingsUI : MonoBehaviour
     {
         private const string GraphicsQualityKey = "GraphicsQuality";
-        private static Color ActiveTabTextColor => MenuTheme.Text;
-        private static Color InactiveTabTextColor => MenuTheme.Muted;
+        private static Color ActiveTabTextColor => SelectedUiTheme.Current.Text;
+        private static Color InactiveTabTextColor => SelectedUiTheme.Current.Muted;
 
         [Header("Tabs")]
         [SerializeField] private Button audioTabButton;
@@ -40,19 +40,17 @@ namespace FPS
         [SerializeField] private Slider hudOpacitySlider;
         [SerializeField] private TextMeshProUGUI hudOpacityValueText;
 
+        [Serializable]
+        public struct KeybindRow
+        {
+            public string action;
+            public string part;
+            public Button button;
+            public TextMeshProUGUI label;
+        }
+
         [Header("Keybindings")]
-        [SerializeField] private Button fireKeyBtn;
-        [SerializeField] private Button aimKeyBtn;
-        [SerializeField] private Button reloadKeyBtn;
-        [SerializeField] private Button weapon1KeyBtn;
-        [SerializeField] private Button weapon2KeyBtn;
-        [SerializeField] private Button interactKeyBtn;
-        [SerializeField] private Button grenadeKeyBtn;
-        [SerializeField] private Button cycleGrenadeKeyBtn;
-        [SerializeField] private Button medkitKeyBtn;
-        [SerializeField] private Button antidoteKeyBtn;
-        [SerializeField] private Button[] guidanceKeyButtons = new Button[3];
-        private static readonly string[] GuidanceActions = { "Inventory", "Journal", "ObjectiveScan" };
+        [SerializeField] private KeybindRow[] keybindRows = new KeybindRow[0];
         [SerializeField] private ScrollRect bindingsScroll;
         private GameObject lastBindingSelection;
         [SerializeField] private TextMeshProUGUI rebindStatusText;
@@ -84,43 +82,22 @@ namespace FPS
         private void InitializeUi()
         {
             UnregisterRuntimeListeners();
-            InitializeTabs();
+            SwitchTab(audioPanel);
             InitializeAudioSettings();
             InitializeGraphicsSettings();
             InitializeDisplayAndAccessibility();
-            InitializeAudioSlider(hudOpacitySlider, hudOpacityValueText, HudSkin.PanelOpacity, HudSkin.SetPanelOpacity);
+            InitializeAudioSlider(hudOpacitySlider, hudOpacityValueText, SettingsManager.PanelOpacity, SettingsManager.SetPanelOpacity);
             InitializeMouseSettings();
             InitializeKeybindings();
 
-            if (resetDefaultsButton != null)
-            {
-                resetDefaultsButton.onClick.AddListener(ResetDefaults);
-            }
-
             if (rebindStatusText != null)
-            {
                 rebindStatusText.text = IdleRebindText;
-            }
         }
 
         private void UnregisterRuntimeListeners()
         {
             UnregisterDisplayAndAccessibility();
-            audioTabButton?.onClick.RemoveAllListeners();
-            graphicsTabButton?.onClick.RemoveAllListeners();
-            inputTabButton?.onClick.RemoveAllListeners();
-            fireKeyBtn?.onClick.RemoveAllListeners();
-            aimKeyBtn?.onClick.RemoveAllListeners();
-            reloadKeyBtn?.onClick.RemoveAllListeners();
-            weapon1KeyBtn?.onClick.RemoveAllListeners();
-            weapon2KeyBtn?.onClick.RemoveAllListeners();
-            interactKeyBtn?.onClick.RemoveAllListeners();
-            grenadeKeyBtn?.onClick.RemoveAllListeners();
-            cycleGrenadeKeyBtn?.onClick.RemoveAllListeners();
-            medkitKeyBtn?.onClick.RemoveAllListeners();
-            antidoteKeyBtn?.onClick.RemoveAllListeners();
-            foreach (var button in guidanceKeyButtons) button?.onClick.RemoveAllListeners();
-            resetDefaultsButton?.onClick.RemoveAllListeners();
+            for (int i = 0; i < keybindRows.Length; i++) keybindRows[i].button?.onClick.RemoveAllListeners();
             masterVolumeSlider?.onValueChanged.RemoveAllListeners();
             musicVolumeSlider?.onValueChanged.RemoveAllListeners();
             sfxVolumeSlider?.onValueChanged.RemoveAllListeners();
@@ -163,17 +140,10 @@ namespace FPS
             SwitchTab(panels[((current < 0 ? 0 : current) + step + panels.Length) % panels.Length]);
         }
 
-        private void InitializeTabs()
-        {
-            if (audioTabButton != null) audioTabButton.onClick.AddListener(() => SwitchTab(audioPanel));
-            if (graphicsTabButton != null) graphicsTabButton.onClick.AddListener(() => SwitchTab(graphicsPanel));
-            if (inputTabButton != null) inputTabButton.onClick.AddListener(() => SwitchTab(inputPanel));
-
-            accessibilityTabButton?.onClick.AddListener(() => SwitchTab(accessibilityPanel));
-
-            // Mở tab Audio mặc định
-            SwitchTab(audioPanel);
-        }
+        public void ShowAudioTab() => SwitchTab(audioPanel);
+        public void ShowGraphicsTab() => SwitchTab(graphicsPanel);
+        public void ShowInputTab() => SwitchTab(inputPanel);
+        public void ShowAccessibilityTab() => SwitchTab(accessibilityPanel);
 
         private void SwitchTab(GameObject targetPanel)
         {
@@ -214,10 +184,6 @@ namespace FPS
 
         private void InitializeAudioSettings()
         {
-            masterVolumeValueText = masterVolumeValueText != null ? masterVolumeValueText : FindSliderValueText(masterVolumeSlider);
-            musicVolumeValueText = musicVolumeValueText != null ? musicVolumeValueText : FindSliderValueText(musicVolumeSlider);
-            sfxVolumeValueText = sfxVolumeValueText != null ? sfxVolumeValueText : FindSliderValueText(sfxVolumeSlider);
-
             InitializeAudioSlider(masterVolumeSlider, masterVolumeValueText,
                 AudioManager.ReadVolume(AudioManager.MasterVolumeKey),
                 val => ApplyAudioValue(AudioManager.MasterVolumeKey, val, audio => audio.SetMasterVolume(val)));
@@ -265,14 +231,6 @@ namespace FPS
             }
         }
 
-        private TextMeshProUGUI FindSliderValueText(Slider slider)
-        {
-            if (slider == null || slider.transform.parent == null) return null;
-
-            Transform valueText = slider.transform.parent.Find("ValueText");
-            return valueText != null ? valueText.GetComponent<TextMeshProUGUI>() : null;
-        }
-
         private void InitializeGraphicsSettings()
         {
             if (qualityDropdown != null)
@@ -307,11 +265,6 @@ namespace FPS
         {
             if (sensitivitySlider != null)
             {
-                sensitivityValueText = sensitivityValueText != null ? sensitivityValueText : FindSliderValueText(sensitivitySlider);
-
-                sensitivitySlider.minValue = SettingsManager.MinMouseSensitivity;
-                sensitivitySlider.maxValue = SettingsManager.MaxMouseSensitivity;
-                sensitivitySlider.wholeNumbers = false;
                 float sensitivity = SettingsManager.Instance != null
                     ? SettingsManager.Instance.MouseSensitivity
                     : SettingsManager.ReadMouseSensitivity();
@@ -347,45 +300,32 @@ namespace FPS
 
         private void InitializeKeybindings()
         {
-            SetupRebindButton(fireKeyBtn, "Fire");
-            SetupRebindButton(aimKeyBtn, "Aim");
-            SetupRebindButton(reloadKeyBtn, "Reload");
-            SetupRebindButton(weapon1KeyBtn, "Weapon1");
-            SetupRebindButton(weapon2KeyBtn, "Weapon2");
-            SetupRebindButton(interactKeyBtn, "Interact");
-            SetupRebindButton(grenadeKeyBtn, "Grenade");
-            SetupRebindButton(cycleGrenadeKeyBtn, "CycleGrenade");
-            SetupRebindButton(medkitKeyBtn, "Medkit");
-            SetupRebindButton(antidoteKeyBtn, "Antidote");
-            for (int i = 0; i < guidanceKeyButtons.Length; i++) SetupRebindButton(guidanceKeyButtons[i], GuidanceActions[i]);
-            for (int i = 0; i < extraBindingButtons.Length; i++)
+            if (InputManager.Instance == null) return;
+            for (int i = 0; i < keybindRows.Length; i++)
             {
-                var binding = ExtraBindings[i];
-                SetupRebindButton(extraBindingButtons[i], binding.action, binding.part);
+                KeybindRow row = keybindRows[i];
+                if (row.button == null || string.IsNullOrEmpty(row.action)) continue;
+                string part = string.IsNullOrEmpty(row.part) ? null : row.part;
+                TextMeshProUGUI label = row.label != null ? row.label : row.button.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null) label.text = InputManager.Instance.GetBindingDisplayName(row.action, part);
+                row.button.onClick.AddListener(() => StartRebinding(row.action, part, row.button, label));
             }
         }
 
-        private void SetupRebindButton(Button btn, string actionName, string partName = null)
+        private void RefreshAllKeybindingLabels()
         {
-            if (btn == null || InputManager.Instance == null) return;
-
-            var txt = btn.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (txt != null)
-                txt.text = InputManager.Instance.GetBindingDisplayName(actionName, partName);
-
-            btn.onClick.AddListener(() => StartRebinding(actionName, partName, btn, txt));
+            if (InputManager.Instance == null) return;
+            for (int i = 0; i < keybindRows.Length; i++)
+            {
+                KeybindRow row = keybindRows[i];
+                if (row.button == null || string.IsNullOrEmpty(row.action)) continue;
+                string part = string.IsNullOrEmpty(row.part) ? null : row.part;
+                TextMeshProUGUI label = row.label != null ? row.label : row.button.GetComponentInChildren<TextMeshProUGUI>(true);
+                if (label != null) label.text = InputManager.Instance.GetBindingDisplayName(row.action, part);
+            }
         }
 
-        private void RefreshKeybindingText(Button btn, string actionName, string partName = null)
-        {
-            if (btn == null || InputManager.Instance == null) return;
-
-            TextMeshProUGUI txt = btn.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (txt != null)
-                txt.text = InputManager.Instance.GetBindingDisplayName(actionName, partName);
-        }
-
-        private void ResetDefaults()
+        public void ResetDefaults()
         {
             if (AudioManager.Instance != null)
                 AudioManager.Instance.ResetToDefault();
@@ -419,30 +359,13 @@ namespace FPS
             SetSliderWithoutNotify(masterVolumeSlider, masterVolumeValueText, AudioManager.DefaultVolume);
             SetSliderWithoutNotify(musicVolumeSlider, musicVolumeValueText, AudioManager.DefaultVolume);
             SetSliderWithoutNotify(sfxVolumeSlider, sfxVolumeValueText, AudioManager.DefaultVolume);
-            HudSkin.SetPanelOpacity(1f);
+            SettingsManager.SetPanelOpacity(1f);
             SetSliderWithoutNotify(hudOpacitySlider, hudOpacityValueText, 1f);
 
             if (InputManager.Instance != null)
-            {
                 InputManager.Instance.ResetBindingsToDefault();
-            }
 
-            RefreshKeybindingText(fireKeyBtn, "Fire");
-            RefreshKeybindingText(aimKeyBtn, "Aim");
-            RefreshKeybindingText(reloadKeyBtn, "Reload");
-            RefreshKeybindingText(weapon1KeyBtn, "Weapon1");
-            RefreshKeybindingText(weapon2KeyBtn, "Weapon2");
-            RefreshKeybindingText(interactKeyBtn, "Interact");
-            RefreshKeybindingText(grenadeKeyBtn, "Grenade");
-            RefreshKeybindingText(cycleGrenadeKeyBtn, "CycleGrenade");
-            RefreshKeybindingText(medkitKeyBtn, "Medkit");
-            RefreshKeybindingText(antidoteKeyBtn, "Antidote");
-            for (int i = 0; i < guidanceKeyButtons.Length; i++) RefreshKeybindingText(guidanceKeyButtons[i], GuidanceActions[i]);
-            for (int i = 0; i < extraBindingButtons.Length; i++)
-            {
-                var binding = ExtraBindings[i];
-                RefreshKeybindingText(extraBindingButtons[i], binding.action, binding.part);
-            }
+            RefreshAllKeybindingLabels();
             ResetDisplayAndAccessibility();
 
             if (rebindStatusText != null)

@@ -9,15 +9,6 @@ namespace FPS
     /// <summary>Catalog-backed text and deterministic selection rules; no second dialogue runner.</summary>
     public static class CampaignDialogue
     {
-        private static string Catalog(CampaignDialogueId id)
-        {
-            CampaignDialogueDefinition line = CampaignMissionController.Instance?.Dialogue(id);
-            return Format(line);
-        }
-
-        private static string Format(CampaignDialogueDefinition line) => line == null || string.IsNullOrWhiteSpace(line.english)
-            ? string.Empty : string.IsNullOrWhiteSpace(line.speaker) ? line.english : line.speaker + ": " + line.english;
-
         public static bool TryRecord(CampaignDialogueDefinition line, double now, Dictionary<CampaignDialogueId, double> history)
         {
             if (line == null || line.id == CampaignDialogueId.None || line.cues is not { Length: > 0 }) return false;
@@ -60,22 +51,6 @@ namespace FPS
             CampaignObjectiveId.LabCase => CampaignDialogueId.LabCase,
             _ => CampaignDialogueId.None
         };
-
-        public static string InsertionBriefing
-        {
-            get
-            {
-                string text = Catalog(CampaignDialogueId.InsertionBriefing);
-                return string.Join("\n", text.Split(new[] { "\r\n", "\n" }, StringSplitOptions.RemoveEmptyEntries).Take(2));
-            }
-        }
-        public static string ObjectiveLine(CampaignObjectiveId id) => Catalog(ForObjective(id));
-        public static string ChapterLine(CampaignChapter chapter) => Catalog(chapter switch
-        {
-            CampaignChapter.Factory => CampaignDialogueId.FactoryChapter,
-            CampaignChapter.Asylum => CampaignDialogueId.AsylumChapter,
-            _ => CampaignDialogueId.LaboratoryChapter
-        });
 
         public static string Journal(CampaignState state, IReadOnlyList<string> transcript = null)
         {

@@ -117,21 +117,9 @@ namespace FPS
             return 1000 + (int)id;
         }
 
-        // SelectedUiTypography keeps its exclusions in memory only, so they are registered on every load.
-        private void ExcludeTrackerFromTypography()
-        {
-            if (selectedTypography == null) return;
-            if (tracker != null) selectedTypography.Exclude(tracker);
-            if (powerHud?.marker != null) selectedTypography.Exclude(powerHud.marker);
-            if (logisticsHud?.marker != null) selectedTypography.Exclude(logisticsHud.marker);
-        }
-
-
-
-
         private void UpdateTracker(PlayerHealth owner)
         {
-            bool visible = HudLayout.GameplayVisible && owner != null && owner.CanUseCombat && !panel.gameObject.activeSelf;
+            bool visible = HudLayout.GameplayVisible && owner != null && owner.CanUseCombat;
             tracker.gameObject.SetActive(visible);
             if (!visible) return;
             status.color = Theme.Text;
@@ -191,7 +179,7 @@ namespace FPS
                 objectiveWaypointsUntil = 0;
                 waypointContext = context;
             }
-            if (!HudLayout.GameplayVisible || panel.gameObject.activeSelf)
+            if (!HudLayout.GameplayVisible)
             { ResetNavigation(false); return; }
             var phase = state.phase;
             if (phase is not (CampaignPhase.Exploring or CampaignPhase.Preparing) && !UsesBoardingDestination(state))
@@ -245,7 +233,7 @@ namespace FPS
             if (state.chapter == CampaignChapter.Factory && phase == CampaignPhase.Exploring && routeCorners.Length == 0)
             {
                 if (campaign.doors?.Any(door => door != null && door.isActiveAndEnabled && door.rule == CampaignDoorRule.AfterInsertion
-                    && door.leaf != null && door.speed > 0 && door.navigationBlocker != null && door.navigationBlocker.isActiveAndEnabled) == true)
+                    && door.doorAnimator != null && door.navigationBlocker != null && door.navigationBlocker.isActiveAndEnabled) == true)
                     insertionRouteReadyAt = Time.unscaledTime + RouteRefreshSeconds;
             }
 

@@ -154,12 +154,6 @@ namespace FPS
         public float ReloadAnimationDuration => reloadAnimationDuration > 0f
             ? reloadAnimationDuration : ReloadDuration;
 
-        public void ApplyPresentationTimings(float equip, float reload)
-        {
-            equipAnimationDuration = Mathf.Max(0f, equip);
-            reloadAnimationDuration = Mathf.Max(0f, reload);
-        }
-
         [Header("Aim / Scope")]
         public bool supportsAim;
         [Range(1f, 179f)] public float aimedWorldFov = 25f;
@@ -171,30 +165,6 @@ namespace FPS
         public Sprite scopeOverlaySprite;
         [Tooltip("Lower the weapon immediately after a shot so the authored Fire/bolt animation remains visible.")]
         public bool exitAimAfterShot;
-        [Tooltip("Legacy serialized setting. Physical ADS keeps the WeaponCamera and viewmodel visible.")]
-        public bool hideViewmodelWhenAimed;
-
-        public void ApplyBakedFireInterval(float fireInterval)
-        {
-            bakedFireInterval = Mathf.Max(0.001f, fireInterval);
-        }
-
-        public void ApplyBakedAnimationTimings(
-            float equipDuration,
-            float reloadDuration,
-            float reloadAmmoCommitDuration,
-            float perShellOpeningDuration,
-            float perShellInterval,
-            float perShellClosingDuration)
-        {
-            bakedEquipDuration = Mathf.Max(0f, equipDuration);
-            bakedReloadDuration = Mathf.Max(0f, reloadDuration);
-            bakedReloadAmmoCommitDuration = Mathf.Clamp(
-                reloadAmmoCommitDuration, 0f, bakedReloadDuration);
-            bakedPerShellOpeningDuration = Mathf.Max(0f, perShellOpeningDuration);
-            bakedPerShellInterval = Mathf.Max(0f, perShellInterval);
-            bakedPerShellClosingDuration = Mathf.Max(0f, perShellClosingDuration);
-        }
 
         private void OnValidate()
         {
@@ -209,14 +179,11 @@ namespace FPS
             aimedSpreadAngle = Mathf.Max(0f, aimedSpreadAngle);
             aimTransitionDuration = Mathf.Max(0.01f, aimTransitionDuration);
             aimedSensitivityMultiplier = Mathf.Clamp(aimedSensitivityMultiplier, 0.01f, 1f);
-            muzzleFlashScale = Mathf.Max(0.01f, muzzleFlashScale);
             maxConcurrentSurfaceImpacts = Mathf.Max(1, maxConcurrentSurfaceImpacts);
         }
 
         [Header("Assets")]
         public GameObject bulletPrefab;
-        public AudioClip shootSound;
-        public AudioClip reloadSound;
         public RecoilPattern recoilPattern;
 
         [Header("Audio")]
@@ -238,11 +205,6 @@ namespace FPS
         public SoundEvent dryFireSound;
 
         [Header("Shot Feedback")]
-        [Tooltip("Reusable muzzle flash instantiated once under the weapon's real MuzzlePoint.")]
-        public GameObject muzzleFlashPrefab;
-        [Tooltip("Local rotation applied under MuzzlePoint. The shared flash mesh points along local -X.")]
-        public Vector3 muzzleFlashLocalEulerAngles = new Vector3(0f, 270f, 0f);
-        [Min(0.01f)] public float muzzleFlashScale = 2.5f;
         [Tooltip("Cosmetic world-surface impact containing particles and a temporary bullet-hole decal.")]
         public GameObject surfaceImpactPrefab;
         public SoundEvent surfaceImpactSound;

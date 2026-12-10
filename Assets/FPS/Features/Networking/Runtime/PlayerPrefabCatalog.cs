@@ -51,52 +51,23 @@ namespace FPS
             return id.ToString();
         }
 
+#if UNITY_EDITOR
         public bool IsComplete(out string error)
         {
             HashSet<PlayerCharacterId> seen = new();
             for (int i = 0; i < entries.Count; i++)
             {
                 Entry entry = entries[i];
-                if (entry == null)
-                {
-                    error = $"Entry {i} is null.";
-                    return false;
-                }
-                if (!seen.Add(entry.id))
-                {
-                    error = $"Duplicate character id {entry.id}.";
-                    return false;
-                }
-                if (entry.prefab == null)
-                {
-                    error = $"Character {entry.id} has no prefab.";
-                    return false;
-                }
-
+                if (entry == null) { error = $"Entry {i} is null."; return false; }
+                if (!seen.Add(entry.id)) { error = $"Duplicate character id {entry.id}."; return false; }
+                if (entry.prefab == null) { error = $"Character {entry.id} has no prefab."; return false; }
                 NetworkObject networkObject = entry.prefab.GetComponent<NetworkObject>();
-                if (networkObject == null)
-                {
-                    error = $"Character {entry.id} prefab has no NetworkObject.";
-                    return false;
-                }
-
+                if (networkObject == null) { error = $"Character {entry.id} prefab has no NetworkObject."; return false; }
                 NetworkObject[] nested = entry.prefab.GetComponentsInChildren<NetworkObject>(true);
-                if (nested.Length != 1 || nested[0] != networkObject)
-                {
-                    error = $"Character {entry.id} prefab contains a nested NetworkObject.";
-                    return false;
-                }
+                if (nested.Length != 1 || nested[0] != networkObject) { error = $"Character {entry.id} prefab contains a nested NetworkObject."; return false; }
             }
-
             foreach (PlayerCharacterId id in Enum.GetValues(typeof(PlayerCharacterId)))
-            {
-                if (!seen.Contains(id))
-                {
-                    error = $"Missing character id {id}.";
-                    return false;
-                }
-            }
-
+                if (!seen.Contains(id)) { error = $"Missing character id {id}."; return false; }
             error = string.Empty;
             return true;
         }
@@ -106,5 +77,6 @@ namespace FPS
             if (!IsComplete(out string error))
                 Debug.LogWarning($"{name}: {error}", this);
         }
+#endif
     }
 }

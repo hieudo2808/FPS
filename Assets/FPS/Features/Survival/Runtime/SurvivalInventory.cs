@@ -288,10 +288,7 @@ namespace FPS
             if (kind == ConsumableKind.Medkit) { useTarget.health.Heal(50f); MedkitCount.Value--; }
             else
             {
-                float before = useTarget.infection.CurrentInfection;
                 useTarget.infection.TreatInfectionServer(40f);
-                if (useTarget.health.StablePlayerId.IsValid)
-                    BalanceTrace.Antidote(useTarget.health.StablePlayerId.Value, before, useTarget.infection.CurrentInfection);
                 AntidoteCount.Value--;
             }
             CompleteUseClientRpc(useTarget.transform.position + Vector3.up, kind);

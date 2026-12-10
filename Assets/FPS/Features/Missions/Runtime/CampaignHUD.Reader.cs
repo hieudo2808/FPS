@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using TMPro;
+using Unity.Cinemachine;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.InputSystem;
@@ -23,15 +24,22 @@ namespace FPS
         [SerializeField] private Image readerBackdrop, readerSheet, readerDivider, readerSignTrack, readerSignFill;
         private Image readerHoldFill;
         [SerializeField] private GameObject readerSignRow;
+        private enum DocumentLettering : byte { Printed, Handwritten, Terminal }
         [SerializeField] private TMP_Text readerKicker, readerTitle, readerBody, readerScrollHint, readerStatus, readerSignLabel, readerSignature;
-        private CampaignDocumentFonts.Lettering readerLettering;
+        [Header("Pre-baked document fonts")]
+        [SerializeField] private TMP_FontAsset printedFont, printedBoldFont, handwrittenFont, terminalFont;
+        [SerializeField] private Sprite paperOptionFill;
+        private DocumentLettering readerLettering;
         [SerializeField] private VerticalLayoutGroup readerLayout;
         private CampaignFileId readerFile;
         private ScrollRect readerScroll;
         private (CampaignChapter chapter, CampaignObjectiveId objective, CampaignFileId file,
             CampaignInteractable device, float position)? rememberedReaderScroll;
         private bool readerReleaseFirst;
-        private CampaignViewFocus viewFocus;
+        [SerializeField] private CinemachineCamera terminalReturnShot, terminalFocusShot;
+        private CinemachineBrain terminalBrain;
+        private bool terminalReturning;
+        private readonly List<Renderer> hiddenTerminalRenderers = new();
         private readonly List<Button> readerRows = new();
         [SerializeField] private Sprite paperSprite;
         [SerializeField] private ReaderOptionView optionPrefab;
@@ -48,7 +56,7 @@ namespace FPS
         internal bool CapturesReadKey => IsReaderOpen && (readerRows.Count > 0 || CanPinReaderFile());
         /// <summary>"Paper", "Terminal" or "None"; read by the host + client acceptance fixture.</summary>
         public string ReaderSkinName => readerSkin.ToString();
-        private bool AnyPanelOpen => panel.gameObject.activeSelf || IsReaderOpen;
+        private bool AnyPanelOpen => IsReaderOpen;
         private Color Ink => Theme.Background;
         private Color InkMuted => Color.Lerp(Theme.Background, Theme.Muted, .45f);
 
@@ -157,8 +165,7 @@ namespace FPS
             // Below the screen centre, so the monitor sits above the key hints at the bottom of the view.
             Vector3 position = surface.position + level * distance - Vector3.up * (distance * tanV * lift);
             Quaternion rotation = Quaternion.LookRotation(-level, Vector3.up);
-            viewFocus = CampaignViewFocus.For(cam);
-            viewFocus.Begin(position, rotation);
+            BeginTerminalFocus(cam, position, rotation);
 
             terminalCanvas.worldCamera = cam;
             terminalCanvas.gameObject.SetActive(true);
@@ -192,12 +199,52 @@ namespace FPS
         private void CloseReader()
         {
             TeamInventoryUI.Instance?.CancelPendingJournalFile();
-            if (viewFocus != null) { viewFocus.End(); viewFocus = null; }
+            EndTerminalFocus();
             KeepSelectionOnBackgroundClick(false);
             ReturnPageToOverlay();
             readerSkin = ReaderSkin.None; readerFile = CampaignFileId.None;
             if (readerRoot != null && readerRoot.gameObject.activeSelf) readerRoot.gameObject.SetActive(false);
             ClearReaderRows();
+        }
+
+        private void BeginTerminalFocus(Camera cam, Vector3 position, Quaternion rotation)
+        {
+            if (terminalReturnShot == null || terminalFocusShot == null || !cam.TryGetComponent(out CinemachineBrain brain)) return;
+            if (terminalBrain != brain) FinishTerminalFocus();
+            terminalBrain = brain;
+            if (!terminalReturning && !terminalFocusShot.gameObject.activeSelf)
+                terminalReturnShot.transform.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
+            terminalReturning = false;
+            terminalReturnShot.gameObject.SetActive(true);
+            brain.enabled = true;
+            terminalFocusShot.transform.SetPositionAndRotation(position, rotation);
+            terminalFocusShot.gameObject.SetActive(true);
+            if (hiddenTerminalRenderers.Count == 0)
+                foreach (var r in cam.GetComponentsInChildren<Renderer>())
+                    if (r.enabled) { r.enabled = false; hiddenTerminalRenderers.Add(r); }
+        }
+
+        private void EndTerminalFocus()
+        {
+            if (terminalBrain == null || terminalFocusShot == null || !terminalFocusShot.gameObject.activeSelf) return;
+            terminalFocusShot.gameObject.SetActive(false);
+            terminalReturning = true;
+        }
+
+        private void UpdateTerminalFocusReturn()
+        {
+            if (terminalReturning && (terminalBrain == null || !terminalBrain.IsBlending))
+                FinishTerminalFocus();
+        }
+
+        private void FinishTerminalFocus()
+        {
+            terminalReturning = false;
+            if (terminalFocusShot != null) terminalFocusShot.gameObject.SetActive(false);
+            if (terminalReturnShot != null) terminalReturnShot.gameObject.SetActive(false);
+            if (terminalBrain != null) { terminalBrain.enabled = false; terminalBrain = null; }
+            foreach (var r in hiddenTerminalRenderers) if (r != null) r.enabled = true;
+            hiddenTerminalRenderers.Clear();
         }
 
         private void RememberReaderScroll()
@@ -338,21 +385,45 @@ namespace FPS
         }
         private bool recordedLooseFile;
 
+        private static DocumentLettering PaperLettering(CampaignFileId file) => file switch
+        {
+            CampaignFileId.OptionalFactory01 or CampaignFileId.OptionalFactory02
+                or CampaignFileId.OptionalAsylum02 or CampaignFileId.OptionalAsylum03
+                or CampaignFileId.OptionalLab03 => DocumentLettering.Handwritten,
+            _ => DocumentLettering.Printed
+        };
+
+        private void ApplyDocumentFont(TMP_Text text, DocumentLettering lettering, float themeSize, bool bold = false)
+        {
+            if (text == null) return;
+            TMP_FontAsset font = lettering switch
+            {
+                DocumentLettering.Handwritten => handwrittenFont,
+                DocumentLettering.Terminal => terminalFont,
+                _ => bold ? printedBoldFont : printedFont
+            };
+            if (font == null) font = Theme.BodyFont;
+            float scale = lettering == DocumentLettering.Handwritten ? 1.3f : lettering == DocumentLettering.Terminal ? .92f : .95f;
+            text.font = font;
+            text.fontSharedMaterial = font.material;
+            text.fontSize = themeSize * scale;
+            text.fontStyle = FontStyles.Normal;
+        }
+
         /// <summary>Printed, hand-written or terminal lettering for the page; the status line and key hints stay HUD text.</summary>
         private void ApplyLettering(CampaignFileId file)
         {
-            readerLettering = readerSkin == ReaderSkin.Terminal ? CampaignDocumentFonts.Lettering.Terminal : CampaignDocumentFonts.ForPaper(file);
-            var label = readerSkin == ReaderSkin.Terminal ? CampaignDocumentFonts.Lettering.Terminal : CampaignDocumentFonts.Lettering.Printed;
-            CampaignDocumentFonts.Apply(readerKicker, label, Theme.Small);
-            bool typed = readerLettering == CampaignDocumentFonts.Lettering.Printed;
+            readerLettering = readerSkin == ReaderSkin.Terminal ? DocumentLettering.Terminal : PaperLettering(file);
+            var label = readerSkin == ReaderSkin.Terminal ? DocumentLettering.Terminal : DocumentLettering.Printed;
+            ApplyDocumentFont(readerKicker, label, Theme.Small);
+            bool typed = readerLettering == DocumentLettering.Printed;
             // Typewriter capitals are wide: a smaller title keeps references such as "(AL-04)" on one line.
-            CampaignDocumentFonts.Apply(readerTitle, readerLettering, typed ? Theme.Title * .82f : Theme.Title, bold: typed);
-            CampaignDocumentFonts.Apply(readerBody, readerLettering, Theme.Body);
-            CampaignDocumentFonts.Apply(readerSignLabel, label, Theme.Small);
-            readerBody.lineSpacing = readerLettering == CampaignDocumentFonts.Lettering.Handwritten ? 0 : 12;
+            ApplyDocumentFont(readerTitle, readerLettering, typed ? Theme.Title * .82f : Theme.Title, bold: typed);
+            ApplyDocumentFont(readerBody, readerLettering, Theme.Body);
+            ApplyDocumentFont(readerSignLabel, label, Theme.Small);
+            readerBody.lineSpacing = readerLettering == DocumentLettering.Handwritten ? 0 : 12;
             readerKicker.characterSpacing = readerSignLabel.characterSpacing = 2;
-            // Document faces are made at runtime (CampaignDocumentFonts), so the saved text keeps the body font until here.
-            CampaignDocumentFonts.Apply(readerSignature, CampaignDocumentFonts.Lettering.Handwritten, Theme.Title);
+            ApplyDocumentFont(readerSignature, DocumentLettering.Handwritten, Theme.Title);
             if (readerSignature != null) { readerSignature.text = SignatureName(); readerSignature.maxVisibleCharacters = 0; readerSignature.color = Ink; }
         }
 
@@ -425,7 +496,7 @@ namespace FPS
             bool error = id == CampaignObjectiveId.FactoryShipping
                 && (shippingErrors & (secondary ? CampaignShippingGroup.DestinationReceivingTime : CampaignShippingGroup.ShipmentSeal)) != 0;
             var heading = ReaderLine(readerChoices, "Question", Theme.Small).Text;
-            CampaignDocumentFonts.Apply(heading, ChoiceLettering, Theme.Small);
+            ApplyDocumentFont(heading, ChoiceLettering, Theme.Small);
             heading.text = ChoiceQuestion(id, secondary) + (error ? "  ·  check this entry" : "");
             heading.color = error ? Theme.Danger : readerSkin == ReaderSkin.Paper ? InkMuted : Theme.Muted;
             for (int i = 0; i < choices.Length; i++)
@@ -445,7 +516,7 @@ namespace FPS
             string[] names = { "Safety", "Test rig", "Data", "Freight lift" };
             int[] loads = { 2, 4, 2, 2 };
             var heading = ReaderLine(readerChoices, "Question", Theme.Small).Text;
-            CampaignDocumentFonts.Apply(heading, ChoiceLettering, Theme.Small);
+            ApplyDocumentFont(heading, ChoiceLettering, Theme.Small);
             heading.text = "Keep safety online. Total load 6 or less.";
             heading.color = Theme.Muted;
             int total = 0;
@@ -461,12 +532,12 @@ namespace FPS
                 });
             }
             var sum = ReaderLine(readerChoices, "Total", Theme.Body).Text;
-            CampaignDocumentFonts.Apply(sum, ChoiceLettering, Theme.Body);
+            ApplyDocumentFont(sum, ChoiceLettering, Theme.Body);
             sum.text = $"Total  {total} / 6"; sum.alignment = TextAlignmentOptions.Right; sum.color = Theme.Text;
         }
 
-        private CampaignDocumentFonts.Lettering ChoiceLettering => readerSkin == ReaderSkin.Terminal
-            ? CampaignDocumentFonts.Lettering.Terminal : CampaignDocumentFonts.Lettering.Printed;
+        private DocumentLettering ChoiceLettering => readerSkin == ReaderSkin.Terminal
+            ? DocumentLettering.Terminal : DocumentLettering.Printed;
 
         // One row per option. Paper: a printed box marked with an orange pen cross. Screen: an outlined key.
         private void AddRow(string label, bool selected, string state, Action clicked)
@@ -479,18 +550,18 @@ namespace FPS
             button.onClick.AddListener(() => clicked());
             var colors = ColorBlock.defaultColorBlock; colors.fadeDuration = .06f;
             var text = view.Label;
-            CampaignDocumentFonts.Apply(text, ChoiceLettering, Theme.Body);
+            ApplyDocumentFont(text, ChoiceLettering, Theme.Body);
             text.text = label;
             view.Box.gameObject.SetActive(paper);
             bool showState = !paper && (state != null || selected);
             view.State.gameObject.SetActive(showState);
             if (paper)
             {
-                background.sprite = HudSkin.Get("Fill"); background.type = Image.Type.Simple;
+                background.sprite = paperOptionFill; background.type = Image.Type.Simple;
                 background.color = SelectedUiTheme.WithAlpha(Theme.Accent, .18f);
                 colors.normalColor = new Color(1, 1, 1, selected ? .7f : 0); colors.highlightedColor = colors.selectedColor = Color.white;
                 colors.pressedColor = Color.white;
-                CampaignDocumentFonts.Apply(view.PenMark, CampaignDocumentFonts.Lettering.Handwritten, Theme.Title);
+                ApplyDocumentFont(view.PenMark, DocumentLettering.Handwritten, Theme.Title);
                 view.PenMark.text = selected ? "X" : "";
                 text.rectTransform.offsetMin = new Vector2(52, 0); text.rectTransform.offsetMax = Vector2.zero;
                 text.color = Ink;
@@ -506,7 +577,7 @@ namespace FPS
                 FitRowHeight(view.Layout, text, 36 + 96);
                 if (showState)
                 {
-                    CampaignDocumentFonts.Apply(view.State, ChoiceLettering, Theme.Body);
+                    ApplyDocumentFont(view.State, ChoiceLettering, Theme.Body);
                     view.State.color = selected ? Theme.Text : Theme.Muted;
                     view.State.text = state ?? "Selected";
                 }
@@ -586,7 +657,6 @@ namespace FPS
             cap.name = "Keycap";
             cap.transform.SetSiblingIndex(hint.Action.transform.GetSiblingIndex());
             cap.Key.text = key;
-            cap.Layout.preferredWidth = Mathf.Max(40, Mathf.Ceil(cap.Key.GetPreferredValues(key).x) + 18);
             return cap;
         }
 

@@ -1,6 +1,5 @@
 using System.Collections;
 using System.Collections.Generic;
-using UniBT;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -98,22 +97,9 @@ namespace FPS
         protected override bool AutoTriggerPrimaryAbility => false;
         protected override bool PreserveAuthoredAgentSettings => true;
 
-        protected override void Start()
-        {
-            specialType = SpecialType.Infector;
-            allowedInSoloMode = true;
-            specialHPMultiplier = 1f;
-            abilityCooldown = implantCooldown;
-            base.Start();
-            DisableBehaviorTreeBrain();
-            if (animator != null)
-                animator.applyRootMotion = false;
-        }
-
         public override void ResetAI()
         {
             CancelActiveCoroutines();
-            specialType = SpecialType.Infector;
             abilityCooldown = implantCooldown;
             base.ResetAI();
             currentInfectorState = InfectorState.Search;
@@ -284,10 +270,7 @@ namespace FPS
                 currentTargetTransform.TryGetComponent(out infection);
             if (infection != null)
             {
-                float before = infection.CurrentInfection;
                 infection.AddInfectionServer(infectionAmount);
-                if (IsServer && playerHealth != null && playerHealth.StablePlayerId.IsValid)
-                    BalanceTrace.Implant(playerHealth.StablePlayerId.Value, infectionAmount, before, infection.CurrentInfection);
             }
             GameLog.Info(() => $"[Infector] Implant hit: damage={damage:F1}, infection={infectionAmount:F1}");
         }
@@ -672,13 +655,6 @@ namespace FPS
             }
 
             return totalInfection / profiles.Count < 50f;
-        }
-
-        private void DisableBehaviorTreeBrain()
-        {
-            BehaviorTree behaviorTree = GetComponent<BehaviorTree>();
-            if (behaviorTree != null)
-                behaviorTree.enabled = false;
         }
     }
 }

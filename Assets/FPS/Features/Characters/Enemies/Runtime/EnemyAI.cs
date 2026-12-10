@@ -1,12 +1,10 @@
 using System.Collections.Generic;
 using Unity.Netcode;
-using Unity.Netcode.Components;
 using UnityEngine;
 using UnityEngine.AI;
 
 namespace FPS
 {
-    [RequireComponent(typeof(EnemyHitReactionPresenter), typeof(SpecialSpatialAudio))]
     public partial class EnemyAI : NetworkBehaviour, IPoolResettable
     {
         private static readonly HashSet<EnemyAI> pressureRoster = new HashSet<EnemyAI>();
@@ -77,20 +75,6 @@ namespace FPS
         private static readonly int AnimAttack = Animator.StringToHash("Attack");
         private static readonly int AnimDead = Animator.StringToHash("Die");
         private static readonly int DeathStateHash = Animator.StringToHash("Death");
-        private static readonly Dictionary<int, AnimatorParameterSupport> AnimatorParameterSupportByController = new();
-        private static readonly HashSet<long> WarnedMissingAnimatorParameters = new();
-
-        private readonly struct AnimatorParameterSupport
-        {
-            public readonly bool HasSpeed;
-            public readonly bool HasLocomotionRate;
-
-            public AnimatorParameterSupport(bool hasSpeed, bool hasLocomotionRate)
-            {
-                HasSpeed = hasSpeed;
-                HasLocomotionRate = hasLocomotionRate;
-            }
-        }
 
         private readonly NetworkVariable<EnemyReplicatedState> replicatedState = new(
             default,
@@ -134,18 +118,20 @@ namespace FPS
         private EnemySpecialActionKind specialActionKind;
         private int specialAbilityDeadlineTick;
         private ushort lastPresentedActionSequence;
-        private SpecialSpatialAudio spatialAudio;
+        [SerializeField] private AudioSource spatialAudio;
         private EnemyVoice voice;
 
         /// <summary>Dead on this peer: the server's own state, or the replicated flag on clients.</summary>
         public bool PresentsDead => currentState == State.Dead
             || (replicatedState.Value.actionFlags & EnemyActionFlags.Dead) != 0;
+
+        /// <summary>Locomotion as every peer sees it: the server-published state, so host and clients agree.</summary>
+        public EnemyLocomotionState PresentedLocomotion =>
+            PresentsDead ? EnemyLocomotionState.Dead : replicatedState.Value.locomotion;
         private uint motionLockGeneration;
         private uint activeMotionLockId;
         private float activeMotionLockDeadline;
         private EnemyMotionLockHandle genericAttackMotionLock;
-        private RuntimeAnimatorController cachedAnimatorController;
-        private AnimatorParameterSupport cachedAnimatorParameterSupport;
 
         public float AttackDamage => attackDamage;
         public bool IsMotionLocked => activeMotionLockId != 0;
@@ -184,8 +170,7 @@ namespace FPS
         {
             if (agent == null) agent = GetComponent<NavMeshAgent>();
             if (animator == null) animator = GetComponent<Animator>();
-            CacheAnimatorParameterSupport();
-            spatialAudio = GetComponent<SpecialSpatialAudio>();
+            if (spatialAudio == null) spatialAudio = GetComponent<AudioSource>();
             voice = GetComponent<EnemyVoice>();
             ConfigureMeleeAttack();
 
@@ -226,7 +211,6 @@ namespace FPS
         {
             pressureRoster.Add(this);
             replicatedState.OnValueChanged += OnReplicatedStateChanged;
-            ConfigureNetworkTransform();
             if (IsServer)
             {
                 if (agent != null)
@@ -243,22 +227,6 @@ namespace FPS
 
                 ApplyReplicatedState(default, replicatedState.Value, force: true);
             }
-        }
-
-        private void ConfigureNetworkTransform()
-        {
-            NetworkTransform networkTransform = GetComponent<NetworkTransform>();
-            if (networkTransform == null)
-                return;
-
-            NetworkHardeningSettings settings = NetworkGameManager.Instance != null
-                ? NetworkGameManager.Instance.Settings
-                : NetworkHardeningSettings.Default;
-            networkTransform.Interpolate = true;
-            networkTransform.UseUnreliableDeltas = true;
-            networkTransform.UseHalfFloatPrecision = true;
-            networkTransform.PositionThreshold = settings.EnemyPositionThreshold;
-            networkTransform.RotAngleThreshold = settings.EnemyRotationThresholdDegrees;
         }
 
         public override void OnNetworkDespawn()
@@ -283,7 +251,6 @@ namespace FPS
             pressureRoster.Add(this);
             if (animator != null)
             {
-                CacheAnimatorParameterSupport();
                 animator.Rebind();
                 animator.Update(0f);
             }
@@ -594,9 +561,10 @@ namespace FPS
 
             if (PlayerProfiler.Instance != null && PlayerProfiler.Instance.PlayerCount > 0)
             {
-                for (int i = 0; i < PlayerProfiler.Instance.PlayerCount; i++)
+                var profiles = PlayerProfiler.Instance.AllProfiles;
+                for (int i = 0; i < profiles.Count; i++)
                 {
-                    PlayerProfile profile = PlayerProfiler.Instance.GetProfile(i);
+                    PlayerProfile profile = profiles[i];
                     if (!IsValidTarget(profile?.playerTransform)) continue;
 
                     float sqrDist = (profile.playerTransform.position - transform.position).sqrMagnitude;
@@ -651,9 +619,10 @@ namespace FPS
             float bestScore = float.MinValue;
             int bestIndex = -1;
 
-            for (int i = 0; i < PlayerProfiler.Instance.PlayerCount; i++)
+            var profiles = PlayerProfiler.Instance.AllProfiles;
+            for (int i = 0; i < profiles.Count; i++)
             {
-                PlayerProfile profile = PlayerProfiler.Instance.GetProfile(i);
+                PlayerProfile profile = profiles[i];
 
                 if (profile?.playerTransform == null || !IsValidTarget(profile.playerTransform))
                     continue;
@@ -698,14 +667,8 @@ namespace FPS
             if (AttackSlotManager.Instance != null)
                 score -= AttackSlotManager.Instance.GetZombiesTargeting(profile.playerTransform) * 12f;
 
-            if (TeamAnalyzer.Instance != null)
-            {
-                PlayerRole role = TeamAnalyzer.Instance.GetPlayerRole(profileIndex);
-                if (role == PlayerRole.CARRY)
-                    score += 10f;
-                else if (role == PlayerRole.LONE_WOLF)
-                    score += 15f;
-            }
+            if (PlayerProfiler.Instance != null && profile == PlayerProfiler.Instance.GetCarryPlayer())
+                score += 10f;
 
             if (profile.playerTransform == player)
                 score += 20f;
@@ -812,6 +775,7 @@ namespace FPS
             specialAbilityDeadlineTick = 0;
             lastPresentedActionSequence = 0;
             ResetHitReaction();
+            if (spatialAudio != null) spatialAudio.Stop();
             lastFramePosition = transform.position;
             hasLastFramePosition = true;
 
@@ -873,15 +837,16 @@ namespace FPS
                 return;
 
             if (spatialAudio == null)
-                spatialAudio = GetComponent<SpecialSpatialAudio>();
+                spatialAudio = GetComponent<AudioSource>();
             if (spatialAudio == null)
                 return;
 
-            spatialAudio.PlayOneShot(
-                clip,
-                soundVolume * Mathf.Max(0f, volumeMultiplier),
-                minimumDistance,
-                maximumDistance);
+            spatialAudio.minDistance = Mathf.Max(0.01f, minimumDistance);
+            spatialAudio.maxDistance = Mathf.Max(spatialAudio.minDistance + 0.01f, maximumDistance);
+            float volume = Mathf.Clamp01(soundVolume * Mathf.Max(0f, volumeMultiplier));
+            spatialAudio.PlayOneShot(clip, volume);
+            GameAudio.ReportExternal(clip, AudioBus.Enemies, transform.position, volume, spatialAudio.pitch,
+                spatialAudio.minDistance, spatialAudio.maxDistance);
         }
 
         protected void SetSpecialAbilityReplicated(bool active, double deadlineServerTime = 0.0)
@@ -1073,46 +1038,6 @@ namespace FPS
                 animator.SetTrigger(triggerHash);
         }
 
-        private void CacheAnimatorParameterSupport()
-        {
-            RuntimeAnimatorController controller = animator != null
-                ? animator.runtimeAnimatorController
-                : null;
-            if (controller == cachedAnimatorController)
-                return;
-
-            cachedAnimatorController = controller;
-            cachedAnimatorParameterSupport = default;
-            if (controller == null)
-                return;
-
-            int controllerId = controller.GetEntityId().GetHashCode();
-            if (AnimatorParameterSupportByController.TryGetValue(
-                    controllerId,
-                    out cachedAnimatorParameterSupport))
-            {
-                return;
-            }
-
-            bool hasSpeed = false;
-            bool hasLocomotionRate = false;
-            AnimatorControllerParameter[] parameters = animator.parameters;
-            for (int index = 0; index < parameters.Length; index++)
-            {
-                AnimatorControllerParameter parameter = parameters[index];
-                if (parameter.type != AnimatorControllerParameterType.Float)
-                    continue;
-
-                hasSpeed |= parameter.nameHash == AnimSpeed;
-                hasLocomotionRate |= parameter.nameHash == AnimLocomotionRate;
-            }
-
-            cachedAnimatorParameterSupport = new AnimatorParameterSupport(
-                hasSpeed,
-                hasLocomotionRate);
-            AnimatorParameterSupportByController[controllerId] = cachedAnimatorParameterSupport;
-        }
-
         private void TrySetAnimatorFloat(
             int parameterHash,
             float value,
@@ -1122,41 +1047,10 @@ namespace FPS
             if (animator == null)
                 return;
 
-            CacheAnimatorParameterSupport();
-            bool supported = parameterHash == AnimSpeed
-                ? cachedAnimatorParameterSupport.HasSpeed
-                : parameterHash == AnimLocomotionRate
-                    ? cachedAnimatorParameterSupport.HasLocomotionRate
-                    : false;
-            if (!supported)
-            {
-                WarnMissingAnimatorParameterOnce(parameterHash);
-                return;
-            }
-
             if (dampTime > 0f)
                 animator.SetFloat(parameterHash, value, dampTime, deltaTime);
             else
                 animator.SetFloat(parameterHash, value);
-        }
-
-        private void WarnMissingAnimatorParameterOnce(int parameterHash)
-        {
-            if (cachedAnimatorController == null)
-                return;
-
-            long warningKey = ((long)cachedAnimatorController.GetEntityId().GetHashCode() << 32)
-                ^ (uint)parameterHash;
-            if (!WarnedMissingAnimatorParameters.Add(warningKey))
-                return;
-
-            string parameterName = parameterHash == AnimSpeed
-                ? "Speed"
-                : parameterHash == AnimLocomotionRate
-                    ? "LocomotionRate"
-                    : parameterHash.ToString();
-            GameLog.Warning(() =>
-                $"[EnemyAI] '{name}' controller '{cachedAnimatorController.name}' has no float parameter '{parameterName}'. The related animation update will be skipped.");
         }
 
         private int GetServerTick()

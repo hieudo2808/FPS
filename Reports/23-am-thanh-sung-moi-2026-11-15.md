@@ -22,18 +22,18 @@ Video kiểm tra: [SungMoi_6khau_v2.mp4](Audio-2026-11-15/SungMoi_6khau_v2.mp4),
 ## Nghiên cứu nguồn E:\Audio [INFERENCE từ tên file, đo bằng Blender]
 
 - **Khối lượng:** 174 file WAV (48 kHz, 16-bit, 11,9 MB). Thư mục chia theo `<Súng>/Fire` và `<Súng>/Handling`.
-- **Nguồn gốc:** tên file theo kiểu âm thanh gốc Valorant (`Vandal_MagIn_Start_FP_001`, `Warden_Fire_TP_Distant_Front_001`, …).
+- **Nguồn gốc:** tên file theo kiểu âm thanh gốc (`Vandal_MagIn_Start_FP_001`, `Warden_Fire_TP_Distant_Front_001`, …).
 - **Phạm vi dùng:** chỉ dùng trong dự án giáo dục, không phát hành, theo AGENTS.md. Không được phát hành công khai.
 - **Các lớp của tiếng bắn**, tách theo đo phổ và đường bao âm lượng:
 
-| Súng | Lớp chính | Lớp phụ |
-|---|---|---|
-| Classic | `Classic_Fire_Normal_001` (0,97 s) | `_002`: lớp trầm, trọng tâm phổ 42 Hz |
-| Vandal | `Vandal_Fire_002` (2,86 s) | `_001`: lớp cơ khí, đỉnh ở 89 ms |
-| Odin | `Odin_Fire_002` (1,48 s) | `_001`: lớp cơ khí, khoảng 7,5 kHz |
-| Operator | `Operator_Fire_001` (2,99 s, stereo) | `_002`: lớp trầm, 54 Hz |
-| Bucky | `BuckyFire` (2,14 s) | không có |
-| Warden | đủ 4 lớp góc nhìn thứ nhất: transient, tail, LFE, mechanical | 6 bản góc nhìn thứ ba ở gần, 6 bản ở xa |
+| Súng     | Lớp chính                                                    | Lớp phụ                                 |
+| -------- | ------------------------------------------------------------ | --------------------------------------- |
+| Classic  | `Classic_Fire_Normal_001` (0,97 s)                           | `_002`: lớp trầm, trọng tâm phổ 42 Hz   |
+| Vandal   | `Vandal_Fire_002` (2,86 s)                                   | `_001`: lớp cơ khí, đỉnh ở 89 ms        |
+| Odin     | `Odin_Fire_002` (1,48 s)                                     | `_001`: lớp cơ khí, khoảng 7,5 kHz      |
+| Operator | `Operator_Fire_001` (2,99 s, stereo)                         | `_002`: lớp trầm, 54 Hz                 |
+| Bucky    | `BuckyFire` (2,14 s)                                         | không có                                |
+| Warden   | đủ 4 lớp góc nhìn thứ nhất: transient, tail, LFE, mechanical | 6 bản góc nhìn thứ ba ở gần, 6 bản ở xa |
 
 ## Cách gắn vào súng
 
@@ -47,12 +47,12 @@ Video kiểm tra: [SungMoi_6khau_v2.mp4](Audio-2026-11-15/SungMoi_6khau_v2.mp4),
 - **Người chơi khác bắn Warden:** nghe bản `TP_Close` qua trường mới `SoundEvent.remoteClips` [CODE Assets/FPS/Features/Audio/Runtime/SoundEvent.cs:18], [CODE Assets/FPS/Features/Audio/Runtime/GameAudioHost.cs:85].
 - **Âm lượng sự kiện:** cân theo RMS 150 ms đầu, mức đo sau khi nhân âm lượng:
 
-| Súng | Âm lượng | RMS đo được |
-|---|---|---|
-| Vandal, Odin, Warden | 0,75 | khoảng −10,8 dB |
-| Operator | 1,0 | −10,1 dB |
-| Bucky | 0,8 | −9,3 dB |
-| Classic | 0,85 | −14,4 dB (nhỏ hơn súng trường khoảng 3,7 dB) |
+| Súng                 | Âm lượng | RMS đo được                                  |
+| -------------------- | -------- | -------------------------------------------- |
+| Vandal, Odin, Warden | 0,75     | khoảng −10,8 dB                              |
+| Operator             | 1,0      | −10,1 dB                                     |
+| Bucky                | 0,8      | −9,3 dB                                      |
+| Classic              | 0,85     | −14,4 dB (nhỏ hơn súng trường khoảng 3,7 dB) |
 
 - **Tiếng đuôi dài khi bắn liên thanh:** một voice bị cướp chỗ giờ tắt dần trong 60 ms thay vì cắt ngang, để tránh tiếng tách [CODE Assets/FPS/Features/Audio/Runtime/GameAudioHost.cs:136].
 
@@ -72,14 +72,14 @@ Video kiểm tra: [SungMoi_6khau_v2.mp4](Audio-2026-11-15/SungMoi_6khau_v2.mp4),
   - Trừ đi độ trễ từ đầu file tới đỉnh tiếng của từng file.
   - Đối chiếu bằng tấm ghép khung hình [PLAYTEST]. Kết quả đối chiếu:
 
-| Súng | Mốc | Lệch so với hình |
-|---|---|---|
-| Vandal | tháo băng (0,63 s) | dưới 0,04 s |
-| Vandal | lắp băng (1,33–1,40 s) | dưới 0,04 s |
-| Classic | lắp băng, kéo/thả trượt (1,31 / 1,49 s) | khớp |
-| Warden | hất băng (0,70 s), lắp băng (1,53 s), khoá nòng (1,97 / 2,12 s) | khớp |
-| Vandal | kéo khoá nòng, bản quay lần 1 | trễ 0,1–0,2 s, đã sửa sang 1,64 / 1,88 s |
-| Warden | "Magazine_Out", bản quay lần 1 | đặt ở 0,12 s là sai, đã dời sang 0,69 s |
+| Súng    | Mốc                                                             | Lệch so với hình                         |
+| ------- | --------------------------------------------------------------- | ---------------------------------------- |
+| Vandal  | tháo băng (0,63 s)                                              | dưới 0,04 s                              |
+| Vandal  | lắp băng (1,33–1,40 s)                                          | dưới 0,04 s                              |
+| Classic | lắp băng, kéo/thả trượt (1,31 / 1,49 s)                         | khớp                                     |
+| Warden  | hất băng (0,70 s), lắp băng (1,53 s), khoá nòng (1,97 / 2,12 s) | khớp                                     |
+| Vandal  | kéo khoá nòng, bản quay lần 1                                   | trễ 0,1–0,2 s, đã sửa sang 1,64 / 1,88 s |
+| Warden  | "Magazine_Out", bản quay lần 1                                  | đặt ở 0,12 s là sai, đã dời sang 0,69 s  |
 
 - **Đã gỡ:** 7 sự kiện CC0 dùng chung, không còn ai tham chiếu: `Weapon_Reload_*`, `Weapon_Shotgun_*`, `Weapon_Bolt_Cycle`.
 
@@ -120,6 +120,7 @@ FPS.Tests.AudioVisualCapture.RecordGunVideo Test run completed: 1/1 passed.
 Người dùng nhận xét: tiếng trong cả video nhanh hơn animation một chút.
 
 **Kiểm tra** [PLAYTEST]:
+
 - Ghi tiếng theo đồng hồ DSP cho thấy bản thu đủ: các khối âm thanh nối liền, không có khoảng trống hay chồng lấn.
 - Đồng hồ DSP và đồng hồ thực chênh dưới 30 ms trên mỗi đoạn quay.
 
@@ -131,15 +132,18 @@ vandal blocks=378 gapMs=0 overlapMs=0 dspSpan=8.064 realSpan=8.071
 ```
 
 **Nguyên nhân** nằm ở dấu thời gian của hình, nên trong video hình đi sau tiếng khoảng 40–60 ms [INFERENCE]:
+
 - Mỗi khung bị gắn mốc lúc đọc lại ở cuối khung, trễ thêm khoảng một khung (khoảng 43 ms ở 23 khung/giây).
 - Khi dựng video, khung lại bị làm tròn về sau, trễ trung bình khoảng 17 ms.
 
 **Cách sửa:**
+
 - `AvRecorder` gắn mốc khung bằng thời điểm đầu khung, chạy trước mọi `Update` khác.
 - Âm thanh được đặt theo đúng thời điểm DSP của từng khối (`AudioTap`).
 - `make_video.py` chọn khung gần nhất thay vì khung trước đó.
 
 **Kết quả:**
+
 - Đã quay lại và dựng thành `SungMoi_6khau_v2.mp4`. Đối chiếu khung Vandal: chữ "MagIn End" xuất hiện đúng lúc súng giật lên khi băng vào khớp.
 - Mốc tiếng trong game không đổi. Khi chơi thật, độ trễ đầu ra của card âm thanh còn làm tiếng đến muộn hơn hình, chứ không sớm hơn [INFERENCE].
 

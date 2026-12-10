@@ -104,6 +104,7 @@ MonoBehaviour:
   primaryWeaponId: 0
   displayName: Antidote
   itemAmount: 1
+  reusable: 0
   despawnDelay: 0
 --- !u!114 &6540954402903868659
 MonoBehaviour:
@@ -119,8 +120,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.SurvivalPickupPresentation
   visual: {fileID: 357180178277115450}
   glow: {fileID: 6748128732724990487}
-  outlineMaterial: {fileID: 2100000, guid: 6d30930a70a6eb8438cda08eedb61c92, type: 2}
-  animateIdle: 0
+  nearbyOutlineMaterial: {fileID: 2100000, guid: 086a92528c2839345b5f8f34f8cb0086, type: 2}
+  aimedOutlineMaterial: {fileID: 2100000, guid: 5ee3804acc87780408d080923ba5d1ed, type: 2}
   nearbyRange: 4
   outlineRenderers:
   - {fileID: 2439677020704792252}

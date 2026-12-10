@@ -466,6 +466,8 @@ MonoBehaviour:
   playerName: {fileID: 7607114617518734474}
   detail: {fileID: 7523835124885499342}
   readiness: {fileID: 1528993866668817063}
+  readyColor: {r: 0.9529412, g: 0.9529412, b: 0.9529412, a: 1}
+  mutedColor: {r: 0.68235296, g: 0.69803923, b: 0.69803923, a: 1}
 --- !u!1 &4441502559002729837
 GameObject:
   m_ObjectHideFlags: 0
@@ -541,7 +543,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.92156863, g: 0.9098039, b: 0.85490197, a: 1}
+  m_fontColor: {r: 0.9529412, g: 0.9529412, b: 0.9529412, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:

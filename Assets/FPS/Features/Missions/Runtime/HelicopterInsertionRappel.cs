@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
+using Unity.Cinemachine;
 using UnityEngine;
+using UnityEngine.Playables;
+using UnityEngine.Timeline;
 
 namespace FPS
 {
@@ -10,38 +13,43 @@ namespace FPS
     [DisallowMultipleComponent]
     public sealed class HelicopterInsertionRappel : MonoBehaviour
     {
-        public const float AuthoredDuration = 28f;
         private const float RopeRetractStart = 17.8f, RopeRetractEnd = 19.8f;
         private const float SquadPushInSeconds = .8f;
-        private const float DoorOpenStart = 5.5f, DoorCloseStart = 20f;
         private const float CabinExitDuration = .65f;
         private const float CabinRevealTime = CabinExitDuration * .66f;
         private const float LandingSettleDuration = .45f;
         private const float DismountSeconds = 1.35f;
+        private const float LandingRopeClearance = .77f;
+        private const float ArrivalRopeClearance = .90f;
+        private const float RopeGripSurfaceOffset = .05f;
         private static readonly int ColorId = Shader.PropertyToID("_Color");
         [Header("Aircraft and flight markers")]
         public GameObject visuals;
-        public Transform approach, hover, departure, mainRotor, tailRotor;
+        public Transform hover;
+        [SerializeField] private Transform aircraftPlacement;
         public GameObject doorModel;
-        public AnimationClip doorOpen, doorClose;
+        [SerializeField] private AnimationTrack cabinDoorTrack;
         [Header("Insertion audio")]
         [SerializeField] private SoundEvent rotorLoop, doorOpenSound, doorCloseSound;
         [Header("Two ropes and character templates (never a fixed party)")]
         public Transform[] ropeAnchors = new Transform[2];
-        public Transform[] floorAttachments = new Transform[2];
         public Transform[] ropes = new Transform[2];
         [Min(.1f)] public float descentSeconds = 1.8f;
         public HelicopterRappellerPose[] rappellers = new HelicopterRappellerPose[4];
         public PlayerCharacterId[] rappellerCharacters = { PlayerCharacterId.Brimstone, PlayerCharacterId.Clove, PlayerCharacterId.Gekko, PlayerCharacterId.Sage };
         public Transform[] arrivals = new Transform[4];
         public Camera shotCamera;
+        [SerializeField] private PlayableDirector shotDirector;
+        [SerializeField] private CinemachineBrain shotBrain;
+        [SerializeField] private CinemachineCamera approachShot, cabinShot, rappelShot, departureShot;
+#if UNITY_EDITOR
+        private int previewFrame;
+#endif
         [Tooltip("Local cabin floor positions, paired with the two sill anchors.")]
         public Vector3[] cabinStarts = { new Vector3(-.8f,.83f,-3.75f), new Vector3(-.8f,.83f,-2.95f) };
 
         private readonly InsertionAudio audio = new();
         private readonly Dictionary<Renderer, bool> hiddenPlayers = new();
-        private Quaternion mainRest, tailRest;
-        private Vector3 mainAxis, tailAxis;
         private bool initialized, presenting;
         private float nextVisibilityScan;
         private readonly List<CampaignInsertionParticipant> participants = new();
@@ -49,10 +57,12 @@ namespace FPS
         private readonly Dictionary<Camera, bool> hiddenPlayerCameras = new();
         private Vector3[] localRopeAnchors;
         private Renderer[] floorLeads;
-        private GameObject cabinScreen;
         private HelicopterInsertionRope[] ropeMeshes;
         private HelicopterInsertionRope.Curve[] ropeCurves;
-        private Vector3 flightOffset;
+        private Vector3 placementOrigin;
+        private TimelineClip doorOpening, doorClosing;
+
+        public float Duration => (float)shotDirector.playableAsset.duration;
         private readonly List<(Renderer renderer, int slot)> interiorSlots = new();
         private MaterialPropertyBlock interiorBlock;
         private Color interiorShade = new(.035f, .04f, .045f, 1f);
@@ -67,17 +77,17 @@ namespace FPS
         private void Initialize()
         {
             if (initialized) return;
-            // Non-Legacy clips need an Animator when sampled in a standalone player; it is authored on doorModel.
-            if (Application.isPlaying && doorModel != null && doorModel.GetComponent<Animator>() == null)
-                Debug.LogError("[HelicopterInsertionRappel] doorModel needs an authored Animator for its door clips.", doorModel);
-            if (doorModel != null && Resources.Load<GameObject>("InsertionCabinScreen") is { } screenPrefab)
+            placementOrigin = aircraftPlacement.position;
+            foreach (var clip in cabinDoorTrack.GetClips())
             {
-                cabinScreen = Instantiate(screenPrefab, doorModel.transform);
-                cabinScreen.hideFlags = HideFlags.DontSave;
-                cabinScreen.SetActive(false);
-                if (cabinScreen.GetComponentInChildren<Renderer>(true) is { sharedMaterial: { } screenMaterial })
-                    interiorShade = screenMaterial.color;
+                if (doorOpening == null || clip.start < doorOpening.start)
+                    (doorOpening, doorClosing) = (clip, doorOpening);
+                else
+                    doorClosing = clip;
             }
+            if (doorModel != null && doorModel.transform.Find("InsertionCabinScreen") is { } screen
+                && screen.GetComponentInChildren<Renderer>(true) is { sharedMaterial: { } screenMaterial })
+                interiorShade = screenMaterial.color;
             // The cabin and cockpit interiors show through the windows during the approach.
             if (visuals != null)
                 foreach (var renderer in visuals.GetComponentsInChildren<Renderer>(true))
@@ -103,16 +113,6 @@ namespace FPS
                             if (renderer.sharedMaterial == ropeMaterial) floorLeads[i] = renderer;
                     }
                 }
-            if (mainRotor != null)
-            {
-                mainRest = mainRotor.localRotation;
-                mainAxis = mainRotor.parent.InverseTransformDirection(transform.up);
-            }
-            if (tailRotor != null)
-            {
-                tailRest = tailRotor.localRotation;
-                tailAxis = tailRotor.parent.InverseTransformDirection(transform.right);
-            }
             initialized = true;
         }
         private void OnDisable() => StopPresentation();
@@ -120,9 +120,6 @@ namespace FPS
         {
             ClearCast();
             ReleaseRopeMeshes();
-            if (cabinScreen == null) return;
-            if (Application.isPlaying) Destroy(cabinScreen);
-            else DestroyImmediate(cabinScreen);
         }
         private void LateUpdate()
         {
@@ -163,9 +160,8 @@ namespace FPS
             foreach (var camera in hiddenPlayerCameras.Keys)
                 if (camera != null) camera.enabled = false;
             float seconds = (float)(campaign.Now - campaign.PhaseStarted);
-            float scale = AuthoredDuration / Mathf.Max(.01f, campaign.settings.insertionSeconds);
             float focusStart = CampaignHUD.Instance?.InsertionSquadFocusSeconds ?? float.PositiveInfinity;
-            Evaluate(seconds * scale, focusStart * scale, live: true);
+            Evaluate(seconds, focusStart, live: true);
             if (shotCamera != null && shotCamera.isActiveAndEnabled)
                 NetworkGameManager.Instance?.NotifyInsertionPresented();
         }
@@ -207,12 +203,6 @@ namespace FPS
             actors.Clear(); participants.Clear();
         }
 
-        /// <summary>
-        /// Server insertion length in seconds. The cutscene uses one fixed timeline for every party size,
-        /// so the camera hands off at <see cref="AuthoredDuration"/> scaled to the configured length.
-        /// </summary>
-        public float DurationForParty(int count, float configuredSeconds) => Mathf.Max(.01f, configuredSeconds);
-
         /// <summary>Deterministic sampling also used by the editor review; no NetworkObject is moved.</summary>
         public void Evaluate(float seconds, float squadFocusStart = float.PositiveInfinity) =>
             Evaluate(seconds, squadFocusStart, live: false);
@@ -221,31 +211,20 @@ namespace FPS
         {
             Initialize();
             presenting = true;
-            float t = Mathf.Clamp(seconds, 0, AuthoredDuration);
-            if (visuals == null || approach == null || hover == null || departure == null) return;
+            float durationSeconds = Duration;
+            float t = Mathf.Clamp(seconds, 0, durationSeconds);
             // A client can reach the scheduled cut before the new phase is replicated.
-            bool visible = live || t < AuthoredDuration;
+            bool visible = live || t < durationSeconds;
             Vector3 center = Vector3.zero;
             foreach (var arrival in arrivals) center += arrival.position / arrivals.Length;
             int lanes = Mathf.Min(2, participants.Count);
             float duration = Mathf.Max(.1f, descentSeconds);
-            Vector3 drop = Vector3.zero;
-            for (int lane = 0; lane < lanes; lane++) drop += (hover.position + hover.rotation * localRopeAnchors[lane]) / lanes;
-            flightOffset = lanes > 0 ? Vector3.ProjectOnPlane(center - drop, Vector3.up) : Vector3.zero;
+            Vector3 towardRope = Vector3.ProjectOnPlane(hover.rotation * Vector3.right, Vector3.up).normalized;
+            Vector3 flightOffset = AircraftOffset(center, lanes, towardRope);
+            aircraftPlacement.position = placementOrigin + flightOffset;
             visuals.SetActive(visible);
-            if (t < 5.5f) SetFlight(approach, hover, Smooth(t / 5.5f));
-            else if (t > 21.2f) SetFlight(hover, departure, Smooth((t-21.2f)/6.8f));
-            else transform.SetPositionAndRotation(hover.position + flightOffset + Vector3.up * (Mathf.Sin(t*2.2f)*.035f), hover.rotation);
-            if (mainRotor != null) mainRotor.localRotation = Quaternion.AngleAxis(t * 1440f, mainAxis) * mainRest;
-            if (tailRotor != null) tailRotor.localRotation = Quaternion.AngleAxis(t * 2280f, tailAxis) * tailRest;
-            if (doorModel != null && doorOpen != null && doorClose != null)
-            {
-                if (t < DoorCloseStart) doorOpen.SampleAnimation(doorModel, Mathf.Clamp(t - DoorOpenStart, 0, doorOpen.length));
-                else doorClose.SampleAnimation(doorModel, Mathf.Clamp(t - DoorCloseStart, 0, doorClose.length));
-                if (cabinScreen != null)
-                    cabinScreen.SetActive(t > DoorOpenStart && t < DoorCloseStart + doorClose.length);
-            }
-            SetInteriorDark(visible && t < DoorCloseStart + (doorClose != null ? doorClose.length : 1f));
+            SampleTimeline(t);
+            SetInteriorDark(visible && t < (float)doorClosing.end);
             for (int lane = 0; lane < ropes.Length; lane++)
             {
                 if (ropes[lane] == null || ropeAnchors[lane] == null) continue;
@@ -260,7 +239,7 @@ namespace FPS
                     float releasingWeight = Smooth((elapsed - CabinExitDuration - duration) / LandingSettleDuration);
                     load = Mathf.Max(load, takingWeight * (1f - releasingWeight));
                 }
-                bool exposed = visible && occupied && t >= 7f && t < AuthoredDuration;
+                bool exposed = visible && occupied && t >= 7f && t < durationSeconds;
                 ropes[lane].gameObject.SetActive(exposed && t < RopeRetractEnd);
                 ropeAnchors[lane].gameObject.SetActive(exposed);
                 if (floorLeads[lane] != null) floorLeads[lane].enabled = t < RopeRetractEnd;
@@ -285,17 +264,15 @@ namespace FPS
                 if (!participant.connected) { actor.gameObject.SetActive(false); continue; }
                 int lane = i%2;
                 float elapsed = t - DescentStart(i);
-                actor.gameObject.SetActive(visible && elapsed >= CabinRevealTime && t < AuthoredDuration);
+                actor.gameObject.SetActive(visible && elapsed >= CabinRevealTime && t < durationSeconds);
                 if (elapsed < 0) continue;
                 Vector3 top = ropeAnchors[lane].position;
                 // Arrival transforms include the player capsule's 15 cm spawn lift.
                 // Cosmetic feet should rest on the actual courtyard surface.
                 Vector3 groundArrival = participant.arrival - Vector3.up * .15f;
-                // The body hangs behind the rope so the rope runs in front of the chest.
-                Vector3 behindRope = -Vector3.ProjectOnPlane(hover.rotation * Vector3.right, Vector3.up).normalized
-                    * HelicopterRappellerPose.RopeClearance;
-                Vector3 hang = top - Vector3.up*1.95f + behindRope;
-                Vector3 landing = new Vector3(top.x, groundArrival.y, top.z) + behindRope;
+                // Both the landing and the walk to the marker stay on the cabin's outboard side.
+                Vector3 hang = top - Vector3.up * 1.95f - towardRope * HelicopterRappellerPose.RopeClearance;
+                Vector3 landing = new Vector3(top.x, groundArrival.y, top.z) - towardRope * LandingRopeClearance;
                 float touchdown = CabinExitDuration + duration;
                 float descentProgress = Mathf.Clamp01((elapsed-CabinExitDuration)/duration);
                 float exitProgress = Smooth(elapsed / CabinExitDuration);
@@ -313,8 +290,7 @@ namespace FPS
                 float roll = ((lane == 0 ? -4f : 4f) + 4f * Mathf.Sin(t * 4.3f + lane)) * leanWeight;
                 var facing = Quaternion.Slerp(hover.rotation * Quaternion.Euler(0, 90, 0), participant.rotation, landed);
                 actor.transform.rotation = facing * Quaternion.Euler(pitch, 0f, roll);
-                actor.Pose(hanging, elapsed, touchdown);
-                if (dismount > 0f && dismount < 1f) actor.StepToArrival(landing, groundArrival, dismount);
+                actor.Pose(hanging, elapsed, touchdown, dismount);
                 // Release before the feet plant, so rope sway cannot drag the grounded cast sideways.
                 float gripWeight = exitProgress * (1f - Smooth((descentProgress - .85f) / .15f));
                 if (gripWeight > 0f && lane < ropes.Length && ropes[lane] != null && actor.pelvis != null)
@@ -325,58 +301,107 @@ namespace FPS
                         + forward * HelicopterRappellerPose.RopeClearance;
                     Vector3 ropeAtChest = ropeCurves[lane].AtHeight(chest.y);
                     actor.transform.position += Vector3.ProjectOnPlane(ropeAtChest - chest, Vector3.up) * gripWeight;
+                    // The cabin exit blend starts inside the door. Keep the torso on the grip side of the cable.
+                    float separation = Vector3.Dot(ropeAtChest - actor.pelvis.position, towardRope);
+                    actor.transform.position -= towardRope * Mathf.Max(0f, HelicopterRappellerPose.RopeClearance - separation);
                     float pelvisHeight = actor.pelvis.position.y;
-                    actor.GripRope(ropeCurves[lane].AtHeight(pelvisHeight + HelicopterRappellerPose.RopeUpperGrip),
-                        ropeCurves[lane].AtHeight(pelvisHeight + HelicopterRappellerPose.RopeLowerGrip), gripWeight);
+                    Vector3 gripSurface = -towardRope * RopeGripSurfaceOffset;
+                    actor.GripRope(ropeCurves[lane].AtHeight(pelvisHeight + HelicopterRappellerPose.RopeUpperGrip) + gripSurface,
+                        ropeCurves[lane].AtHeight(pelvisHeight + HelicopterRappellerPose.RopeLowerGrip) + gripSurface, gripWeight);
                 }
             }
-            if (shotCamera != null)
-            {
-                shotCamera.enabled = visible;
-                Vector3 eye, target;
-                if (t < 5.5f) { eye=transform.position+new Vector3(8,5,-18); target=transform.position+Vector3.up*2; }
-                else if (t < 8.2f) { eye=hover.position+flightOffset+new Vector3(4,2.4f,-11); target=ropeAnchors[0].position-Vector3.up*.8f; }
-                else if (t < 21.2f)
-                {
-                    eye = center + new Vector3(-7, 4f, -10);
-                    target = center + Vector3.up * Mathf.Lerp(5.2f, 1.2f, Smooth((t - 10.4f) / 6f));
-                    float upperRopeFraming = 0f;
-                    if (participants.Count > 2)
-                    {
-                        float lastDescent = DescentStart(participants.Count - 1) + CabinExitDuration;
-                        upperRopeFraming = Smooth((t - DescentStart(2) + CabinExitDuration) / CabinExitDuration)
-                            * (1f - Smooth((t - lastDescent) / duration));
-                        bool bothRopes = participants.Count == 4;
-                        target += Vector3.up * ((bothRopes ? 1.6f : 1.2f) * upperRopeFraming);
-                        if (bothRopes) eye += new Vector3(-.7f, 0f, -1f) * upperRopeFraming;
-                    }
-                    // The flagged briefing line can play before anyone leaves the cabin;
-                    // then the push-in waits for the first touchdown.
-                    float focusStart = Mathf.Max(squadFocusStart, DescentStart(0) + CabinExitDuration + duration);
-                    float pushIn = Smooth((t - focusStart) / SquadPushInSeconds);
-                    float pullBack = Smooth((t - RopeRetractStart) / (RopeRetractEnd - RopeRetractStart));
-                    float closeUp = Mathf.Lerp(.25f, .12f, upperRopeFraming);
-                    eye = Vector3.Lerp(eye, target, closeUp * pushIn * (1f - pullBack));
-                }
-                else { eye=center+new Vector3(-9,3,-15); target=Vector3.Lerp(center+Vector3.up*2,transform.position+Vector3.up*2,Smooth((t-21.2f)/2)); }
-                shotCamera.transform.SetPositionAndRotation(eye,Quaternion.LookRotation(target-eye,Vector3.up));
-            }
+            EvaluateShots(t, center, flightOffset, duration, squadFocusStart, visible);
             if (live)
-                audio.Sample(t, DoorOpenStart, DoorCloseStart, shotCamera, transform,
+                audio.Sample(t, (float)doorOpening.start, (float)doorClosing.start, shotCamera, transform,
                     doorModel, rotorLoop, doorOpenSound, doorCloseSound);
         }
-        private void SetFlight(Transform a, Transform b, float t)
+
+        private Vector3 AircraftOffset(Vector3 center, int lanes, Vector3 towardRope)
         {
-            transform.SetPositionAndRotation(Vector3.Lerp(a.position,b.position,t)+flightOffset,Quaternion.Slerp(a.rotation,b.rotation,t));
+            if (lanes == 0) return Vector3.zero;
+
+            Vector3 drop = Vector3.zero;
+            float nearestRope = float.PositiveInfinity;
+            for (int lane = 0; lane < lanes; lane++)
+            {
+                Vector3 anchor = hover.position + hover.rotation * localRopeAnchors[lane];
+                drop += anchor / lanes;
+                nearestRope = Mathf.Min(nearestRope, Vector3.Dot(anchor, towardRope));
+            }
+            Vector3 offset = Vector3.ProjectOnPlane(center - drop, Vector3.up);
+            nearestRope += Vector3.Dot(offset, towardRope);
+
+            // Include every reserved slot so a disconnect cannot move the aircraft or its ropes mid-shot.
+            float lastMarker = float.NegativeInfinity;
+            foreach (var participant in participants)
+                lastMarker = Mathf.Max(lastMarker, Vector3.Dot(participant.arrival, towardRope));
+            return offset + towardRope * Mathf.Max(0f, lastMarker + ArrivalRopeClearance - nearestRope);
         }
+
+        private void EvaluateShots(float time, Vector3 center, Vector3 flightOffset, float descentDuration, float squadFocusStart, bool visible)
+        {
+            if (shotDirector == null || shotBrain == null || shotCamera == null) return;
+            shotBrain.UpdateMethod = CinemachineBrain.UpdateMethods.ManualUpdate;
+
+            SetShotOrigins(approachShot, transform.position, transform.position);
+            SetShotOrigins(cabinShot, hover.position + flightOffset, ropeAnchors[0].position);
+
+            float upperRopeFraming = 0f;
+            if (participants.Count > 2)
+            {
+                float lastDescent = DescentStart(participants.Count - 1) + CabinExitDuration;
+                upperRopeFraming = Smooth((time - DescentStart(2) + CabinExitDuration) / CabinExitDuration)
+                    * (1f - Smooth((time - lastDescent) / descentDuration));
+            }
+            bool bothRopes = participants.Count == 4;
+            float targetHeight = 4f * (1f - Smooth((time - 10.4f) / 6f))
+                + (bothRopes ? 1.6f : 1.2f) * upperRopeFraming;
+            Vector3 wideOrigin = center + (bothRopes ? new Vector3(-.7f, 0f, -1f) * upperRopeFraming : Vector3.zero);
+            SetShotOrigins(rappelShot, wideOrigin, center + Vector3.up * targetHeight);
+
+            // The radio cue can precede the first rider's touchdown.
+            float focusStart = Mathf.Max(squadFocusStart, DescentStart(0) + CabinExitDuration + descentDuration);
+            float pushIn = Smooth((time - focusStart) / SquadPushInSeconds);
+            float pullBack = Smooth((time - RopeRetractStart) / (RopeRetractEnd - RopeRetractStart));
+            float focusWeight = Mathf.Lerp(.25f, .12f, upperRopeFraming) * pushIn * (1f - pullBack);
+            rappelShot.transform.parent.position += (rappelShot.LookAt.position - rappelShot.transform.position) * focusWeight;
+
+            SetShotOrigins(departureShot, center,
+                Vector3.Lerp(center, transform.position, Smooth((time - 21.2f) / 2f)));
+
+#if UNITY_EDITOR
+            if (!Application.isPlaying) shotBrain.ManualUpdate(++previewFrame, -1f);
+            else
+#endif
+                shotBrain.ManualUpdate();
+            shotCamera.enabled = visible;
+        }
+
+        private static void SetShotOrigins(CinemachineCamera shot, Vector3 cameraOrigin, Vector3 aimOrigin)
+        {
+            shot.transform.parent.position = cameraOrigin;
+            shot.LookAt.parent.position = aimOrigin;
+        }
+
+        private void SampleTimeline(float time)
+        {
+            if (!shotDirector.playableGraph.IsValid()) shotDirector.Play();
+            // Keep the last clip selected when a peer reaches the end before receiving Exploring.
+            shotDirector.time = Math.Min(time, shotDirector.duration - .0001d);
+            shotDirector.Evaluate();
+        }
+
         private static float DescentStart(int slot) => 8.2f + (slot % 2) * .7f + (slot / 2) * 4.6f;
         private static float Smooth(float t) => Mathf.SmoothStep(0,1,Mathf.Clamp01(t));
         public void StopPresentation()
         {
             audio.Stop();
+            if (shotDirector != null) shotDirector.Stop();
+#if UNITY_EDITOR
+            if (!Application.isPlaying && shotBrain != null) shotBrain.UpdateMethod = CinemachineBrain.UpdateMethods.LateUpdate;
+#endif
             if (visuals != null) visuals.SetActive(false);
             if (shotCamera != null) shotCamera.enabled=false;
-            if (cabinScreen != null) cabinScreen.SetActive(false);
             SetInteriorDark(false);
             foreach(var actor in rappellers) if(actor!=null) actor.gameObject.SetActive(false);
             ClearCast();

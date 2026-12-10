@@ -5,6 +5,7 @@ using System.Linq;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
+using UnityEngine.Playables;
 
 namespace FPS
 {
@@ -16,6 +17,9 @@ namespace FPS
         public CampaignChapterRoot[] chapters;
         public CampaignSupply[] supplies;
         public CampaignDoor[] doors;
+        [SerializeField] private PlayableDirector endingDirector;
+        [SerializeField] private WorldRecoveryService worldRecoveryService;
+        [SerializeField] private PlayerPrefabCatalog playerPrefabCatalog;
         public CampaignInteractable[] fileSources = Array.Empty<CampaignInteractable>();
         private readonly NetworkVariable<ulong> openDoorMask = new();
         private readonly NetworkVariable<FixedString4096Bytes> replicatedState = new();
@@ -118,9 +122,12 @@ namespace FPS
                 feedbackBuffer.Reset(state.revision);
                 if (replicatedSummary.Value.Length > 0) OnSummary(default, replicatedSummary.Value);
             }
+            SyncCinematicInputBlock();
         }
         public override void OnNetworkDespawn()
         {
+            InputManager.CinematicInputBlocked = false;
+            if (endingDirector != null && endingDirector.playableGraph.IsValid()) endingDirector.Stop();
             feedbackBuffer.Reset();
             ReleaseTankTracking();
             CampaignHUD.Instance?.ResetDialogue();
@@ -132,6 +139,13 @@ namespace FPS
             replicatedSummary.OnValueChanged -= OnSummary;
             if (IsServer && NetworkManager != null) NetworkManager.OnClientDisconnectCallback -= OnDisconnected;
         }
+        private void OnDisable()
+        {
+            InputManager.CinematicInputBlocked = false;
+            if (endingDirector != null && endingDirector.playableGraph.IsValid()) endingDirector.Stop();
+        }
+        private void SyncCinematicInputBlock() =>
+            InputManager.CinematicInputBlocked = IsSpawned && state != null && state.phase == CampaignPhase.Insertion;
         public override void OnDestroy()
         {
             if (Instance == this) { Instance = null; HudSignals.NotifySourcesChanged(); }
@@ -156,6 +170,7 @@ namespace FPS
             if (!IsServer && hadState && state != null && (state.discoveredFiles & ~previousFiles) != 0)
                 CampaignHUD.Instance?.ShowMessage("New file added");
             feedbackBuffer.Apply(state, DeliverObjectiveFeedback);
+            SyncCinematicInputBlock();
             Changed?.Invoke();
             ConfigureChapterServices();
             RefreshDocuments();
@@ -168,6 +183,7 @@ namespace FPS
             publishedFiles = state.discoveredFiles;
             state.revision++;
             replicatedState.Value = new FixedString4096Bytes(JsonUtility.ToJson(state));
+            SyncCinematicInputBlock();
             Changed?.Invoke();
             ConfigureChapterServices();
             RefreshDocuments();
@@ -183,13 +199,17 @@ namespace FPS
             _ => CampaignRadioVoice.None
         };
 
+        private PlayerPrefabCatalog ResolveCharacterCatalog() => playerPrefabCatalog != null
+            ? playerPrefabCatalog
+            : Resources.Load<PlayerPrefabCatalog>("PlayerPrefabCatalog");
+
         private CampaignRadioVoice RadioVoiceFor(PlayerHealth player)
         {
             for (int i = 0; i < InsertionPartySize; i++)
                 if (insertionRoster[i].playerId == player.StablePlayerId.Value)
                     return RadioVoice(insertionRoster[i].character);
             // A checkpoint can be loaded before the insertion roster is filled.
-            return RadioVoice(FindSpawnedCharacter(Resources.Load<PlayerPrefabCatalog>("PlayerPrefabCatalog"), player)?.id);
+            return RadioVoice(FindSpawnedCharacter(ResolveCharacterCatalog(), player)?.id);
         }
 
         private void EmitDialogue(CampaignDialogueId id, PlayerHealth subject = null)
@@ -274,8 +294,7 @@ namespace FPS
         {
             if (Current == null) return;
             DirectorSpawnService.Instance?.SetCampaignAnchors(Current.anchors, Current.spawnMinimumDistance, Current.spawnMaximumDistance);
-            var recovery = FindFirstObjectByType<WorldRecoveryService>();
-            recovery?.Configure(Current.recoveries);
+            worldRecoveryService?.Configure(Current.recoveryPoints);
             NetworkSpawnManager.Instance?.SetCampaignSpawnPoints(Current.arrivals);
         }
         private void SetPhase(CampaignPhase phase)
@@ -328,7 +347,7 @@ namespace FPS
 
         private void BeginAttempt()
         {
-            AIDirector.Instance?.BeginAdaptiveAttempt();
+            AIDirector.Instance?.EndCampaignEncounter();
             campaignStartedAt = Now;
             attemptKillBaseline = AIDirector.Instance != null ? AIDirector.Instance.TotalKills : 0;
             state.teamDownedCount = 0;
@@ -369,6 +388,16 @@ namespace FPS
         private void Update()
         {
             if (!IsSpawned || settings == null) return;
+            if (endingDirector != null)
+            {
+                if (state.phase == CampaignPhase.Completed)
+                {
+                    if (!endingDirector.playableGraph.IsValid()) endingDirector.Play();
+                    endingDirector.time = Math.Clamp(Now - phaseStarted.Value, 0d, endingDirector.duration);
+                    endingDirector.Evaluate();
+                }
+                else if (endingDirector.playableGraph.IsValid()) endingDirector.Stop();
+            }
             ApplyDoorTargets();
             if(IsServer && doors!=null)
             {
@@ -391,7 +420,7 @@ namespace FPS
                     if (!PrepareInsertionParty()) return;
                     var presentation = FindAnyObjectByType<HelicopterInsertionRappel>();
                     insertionDurationSeconds = presentation != null
-                        ? presentation.DurationForParty(InsertionPartySize, settings.insertionSeconds)
+                        ? presentation.Duration
                         : settings.insertionSeconds;
                 }
                 else if (!Players.Any(p => p.IsInputReady)) return;
@@ -807,7 +836,6 @@ namespace FPS
         [Rpc(SendTo.SpecifiedInParams, InvokePermission = RpcInvokePermission.Server)]
         private void FileDiscoveryFeedbackRpc(CampaignFileId id, CampaignResult result, uint revision, RpcParams rpc = default)
         {
-            TeamInventoryUI.Instance?.AcknowledgeFile(id, revision);
             if (id != CampaignFileId.FactoryManifest || result == CampaignResult.AlreadyDone)
                 CampaignHUD.Instance?.ShowMessage(result == CampaignResult.AlreadyDone ? "File already recorded" : "New file added");
         }
@@ -1200,14 +1228,13 @@ namespace FPS
         private void CheckpointRestoredRpc(uint revision)
         {
             feedbackBuffer.Reset(revision);
-            TeamInventoryUI.Instance?.CancelPendingFile();
             CampaignHUD.Instance?.ShowMessage("Checkpoint restored");
         }
         private void ClearEnemies()
         {
             ReleaseTankTracking();
             AIDirector.Instance?.EndCampaignEncounter();
-            foreach (var enemy in FindObjectsByType<EnemyAI>(FindObjectsSortMode.None))
+            foreach (var enemy in EnemyAI.PressureRoster.ToArray())
                 if (enemy != null && enemy.gameObject.activeInHierarchy) ZombiePoolManager.Instance?.ReturnZombie(enemy.gameObject);
             AIDirector.Instance?.ReconcileActivePopulation();
         }

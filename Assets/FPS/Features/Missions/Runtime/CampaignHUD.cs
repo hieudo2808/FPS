@@ -18,16 +18,11 @@ namespace FPS
         [SerializeField] private Canvas canvas;
         // The canvas safe area (HudSafeArea); the pinned key data reads its width.
         [SerializeField] private RectTransform safeArea;
-        [SerializeField] private RectTransform panel, controls;
-        // Host-only button in the failed-mission panel; its click is a persistent listener to RetryCheckpoint.
-        [SerializeField] private UnityEngine.UI.Button retryButton;
-        [SerializeField] private Text body, feedback, progress, subtitle;
+        [SerializeField] private Text feedback, progress, subtitle;
         [SerializeField] private TMP_Text status;
         [SerializeField] private Image holdRing;
         [SerializeField] private RectTransform subtitleBand;
         [SerializeField] private Image subtitlePlate;
-        [SerializeField] private Text closeLabel;
-        [SerializeField] private RectTransform documentViewport;
         // Campaign state the open page was drawn from; a change redraws it.
         private ulong deviceFiles, deviceCompleted;
         private byte devicePowerSelection;
@@ -61,18 +56,17 @@ namespace FPS
         private TeamInventoryUI boundInventory;
         private Vector2 layoutSize;
         private bool trackerReduced;
-        [SerializeField] private SelectedUiTypography selectedTypography;
         public float InteractionBandBottom { get; private set; } = HudLayout.InteractionBottom;
         public bool HasEndingDialogue => radio.HasEnding;
         internal float? InsertionSquadFocusSeconds { get; private set; }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         internal string RadioCaption => CampaignTextHighlight.StripRichText(subtitle != null ? subtitle.text : string.Empty);
 #endif
-        private void Awake() { Instance = this; ExcludeTrackerFromTypography(); HudSignals.NotifySourcesChanged(); }
+        private void Awake() { Instance = this; HudSignals.NotifySourcesChanged(); }
         private void OnEnable()
         {
-            HudSkin.PanelOpacityChanged += ApplyTrackerOpacity;
-            ApplyTrackerOpacity(HudSkin.PanelOpacity);
+            SettingsManager.PanelOpacityChanged += ApplyTrackerOpacity;
+            ApplyTrackerOpacity(SettingsManager.PanelOpacity);
             HudSignals.SourcesChanged += BindSources;
             UiStateStack.Changed += RefreshPresentation;
             InputManager.InputStateChanged += RefreshPresentation;
@@ -81,11 +75,11 @@ namespace FPS
         private void OnDisable()
         {
             radioAudio.Stop();
-            HudSkin.PanelOpacityChanged -= ApplyTrackerOpacity;
+            SettingsManager.PanelOpacityChanged -= ApplyTrackerOpacity;
             HudSignals.SourcesChanged -= BindSources;
             UiStateStack.Changed -= RefreshPresentation;
             InputManager.InputStateChanged -= RefreshPresentation;
-            UnbindSources(); CancelInvoke(); ClearMessage(); Close(); InputManager.CampaignInputBlocked = false;
+            UnbindSources(); CancelInvoke(); ClearMessage(); Close(); FinishTerminalFocus(); InputManager.CampaignInputBlocked = false;
             if (canvas != null) canvas.enabled = false;
             ResetNavigation();
             SetInteractionText("");
@@ -93,11 +87,12 @@ namespace FPS
         private void OnDestroy() { if (Instance == this) { Instance = null; InteractionMessageChanged?.Invoke(); } }
         private void ApplyTrackerOpacity(float opacity)
         {
-            HudSkin.SetPanelAlpha(trackerSurface, FactoryShadeAlpha, opacity);
+            SettingsManager.SetPanelAlpha(trackerSurface, FactoryShadeAlpha, opacity);
         }
         private void LateUpdate()
         {
             UpdateNavigation(Owner);
+            UpdateTerminalFocusReturn();
         }
         private void UnbindSources()
         {
@@ -206,7 +201,6 @@ namespace FPS
         {
             if (canvas == null) return;
             canvas.enabled = !InGameMenuUI.IsMenuOpen;
-            closeLabel.text = "Close [Esc]";
             bool overlay = TeamInventoryUI.IsOpen || IsDocumentOpen || InputManager.CinematicInputBlocked || CampaignStatusUI.IsDebriefOpen;
             if (overlay)
             {
@@ -220,26 +214,15 @@ namespace FPS
             // On narrow views the subtitles leave the bottom centre (hotbar below, prompt under the crosshair).
             InteractionBandBottom = NarrowGameplay ? HudLayout.InteractionBottom : Mathf.Max(HudLayout.InteractionBottom,
                 HudLayout.SubtitleBottom + subtitleBand.rect.height + 16);
-            float promptHeight = HUDManager.HasInstance ? HUDManager.Instance.RefreshInteractionLayout(InteractionBandBottom) : HudLayout.InteractionHeight;
-            HudLayout.CentralBand(progress.rectTransform, canvas, InteractionBandBottom, Mathf.Max(HudLayout.InteractionHeight, promptHeight));
-            bool legacyPanel = IsDocumentOpen && panel.gameObject.activeSelf;
-            feedback.transform.SetParent(legacyPanel ? panel : canvas.transform, false);
+            HudLayout.CentralBand(progress.rectTransform, canvas, InteractionBandBottom, HudLayout.InteractionHeight);
             // While a page is up, messages use the top band; the bottom holds key hints and subtitles.
             // Hung from the top edge directly: the narrow-view band would add the corner HUD height and push it off screen.
             if (IsReaderOpen) HudLayout.TopBand(feedback.rectTransform, canvas, 8, HudLayout.FeedbackHeight);
-            else if (legacyPanel)
-            {
-                feedback.rectTransform.anchorMin = new Vector2(.04f, .30f); feedback.rectTransform.anchorMax = new Vector2(.96f, .30f);
-                feedback.rectTransform.pivot = new Vector2(.5f, 0); feedback.rectTransform.anchoredPosition = Vector2.zero;
-                feedback.rectTransform.sizeDelta = new Vector2(0, HudLayout.FeedbackHeight);
-            }
             else if (!NarrowGameplay) HudLayout.CentralBand(feedback.rectTransform, canvas,
                 Mathf.Max(HudLayout.FeedbackBottom, InteractionBandBottom + progress.rectTransform.rect.height + 12), HudLayout.FeedbackHeight);
             feedback.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(HudLayout.FeedbackHeight, feedback.preferredHeight));
             RefreshPinnedClue();
             PlaceNarrowBands();
-            documentViewport.anchorMin = new Vector2(.04f, IsDocumentOpen ? Mathf.Clamp(.30f
-                + (feedback.rectTransform.rect.height + 12) / Mathf.Max(1, panel.rect.height), .36f, .8f) : .36f);
             progress.enabled = HudLayout.GameplayVisible;
             feedback.enabled = HudLayout.GameplayVisible || (IsDocumentOpen && !TeamInventoryUI.IsOpen
                 && !InputManager.CinematicInputBlocked && !CampaignStatusUI.IsDebriefOpen);
@@ -259,13 +242,6 @@ namespace FPS
             if (interactionMessageVisible == visible) return;
             interactionMessageVisible = visible;
             InteractionMessageChanged?.Invoke();
-        }
-        private void ShowDocument() => UiStateStack.Push(UiScreen.Document, panel.gameObject, Close);
-        private void ClearControls()
-        {
-            mouseHeld = false;
-            body.rectTransform.anchoredPosition=Vector2.zero;
-            if (retryButton != null) retryButton.gameObject.SetActive(false);
         }
         public void Open(CampaignInteractable item)
         {
@@ -327,7 +303,7 @@ namespace FPS
         public event System.Action JournalRecordChanged;
         public string JournalRecordText() => CampaignDialogue.Journal(Campaign.State, radio.Transcript).TrimStart();
         public void Close()
-        {ClearShippingErrors();CancelHold();CancelAid();focused=null;handHold=false;journal=false;SetInteractionText("");panel.gameObject.SetActive(false);UiStateStack.Remove(UiScreen.Document);CloseReader();ClearControls();RefreshHintTarget();}
+        {ClearShippingErrors();CancelHold();CancelAid();focused=null;handHold=false;journal=false;mouseHeld=false;SetInteractionText("");UiStateStack.Remove(UiScreen.Document);CloseReader();RefreshHintTarget();}
         public void CloseDocument() => Close();
         public void RetryCheckpoint() { Campaign.RequestRetry(); Close(); }
         private void CancelHold()
@@ -595,24 +571,15 @@ namespace FPS
             ShowMessage("Ready");
             return null;
         }
-        private CampaignPhase renderedPhase=(CampaignPhase)255;
-        private CampaignTankStage renderedTankStage;
+        private CampaignPhase renderedPhase = (CampaignPhase)255;
         private void RenderPhaseControls()
         {
-            var phase=Campaign.State.phase;
-            if (CampaignStatusUI.Instance != null && (phase is CampaignPhase.Failed or CampaignPhase.Completed))
-            { if (AnyPanelOpen) Close(); return; }
-            if(phase==CampaignPhase.Completed&&(HasEndingDialogue || Campaign.Now-Campaign.PhaseStarted<Campaign.settings.endingSeconds)){if(panel.gameObject.activeSelf)Close();return;}
-            if(renderedPhase==phase && renderedTankStage==Campaign.State.tankStage)return;
-            if (journal && focused == null && panel.gameObject.activeSelf) Close();
-            if (renderedPhase != phase) { readySent = false; readyHoldStart = -1; }
-            renderedPhase=phase;renderedTankStage=Campaign.State.tankStage;
-            // Preparation has no screen of its own: the tracker carries the gate and readying up is a hold prompt in the zone.
-            if(phase is CampaignPhase.Preparing or CampaignPhase.Failed or CampaignPhase.Completed) Close();
-            if(phase==CampaignPhase.Failed)
-            {journal=true;ShowDocument();ClearControls();body.text="Mission failed\n\nRestore the nearest checkpoint. HP, ammo, medicine and objectives return to the saved state.";if(Campaign.IsServer&&retryButton!=null)retryButton.gameObject.SetActive(true);}
-            if(phase==CampaignPhase.Completed)
-            {journal=true;ShowDocument();ClearControls();body.text="Cold Ledger: complete\n\nThe freight route opened and the evidence copy was transmitted outside.\n\nThe original archive and custody records have been preserved.\nThe zone remains quarantined; the investigation starts now.\n\nThe squad extracted with both sealed cases.";}
+            var phase = Campaign.State.phase;
+            if (phase is CampaignPhase.Failed or CampaignPhase.Completed && AnyPanelOpen) Close();
+            if (renderedPhase == phase) return;
+            readySent = false; readyHoldStart = -1;
+            renderedPhase = phase;
+            if (phase is CampaignPhase.Preparing or CampaignPhase.Failed or CampaignPhase.Completed) Close();
         }
     }
 }

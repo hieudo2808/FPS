@@ -70,8 +70,8 @@ namespace FPS.Tests
             var slots = new GameObject("Test attack slots").AddComponent<AttackSlotManager>();
             yield return null;
             Assert.That(profiler.PlayerCount, Is.EqualTo(3));
-            Assert.That(profiler.GetProfile(1).playerTransform, Is.EqualTo(b.transform));
-            Assert.That(profiler.GetProfile(2).playerTransform, Is.EqualTo(c.transform));
+            Assert.That(profiler.AllProfiles[1].playerTransform, Is.EqualTo(b.transform));
+            Assert.That(profiler.AllProfiles[2].playerTransform, Is.EqualTo(c.transform));
 
             Vector3 spawn = Origin + Vector3.back * 8f;
             var zombie = Object.Instantiate(zombiePrefab, spawn, Quaternion.identity);
@@ -90,8 +90,8 @@ namespace FPS.Tests
             a.NetworkObject.Despawn(true);
             // PlayerProfiler receives connection callbacks, rather than player-object replacement callbacks.
             Refresh(profiler);
-            Assert.That(profiler.GetProfile(0).playerTransform, Is.EqualTo(b.transform));
-            Assert.That(profiler.GetProfile(1).playerTransform, Is.EqualTo(c.transform));
+            Assert.That(profiler.AllProfiles[0].playerTransform, Is.EqualTo(b.transform));
+            Assert.That(profiler.AllProfiles[1].playerTransform, Is.EqualTo(c.transform));
             float beforeCompaction = ReadField<float>(ai, "lastDestinationRequestTime");
             yield return WaitFor(() => ReadField<float>(ai, "lastDestinationRequestTime") > beforeCompaction, "updated route after roster compaction");
             Assert.That(Vector3.Distance(ReadField<Vector3>(ai, "lastDesiredDestination"), b.transform.position),

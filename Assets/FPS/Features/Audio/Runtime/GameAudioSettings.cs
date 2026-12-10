@@ -20,6 +20,26 @@ namespace FPS
 
         public AudioMixer mixer;
 
+        [Header("Authored mixer bus groups")]
+        public AudioMixerGroup musicGroup;
+        public AudioMixerGroup weaponsGroup;
+        public AudioMixerGroup enemiesGroup;
+        public AudioMixerGroup playerGroup;
+        public AudioMixerGroup ambienceGroup;
+        public AudioMixerGroup uiGroup;
+        public AudioMixerGroup sfxFallbackGroup;
+
+        public AudioMixerGroup GetGroup(AudioBus bus) => bus switch
+        {
+            AudioBus.Music => musicGroup,
+            AudioBus.Weapons => weaponsGroup != null ? weaponsGroup : sfxFallbackGroup,
+            AudioBus.Enemies => enemiesGroup != null ? enemiesGroup : sfxFallbackGroup,
+            AudioBus.Player => playerGroup != null ? playerGroup : sfxFallbackGroup,
+            AudioBus.Ambience => ambienceGroup != null ? ambienceGroup : sfxFallbackGroup,
+            AudioBus.UI => uiGroup != null ? uiGroup : sfxFallbackGroup,
+            _ => sfxFallbackGroup
+        };
+
         [Header("Music by director pacing")]
         public MusicTrack calm;
         public MusicTrack build;

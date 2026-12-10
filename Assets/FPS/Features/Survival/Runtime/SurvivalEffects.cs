@@ -22,6 +22,7 @@ namespace FPS
         }
         [Tooltip("Disabled authored child with a 3D AudioSource, cloned for sound-only entries.")]
         [SerializeField] private AudioSource audioTemplate;
+        [SerializeField] private SurvivalCatalog catalog;
         private readonly List<Entry> entries = new();
         private static readonly System.Random visualRandom = new();
         private static SurvivalEffects instance;
@@ -58,34 +59,21 @@ namespace FPS
                 GameObject go = Instantiate(source != null ? source : audioTemplate.gameObject, transform);
                 go.transform.SetParent(transform, false);
                 entry = new Entry { source = source, instance = go, particles = go.GetComponentsInChildren<ParticleSystem>(true), fire = fire };
-                // Every pooled effect prefab carries its own authored AudioSource.
+                // Every pooled effect prefab & audioTemplate carries pre-authored AudioSource & Flames ParticleSystem settings.
                 entry.audio = go.GetComponent<AudioSource>();
-                entry.audio.playOnAwake = false;
-                entry.audio.spatialBlend = 1f;
-                entry.audio.minDistance = 2f;
-                entry.audio.maxDistance = 35f;
-                entry.audio.rolloffMode = AudioRolloffMode.Linear;
-                if (fire != FireEffect.None || scale != 1f)
-                    entry.audio.outputAudioMixerGroup = GameAudio.Group(AudioBus.World);
                 if (fire != FireEffect.None)
                 {
                     foreach (var particle in entry.particles)
                     {
                         if (particle.name == "Flames") entry.flames = particle;
-                        if (fire == FireEffect.Burst || particle == entry.flames)
+                        if (fire == FireEffect.Burst)
                         {
                             var emission = particle.emission;
                             emission.enabled = false;
                         }
                     }
-                    if (entry.flames != null)
-                    {
-                        var main = entry.flames.main;
-                        main.simulationSpace = ParticleSystemSimulationSpace.World;
-                        var shape = entry.flames.shape;
-                        shape.enabled = false;
-                        if (fire == FireEffect.Loop) entry.fireSites = new List<Vector3>(21);
-                    }
+                    if (entry.flames != null && fire == FireEffect.Loop)
+                        entry.fireSites = new List<Vector3>(21);
                 }
                 entries.Add(entry);
             }
@@ -144,9 +132,10 @@ namespace FPS
         }
         public static void PlayOneShot(AudioClip clip, Vector3 point, float volume = .6f)
         { if (clip != null) Instance?.Rent(null, point, Quaternion.identity, clip.length + .1f, clip, volume); }
+        private static SurvivalCatalog Catalog => Instance?.catalog != null ? Instance.catalog : SurvivalCatalog.Load();
         public static GameObject BeginFire(Vector3 point, Quaternion rotation)
         {
-            var catalog = SurvivalCatalog.Load();
+            var catalog = Catalog;
             if (catalog == null || catalog.fireEffect == null) return null;
             var entry = Instance?.Rent(catalog.fireEffect, point, rotation, float.PositiveInfinity, catalog.fireClip, .24f,
                 fire: FireEffect.Loop);
@@ -219,7 +208,7 @@ namespace FPS
 
         public static void Explosion(Vector3 point, Vector3 normal, ThrowableKind kind)
         {
-            var catalog = SurvivalCatalog.Load();
+            var catalog = Catalog;
             if (catalog == null) return;
             if (kind == ThrowableKind.Frag)
                 Instance?.Rent(catalog.fragEffect, point, Quaternion.identity, 3f, catalog.explosionClip, .8f, 1.24f);
@@ -230,7 +219,7 @@ namespace FPS
         }
         public static void Medical(Vector3 point, ConsumableKind kind)
         {
-            var catalog = SurvivalCatalog.Load();
+            var catalog = Catalog;
             if (catalog != null) Instance?.Rent(catalog.medicalEffect, point, Quaternion.identity, 1.5f, catalog.completionClip, .25f);
         }
     }

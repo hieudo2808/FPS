@@ -36,14 +36,11 @@ namespace FPS
         private float previousTimeScale;
         private bool previousAudioPause;
 
-        private readonly Dictionary<ulong, double> respawnDueTimes = new();
-        private double localRespawnDueServerTime = -1.0;
         private bool useLocalState;
         private NetworkMatchState localState;
         private double localStateStartedServerTime;
 
         public event Action<NetworkMatchState, NetworkMatchState> OnStateChanged;
-        public event Action RespawnDeadlineChanged;
         public event Action GameplayPauseChanged;
 
         public bool GameplayPaused => IsSpawned ? gameplayClock.Value.paused : localGameplayClock.paused;
@@ -55,9 +52,6 @@ namespace FPS
         public float StateElapsedSeconds => Mathf.Max(0f, (float)(GetServerTime() - StateStartedServerTime));
         public float WarmupRemainingSeconds => State == NetworkMatchState.Warmup
             ? Mathf.Max(0f, NetworkGameplayPolicy.WarmupSeconds - StateElapsedSeconds)
-            : 0f;
-        public float LocalRespawnRemainingSeconds => localRespawnDueServerTime > 0.0
-            ? Mathf.Max(0f, (float)(localRespawnDueServerTime - GetServerTime()))
             : 0f;
 
         public static bool IsGameplayActive => Instance == null || Instance.State == NetworkMatchState.Playing;
@@ -79,14 +73,12 @@ namespace FPS
 
         private void OnEnable()
         {
-            PlayerHealth.PlayerDiedServer += HandlePlayerDiedServer;
             UiStateStack.Changed += RefreshReadingPause;
             RefreshReadingPause();
         }
 
         private void OnDisable()
         {
-            PlayerHealth.PlayerDiedServer -= HandlePlayerDiedServer;
             UiStateStack.Changed -= RefreshReadingPause;
             if (Instance == this && (!IsSpawned || IsServer)) SetGameplayPaused(false);
             RestoreLocalPause();
@@ -146,9 +138,6 @@ namespace FPS
             {
                 EnterPlaying();
             }
-
-            if (State == NetworkMatchState.Playing && !GameplayPaused)
-                ProcessRespawns();
         }
 
         public void EnterLoading() => TryEnterState(NetworkMatchState.Loading);
@@ -178,16 +167,6 @@ namespace FPS
             return true;
         }
 
-        public bool TryGetRespawnRemaining(ulong clientId, out float remainingSeconds)
-        {
-            remainingSeconds = 0f;
-            if (!respawnDueTimes.TryGetValue(clientId, out double dueTime))
-                return false;
-
-            remainingSeconds = Mathf.Max(0f, (float)(dueTime - GetServerTime()));
-            return true;
-        }
-
         private void HandleStateChanged(NetworkMatchState oldState, NetworkMatchState newState)
         {
             RefreshReadingPause();
@@ -206,102 +185,6 @@ namespace FPS
             localState = nextState;
             localStateStartedServerTime = startedTime;
             HandleStateChanged(previous, nextState);
-        }
-
-        private void HandlePlayerDiedServer(PlayerHealth playerHealth, ulong clientId)
-        {
-            if (CampaignMissionController.Instance != null) return;
-            if (!CanRunServerLogic() || playerHealth == null)
-                return;
-
-            if (State != NetworkMatchState.Playing)
-                return;
-
-            double dueTime = GetServerTime() + NetworkGameplayPolicy.RespawnSeconds;
-            respawnDueTimes[clientId] = dueTime;
-            SendRespawnScheduledClientRpc(dueTime, CreateSingleClientParams(clientId));
-        }
-
-        private void ProcessRespawns()
-        {
-            if (CampaignMissionController.Instance != null) { respawnDueTimes.Clear(); return; }
-            if (respawnDueTimes.Count == 0)
-                return;
-
-            double now = GetServerTime();
-            List<ulong> completed = null;
-
-            foreach (var entry in respawnDueTimes)
-            {
-                if (entry.Value > now)
-                    continue;
-
-                if (TryRespawnPlayer(entry.Key))
-                {
-                    completed ??= new List<ulong>();
-                    completed.Add(entry.Key);
-                }
-            }
-
-            if (completed == null)
-                return;
-
-            for (int i = 0; i < completed.Count; i++)
-            {
-                ulong clientId = completed[i];
-                respawnDueTimes.Remove(clientId);
-                SendRespawnCompletedClientRpc(CreateSingleClientParams(clientId));
-            }
-        }
-
-        private bool TryRespawnPlayer(ulong clientId)
-        {
-            if (NetworkManager.Singleton == null)
-                return false;
-
-            if (!NetworkManager.Singleton.ConnectedClients.TryGetValue(clientId, out NetworkClient client))
-                return false;
-
-            if (client.PlayerObject == null)
-                return false;
-
-            PlayerHealth playerHealth = client.PlayerObject.GetComponent<PlayerHealth>();
-            if (playerHealth == null)
-                return false;
-
-            Vector3 position = Vector3.zero;
-            Quaternion rotation = Quaternion.identity;
-            SpawnRequest request = new SpawnRequest(clientId);
-            if (NetworkSpawnManager.Instance != null)
-                NetworkSpawnManager.Instance.TryGetSpawnPose(out position, out rotation, request);
-
-            playerHealth.Respawn(position, rotation);
-            return true;
-        }
-
-        [ClientRpc]
-        private void SendRespawnScheduledClientRpc(double dueServerTime, ClientRpcParams clientRpcParams = default)
-        {
-            localRespawnDueServerTime = dueServerTime;
-            RespawnDeadlineChanged?.Invoke();
-        }
-
-        [ClientRpc]
-        private void SendRespawnCompletedClientRpc(ClientRpcParams clientRpcParams = default)
-        {
-            localRespawnDueServerTime = -1.0;
-            RespawnDeadlineChanged?.Invoke();
-        }
-
-        private static ClientRpcParams CreateSingleClientParams(ulong clientId)
-        {
-            return new ClientRpcParams
-            {
-                Send = new ClientRpcSendParams
-                {
-                    TargetClientIds = new[] { clientId }
-                }
-            };
         }
 
         private static bool CanRunServerLogic()

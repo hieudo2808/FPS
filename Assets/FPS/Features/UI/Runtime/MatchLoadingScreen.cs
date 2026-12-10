@@ -12,7 +12,6 @@ namespace FPS
     internal sealed class MatchLoadingScreen : MonoBehaviour
     {
         [SerializeField] private GameObject overlay;
-        [SerializeField] private Image background;
         [SerializeField] private TMP_Text label;
         private NetworkGameManager sessions;
         private GameObject previousSelection;
@@ -59,7 +58,7 @@ namespace FPS
             int left = Mathf.Max(0, Mathf.CeilToInt(grace - (float)(Time.realtimeSinceStartupAsDouble - sessions.ReconnectStartedAt)));
             if (left == lastSecondShown) return;
             lastSecondShown = left;
-            string muted = ColorUtility.ToHtmlStringRGB(MenuTheme.Muted);
+            string muted = ColorUtility.ToHtmlStringRGB(SelectedUiTheme.Current.Muted);
             string key = InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName("Pause") : "Esc";
             label.text = $"Connection to the host lost\n<color=#{muted}>Reconnecting… {left / 60}:{left % 60:00}</color>"
                 + $"\n<size=70%><color=#{muted}>[{key}]  Return to menu</color></size>";

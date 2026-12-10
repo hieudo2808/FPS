@@ -23,25 +23,17 @@ namespace FPS
         [SerializeField] private TMP_Text phaseText;
         [SerializeField] private TMP_Text lifeText;
         [SerializeField] private GameObject debriefPanel;
-        [SerializeField] private RectTransform debriefContent;
         [SerializeField] private TMP_Text debriefText, debriefDescription;
         [SerializeField] private TMP_Text[] debriefStats = new TMP_Text[4];
-        [SerializeField] private TMP_Text debriefDiscovery, debriefDiscoveryValues, debriefFooter, debriefEnd;
+        [SerializeField] private TMP_Text debriefDiscovery, debriefDiscoveryValues, debriefFooter;
         [SerializeField] private Button retryButton;
         [SerializeField] private TMP_Text retryLabel;
-        [SerializeField] private RectTransform retryKey;
-        // QA D7-03: the host's "End session" action is a runtime copy of the authored RetryCheckpoint button.
-        private Button endButton;
-        private TMP_Text endLabel, endKeyText;
-        private RectTransform endKey;
+        [SerializeField] private Button endButton;
+        [SerializeField] private TMP_Text endKeyText;
         private DebriefActions actions;
         private string returnError;
         private float discoveryRight;
         private Color discoveryColor;
-        private TMP_Text[] debriefTexts;
-        private float[] debriefBaseSizes;
-        private float debriefScale;
-        private float debriefSafeWidth;
 
         private void Awake()
         {
@@ -49,8 +41,6 @@ namespace FPS
             if (debriefPanel == null) return;
             discoveryRight = debriefDiscovery.rectTransform.anchorMax.x;
             discoveryColor = debriefDiscovery.color;
-            debriefTexts = debriefPanel.GetComponentsInChildren<TMP_Text>(true);
-            debriefBaseSizes = debriefTexts.Select(text => text.fontSize).ToArray();
         }
         private void OnEnable()
         {
@@ -88,24 +78,6 @@ namespace FPS
                 if (renderer.enabled) { renderer.enabled = false; hiddenRig.Add(renderer); }
         }
         private void OnDestroy() { if (Instance == this) Instance = null; }
-        private void LateUpdate()
-        {
-            if (debriefPanel == null || !debriefPanel.activeInHierarchy || canvas.scaleFactor <= 0 || Screen.safeArea.width <= 0) return;
-            if (Mathf.Approximately(debriefScale, canvas.scaleFactor) && Mathf.Approximately(debriefSafeWidth, Screen.safeArea.width)) return;
-            debriefScale = canvas.scaleFactor;
-            debriefSafeWidth = Screen.safeArea.width;
-            float minimum = Theme.Small * debriefScale >= TacticalUiTheme.MinimumReadableTextPixels ? Theme.Small : Theme.Body;
-            for (int index = 0; index < debriefTexts.Length; index++)
-                debriefTexts[index].fontSize = Mathf.Max(debriefBaseSizes[index], minimum);
-            var retryLabel = retryButton.GetComponentInChildren<TMP_Text>();
-            retryKey.anchoredPosition = new Vector2(-retryLabel.GetPreferredValues(retryLabel.text).x - 12, 0);
-            float labelWidth = debriefTexts.Where(text => text.name.StartsWith("StatisticLabel"))
-                .Max(text => text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x);
-            float parentWidth = ((RectTransform)debriefContent.parent).rect.width;
-            float width = Mathf.Clamp01(Mathf.Max(.448f, 600f / debriefSafeWidth, (labelWidth / .22f + 16) / parentWidth));
-            debriefContent.anchorMin = new Vector2(.5f - width / 2, 226f/1080);
-            debriefContent.anchorMax = new Vector2(.5f + width / 2, 910f/1080);
-        }
         private void UnbindSources()
         {
             if (campaign != null) campaign.Changed -= Refresh;
@@ -205,15 +177,12 @@ namespace FPS
             if (!string.IsNullOrEmpty(returnError)) debriefDescription.text = returnError;
             retryLabel.text = actions.Primary;
             retryLabel.color = host ? Theme.Accent : Theme.Text;
-            // The key icon sits against the label, whose width changes with the text.
-            retryKey.anchoredPosition = new Vector2(-retryLabel.GetPreferredValues(retryLabel.text).x - 12, 0);
-            debriefEnd.gameObject.SetActive(false);
             retryButton.gameObject.SetActive(true);
-            if (actions.ShowEndSession) EnsureEndButton();
             if (endButton != null)
             {
                 endButton.gameObject.SetActive(actions.ShowEndSession);
-                if (actions.ShowEndSession) RefreshEndKey();
+                if (actions.ShowEndSession && endKeyText != null)
+                    endKeyText.text = InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName("Pause") : "Esc";
             }
         }
 
@@ -221,58 +190,6 @@ namespace FPS
         {
             var network = Unity.Netcode.NetworkManager.Singleton;
             return network != null && network.IsServer ? Mathf.Max(0, network.ConnectedClientsIds.Count - 1) : 0;
-        }
-
-        private void EnsureEndButton()
-        {
-            if (endButton != null || retryButton == null) return;
-            endButton = Instantiate(retryButton, retryButton.transform.parent);
-            endButton.name = "EndSession";
-            // The copy must not keep RetryCheckpoint's persistent OnDebriefAction listener.
-            endButton.onClick.SetPersistentListenerState(0, UnityEngine.Events.UnityEventCallState.Off);
-            endButton.onClick.AddListener(OnEndSession);
-            var rect = (RectTransform)endButton.transform;
-            var source = (RectTransform)retryButton.transform;
-            // Mirror the authored slot (0.55..0.94) onto the footer's left side (0.06..0.45).
-            float width = source.anchorMax.x - source.anchorMin.x;
-            rect.anchorMin = new Vector2(.06f, source.anchorMin.y);
-            rect.anchorMax = new Vector2(.06f + width, source.anchorMax.y);
-            rect.offsetMin = source.offsetMin; rect.offsetMax = source.offsetMax;
-            endLabel = endButton.GetComponentInChildren<TMP_Text>(true);
-            endKey = endButton.transform.Find(retryKey != null ? retryKey.name : "ReturnKey") as RectTransform;
-            if (endLabel != null)
-            {
-                endLabel.text = "End session";
-                endLabel.color = Theme.Danger;
-                endLabel.alignment = TextAlignmentOptions.Left;
-            }
-            if (endKey != null && endLabel != null)
-            {
-                // Keycap with the Pause binding (Esc) instead of the return-key icon.
-                if (endKey.TryGetComponent<Image>(out var cap))
-                {
-                    if (Theme.Keycap != null) { cap.sprite = Theme.Keycap; cap.type = Image.Type.Sliced; }
-                    cap.color = Theme.Muted;
-                }
-                endKey.anchorMin = endKey.anchorMax = endKey.pivot = new Vector2(0, .5f);
-                endKey.anchoredPosition = Vector2.zero;
-                endKeyText = Instantiate(endLabel, endKey);
-                endKeyText.name = "Key";
-                endKeyText.rectTransform.anchorMin = Vector2.zero; endKeyText.rectTransform.anchorMax = Vector2.one;
-                endKeyText.rectTransform.offsetMin = endKeyText.rectTransform.offsetMax = Vector2.zero;
-                endKeyText.alignment = TextAlignmentOptions.Center;
-                endKeyText.color = Theme.Muted;
-                endKeyText.fontSize = Mathf.Max(10, endLabel.fontSize * .62f);
-            }
-        }
-
-        private void RefreshEndKey()
-        {
-            if (endKey == null || endLabel == null || endKeyText == null) return;
-            endKeyText.text = InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName("Pause") : "Esc";
-            float keyWidth = Mathf.Max(retryKey != null ? retryKey.sizeDelta.x : 34, endKeyText.GetPreferredValues(endKeyText.text).x + 14);
-            endKey.sizeDelta = new Vector2(keyWidth, endKey.sizeDelta.y);
-            endLabel.rectTransform.offsetMin = new Vector2(keyWidth + 12, endLabel.rectTransform.offsetMin.y);
         }
 
         /// <summary>Esc on the debrief (UiStateStack back action): the host is always asked before the session ends.</summary>
@@ -283,7 +200,7 @@ namespace FPS
         }
 
         /// <summary>End session from the debrief: asks first when the policy says so (D7-03).</summary>
-        private void OnEndSession()
+        public void OnEndSession()
         {
             if (campaign == null || !campaign.IsHost) return;
             if (actions.EndAsksFirst && InGameMenuUI.Instance != null
@@ -314,13 +231,6 @@ namespace FPS
         {
             int total = Mathf.Max(0, Mathf.RoundToInt(seconds));
             return $"{total / 60:00}:{total % 60:00}";
-        }
-
-        private static int CountFiles(ulong mask)
-        {
-            int count = 0;
-            while (mask != 0) { count += (int)(mask & 1); mask >>= 1; }
-            return count;
         }
     }
 }

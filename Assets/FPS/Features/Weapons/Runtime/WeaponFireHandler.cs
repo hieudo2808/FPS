@@ -781,11 +781,8 @@ namespace FPS
             if (damageable is PlayerHealth playerHealth && IsOwnedByShooter(playerHealth, attackerClientId))
                 return false;
 
-            EnemyHitbox legacyHitbox = segment == null
-                ? hit.collider.GetComponentInParent<EnemyHitbox>()
-                : null;
-            HitboxZone zone = ResolveZone(segment, legacyHitbox);
-            float multiplier = ResolveMultiplier(segment, legacyHitbox, zone);
+            HitboxZone zone = segment != null ? segment.Zone : HitboxZone.Body;
+            float multiplier = segment != null ? segment.DamageMultiplier : 1f;
             float finalDamage = weaponData.EvaluateBaseDamage(hit.distance) * multiplier;
 
             damageInfo = new DamageInfo(
@@ -799,10 +796,6 @@ namespace FPS
                 hitZone: zone,
                 damageMultiplier: multiplier,
                 sourcePosition: transform.position);
-
-            DamageFilter damageFilter = hit.collider.GetComponentInParent<DamageFilter>();
-            if (damageFilter != null && !damageFilter.Allows(damageInfo))
-                return false;
 
             return ApplyConfirmedDamage(damageable, damageInfo, stablePlayerId, ref countedTankRound);
         }
@@ -834,12 +827,6 @@ namespace FPS
                 damageMultiplier: multiplier,
                 sourcePosition: transform.position);
 
-            DamageFilter damageFilter = hit.segment != null
-                ? hit.segment.GetComponentInParent<DamageFilter>()
-                : null;
-            if (damageFilter != null && !damageFilter.Allows(damageInfo))
-                return false;
-
             return ApplyConfirmedDamage(damageable, damageInfo, stablePlayerId, ref countedTankRound);
         }
 
@@ -847,9 +834,6 @@ namespace FPS
             ulong stablePlayerId, ref bool countedTankRound)
         {
             if (!float.IsFinite(info.amount) || info.amount <= 0f) return false;
-            // Count before applying damage so the synchronous kill trace includes the lethal round.
-            if (!countedTankRound && target is EnemyHealth tank)
-                countedTankRound = CampaignMissionController.Instance?.TryRecordTankRound(tank, stablePlayerId) == true;
             float healthBefore = target is EnemyHealth enemy ? enemy.CurrentHealth : 0f;
             uint revisionBefore = target is PlayerHealth player ? player.DamageRevision : 0;
             if (target is IAttributedDamageable attributed) attributed.TakeDamage(info);
@@ -860,28 +844,6 @@ namespace FPS
                 PlayerHealth p => p.DamageRevision != revisionBefore,
                 _ => false
             };
-        }
-
-        private static HitboxZone ResolveZone(HitboxSegment segment, EnemyHitbox legacyHitbox)
-        {
-            if (segment != null)
-                return segment.Zone;
-
-            if (legacyHitbox != null && legacyHitbox.IsHeadshot)
-                return HitboxZone.Head;
-
-            return HitboxZone.Body;
-        }
-
-        private static float ResolveMultiplier(HitboxSegment segment, EnemyHitbox legacyHitbox, HitboxZone zone)
-        {
-            if (segment != null)
-                return segment.DamageMultiplier;
-
-            if (legacyHitbox != null)
-                return HitboxSegment.GetDefaultMultiplier(zone);
-
-            return 1f;
         }
 
         private int GetAttackerPlayerIndex(ulong attackerClientId)
@@ -982,11 +944,6 @@ namespace FPS
                 equipCompleteTime = state.EquipCompleteTime,
                 shotSequence = state.LastAcceptedFireSequence
             };
-
-            if (result != FireRejectReason.None)
-            {
-                PlayerHealth health = GetComponent<PlayerHealth>();
-            }
         }
 
         private void HandleOwnerWeaponStateChanged(WeaponOwnerState previous, WeaponOwnerState current)
@@ -1042,16 +999,6 @@ namespace FPS
 
             GameObject currentWeaponGo = weaponManager.CurrentWeapon;
             return currentWeaponGo != null ? currentWeaponGo.GetComponent<Weapon>() : null;
-        }
-
-        private void CompleteServerReloadIfReady()
-        {
-            Weapon weapon = GetCurrentWeaponAndEnsureServerState();
-            if (weapon == null || weapon.Data == null) return;
-
-            GetCurrentServerState(true)?.CompleteReloadIfReady(weapon.Data, GetServerTime());
-            PublishOwnerState(FireRejectReason.None, 0, GetServerTick());
-            UpdateServerTelemetry();
         }
 
         private static bool IsValidDirection(Vector3 direction)

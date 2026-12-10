@@ -303,9 +303,6 @@ namespace FPS
             Vector3 source = sourcePosition ?? Vector3.zero;
             bool hasSource = sourcePosition.HasValue
                 && float.IsFinite(source.x) && float.IsFinite(source.y) && float.IsFinite(source.z);
-            if (LifeState == PlayerLifeState.Alive)
-                BalanceTrace.RecordPlayerDamage(StablePlayerId.Value, actualDamage,
-                    hasSource && BalanceTrace.IsOutsideView(transform.position, transform.forward, source));
             bool depletedHealth = networkHealth.Value <= 0f;
             DamageFeedbackClientRpc(actualDamage, hasSource ? source : Vector3.zero, hasSource, damageType, depletedHealth);
             NetworkGameManager.Instance?.NotifyDirectorDamage(this, actualDamage);

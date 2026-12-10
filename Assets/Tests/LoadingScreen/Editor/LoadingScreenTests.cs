@@ -79,7 +79,7 @@ namespace FPS.Tests
             Assert.That(status.anchorMax, Is.EqualTo(status.anchorMin));
             Assert.That(status.GetChild(0).GetComponent<TMP_Text>().text, Is.EqualTo("Loading..."));
             Assert.That(status.Find("Spinner").GetComponent<Image>().sprite, Is.Not.Null);
-            Assert.That(prefab.GetComponent<Canvas>().sortingOrder, Is.GreaterThan(TacticalUiTheme.MenuOrder));
+            Assert.That(prefab.GetComponent<Canvas>().sortingOrder, Is.GreaterThan(100));
         }
     }
 }

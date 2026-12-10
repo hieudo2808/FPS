@@ -11,11 +11,6 @@ namespace FPS
         private double nextTankAttempt;
         private readonly CampaignTankAttempt tankAttempt = new();
         private readonly NetworkVariable<NetworkObjectReference> tankTarget = new();
-        private readonly Dictionary<ulong, int> tankTraceRounds = new();
-        private string tankTraceEncounter;
-        private double tankTraceStarted;
-        private CampaignChapter tankTraceChapter;
-        private int tankTracePartySize;
 
         internal bool TryGetTankTarget(out NetworkObject instance)
         {
@@ -30,7 +25,6 @@ namespace FPS
 
         private void ReleaseTankTracking()
         {
-            TraceTankEnd("reset");
             if (campaignTank != null && tankDeathHandler != null) campaignTank.OnDeathServer -= tankDeathHandler;
             campaignTank = null; tankDeathHandler = null;
             nextTankAttempt = 0; tankAttempt.Reset();
@@ -101,7 +95,6 @@ namespace FPS
                 {
                     Debug.LogWarning($"[Campaign] Tank could not be staged in {state.chapter} ({reason}); encounter skipped so the squad can continue.");
                     CampaignRules.SkipUnstageableTank(state);
-                    TraceTankEnd("skipped");
                     ReleaseTankTracking();
                     Publish();
                 }
@@ -113,65 +106,8 @@ namespace FPS
             campaignTank.OnDeathServer += tankDeathHandler;
             tankTarget.Value = new NetworkObjectReference(spawned.GetComponent<NetworkObject>());
             state.tankStage = CampaignTankStage.Active;
-            TraceTankActive();
             state.tankWaitReason = CampaignTankWaitReason.None; state.tankSpawnRemaining = 0;
             Publish();
-        }
-
-        private static bool IsTankTraceParticipant(PlayerHealth player) =>
-            player.StablePlayerId.IsValid && player.LifeState is PlayerLifeState.Alive or PlayerLifeState.Downed;
-
-        internal bool TryRecordTankRound(EnemyHealth target, ulong playerId)
-        {
-            if (!IsServer || tankTraceEncounter == null || target != campaignTank || target.IsDead
-                || !tankTraceRounds.TryGetValue(playerId, out int rounds)) return false;
-
-            tankTraceRounds[playerId] = rounds + 1;
-            return true;
-        }
-
-        private void TraceTankActive()
-        {
-            tankTraceEncounter = System.Guid.NewGuid().ToString("N");
-            tankTraceStarted = Now;
-            tankTraceChapter = state.chapter;
-            tankTracePartySize = state.supplyPartySize;
-            foreach (var player in Players)
-            {
-                if (!IsTankTraceParticipant(player) || !tankTraceRounds.TryAdd(player.StablePlayerId.Value, 0)) continue;
-                var weapons = player.GetComponent<WeaponFireHandler>();
-                var manager = player.GetComponent<WeaponManager>();
-                BalanceTrace.TankActive(player.StablePlayerId.Value, tankTraceChapter, tankTracePartySize,
-                    weapons != null ? weapons.ServerCarriedAmmoFraction : null,
-                    manager != null ? manager.ActivePrimaryWeaponId : null, tankTraceEncounter);
-            }
-        }
-
-        private void TraceTankEnd(string outcome)
-        {
-            bool hadActiveTank = tankTraceEncounter != null;
-            if (!hadActiveTank && outcome != "skipped") return;
-            if (IsServer && NetworkManager != null && NetworkManager.IsListening)
-            {
-                CampaignChapter chapter = hadActiveTank ? tankTraceChapter : state.chapter;
-                int partySize = hadActiveTank ? tankTracePartySize : state.supplyPartySize;
-                double duration = hadActiveTank ? System.Math.Max(0, Now - tankTraceStarted) : 0;
-                string encounter = tankTraceEncounter ?? System.Guid.NewGuid().ToString("N");
-                foreach (var player in Players)
-                {
-                    ulong id = player.StablePlayerId.Value;
-                    int rounds = 0;
-                    if (hadActiveTank ? !tankTraceRounds.Remove(id, out rounds) : !IsTankTraceParticipant(player)) continue;
-                    var weapons = player.GetComponent<WeaponFireHandler>();
-                    BalanceTrace.TankEnd(id, chapter, partySize, weapons != null ? weapons.ServerCarriedAmmoFraction : null,
-                        duration, outcome, encounter, rounds);
-                }
-                // Keep start/end pairs for disconnected players, whose ending ammo cannot be sampled.
-                foreach (var playerRounds in tankTraceRounds)
-                    BalanceTrace.TankEnd(playerRounds.Key, chapter, partySize, null, duration, outcome, encounter, playerRounds.Value);
-            }
-            tankTraceRounds.Clear();
-            tankTraceEncounter = null;
         }
 
         private void PublishTankWait(CampaignTankWaitReason reason)
@@ -186,7 +122,6 @@ namespace FPS
         private void OnCampaignTankKilled(EnemyHealth source)
         {
             if (!CampaignRules.ConfirmTankDefeat(state, IsServer, source != null && source == campaignTank, source != null && source.IsDead)) return;
-            TraceTankEnd("killed");
             ReleaseTankTracking();
             Publish();
         }

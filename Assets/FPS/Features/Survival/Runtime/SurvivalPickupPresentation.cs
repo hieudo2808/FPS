@@ -6,38 +6,20 @@ namespace FPS
     {
         [SerializeField] private Transform visual;
         [SerializeField] private Light glow;
-        [SerializeField] private Material outlineMaterial;
-        [SerializeField] private bool animateIdle = true;
+        [SerializeField] private Material nearbyOutlineMaterial;
+        [SerializeField] private Material aimedOutlineMaterial;
         [SerializeField, Min(0f)] private float nearbyRange = 4f;
+        [Tooltip("Authored outline shells (children reusing the pickup meshes with the outline material).")]
+        [SerializeField] private Renderer[] outlineRenderers;
 
         private enum OutlineState { Hidden, Nearby, Aimed }
-        private static readonly int OutlineColor = Shader.PropertyToID("_OutlineColor");
-        private static readonly int OutlineWidth = Shader.PropertyToID("_Width");
-        private static readonly Color NearbyColor = new Color(1f, .79f, .39f);
-        private static readonly Color AimedColor = new Color(1f, .64f, .17f);
-
-        [Tooltip("Authored outline shells (children reusing the pickup meshes with the outline material). "
-            + "Rebuild them with the component context menu 'Bake Outline Shells'.")]
-        [SerializeField] private Renderer[] outlineRenderers;
-        private MaterialPropertyBlock outlineProperties;
         private IInteractable pickup;
-        private Vector3 rest;
         private bool highlighted;
         private bool available = true;
         private OutlineState outlineState;
 
-        private void Awake()
-        {
-            pickup = GetComponentInParent<IInteractable>(true);
-            outlineProperties = new MaterialPropertyBlock();
-            if (visual != null) rest = visual.localPosition;
-        }
-
-
-        public void Highlight(bool value)
-        {
-            highlighted = value;
-        }
+        private void Awake() => pickup = GetComponentInParent<IInteractable>(true);
+        public void Highlight(bool value) => highlighted = value;
 
         public void SetAvailable(bool value)
         {
@@ -52,15 +34,7 @@ namespace FPS
             ApplyOutline(OutlineState.Hidden);
         }
 
-        private void LateUpdate()
-        {
-            if (visual != null && animateIdle)
-            {
-                visual.localPosition = rest + Vector3.up * (Mathf.Sin(Time.time * 1.5f) * .025f);
-                visual.Rotate(Vector3.up, Time.deltaTime * 12f, Space.Self);
-            }
-            RefreshOutline();
-        }
+        private void LateUpdate() => RefreshOutline();
 
         private void RefreshOutline()
         {
@@ -85,15 +59,10 @@ namespace FPS
             if (glow != null) glow.intensity = aimed ? 1.2f : .25f;
             if (outlineRenderers == null) return;
 
-            if (visible)
-            {
-                outlineProperties.SetColor(OutlineColor, aimed ? AimedColor : NearbyColor);
-                outlineProperties.SetFloat(OutlineWidth, aimed ? .014f : .009f);
-            }
-
+            Material mat = aimed ? aimedOutlineMaterial : nearbyOutlineMaterial;
             foreach (var renderer in outlineRenderers)
             {
-                if (visible) renderer.SetPropertyBlock(outlineProperties);
+                if (visible && mat != null) renderer.sharedMaterial = mat;
                 renderer.forceRenderingOff = !visible;
             }
         }

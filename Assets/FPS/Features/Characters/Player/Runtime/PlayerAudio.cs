@@ -59,6 +59,7 @@ namespace FPS
             if (health == null) return;
             health.DamageAudioReceived += OnDamageAudioReceived;
             health.LifeStateChanged += OnLifeStateChanged;
+            SyncBreathState();
         }
 
         private void OnDisable()
@@ -77,13 +78,6 @@ namespace FPS
 
         private void Update()
         {
-            bool shouldBreathe = health != null && health.LifeState == PlayerLifeState.Downed && !health.IsDead;
-            if (shouldBreathe != breathing)
-            {
-                if (shouldBreathe) StartBreath();
-                else StopBreath();
-            }
-
             float dt = Time.deltaTime;
             if (dt <= 0f) return;
             Vector3 position = transform.position;
@@ -197,8 +191,17 @@ namespace FPS
 
         private void OnLifeStateChanged(PlayerLifeState from, PlayerLifeState to)
         {
+            SyncBreathState();
             if (to == PlayerLifeState.Downed && from != PlayerLifeState.Downed) Say(voice != null ? voice.downed : null);
             else if (to == PlayerLifeState.Dead && from != PlayerLifeState.Dead) Say(voice != null ? voice.death : null);
+        }
+
+        private void SyncBreathState()
+        {
+            bool shouldBreathe = health != null && health.LifeState == PlayerLifeState.Downed && !health.IsDead;
+            if (shouldBreathe == breathing) return;
+            if (shouldBreathe) StartBreath();
+            else StopBreath();
         }
 
         private void Say(SoundEvent line)

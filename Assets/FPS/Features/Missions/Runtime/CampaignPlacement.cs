@@ -51,10 +51,10 @@ namespace FPS
         /// <summary>A saved pose must have a way out, not just a clear body and a NavMesh floor.</summary>
         public static bool TrySafeFloor(CampaignChapterRoot chapter, Vector3 position, ulong playerId, out Vector3 floor)
         {
-            if (!TryFloor(chapter, position, out floor) || !Clear(floor, playerId) || chapter.recoveries == null) return false;
-            foreach (var point in chapter.recoveries)
-                if (point != null && point.isActiveAndEnabled
-                    && TryFloor(chapter, point.transform.position, out var destination)
+            if (!TryFloor(chapter, position, out floor) || !Clear(floor, playerId) || chapter.recoveryPoints == null) return false;
+            foreach (var point in chapter.recoveryPoints)
+                if (point != null && point.gameObject.activeInHierarchy
+                    && TryFloor(chapter, point.position, out var destination)
                     && CompletePath(floor, destination, out _)) return true;
             return false;
         }
@@ -62,7 +62,7 @@ namespace FPS
         public static bool TryReconnectPosition(CampaignChapterRoot chapter, Vector3 requested, ulong playerId, out Vector3 result)
         {
             result = requested;
-            if (chapter == null || chapter.recoveries == null) return false;
+            if (chapter == null || chapter.recoveryPoints == null) return false;
             // A small search stays on the saved floor. Never use a large 3D sample through stacked maps.
             for (int ring = 0; ring <= 3; ring++)
                 for (int i = 0; i < (ring == 0 ? 1 : 8); i++)
