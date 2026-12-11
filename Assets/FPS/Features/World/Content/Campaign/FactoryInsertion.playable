@@ -393,7 +393,8 @@ MonoBehaviour:
   m_CustomPlayableFullTypename: 
   m_Curves: {fileID: 0}
   m_Parent: {fileID: 11400000}
-  m_Children: []
+  m_Children:
+  - {fileID: -1115765026488631656}
   m_Clips:
   - m_Version: 1
     m_Start: 0
@@ -879,8 +880,8 @@ MonoBehaviour:
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
   m_MatchTargetFields: 63
-  m_RemoveStartOffset: 1
-  m_ApplyFootIK: 1
+  m_RemoveStartOffset: 0
+  m_ApplyFootIK: 0
   m_Loop: 0
   m_Version: 1
   m_Rotation: {x: 0, y: 0, z: 0, w: 1}
@@ -1880,7 +1881,7 @@ MonoBehaviour:
   m_Muted: 0
   m_CustomPlayableFullTypename: 
   m_Curves: {fileID: 0}
-  m_Parent: {fileID: 11400000}
+  m_Parent: {fileID: -8387710490730660416}
   m_Children: []
   m_Clips:
   - m_Version: 1
@@ -2006,7 +2007,6 @@ MonoBehaviour:
   - {fileID: -7043154711022241611}
   - {fileID: -8443530492567593814}
   - {fileID: -8387710490730660416}
-  - {fileID: -1115765026488631656}
   - {fileID: -8426713140868169622}
   m_FixedDuration: 28
   m_EditorSettings:
@@ -2053,8 +2053,8 @@ MonoBehaviour:
   m_EulerAngles: {x: 0, y: 0, z: 0}
   m_UseTrackMatchFields: 1
   m_MatchTargetFields: 63
-  m_RemoveStartOffset: 1
-  m_ApplyFootIK: 1
+  m_RemoveStartOffset: 0
+  m_ApplyFootIK: 0
   m_Loop: 0
   m_Version: 1
   m_Rotation: {x: 0, y: 0, z: 0, w: 1}

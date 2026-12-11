@@ -6,3 +6,6 @@
 - Downloaded: 2026-11-22 (original FBX + texture)
 - Changes: Unity material crops the outer ~6% of the texture (painted railings) via tiling/offset;
   scaled to ~22 m and flattened to a 2 cm pad on the Factory helipad and insertion LZ.
+- 2026-12-10: Helipad_Albedo_Matched.png is a derived copy of the original texture with the asphalt darkened
+  (x0.35) to match the surrounding ground; the painted ring, H and railings keep their colour. Helipad.mat
+  uses it. The FBX no longer imports the Blender camera and lamp.
