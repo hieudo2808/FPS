@@ -20,7 +20,7 @@ namespace FPS
         private const float DownedIconSize = 40f;
         private const float DownedIconHeight = .6f;
 
-        [Tooltip("SA plan B2: icon over a downed teammate (Health.png), tinted with the theme's orange.")]
+        [Tooltip("SA plan B2: icon over a downed teammate (Health.png), tinted deep orange (TeammateCue.Downed).")]
         [SerializeField] private Sprite downedIcon;
         private readonly Rect[] hudCorners = new Rect[2];
 
@@ -28,6 +28,7 @@ namespace FPS
         {
             public PlayerHealth player;
             public Outline[] outlines = Array.Empty<Outline>();
+            public (SkinnedMeshRenderer skin, Mesh original, Mesh copy)[] meshes = Array.Empty<(SkinnedMeshRenderer, Mesh, Mesh)>();
             public bool shown;
             public Color color;
             public TMP_Text tag;
@@ -64,7 +65,7 @@ namespace FPS
 
             PlayerLifeState state = player.LifeState;
             bool show = HudLayout.GameplayVisible && TeammateCue.OutlineVisible(state, connected);
-            Color color = TeammateCue.OutlineColor(state, Theme.Accent);
+            Color color = TeammateCue.OutlineColor(state);
             if (show != marker.shown || color != marker.color)
             {
                 marker.shown = show;
@@ -84,6 +85,12 @@ namespace FPS
         {
             foreach (Outline outline in marker.outlines)
                 if (outline != null) Destroy(outline);
+            foreach (var (skin, original, copy) in marker.meshes)
+            {
+                if (skin != null && skin.sharedMesh == copy) skin.sharedMesh = original;
+                Destroy(copy);
+            }
+            marker.meshes = Array.Empty<(SkinnedMeshRenderer, Mesh, Mesh)>();
             marker.player = player;
             marker.shown = false;
             marker.color = default;
@@ -94,9 +101,19 @@ namespace FPS
 
             GameObject arms = player.GetComponentInChildren<PlayerVisibilityController>(true)?.FirstPersonArms;
             var outlines = new List<Outline>();
+            var meshes = new List<(SkinnedMeshRenderer, Mesh, Mesh)>();
             foreach (SkinnedMeshRenderer skin in player.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (arms != null && skin.transform.IsChildOf(arms.transform)) continue;
+                // QuickOutline rewrites the mesh it outlines (smooth-normal UVs, a merged submesh), so it needs
+                // Read/Write and must not touch the shared asset: each teammate gets its own copy, put back on detach.
+                // The character bodies (DownedKneeMesh) are readable; held weapons are not and stay unoutlined.
+                if (skin.sharedMesh == null || !skin.sharedMesh.isReadable) continue;
+                Mesh original = skin.sharedMesh;
+                Mesh copy = Instantiate(original);
+                copy.name = original.name + " (teammate outline)";
+                skin.sharedMesh = copy;
+                meshes.Add((skin, original, copy));
                 var outline = skin.gameObject.AddComponent<Outline>();
                 outline.OutlineMode = Outline.Mode.OutlineHidden;
                 outline.OutlineWidth = TeammateCue.OutlineWidth;
@@ -104,6 +121,7 @@ namespace FPS
                 outlines.Add(outline);
             }
             marker.outlines = outlines.ToArray();
+            marker.meshes = meshes.ToArray();
         }
 
         private void UpdateTag(Row row, TeammateMarker marker, bool show)

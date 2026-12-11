@@ -16,11 +16,11 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void DownedTeammatesTurnTheOutlineOrange()
+        public void DownedTeammatesTurnTheOutlineDeepOrange()
         {
-            Color orange = new Color32(233, 166, 76, 255);
-            Assert.That(TeammateCue.OutlineColor(PlayerLifeState.Alive, orange), Is.EqualTo(TeammateCue.Ally));
-            Assert.That(TeammateCue.OutlineColor(PlayerLifeState.Downed, orange), Is.EqualTo(orange));
+            Assert.That(TeammateCue.OutlineColor(PlayerLifeState.Alive), Is.EqualTo(TeammateCue.Ally));
+            Assert.That(TeammateCue.OutlineColor(PlayerLifeState.Downed), Is.EqualTo((Color)new Color32(0xF9, 0x73, 0x16, 0xFF)));
+            Assert.That(TeammateCue.Downed, Is.Not.EqualTo(SelectedUiTheme.Current.Accent), "downed must not read as an objective");
         }
 
         [TestCase(8f, false, false)]

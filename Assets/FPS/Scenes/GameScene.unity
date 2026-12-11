@@ -31605,6 +31605,11 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.040344253, y: 0.024141312, z: 0.07998658}
   m_Center: {x: 0, y: 0.012070656, z: 0}
+--- !u!4 &84350521 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4965607437060493003, guid: 120128c7b281776488128b8735b8d13f, type: 3}
+  m_PrefabInstance: {fileID: 84350517}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &85058543
 GameObject:
   m_ObjectHideFlags: 0
@@ -61169,6 +61174,7 @@ GameObject:
   - component: {fileID: 162144130}
   - component: {fileID: 162144132}
   - component: {fileID: 162144133}
+  - component: {fileID: 162144134}
   m_Layer: 0
   m_Name: OBJ_UtilitiesBreakerWest
   m_TagString: Untagged
@@ -61240,6 +61246,21 @@ MonoBehaviour:
   showPanel: 0
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 1244570592}
+--- !u!114 &162144134
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 162144129}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 958509688}
+    mesh: {fileID: 4300002, guid: 5be67b90e3788794993aea72999671b3, type: 3}
 --- !u!1 &162147908
 GameObject:
   m_ObjectHideFlags: 0
@@ -61380,6 +61401,7 @@ GameObject:
   m_Component:
   - component: {fileID: 162294470}
   - component: {fileID: 162294471}
+  - component: {fileID: 162294472}
   m_Layer: 0
   m_Name: AsylumPatient
   m_TagString: Untagged
@@ -61433,6 +61455,23 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &162294472
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 162294469}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1290210758}
+    mesh: {fileID: 4300000, guid: 8fa7deb79d061f04f9fdf3c0091cade4, type: 3}
+  - visual: {fileID: 4991772883755299099}
+    mesh: {fileID: 4300000, guid: ac4aa96559b78204493e1b3753e8a045, type: 3}
 --- !u!1 &162393132
 GameObject:
   m_ObjectHideFlags: 0
@@ -78119,7 +78158,7 @@ RectTransform:
   m_AnchorMin: {x: 0, y: 1}
   m_AnchorMax: {x: 0, y: 1}
   m_AnchoredPosition: {x: 0, y: 24}
-  m_SizeDelta: {x: 818.51, y: 104}
+  m_SizeDelta: {x: 0, y: 104}
   m_Pivot: {x: 0, y: 1}
 --- !u!114 &205012044
 MonoBehaviour:
@@ -99711,6 +99750,7 @@ GameObject:
   m_Component:
   - component: {fileID: 261270054}
   - component: {fileID: 261270055}
+  - component: {fileID: 261270056}
   m_Layer: 0
   m_Name: AsylumTransfer
   m_TagString: Untagged
@@ -99764,6 +99804,23 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &261270056
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 261270053}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 5951452}
+    mesh: {fileID: 4300000, guid: 8fa7deb79d061f04f9fdf3c0091cade4, type: 3}
+  - visual: {fileID: 4992091211015787431}
+    mesh: {fileID: 4300000, guid: 657cb063d561a074b93ff1142e9f70f1, type: 3}
 --- !u!1001 &261543233
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -111696,6 +111753,7 @@ GameObject:
   m_Component:
   - component: {fileID: 292709794}
   - component: {fileID: 292709795}
+  - component: {fileID: 292709796}
   m_Layer: 0
   m_Name: LabCase
   m_TagString: Untagged
@@ -111747,6 +111805,21 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &292709796
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 292709793}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 2071707113}
+    mesh: {fileID: -159856365757154697, guid: f5e694f528dc2224fb004e82d4a30fe9, type: 3}
 --- !u!1 &293131942
 GameObject:
   m_ObjectHideFlags: 0
@@ -128762,6 +128835,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6817884112967167658, guid: c07a5c3bf3dc04a41af571c9beab9f59, type: 3}
   m_PrefabInstance: {fileID: 334739260}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &334739263 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3600681164892375671, guid: c07a5c3bf3dc04a41af571c9beab9f59, type: 3}
+  m_PrefabInstance: {fileID: 334739260}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &334909939
 GameObject:
   m_ObjectHideFlags: 0
@@ -143219,6 +143297,7 @@ GameObject:
   m_Component:
   - component: {fileID: 377170289}
   - component: {fileID: 377170290}
+  - component: {fileID: 377170291}
   m_Layer: 0
   m_Name: AsylumPower
   m_TagString: Untagged
@@ -143269,6 +143348,21 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &377170291
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 377170288}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 2146021222}
+    mesh: {fileID: 4300002, guid: 5be67b90e3788794993aea72999671b3, type: 3}
 --- !u!1 &377340560
 GameObject:
   m_ObjectHideFlags: 0
@@ -156006,6 +156100,7 @@ GameObject:
   m_Component:
   - component: {fileID: 411984192}
   - component: {fileID: 411984193}
+  - component: {fileID: 411984194}
   m_Layer: 0
   m_Name: LabTransmit
   m_TagString: Untagged
@@ -156057,6 +156152,23 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &411984194
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 411984191}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1073678281}
+    mesh: {fileID: -3991459294631878440, guid: 5895f2eee14ee5245a800f28a72f6f64, type: 3}
+  - visual: {fileID: 1073678282}
+    mesh: {fileID: -5419193923413101489, guid: 5895f2eee14ee5245a800f28a72f6f64, type: 3}
 --- !u!1 &412478068
 GameObject:
   m_ObjectHideFlags: 0
@@ -157966,6 +158078,11 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.48001102, y: 0.35605812, z: 0.145691}
   m_Center: {x: 0, y: 0.17802906, z: 0}
+--- !u!4 &416654904 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7143908621407728808, guid: 4cb91d36bf9f12a439d288211f74dd29, type: 3}
+  m_PrefabInstance: {fileID: 416654899}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &416820106
 GameObject:
   m_ObjectHideFlags: 0
@@ -164172,8 +164289,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 432425878}
   serializedVersion: 2
-  m_LocalRotation: {x: 0.073853634, y: -0.206999, z: 0.015672807, w: 0.97542375}
-  m_LocalPosition: {x: -196.97504, y: 28.999998, z: -153.1}
+  m_LocalRotation: {x: -0.046711147, y: 0.30027834, z: 0.014724377, w: 0.9525934}
+  m_LocalPosition: {x: -132, y: 4.1499996, z: -147}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -187009,6 +187126,7 @@ GameObject:
   m_Component:
   - component: {fileID: 497244076}
   - component: {fileID: 497244077}
+  - component: {fileID: 497244078}
   m_Layer: 0
   m_Name: AsylumLift
   m_TagString: Untagged
@@ -187060,6 +187178,21 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &497244078
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 497244075}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 2125983873}
+    mesh: {fileID: -376572627242881827, guid: 7682973dca8501943bf894fbcfe580c7, type: 3}
 --- !u!1 &497364519
 GameObject:
   m_ObjectHideFlags: 0
@@ -223306,9 +223439,9 @@ PlayableDirector:
   - key: {fileID: -8443530492567593814, guid: 4658b526c6fae0744b64ffad8889dfc2, type: 2}
     value: {fileID: 2136238691}
   - key: {fileID: -8387710490730660416, guid: 4658b526c6fae0744b64ffad8889dfc2, type: 2}
-    value: {fileID: 2136238693}
+    value: {fileID: 2136238689}
   - key: {fileID: -1115765026488631656, guid: 4658b526c6fae0744b64ffad8889dfc2, type: 2}
-    value: {fileID: 2136238692}
+    value: {fileID: 0}
   - key: {fileID: -8426713140868169622, guid: 4658b526c6fae0744b64ffad8889dfc2, type: 2}
     value: {fileID: 439565726}
   m_ExposedReferences:
@@ -241001,6 +241134,7 @@ GameObject:
   m_Component:
   - component: {fileID: 622342875}
   - component: {fileID: 622342876}
+  - component: {fileID: 622342877}
   m_Layer: 0
   m_Name: LabPower
   m_TagString: Untagged
@@ -241053,6 +241187,25 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &622342877
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 622342874}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1681631620}
+    mesh: {fileID: 4300000, guid: 8fa7deb79d061f04f9fdf3c0091cade4, type: 3}
+  - visual: {fileID: 1527913428}
+    mesh: {fileID: -5072188773914483968, guid: d67e800f10784884c9f49af9796d0543, type: 3}
+  - visual: {fileID: 1870667264}
+    mesh: {fileID: -6915272511953747994, guid: d67e800f10784884c9f49af9796d0543, type: 3}
 --- !u!1 &622386252
 GameObject:
   m_ObjectHideFlags: 0
@@ -293062,6 +293215,11 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 2735504496361873402, guid: 120128c7b281776488128b8735b8d13f, type: 3}
   m_PrefabInstance: {fileID: 758017346}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &758017348 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4965607437060493003, guid: 120128c7b281776488128b8735b8d13f, type: 3}
+  m_PrefabInstance: {fileID: 758017346}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &758276202
 GameObject:
   m_ObjectHideFlags: 0
@@ -311958,6 +312116,11 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.32000735, y: 0.0074710846, z: 0.11929327}
   m_Center: {x: 0, y: 0.0037355423, z: 0}
+--- !u!4 &805252467 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1128993361649043368, guid: ef49628af1e2ef540a90be4128d3da84, type: 3}
+  m_PrefabInstance: {fileID: 805252463}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &805279654
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -334833,6 +334996,7 @@ GameObject:
   m_Component:
   - component: {fileID: 865170196}
   - component: {fileID: 865170197}
+  - component: {fileID: 865170198}
   m_Layer: 0
   m_Name: LabArchive
   m_TagString: Untagged
@@ -334890,6 +335054,25 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &865170198
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 865170195}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1409105036}
+    mesh: {fileID: -5072188773914483968, guid: d67e800f10784884c9f49af9796d0543, type: 3}
+  - visual: {fileID: 2032538536}
+    mesh: {fileID: -327218276259777663, guid: d67e800f10784884c9f49af9796d0543, type: 3}
+  - visual: {fileID: 758017348}
+    mesh: {fileID: -6915272511953747994, guid: d67e800f10784884c9f49af9796d0543, type: 3}
 --- !u!1 &865516533
 GameObject:
   m_ObjectHideFlags: 0
@@ -412988,6 +413171,16 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.25695807, y: 0.13914871, z: 0.29998785}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &1073678281 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8405027563344891411, guid: bd3e4a506a11bf6489756b3cfbda5d44, type: 3}
+  m_PrefabInstance: {fileID: 1073678276}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1073678282 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6108198125549221008, guid: bd3e4a506a11bf6489756b3cfbda5d44, type: 3}
+  m_PrefabInstance: {fileID: 1073678276}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1001 &1073791212
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -430115,6 +430308,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1117374549}
   - component: {fileID: 1117374550}
+  - component: {fileID: 1117374551}
   m_Layer: 0
   m_Name: AsylumInstall
   m_TagString: Untagged
@@ -430166,6 +430360,21 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &1117374551
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1117374548}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 2146021222}
+    mesh: {fileID: 4300002, guid: 5be67b90e3788794993aea72999671b3, type: 3}
 --- !u!1 &1117826250
 GameObject:
   m_ObjectHideFlags: 0
@@ -432677,6 +432886,7 @@ GameObject:
   - component: {fileID: 1125564106}
   - component: {fileID: 1125564108}
   - component: {fileID: 1125564109}
+  - component: {fileID: 1125564110}
   m_Layer: 0
   m_Name: OBJ_LogisticsManifest
   m_TagString: Untagged
@@ -432750,6 +432960,23 @@ MonoBehaviour:
   showPanel: 0
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 2033734299}
+--- !u!114 &1125564110
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1125564105}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1636753151}
+    mesh: {fileID: 4300000, guid: 8fa7deb79d061f04f9fdf3c0091cade4, type: 3}
+  - visual: {fileID: 1874521139}
+    mesh: {fileID: 4300012, guid: dcf39c3c160b51b49af399efea061f40, type: 3}
 --- !u!1 &1126000961
 GameObject:
   m_ObjectHideFlags: 0
@@ -448606,6 +448833,7 @@ GameObject:
   - component: {fileID: 1169803856}
   - component: {fileID: 1169803858}
   - component: {fileID: 1169803859}
+  - component: {fileID: 1169803860}
   m_Layer: 0
   m_Name: OBJ_UtilitiesGenerator
   m_TagString: Untagged
@@ -448678,6 +448906,23 @@ MonoBehaviour:
   showPanel: 0
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 85058545}
+--- !u!114 &1169803860
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1169803855}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 646681689}
+    mesh: {fileID: 4300000, guid: 8fa7deb79d061f04f9fdf3c0091cade4, type: 3}
+  - visual: {fileID: 1601353715}
+    mesh: {fileID: 4300002, guid: c562f093a8293a149afd50618b46c18d, type: 3}
 --- !u!1 &1169874250
 GameObject:
   m_ObjectHideFlags: 0
@@ -452582,6 +452827,11 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.1984559, y: 0.45327187, z: 0.48001102}
   m_Center: {x: 0, y: 0.22663593, z: 0}
+--- !u!4 &1179527297 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3929264394100040133, guid: c660253f967e9d64a89ab8a7ad7c70df, type: 3}
+  m_PrefabInstance: {fileID: 1179527293}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1179602831
 GameObject:
   m_ObjectHideFlags: 0
@@ -453721,6 +453971,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1181265357}
   - component: {fileID: 1181265358}
+  - component: {fileID: 1181265359}
   m_Layer: 0
   m_Name: LabTrace
   m_TagString: Untagged
@@ -453776,6 +454027,27 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &1181265359
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1181265356}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 805252467}
+    mesh: {fileID: -327218276259777663, guid: d67e800f10784884c9f49af9796d0543, type: 3}
+  - visual: {fileID: 416654904}
+    mesh: {fileID: -5072188773914483968, guid: d67e800f10784884c9f49af9796d0543, type: 3}
+  - visual: {fileID: 84350521}
+    mesh: {fileID: -6915272511953747994, guid: d67e800f10784884c9f49af9796d0543, type: 3}
+  - visual: {fileID: 1179527297}
+    mesh: {fileID: 870556930181619739, guid: d67e800f10784884c9f49af9796d0543, type: 3}
 --- !u!1 &1181357883
 GameObject:
   m_ObjectHideFlags: 0
@@ -516871,6 +517143,7 @@ GameObject:
   - component: {fileID: 1340935808}
   - component: {fileID: 1340935810}
   - component: {fileID: 1340935811}
+  - component: {fileID: 1340935812}
   m_Layer: 0
   m_Name: OBJ_LogisticsSecurityOverride
   m_TagString: Untagged
@@ -516950,6 +517223,23 @@ MonoBehaviour:
   showPanel: 0
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 1941752220}
+--- !u!114 &1340935812
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1340935807}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1367306709}
+    mesh: {fileID: 4300000, guid: 252af556c6617a4458e79c0373d631de, type: 3}
+  - visual: {fileID: 1827084135}
+    mesh: {fileID: 4300000, guid: 873633a15c0b1d34cae65552ce3620fa, type: 3}
 --- !u!1 &1340976608
 GameObject:
   m_ObjectHideFlags: 0
@@ -544070,6 +544360,11 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.480011, y: 0.35606003, z: 0.14569092}
   m_Center: {x: 0.000015258789, y: 0.17803001, z: 0}
+--- !u!4 &1409105036 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7143908621407728808, guid: 4cb91d36bf9f12a439d288211f74dd29, type: 3}
+  m_PrefabInstance: {fileID: 1409105031}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1409357684
 GameObject:
   m_ObjectHideFlags: 0
@@ -590807,6 +591102,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.CampaignInteractionProxy
   target: {fileID: 622342876}
   nextTarget: {fileID: 0}
+--- !u!4 &1527913428 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 7143908621407728808, guid: 4cb91d36bf9f12a439d288211f74dd29, type: 3}
+  m_PrefabInstance: {fileID: 1527913423}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1528687597
 GameObject:
   m_ObjectHideFlags: 0
@@ -614007,6 +614307,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1593501815}
   - component: {fileID: 1593501816}
+  - component: {fileID: 1593501817}
   m_Layer: 0
   m_Name: AsylumFuse
   m_TagString: Untagged
@@ -614058,6 +614359,23 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &1593501817
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1593501814}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1607685071}
+    mesh: {fileID: -7387706064836869012, guid: 7a49cb0a1eb16744e9519b61b39d7927, type: 3}
+  - visual: {fileID: 1607685072}
+    mesh: {fileID: 2534964839176971238, guid: 7a49cb0a1eb16744e9519b61b39d7927, type: 3}
 --- !u!1 &1593761183
 GameObject:
   m_ObjectHideFlags: 0
@@ -619041,6 +619359,16 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.080963135, y: 0.13999999, z: 0.08099365}
   m_Center: {x: 0, y: 0, z: 0}
+--- !u!4 &1607685071 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4637556526303394554, guid: dc62d016b003f1545a80963760eeefda, type: 3}
+  m_PrefabInstance: {fileID: 1607685066}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1607685072 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 9162180007839302416, guid: dc62d016b003f1545a80963760eeefda, type: 3}
+  m_PrefabInstance: {fileID: 1607685066}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1607888608
 GameObject:
   m_ObjectHideFlags: 0
@@ -644347,6 +644675,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1674091449}
   - component: {fileID: 1674091450}
+  - component: {fileID: 1674091451}
   m_Layer: 0
   m_Name: AsylumAccess
   m_TagString: Untagged
@@ -644399,6 +644728,23 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &1674091451
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1674091448}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1332120157}
+    mesh: {fileID: 4300000, guid: 8fa7deb79d061f04f9fdf3c0091cade4, type: 3}
+  - visual: {fileID: 4992110182509381919}
+    mesh: {fileID: 4300000, guid: 252af556c6617a4458e79c0373d631de, type: 3}
 --- !u!1 &1674324639
 GameObject:
   m_ObjectHideFlags: 0
@@ -644468,7 +644814,7 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1674324639}
   serializedVersion: 2
-  m_LocalRotation: {x: -0.04671113, y: 0.30027834, z: 0.014724372, w: 0.9525934}
+  m_LocalRotation: {x: -0.046711218, y: 0.30027834, z: 0.014724394, w: 0.9525934}
   m_LocalPosition: {x: -7, y: 4, z: -10}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
@@ -653144,6 +653490,7 @@ GameObject:
   - component: {fileID: 1700339863}
   - component: {fileID: 1700339865}
   - component: {fileID: 1700339866}
+  - component: {fileID: 1700339867}
   m_Layer: 0
   m_Name: OBJ_UtilitiesBreakerEast
   m_TagString: Untagged
@@ -653215,6 +653562,21 @@ MonoBehaviour:
   showPanel: 0
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 456411434}
+--- !u!114 &1700339867
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1700339862}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 2124231680}
+    mesh: {fileID: 4300002, guid: 6873b944fa309e04a9c369d12ad5592d, type: 3}
 --- !u!1 &1700397770
 GameObject:
   m_ObjectHideFlags: 0
@@ -665831,6 +666193,7 @@ GameObject:
   m_Component:
   - component: {fileID: 1737259325}
   - component: {fileID: 1737259326}
+  - component: {fileID: 1737259327}
   m_Layer: 0
   m_Name: LabIndex
   m_TagString: Untagged
@@ -665882,6 +666245,33 @@ MonoBehaviour:
   showPanel: 1
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 0}
+--- !u!114 &1737259327
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1737259324}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 2016309967}
+    mesh: {fileID: 4300000, guid: 8fa7deb79d061f04f9fdf3c0091cade4, type: 3}
+  - visual: {fileID: 2004462841}
+    mesh: {fileID: 4300000, guid: 578fc6a4cabd215489c002aa356ec533, type: 2}
+  - visual: {fileID: 2004462842}
+    mesh: {fileID: 4300000, guid: 0e8b67c0915d0c64c81109f22794efce, type: 2}
+  - visual: {fileID: 2004462838}
+    mesh: {fileID: 4300000, guid: 26df9a6324519ce4d9e224fc13b95576, type: 2}
+  - visual: {fileID: 2004462840}
+    mesh: {fileID: 4300000, guid: 03e4740966100d345974af79849d1c38, type: 2}
+  - visual: {fileID: 2004462839}
+    mesh: {fileID: 4300000, guid: 0fd748b6b502a1246a0442a86af287e7, type: 2}
+  - visual: {fileID: 334739263}
+    mesh: {fileID: -7373627460505235779, guid: c9fde41daf6cd0942a2f14d4244ba00d, type: 3}
 --- !u!1001 &1738086995
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -666463,16 +666853,6 @@ MonoBehaviour:
   m_Center: {x: 0, y: 0, z: 0}
   m_Area: 1
   m_AffectedAgents: ffffffff
---- !u!1 &1739705758 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: -6289865006388712418, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
-  m_PrefabInstance: {fileID: 2136238686}
-  m_PrefabAsset: {fileID: 0}
---- !u!1 &1739705759 stripped
-GameObject:
-  m_CorrespondingSourceObject: {fileID: -1334974532945162940, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
-  m_PrefabInstance: {fileID: 2136238686}
-  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1739912539
 GameObject:
   m_ObjectHideFlags: 0
@@ -695797,6 +696177,7 @@ GameObject:
   - component: {fileID: 1814787932}
   - component: {fileID: 1814787934}
   - component: {fileID: 1814787935}
+  - component: {fileID: 1814787936}
   m_Layer: 0
   m_Name: OBJ_ExtractionRadio
   m_TagString: Untagged
@@ -695869,6 +696250,21 @@ MonoBehaviour:
   showPanel: 0
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 779715327}
+--- !u!114 &1814787936
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1814787931}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 892179680}
+    mesh: {fileID: 4300000, guid: 0516ba9346803874eaedd30634f976a3, type: 2}
 --- !u!1001 &1814835863
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -714563,6 +714959,11 @@ BoxCollider:
   serializedVersion: 3
   m_Size: {x: 0.040344246, y: 0.024141312, z: 0.08001709}
   m_Center: {x: 0, y: 0.012070656, z: 0}
+--- !u!4 &1870667264 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4965607437060493003, guid: 120128c7b281776488128b8735b8d13f, type: 3}
+  m_PrefabInstance: {fileID: 1870667260}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &1871041570
 GameObject:
   m_ObjectHideFlags: 0
@@ -765872,6 +766273,31 @@ Transform:
   m_CorrespondingSourceObject: {fileID: 6361192508322937902, guid: cf7b232f245107646859c4845945605a, type: 3}
   m_PrefabInstance: {fileID: 2004462836}
   m_PrefabAsset: {fileID: 0}
+--- !u!4 &2004462838 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 3958782702373051576, guid: cf7b232f245107646859c4845945605a, type: 3}
+  m_PrefabInstance: {fileID: 2004462836}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2004462839 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 8018677131981075563, guid: cf7b232f245107646859c4845945605a, type: 3}
+  m_PrefabInstance: {fileID: 2004462836}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2004462840 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4293603993019654153, guid: cf7b232f245107646859c4845945605a, type: 3}
+  m_PrefabInstance: {fileID: 2004462836}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2004462841 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 6319458381710627986, guid: cf7b232f245107646859c4845945605a, type: 3}
+  m_PrefabInstance: {fileID: 2004462836}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2004462842 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 4226729090313099761, guid: cf7b232f245107646859c4845945605a, type: 3}
+  m_PrefabInstance: {fileID: 2004462836}
+  m_PrefabAsset: {fileID: 0}
 --- !u!1 &2004468829
 GameObject:
   m_ObjectHideFlags: 0
@@ -777199,6 +777625,11 @@ PrefabInstance:
 --- !u!4 &2032538535 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: 2768782403385782315, guid: ef49628af1e2ef540a90be4128d3da84, type: 3}
+  m_PrefabInstance: {fileID: 2032538534}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &2032538536 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 1128993361649043368, guid: ef49628af1e2ef540a90be4128d3da84, type: 3}
   m_PrefabInstance: {fileID: 2032538534}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &2032566028
@@ -814996,6 +815427,7 @@ GameObject:
   - component: {fileID: 2125086958}
   - component: {fileID: 2125086960}
   - component: {fileID: 2125086961}
+  - component: {fileID: 2125086962}
   m_Layer: 0
   m_Name: OBJ_ColdStorageSample
   m_TagString: Untagged
@@ -815073,6 +815505,23 @@ MonoBehaviour:
   showPanel: 0
   hint: Follow the objective evidence and confirm the result for the squad.
   presentationLight: {fileID: 551428772}
+--- !u!114 &2125086962
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2125086957}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: eee378a41a4b1d14bbad5a8696f2ab07, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.CampaignObjectiveOutline
+  parts:
+  - visual: {fileID: 1416110588}
+    mesh: {fileID: -159856365757154697, guid: f5e694f528dc2224fb004e82d4a30fe9, type: 3}
+  - visual: {fileID: 813360396}
+    mesh: {fileID: 4300012, guid: dcf39c3c160b51b49af399efea061f40, type: 3}
 --- !u!1001 &2125334161
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -820038,18 +820487,42 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 919132149155446097, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
       insertIndex: -1
       addedObject: {fileID: 2136238691}
-    - targetCorrespondingSourceObject: {fileID: -1334974532945162940, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
+    - targetCorrespondingSourceObject: {fileID: 9177538395048817388, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
       insertIndex: -1
-      addedObject: {fileID: 2136238693}
-    - targetCorrespondingSourceObject: {fileID: -6289865006388712418, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
-      insertIndex: -1
-      addedObject: {fileID: 2136238692}
+      addedObject: {fileID: 2136238689}
   m_SourcePrefab: {fileID: 100100000, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
 --- !u!4 &2136238687 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -8679921383154817045, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
   m_PrefabInstance: {fileID: 2136238686}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &2136238688 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: 9177538395048817388, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
+  m_PrefabInstance: {fileID: 2136238686}
+  m_PrefabAsset: {fileID: 0}
+--- !u!95 &2136238689
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 2136238688}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 0}
+  m_CullingMode: 0
+  m_UpdateMode: 0
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &2136238690 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 919132149155446097, guid: c2fd2c1a8043bd84ba04395942abc9eb, type: 3}
@@ -820063,50 +820536,6 @@ Animator:
   m_PrefabInstance: {fileID: 0}
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 2136238690}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 0}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
---- !u!95 &2136238692
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1739705758}
-  m_Enabled: 1
-  m_Avatar: {fileID: 0}
-  m_Controller: {fileID: 0}
-  m_CullingMode: 0
-  m_UpdateMode: 0
-  m_ApplyRootMotion: 0
-  m_LinearVelocityBlending: 0
-  m_StabilizeFeet: 0
-  m_AnimatePhysics: 0
-  m_WarningMessage: 
-  m_HasTransformHierarchy: 1
-  m_AllowConstantClipSamplingOptimization: 1
-  m_KeepAnimatorStateOnDisable: 0
-  m_WriteDefaultValuesOnDisable: 0
---- !u!95 &2136238693
-Animator:
-  serializedVersion: 7
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 1739705759}
   m_Enabled: 1
   m_Avatar: {fileID: 0}
   m_Controller: {fileID: 0}

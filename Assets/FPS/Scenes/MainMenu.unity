@@ -4458,7 +4458,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 5d7b5d985bc90aa4a94ace0bc78fb645, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.InputManager
-  inputActionsAsset: {fileID: 0}
+  inputActionsAsset: {fileID: -944628639613478452, guid: 977fe6f91c2ee1c49a22be942f311bc4, type: 3}
 --- !u!4 &928521067
 Transform:
   m_ObjectHideFlags: 0

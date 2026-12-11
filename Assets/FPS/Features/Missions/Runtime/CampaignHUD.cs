@@ -74,6 +74,7 @@ namespace FPS
         }
         private void OnDisable()
         {
+            ClearObjectiveOutlines();
             radioAudio.Stop();
             SettingsManager.PanelOpacityChanged -= ApplyTrackerOpacity;
             HudSignals.SourcesChanged -= BindSources;
@@ -92,6 +93,7 @@ namespace FPS
         private void LateUpdate()
         {
             UpdateNavigation(Owner);
+            UpdateObjectiveOutlines(Owner);
             UpdateTerminalFocusReturn();
         }
         private void UnbindSources()
