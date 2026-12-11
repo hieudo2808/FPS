@@ -15,7 +15,6 @@ namespace FPS
 
         [Header("Player List")]
         [SerializeField] private PlayerRosterEntryView[] rosterSlots;
-        [SerializeField] private PlayerRosterEntryView openSlotsRow;
 
         [Header("Actions")]
         [SerializeField] private Button readyButton;
@@ -162,22 +161,15 @@ namespace FPS
                 {
                     var slot = rosterSlots[i];
                     if (slot == null) continue;
-                    bool occupied = i < count;
-                    slot.gameObject.SetActive(occupied);
-                    if (!occupied) continue;
+                    slot.gameObject.SetActive(true);
+                    // Every free seat keeps its own "Open slot" row (approved Outbreak lobby, 2026-12-09).
+                    if (i >= count) { slot.SetOpenSlot(); continue; }
                     var data = players[i];
                     PlayerCharacterId character = Enum.IsDefined(typeof(PlayerCharacterId), data.characterId)
                         ? (PlayerCharacterId)data.characterId
                         : PlayerCharacterId.Clove;
                     slot.SetPlayer(data.playerName.ToString(), i == 0, data.isReady, character);
                 }
-            }
-
-            if (openSlotsRow != null)
-            {
-                int open = 4 - count;
-                openSlotsRow.gameObject.SetActive(open > 0);
-                if (open > 0) openSlotsRow.SetOpenSlots(open);
             }
 
             if (playerCountText != null)

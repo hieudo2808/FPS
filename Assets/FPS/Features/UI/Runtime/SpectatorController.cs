@@ -13,6 +13,7 @@ namespace FPS
         private CampaignMissionController campaign;
         private PlayerHealth owner;
         private Camera localBodyCamera;
+        private Camera localWeaponCamera;
         [Tooltip("Authored child camera (disabled, FOV 70) with a disabled AudioListener.")]
         [SerializeField] private Camera spectatorCamera;
         private AudioListener spectatorListener;
@@ -28,6 +29,7 @@ namespace FPS
                 return;
             }
             spectatorListener = spectatorCamera.GetComponent<AudioListener>();
+            spectatorCamera.cullingMask &= ~LayerMask.GetMask("FirstPerson", "Weapon");
         }
 
         private void Update()
@@ -37,6 +39,7 @@ namespace FPS
             if (owner == null || campaign == null) return;
             MouseMovement mouse = owner.GetComponent<MouseMovement>();
             localBodyCamera = mouse != null ? mouse.BodyCam : null;
+            localWeaponCamera = mouse != null ? mouse.WeaponCam : null;
             bool shouldSpectate = owner.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating;
             if (!shouldSpectate)
             {
@@ -127,6 +130,7 @@ namespace FPS
 
         private void StartSpectating()
         {
+            if (localWeaponCamera != null) localWeaponCamera.enabled = false;
             if (localBodyCamera != null)
             {
                 spectatorCamera.transform.SetPositionAndRotation(localBodyCamera.transform.position, localBodyCamera.transform.rotation);
@@ -144,6 +148,7 @@ namespace FPS
         {
             spectatorCamera.enabled = false;
             if (spectatorListener != null) spectatorListener.enabled = false;
+            if (localWeaponCamera != null && owner != null && owner.IsInputReady) localWeaponCamera.enabled = true;
             if (localBodyCamera != null)
             {
                 localBodyCamera.enabled = true;

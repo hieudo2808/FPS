@@ -12,7 +12,7 @@ namespace FPS
         [SerializeField] private RectTransform content;
         [SerializeField] private Image[] icons = new Image[4], rings = new Image[4];
         [SerializeField] private TMP_Text[] counts = new TMP_Text[4], names = new TMP_Text[4];
-        [SerializeField] private TMP_Text[] selection = new TMP_Text[2];
+        [SerializeField] private Image[] selection = new Image[4];
         [SerializeField] private Hint throwHint, confirmThrowHint, cancelThrowHint, switchHint, medkitHint, antidoteHint;
         [SerializeField] private TMP_Text prompt;
         [SerializeField] private TMP_Text grenadeHeader;
@@ -23,6 +23,7 @@ namespace FPS
 
         internal RectTransform VisibleUsePrompt => prompt != null && prompt.isActiveAndEnabled
             && !string.IsNullOrEmpty(prompt.text) ? prompt.rectTransform : null;
+        internal RectTransform VisiblePanel => content != null && content.gameObject.activeInHierarchy ? content : null;
 
         [System.Serializable]
         private sealed class Hint
@@ -52,6 +53,17 @@ namespace FPS
             if (input != null) input.PromptBindingsChanged -= MarkDirty;
         }
 
+        // The tray sits between the vitals and loadout corners; narrow views shrink it instead of overlapping them.
+        private float fittedWidth;
+        private void FitBetweenCorners()
+        {
+            float width = transform.parent is RectTransform parent ? parent.rect.width : 0;
+            if (width <= 0 || Mathf.Approximately(width, fittedWidth)) return;
+            fittedWidth = width;
+            float available = width - 2 * (HudLayout.CombatWidth + HudLayout.CombatInset + 8);
+            transform.localScale = Vector3.one * Mathf.Clamp(available / HudLayout.HotbarWidth, .65f, 1f);
+        }
+
         private void Update()
         {
             if (input != InputManager.Instance)
@@ -61,7 +73,10 @@ namespace FPS
                 if (input != null) input.PromptBindingsChanged += MarkDirty;
                 dirty = true;
             }
-            bool visible = HudLayout.GameplayVisible && inventory != null;
+            FitBetweenCorners();
+            var owner = PlayerHealth.LocalInstance;
+            bool visible = HudLayout.GameplayVisible && inventory != null
+                && (!CampaignStatusUI.HasLifePanels || owner == null || owner.LifeState == PlayerLifeState.Alive);
             if (content.gameObject.activeSelf != visible) content.gameObject.SetActive(visible);
             if (!visible) return;
             bool usingItem = inventory.IsUsingItem;
@@ -87,7 +102,7 @@ namespace FPS
                 counts[i].color = icons[i].color = count > 0 ? Theme.Text : Theme.Muted;
                 bool selected = i < 2 ? throwable == i : usingItem && active == i;
                 names[i].color = selected ? Theme.Accent : count > 0 ? Theme.Text : Theme.Muted;
-                if (i < 2) selection[i].gameObject.SetActive(selected);
+                if (i < selection.Length && selection[i] != null) selection[i].gameObject.SetActive(selected);
             }
             throwHint.SetKey(Key("Grenade", "G"));
             bool aiming = inventory.IsGrenadeAiming;

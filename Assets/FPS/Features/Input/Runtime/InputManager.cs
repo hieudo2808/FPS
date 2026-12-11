@@ -250,6 +250,9 @@ namespace FPS
         public bool GetAntidoteInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Antidote");
         public bool GetSprintInput() => !GameplayInputBlocked && IsPressed("Sprint");
         public bool GetPauseInputDown() => WasPressedThisFrame("Pause");
+        // Escape stays available for menus in scenes opened without the gameplay action map.
+        internal static bool MenuBackPressed => Keyboard.current?.escapeKey.wasPressedThisFrame == true
+            || Instance?.GetPauseInputDown() == true;
 
         public bool GetReadKeyDataInputDown() => WasPressedThisFrame("ReadKeyData");
 

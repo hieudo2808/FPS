@@ -191,8 +191,8 @@ namespace FPS
         private void PlaceNarrowBands()
         {
             if (!NarrowGameplay || subtitleBand == null) return;
-            float top = (tracker != null && tracker.gameObject.activeInHierarchy ? tracker.rect.height * TrackerScale : 0) + 12;
-            if (PinnedClueRect != null) top += PinnedClueRect.rect.height * TrackerScale + 12;
+            float top = (tracker != null && tracker.gameObject.activeInHierarchy ? tracker.rect.height : 0) + 12;
+            if (PinnedClueRect != null) top += PinnedClueRect.rect.height * PinnedClueScale + 12;
             float height = subtitleBand.rect.height;
             HudLayout.TopBand(subtitleBand, canvas, top, height);
             bool speaking = subtitle != null && subtitle.text.Length > 0;
@@ -416,7 +416,7 @@ namespace FPS
             var input = InputManager.Instance; var actions = input?.ActionsAsset;
             bool fire = actions?.FindAction("Fire")?.WasPressedThisFrame() == true;
             if (owner != null) ObserveThreat(owner, fire && !mouseHeld && HudLayout.GameplayVisible);
-            if(!UiStateStack.BackConsumed && input?.GetPauseInputDown()!=true && owner != null && owner.CanUseCombat)
+            if(!UiStateStack.BackConsumed && !InputManager.MenuBackPressed && owner != null && owner.CanUseCombat)
             {
                 if (actions?.FindAction("Inventory")?.WasPressedThisFrame() == true) TeamInventoryUI.Instance?.Toggle();
                 else if (actions?.FindAction("Journal")?.WasPressedThisFrame() == true)

@@ -114,7 +114,7 @@ MonoBehaviour:
   volumeTrigger: {fileID: 8586101864439689613}
   volumeLayer:
     serializedVersion: 2
-    m_Bits: 64
+    m_Bits: 4160
   stopNaNPropagation: 1
   finalBlitToCameraTarget: 0
   antialiasingMode: 0
@@ -30610,35 +30610,6 @@ MonoBehaviour:
   weaponCam: {fileID: 2182038262671871455}
   headBobAnimator: {fileID: 2246474010204848746}
   enableHeadBob: 1
-  headBobSettings:
-    walkFrequency: 1.75
-    sprintFrequency: 2.45
-    walkCameraVertical: 0.022
-    walkCameraHorizontal: 0.01
-    walkCameraPitchDegrees: 0.18
-    walkCameraRollDegrees: 0.28
-    sprintCameraVertical: 0.042
-    sprintCameraHorizontal: 0.02
-    sprintCameraPitchDegrees: 0.38
-    sprintCameraRollDegrees: 0.6
-    walkWeaponVertical: 0.008
-    walkWeaponHorizontal: 0.011
-    walkWeaponPitchDegrees: 0.4
-    walkWeaponRollDegrees: 0.65
-    sprintWeaponVertical: 0.016
-    sprintWeaponHorizontal: 0.022
-    sprintWeaponPitchDegrees: 0.9
-    sprintWeaponRollDegrees: 1.45
-    strafeRollDegrees: 0.4
-    landingCameraDip: 0.032
-    landingWeaponDip: 0.012
-    landingRecoverySpeed: 12
-    adsCameraPositionScale: 0.15
-    adsCameraRotationScale: 0.1
-    adsWeaponBobScale: 0.12
-    blendInSpeed: 10
-    blendOutSpeed: 12
-    minMoveSpeedThreshold: 0.15
 --- !u!114 &1899257637243087679
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -30937,8 +30908,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: 687e84ddea1bfac4ab751ff764115717, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.PlayerLifePresenter
-  animationSet: {fileID: 0}
-  sidearmHold: {fileID: 0}
   lifeController: {fileID: 9100000, guid: 94d63ec73dd890642843a419229986a2, type: 2}
   humanoidAvatar: {fileID: 9000000, guid: ed6c3ef306e90f243968c66c6c86fd57, type: 3}
   downedEyeHeight: 0.45
@@ -30947,11 +30916,6 @@ MonoBehaviour:
   downedPitchUp: -55
   downedPitchDown: 20
   downedRoll: 10
-  blendInSeconds: 0.15
-  blendOutSeconds: 0.45
-  raiseSeconds: 0.5
-  slumpSeconds: 0.9
-  aimArcDegrees: 100
 --- !u!114 &4692832160855353099
 MonoBehaviour:
   m_ObjectHideFlags: 0

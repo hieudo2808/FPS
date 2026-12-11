@@ -13,6 +13,12 @@ namespace FPS
         public Color Muted = new Color32(174, 178, 178, 255);
         public Color Accent = new Color32(233, 166, 76, 255);
         public Color Danger = new Color32(216, 75, 75, 255);
+        [Header("Outbreak menus and overlays (approved 2026-12-09)")]
+        public Color MenuText = new Color32(242, 238, 228, 255);
+        public Color MenuMuted = new Color32(189, 187, 180, 255);
+        public Color MenuDanger = new Color32(255, 142, 131, 255);
+        public Color MenuAmber = new Color32(255, 182, 118, 255);
+        public Color MenuLine = new Color32(126, 124, 117, 200);
         public Color Background => Color.Lerp(Color.black, Muted, .13f);
         public Color DeviceSurface => Color.Lerp(Color.black, Muted, .21f);
         public Color Plate => WithAlpha(Background, .94f);

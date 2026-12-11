@@ -20,6 +20,8 @@ namespace FPS
         [SerializeField] private Button confirmButton;
         [SerializeField] private Button cancelButton;
         [SerializeField] private MenuHint cancelHint;
+        [SerializeField] private Image confirmOutline;
+        [SerializeField] private Image warningIcon;
 
         private Action confirmed, cancelled;
         private readonly FocusMemory focus = new();
@@ -35,6 +37,10 @@ namespace FPS
             if (confirmLabel != null) confirmLabel.text = copy.Confirm;
             if (cancelLabel != null) cancelLabel.text = cancelText;
             if (cancelHint != null) cancelHint.Text = copy.Hint;
+            if (warningIcon != null) warningIcon.enabled = copy.Destructive;
+            var theme = SelectedUiTheme.Current;
+            if (confirmOutline != null) confirmOutline.color = copy.Destructive ? theme.MenuDanger : theme.MenuMuted;
+            if (confirmLabel != null) confirmLabel.color = copy.Destructive ? theme.MenuDanger : theme.MenuText;
             confirmed = onConfirm; cancelled = onCancel;
             openedFrame = Time.frameCount;
             gameObject.SetActive(true);
@@ -57,10 +63,7 @@ namespace FPS
         {
             // The key that opened the dialog must not also close it.
             if (Time.frameCount == openedFrame) return;
-            bool back = InputManager.Instance != null
-                ? InputManager.Instance.GetPauseInputDown()
-                : UnityEngine.InputSystem.Keyboard.current?.escapeKey.wasPressedThisFrame == true;
-            if (back) Cancel();
+            if (InputManager.MenuBackPressed) Cancel();
         }
 
         public void Confirm()

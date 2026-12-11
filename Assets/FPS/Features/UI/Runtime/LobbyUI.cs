@@ -39,7 +39,7 @@ namespace FPS
         private void Update()
         {
             if (settingsPopup != null && settingsPopup.activeSelf && settingsPopup.TryGetComponent<SettingsUI>(out var settings) && settings.BlocksBack) return;
-            if (connectionPending || InputManager.Instance == null || !InputManager.Instance.GetPauseInputDown()) return;
+            if (connectionPending || !InputManager.MenuBackPressed) return;
             if ((playPopup != null && playPopup.activeSelf) || (settingsPopup != null && settingsPopup.activeSelf))
                 OpenMainMenu();
         }

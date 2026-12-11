@@ -6,6 +6,7 @@ namespace FPS
 {
     public sealed partial class CampaignHUD
     {
+        private const float PinnedClueScale = .62f;
         [SerializeField] private RectTransform pinnedClue;
         [SerializeField] private TMP_Text pinnedHeading, pinnedData;
         public RectTransform PinnedClueRect => pinnedClue != null && pinnedClue.gameObject.activeInHierarchy ? pinnedClue : null;
@@ -25,11 +26,11 @@ namespace FPS
                 pinnedData.text = string.Empty;
                 return;
             }
-            float width = Mathf.Min(FactoryTrackerWidth, safeArea.rect.width / TrackerScale);
+            float width = Mathf.Min(FactoryTrackerWidth, safeArea.rect.width) / PinnedClueScale;
             pinnedHeading.text = "KEY DATA · " + file.title;
             pinnedData.text = CampaignTextHighlight.Format(file.summary, Theme);
-            // Same scale as the tracker above it (baked 0.62 in GameScene); VerticalLayoutGroup + ContentSizeFitter size the card height.
-            pinnedClue.anchoredPosition = new Vector2(0, -((HasMissionTracker ? tracker.rect.height : 0) + 8) * TrackerScale);
+            // Scale baked 0.62 in GameScene; VerticalLayoutGroup + ContentSizeFitter size the card height.
+            pinnedClue.anchoredPosition = new Vector2(0, -(HasMissionTracker ? tracker.rect.height + 8 : 8));
             pinnedClue.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
         }
     }

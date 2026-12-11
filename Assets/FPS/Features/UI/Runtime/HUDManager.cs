@@ -11,6 +11,8 @@ namespace FPS
         [Header("Authored Layout")]
         [SerializeField] private RectTransform peripheralRoot;
         [SerializeField] private GameObject centerHudRoot;
+        [SerializeField] private TMP_Text healthMaxCaption; // "/ 100 HP" beside the health number (Outbreak HUD)
+        [SerializeField] private Image equippedWeaponFade, ammoWarningIcon, infectionFill;
         [SerializeField] private TMP_Text primaryKeyLabel, secondaryKeyLabel;
         [SerializeField] private RectTransform adsReticleRect;
         [SerializeField] private UnityEngine.UI.Outline adsReticleOutline;
@@ -68,6 +70,7 @@ namespace FPS
         public bool HasInteractionPrompt => interactionPromptRequested;
         internal RectTransform VisibleInteractionPrompt => promptView != null ? promptView.VisibleRect : null;
         internal RectTransform VisibleUsePrompt => survivalHotbar != null ? survivalHotbar.VisibleUsePrompt : null;
+        internal RectTransform VisibleHotbar => survivalHotbar != null ? survivalHotbar.VisiblePanel : null;
         internal RectTransform VisibleThreatWarning => specialThreatWarningText != null && specialThreatWarningText.isActiveAndEnabled
             ? specialThreatWarningText.rectTransform : null;
 
@@ -182,7 +185,7 @@ namespace FPS
 
         private void UpdateHudVisibility()
         {
-            bool visible = isActiveAndEnabled && HudLayout.GameplayVisible;
+            bool visible = isActiveAndEnabled && HudLayout.GameplayVisible && !CampaignStatusUI.ShowsSpectating(playerHealth);
             if (adsReticleRect != null) adsReticleRect.GetComponent<Image>().enabled = visible;
             if (scopeOverlayImage != null) scopeOverlayImage.enabled = visible;
             if (peripheralRoot != null) peripheralRoot.gameObject.SetActive(visible);
@@ -377,7 +380,7 @@ namespace FPS
                 else if (ammoPercent <= 0.25f)
                 {
                     ammoStatusText.text = "Low ammo";
-                    ammoStatusText.color = WarningColor;
+                    ammoStatusText.color = Theme.Danger;
                 }
                 else
                 {
@@ -386,7 +389,15 @@ namespace FPS
                 }
             }
 
+            UpdateAmmoWarning();
             UpdateWeaponVisuals();
+        }
+
+        private void UpdateAmmoWarning()
+        {
+            if (ammoWarningIcon == null || ammoStatusText == null) return;
+            ammoWarningIcon.enabled = !string.IsNullOrEmpty(ammoStatusText.text);
+            ammoWarningIcon.color = ammoStatusText.color;
         }
 
         private void SetAmmoUnavailable()
@@ -409,6 +420,8 @@ namespace FPS
                 ammoStatusText.text = "";
                 ammoStatusText.color = MutedColor;
             }
+            UpdateAmmoWarning();
+            if (equippedWeaponFade != null) equippedWeaponFade.enabled = false;
 
             if (weaponNameText != null)
             {
@@ -427,6 +440,7 @@ namespace FPS
             UpdateWeaponPromptBindings();
             SetWeaponIcon(weaponIcon, currentWeapon);
             SetWeaponIcon(unusedWeaponIcon, unusedWeapon);
+            if (equippedWeaponFade != null) equippedWeaponFade.enabled = currentWeapon != null;
 
             if (weaponNameText != null)
             {
@@ -486,6 +500,7 @@ namespace FPS
             {
                 healthText.SetText("{0}", currentRounded);
                 healthText.color = healthColor;
+                if (healthMaxCaption != null) healthMaxCaption.SetText("/ {0} HP", Mathf.CeilToInt(max));
             }
 
             if (healthStateText != null)
@@ -517,6 +532,11 @@ namespace FPS
                 infectionStageText.text = $"Infection {percent}%";
                 infectionStageText.color = color;
                 infectionStageText.enabled = true;
+            }
+            if (infectionFill != null)
+            {
+                infectionFill.fillAmount = Mathf.Clamp01(current / PlayerInfectionController.MaxInfection);
+                infectionFill.color = color;
             }
             if (sepsisWarning != null)
                 sepsisWarning.SetActive(stage == InfectionStage.Sepsis);
@@ -576,7 +596,7 @@ namespace FPS
                 matchStateText.gameObject.SetActive(showState);
             }
 
-            bool showRespawn = playerHealth != null && playerHealth.IsDead;
+            bool showRespawn = playerHealth != null && playerHealth.IsDead && !CampaignStatusUI.HasLifePanels;
             const string respawnText = "Down";
 
             if (respawnCountdownText != null)
@@ -657,6 +677,7 @@ namespace FPS
         private void OnLocalLifeStateChanged(PlayerLifeState previous, PlayerLifeState current)
         {
             RefreshMatch();
+            UpdateHudVisibility();
             ClearCombatFeedback();
             UpdateHealthUI(playerHealth.CurrentHealth, playerHealth.MaxHealth);
         }

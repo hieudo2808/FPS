@@ -7,12 +7,13 @@ namespace FPS
     public readonly struct LeaveConfirmCopy
     {
         public readonly string Title, Body, Confirm, Hint;
+        public readonly bool Destructive;
 
-        private LeaveConfirmCopy(string title, string body, string confirm, string hint)
-        { Title = title; Body = body; Confirm = confirm; Hint = hint; }
+        private LeaveConfirmCopy(string title, string body, string confirm, string hint, bool destructive = true)
+        { Title = title; Body = body; Confirm = confirm; Hint = hint; Destructive = destructive; }
 
         internal static LeaveConfirmCopy ForDisplay(string countdown) =>
-            new LeaveConfirmCopy("Keep these display settings?", countdown, "Keep", "Revert");
+            new LeaveConfirmCopy("Keep these display settings?", countdown, "Keep", "Revert", destructive: false);
 
         public static LeaveConfirmCopy For(bool isHost, int teammates)
         {

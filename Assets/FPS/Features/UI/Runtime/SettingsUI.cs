@@ -174,6 +174,8 @@ namespace FPS
             Color textColor = selected ? ActiveTabTextColor : InactiveTabTextColor;
             var indicator = button.transform.Find("SelectionRule");
             if (indicator != null) indicator.gameObject.SetActive(selected);
+            var activeFill = button.transform.Find("ActiveTabFill");
+            if (activeFill != null) activeFill.gameObject.SetActive(selected);
 
             TextMeshProUGUI label = button.GetComponentInChildren<TextMeshProUGUI>(true);
             if (label != null)
