@@ -1,6 +1,6 @@
 {
     "name": "FPS.SessionExit.Tests.Editor",
-    "references": ["FPS"],
+    "references": ["FPS", "Unity.Services.Multiplayer"],
     "includePlatforms": ["Editor"],
     "optionalUnityReferences": ["TestAssemblies"],
     "autoReferenced": false

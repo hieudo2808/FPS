@@ -70,7 +70,7 @@ namespace FPS.Tests.SessionExit
 
         [TestCase("HostEndedSession", DisconnectNoticeCopy.HostEnded)]
         [TestCase("HostUnavailable", DisconnectNoticeCopy.HostLost)]
-        [TestCase("TransportFailure", DisconnectNoticeCopy.HostLost)]
+        [TestCase("TransportFailure", RelayConnectionPolicy.RelayUnreachable)]
         [TestCase("ReconnectExpired", DisconnectNoticeCopy.ReconnectExpired)]
         [TestCase("Reconnect reservation expired.", DisconnectNoticeCopy.ReconnectExpired)]
         [TestCase("some transport text", DisconnectNoticeCopy.HostLost)]

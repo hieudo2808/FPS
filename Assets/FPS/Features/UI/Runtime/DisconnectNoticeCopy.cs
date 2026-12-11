@@ -23,6 +23,7 @@ namespace FPS
                     SessionDisconnectReason.ReconnectExpired => ReconnectExpired,
                     SessionDisconnectReason.Kicked => "You were removed from the session.",
                     SessionDisconnectReason.ProtocolRejected => "The host is running a different version.",
+                    SessionDisconnectReason.TransportFailure => RelayConnectionPolicy.RelayUnreachable,
                     _ => HostLost
                 };
             if (reason == "Reconnect reservation expired.") return ReconnectExpired;

@@ -302,14 +302,36 @@ namespace FPS
                 intentionalShutdown = false;
                 capturedDisconnects.Clear();
 
-                var options = new SessionOptions { MaxPlayers = settings.MaxPlayers }.WithRelayNetwork();
-                currentSession = await AwaitWithCancellation(
-                    MultiplayerService.Instance.CreateSessionAsync(options), linked.Token);
+                RelayProtocol protocol = PreferredRelayProtocol;
+                while (true)
+                {
+                    try
+                    {
+                        var options = new SessionOptions { MaxPlayers = settings.MaxPlayers }
+                            .WithRelayNetwork()
+                            .WithNetworkOptions(UseRelayProtocol(protocol));
+                        currentSession = await AwaitWithCancellation(
+                            MultiplayerService.Instance.CreateSessionAsync(options), linked.Token);
+                        NetworkManager started = NetworkManager.Singleton;
+                        if (started == null || !started.IsListening || !started.IsHost)
+                            throw new InvalidOperationException("Relay session was created but NGO host did not start.");
+                        await WaitForRelayBindAsync(linked.Token);
+                        break;
+                    }
+                    catch (Exception exception) when (RelayConnectionPolicy.CanFallBack(protocol) && IsRelayFailure(exception, linked.Token))
+                    {
+                        // FB-02: UDP may be blocked on this network; try once over WSS (TCP 443).
+                        LogSessionFailure("Host startup", exception);
+                        await CleanupTransportAsync(clearReconnectCredentials: false);
+                        protocol = RelayProtocol.WSS;
+                        PrepareNetworkManager(ConnectionIntent.NewPlayer);
+                        RegisterNetworkCallbacks();
+                    }
+                }
+                RememberRelayProtocol(protocol);
                 CurrentJoinCode = currentSession.Code;
 
                 NetworkManager manager = NetworkManager.Singleton;
-                if (manager == null || !manager.IsListening || !manager.IsHost)
-                    throw new InvalidOperationException("Relay session was created but NGO host did not start.");
 
                 RegisterCustomMessageHandler();
                 VerifyHostCampaignOwner();
@@ -333,7 +355,10 @@ namespace FPS
             catch (Exception exception)
             {
                 GameLog.Error($"[Session] Host startup failed: {exception}");
-                return await FailOperationAsync(operation, SessionFailureReason.TransportStartFailed, "Could not start the host session.");
+                LogSessionFailure("Host startup", exception);
+                bool relay = IsRelayFailure(exception, linked.Token);
+                return await FailOperationAsync(operation, SessionFailureReason.TransportStartFailed,
+                    relay ? RelayConnectionPolicy.RelayUnreachable : "Could not start the host session.");
             }
         }
 
@@ -363,13 +388,36 @@ namespace FPS
                 PrepareNetworkManager(ConnectionIntent.NewPlayer);
                 RegisterNetworkCallbacks();
                 RegisterCustomMessageHandler();
-                currentSession = await AwaitWithCancellation(
-                    MultiplayerService.Instance.JoinSessionByCodeAsync(CurrentJoinCode), linked.Token);
+                RelayProtocol protocol = PreferredRelayProtocol;
+                while (true)
+                {
+                    try
+                    {
+                        var options = new JoinSessionOptions().WithNetworkOptions(UseRelayProtocol(protocol));
+                        currentSession = await AwaitWithCancellation(
+                            MultiplayerService.Instance.JoinSessionByCodeAsync(CurrentJoinCode, options), linked.Token);
+                        NetworkManager joined = NetworkManager.Singleton;
+                        if (joined == null || !joined.IsListening || !joined.IsConnectedClient)
+                            throw new RelayUnreachableException(protocol, "no client connection after the join");
+                        break;
+                    }
+                    catch (Exception exception) when (RelayConnectionPolicy.CanFallBack(protocol) && IsRelayFailure(exception, linked.Token))
+                    {
+                        // FB-02: UDP may be blocked on this network; try once over WSS (TCP 443).
+                        LogSessionFailure("Join", exception);
+                        string code = CurrentJoinCode;
+                        await CleanupTransportAsync(clearReconnectCredentials: false);
+                        CurrentJoinCode = code;
+                        protocol = RelayProtocol.WSS;
+                        PrepareNetworkManager(ConnectionIntent.NewPlayer);
+                        RegisterNetworkCallbacks();
+                        RegisterCustomMessageHandler();
+                    }
+                }
+                RememberRelayProtocol(protocol);
                 RegisterCustomMessageHandler();
 
                 NetworkManager manager = NetworkManager.Singleton;
-                if (manager == null || !manager.IsListening || !manager.IsConnectedClient)
-                    throw new InvalidOperationException("Relay join completed without an NGO client connection.");
 
                 IsInLobby = true;
                 _ = RequestCampaignOwnerProofAsync(currentSession);
@@ -387,7 +435,11 @@ namespace FPS
             catch (Exception exception)
             {
                 GameLog.Warning(() => $"[Session] Join failed: {exception.Message}");
-                return await FailOperationAsync(operation, SessionFailureReason.InvalidJoinCode, "The join code is invalid or the session is unavailable.");
+                LogSessionFailure("Join", exception);
+                JoinFailureKind kind = exception is RelayUnreachableException
+                    ? JoinFailureKind.Relay
+                    : RelayConnectionPolicy.Classify((exception as SessionException)?.Error, exception.Message, relayTransportFailed);
+                return await FailOperationAsync(operation, RelayConnectionPolicy.Reason(kind), RelayConnectionPolicy.Message(kind));
             }
         }
 
@@ -427,8 +479,9 @@ namespace FPS
                     PrepareNetworkManager(ConnectionIntent.Reconnect);
                     RegisterNetworkCallbacks();
                     RegisterCustomMessageHandler();
+                    var options = new JoinSessionOptions().WithNetworkOptions(UseRelayProtocol(activeRelayProtocol));
                     currentSession = await AwaitWithCancellation(
-                        MultiplayerService.Instance.JoinSessionByCodeAsync(CurrentJoinCode), linked.Token);
+                        MultiplayerService.Instance.JoinSessionByCodeAsync(CurrentJoinCode, options), linked.Token);
                     RegisterCustomMessageHandler();
 
                     NetworkManager manager = NetworkManager.Singleton;
@@ -440,7 +493,7 @@ namespace FPS
                         return SessionOperationResult.Success();
                     }
                 }
-                catch (OperationCanceledException)
+                catch (OperationCanceledException) when (linked.Token.IsCancellationRequested)
                 {
                     break;
                 }
@@ -453,6 +506,7 @@ namespace FPS
                 {
                     lastException = exception;
                     GameLog.Info(() => $"[Reconnect] Attempt failed: {exception.Message}");
+                    LogSessionFailure("Reconnect", exception);
                 }
                 finally
                 {
@@ -1749,6 +1803,7 @@ namespace FPS
             HideSceneLoading();
             UnregisterCustomMessageHandler();
             UnregisterNetworkCallbacks();
+            UnbindTransportFailure();
             Task cleanup = applicationQuitting
                 ? cleanupTask ?? Task.CompletedTask
                 : CleanupTransportAsync(clearReconnectCredentials: true);

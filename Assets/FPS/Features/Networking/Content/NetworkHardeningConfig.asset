@@ -12,7 +12,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: db866914b3efd8e48bca3f5cc168ef1d, type: 3}
   m_Name: NetworkHardeningConfig
   m_EditorClassIdentifier: FPS::FPS.NetworkHardeningConfig
-  operationTimeoutSeconds: 20
+  operationTimeoutSeconds: 35
   sceneLoadTimeoutSeconds: 45
   reconnectGraceSeconds: 60
   reconnectTransportGraceSeconds: 5
