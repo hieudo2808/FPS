@@ -120,9 +120,9 @@ namespace FPS
             phaseText.gameObject.SetActive(CampaignHUD.Instance == null && (campaign.State.phase is CampaignPhase.Preparing or CampaignPhase.Encounter or CampaignPhase.AwaitingParty));
             phaseText.text = campaign.State.phase switch
             {
-                CampaignPhase.Preparing => CampaignRules.PartyGateText(campaign.State.partyGate, true),
+                CampaignPhase.Preparing => CampaignRules.PartyGateText(campaign.State.partyGate, true, campaign.ContentCatalog),
                 CampaignPhase.Encounter => $"Extraction  ·  {Mathf.CeilToInt(remaining)}s",
-                CampaignPhase.AwaitingParty => CampaignRules.PartyGateText(campaign.State.partyGate, false),
+                CampaignPhase.AwaitingParty => CampaignRules.PartyGateText(campaign.State.partyGate, false, campaign.ContentCatalog),
                 _ => ""
             };
 

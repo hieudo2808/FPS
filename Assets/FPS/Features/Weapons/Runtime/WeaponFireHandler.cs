@@ -679,7 +679,7 @@ namespace FPS
             return capacity > 0 ? (float)carried / capacity : 1f;
         }
 
-        /// <summary>A supply crate refills whatever the operator is holding. Whole packs only, like every other ammo source.</summary>
+        /// <summary>A supply crate refills whatever the operator is holding to full, when a third or more is missing.</summary>
         public bool AddHeldWeaponAmmoServer(out int granted)
         {
             granted = 0;
@@ -718,8 +718,8 @@ namespace FPS
             if (weapon == null || state == null) return false;
 
             int capacity = weapon.ReserveCapacity;
-            int pack = CampaignRules.SupplyAmmo(weapon.magazineSize, capacity);
-            if (!state.AddReserveAmmo(pack, capacity)) return false;
+            int pack = CampaignRules.SupplyRefill(state.ReserveAmmo, capacity);
+            if (pack <= 0 || !state.AddReserveAmmo(pack, capacity)) return false;
 
             granted = pack;
             return true;

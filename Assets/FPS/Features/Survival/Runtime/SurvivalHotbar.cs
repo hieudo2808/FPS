@@ -18,7 +18,7 @@ namespace FPS
         [SerializeField] private TMP_Text grenadeHeader;
         private SurvivalInventory inventory;
         private InputManager input;
-        private bool dirty = true, wasUsing;
+        private bool dirty = true, wasUsing, wasHolding;
         private ConsumableKind lastConsumable;
 
         internal RectTransform VisibleUsePrompt => prompt != null && prompt.isActiveAndEnabled
@@ -82,6 +82,8 @@ namespace FPS
             bool usingItem = inventory.IsUsingItem;
             if (usingItem != wasUsing || inventory.ActiveConsumable != lastConsumable)
             { wasUsing = usingItem; lastConsumable = inventory.ActiveConsumable; dirty = true; }
+            bool holding = HoldsGrenade;
+            if (holding != wasHolding) { wasHolding = holding; dirty = true; }
             if (dirty) RefreshPresentation();
             int active = inventory.ActiveConsumable == ConsumableKind.Medkit ? 2 : 3;
             for (int i = 2; i < 4; i++) rings[i].fillAmount = usingItem && i == active ? inventory.UseProgress : 0;
@@ -94,7 +96,8 @@ namespace FPS
             dirty = false;
             bool usingItem = inventory.IsUsingItem;
             int active = inventory.ActiveConsumable == ConsumableKind.Medkit ? 2 : 3;
-            int throwable = (int)inventory.SelectedThrowable.Value;
+            // A grenade slot lights up only while that grenade is in hand, like a consumable only while it is being used.
+            int throwable = HoldsGrenade ? (int)inventory.SelectedThrowable.Value : -1;
             for (int i = 0; i < Labels.Length; i++)
             {
                 int count = inventory.Count((PickupType)((int)PickupType.FragGrenade + i));
@@ -117,6 +120,8 @@ namespace FPS
             antidoteHint.SetKey(Key("Antidote", "5"));
             prompt.text = usingItem ? (inventory.IsSelfUse ? "Self: " : "Assist: ") + Labels[active] : "";
         }
+
+        private bool HoldsGrenade => inventory != null && (inventory.ShowsHeldGrenade || inventory.IsThrowing);
 
         public static string Key(string action, string fallback) => InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName(action) : fallback;
 

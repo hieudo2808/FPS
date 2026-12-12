@@ -34,7 +34,7 @@ namespace FPS
         public void RequestNetworkInteraction(Unity.Netcode.NetworkObject actor)
         {
             if (!CanInteract) return;
-            var access = CampaignRules.Availability(CampaignMissionController.Instance.State, accessObjective);
+            var access = CampaignRules.Availability(CampaignMissionController.Instance.State, accessObjective, CampaignMissionController.Instance.ContentCatalog);
             CampaignHUD.Instance?.ShowMessage(access.IsLocked ? "Requires: " + access.Reason : CampaignHUD.ObjectiveAction(accessObjective));
         }
         private void Update()

@@ -14,6 +14,8 @@ namespace FPS
         public CampaignDoor exitDoor;
         public DirectorSpawnAnchor[] anchors;
         public Transform[] recoveryPoints;
+        [Tooltip("Floors outside this root that still count as this chapter's floor, such as a connecting road it owns until the interlock commits.")]
+        public Transform[] sharedFloors = System.Array.Empty<Transform>();
         public CampaignInteractable[] objectives;
         public float spawnMinimumDistance = 12;
         public float spawnMaximumDistance = 95;

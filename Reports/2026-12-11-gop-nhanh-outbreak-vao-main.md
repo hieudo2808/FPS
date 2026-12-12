@@ -91,3 +91,48 @@ Chưa làm (cần Play Mode và lấy foreground, đang chờ người dùng cho
 - Test host và client cho lobby, Downed, Spectating và Esc.
 
 Cần mắt người kiểm tra (mục 4): bố cục HUD sau khi chuyển sang LayoutGroup, và hiệu ứng rung khi bấm.
+
+## 6. Chỉnh theo ảnh tham chiếu của bạn người dùng (11/12, sau merge)
+
+Người dùng gửi ảnh 4 màn (title, Play Online, lobby, HUD) và yêu cầu làm giống ảnh. Ảnh này trùng thiết kế ở commit đầu `783c016a` của nhánh: sprite focus vát mờ dần, nhãn "Play online / Settings / Quit to desktop", khung viền mảnh. Nó khác bản cuối của nhánh (focus chữ nhật `f4edd229`, nhãn "Load Game" `4a780632`, khung kim loại). Bản trên main giờ theo ảnh. [SCENE MainMenu, LobbyScene, GameScene]
+
+**Lỗi port đã sửa:**
+- Nền focus và chevron có RGB đen: Animator chỉ đổi alpha nên dải focus hiện màu đen. Đã sửa 55 Image trong 3 scene và 2 prefab.
+- `PlayerPrefabCatalog` chưa được gán, nên nút Deploy luôn bị chặn ("Assign PlayerPrefabCatalog on WaitingRoomManager"). Lỗi có từ refactor `c5766b3f`, commit này bỏ đoạn nạp từ Resources mà không gán vào scene. Đã gán cho `NetworkGameManager` (MainMenu, GameScene), `WaitingRoomManager` và `CampaignMissionController`.
+- Chữ phụ trong ô roster bị ẩn: autosize tối thiểu 14 kết hợp cắt bằng dấu "…".
+- Dropdown bị đen do màu tint Normal (55,54,52) nhân vào nền.
+
+**Chỉnh theo ảnh:**
+- Hai sprite vát được khôi phục từ `783c016a` thành asset mới `Menu_Focus_Smear` và `FocusAmber_Smear`. Dùng cho 3 nút title, Create room và Ready. Settings và Pause vẫn dùng focus chữ nhật như cũ.
+- Khung Play Online và Lobby: nền phẳng (27,29,28) với viền `Panel_Outline`. Ô nhập và dropdown nền (18,20,19).
+- Roster: ô người chơi cao 60, ô Open slot cao 38 và chữ căn giữa.
+- Keycap thanh gợi ý cao 23; bỏ dòng mô tả trong Play Online.
+- Hotbar: ô 102×66, nhãn ở dưới-trái, số lượng ở dưới-phải.
+- "Infection" nằm trái, phần trăm căn phải ở cuối thanh máu.
+- Tiêu đề bảng nhiệm vụ nhỏ lại 12 %.
+
+**Code (tối thiểu):**
+- `PlayerRosterEntryView`: đổi chiều cao ô và nhãn Open slot. Giá trị nằm trong prefab.
+- `WaitingRoomUI`: đổi nhãn "Cancel ready" thành "Unready".
+- `HUDManager`: chuỗi Infection dùng `<line-height=0>` và `<align=right>`.
+
+**Còn khác ảnh:**
+- Gợi ý "Esc Back" ở lobby: người dùng chốt ngày 11/12 là bỏ. Lobby chỉ rời phòng bằng nút Leave room, phím Esc không làm gì.
+- Dòng phiên bản ở title: `LobbyUI` tự bật lại.
+- Dấu ✓ cạnh "Ready".
+- Màu icon vũ khí.
+- Chữ trên nút Unready màu cam nhạt thay vì trắng (code tô màu).
+
+**Kiểm chứng:**
+- Ảnh Play Mode 1080p và 4K sau khi sửa nằm ở `Reports/2026-12-11-outbreak-captures/`, kèm ảnh so sánh `so-sanh-tham-chieu-va-hien-tai.png`. Thư mục này là ảnh review tạm, sẽ xoá sau khi duyệt.
+- Luồng host cục bộ: Title → Play Online → Create room → Ready → Deploy → GameScene. Chưa test client.
+- Edit Mode 1308/1315: đúng 2 lỗi có từ trước, xem mục 5.
+- Biên dịch 0 lỗi; GameScene không bẩn; script tạm đã xoá; Game view trả về 3840×2160.
+
+## 7. Ô hotbar và dòng nhiệm vụ (11/12)
+
+- **Ô lựu đạn bị tô màu khi chưa cầm.** Code cũ (có từ cả main lẫn nhánh) tô ô ứng với loại lựu đạn mà phím G sẽ ném, nên Frag hoặc Fire lúc nào cũng sáng. Nay `SurvivalHotbar` chỉ tô ô lựu đạn khi đang cầm, ngắm hoặc ném (`ShowsHeldGrenade || IsThrowing`), giống Medkit/Antidote chỉ sáng khi đang dùng. Hệ quả: khi chưa cầm, hotbar không còn cho biết lần bấm G tới sẽ ném loại nào. [CODE SurvivalHotbar.cs]
+- **Dòng cam trong bảng nhiệm vụ** là bước đang theo dõi, tức bước mà dấu chỉ đường dẫn tới, không phải bước vừa làm xong. Khi chưa làm bước nào, `CampaignObjectiveSelection.Resolve` chọn bước gần nhất; sau khi xong một bước thì đi tiếp trên cùng nhánh. Bước vừa xong chỉ hiện ngắn kèm dấu ✓ màu xám (`StepDoneActive`). [CODE CampaignObjectiveSelection.cs, CampaignHUD.FactoryDestinations.cs]
+- **Độ đậm:** nền `QuestSelection` giảm alpha từ 0,88 xuống 0,44, đo mép trái gần (107,50,20) như ảnh. Nền ô hotbar đang chọn giảm từ 0,91 xuống 0,59. [SCENE GameScene]
+- Keycap "LMB"/"RMB" lúc ngắm lựu đạn bị cắt chữ sau lần thu nhỏ trước; đã nới lên 34 px.
+- Kiểm chứng: chụp Play Mode lúc bình thường (`4_hud_*`) và lúc đang ngắm lựu đạn (`5_hud_cam_luu_dan_*`) ở 1080p và 4K. Edit Mode 1308/1315 (2 lỗi có từ trước). Chưa test client.

@@ -24,13 +24,12 @@ namespace FPS.Tests
         [Test]
         public void ChapterLabels_MatchStandardizedEnglishLore()
         {
-            Assert.That(CampaignRules.ChapterName(CampaignChapter.Factory), Is.EqualTo("Factory"));
-            Assert.That(CampaignRules.ChapterName(CampaignChapter.Asylum), Is.EqualTo("Northbridge"));
-            Assert.That(CampaignRules.ChapterName(CampaignChapter.Laboratory), Is.EqualTo("B2 laboratory"));
+            var catalog = AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(CatalogPath);
+            Assert.That(catalog.ChapterName(CampaignChapter.Factory), Is.EqualTo("Factory"));
+            Assert.That(catalog.ChapterName(CampaignChapter.Asylum), Is.EqualTo("Northbridge"));
+            Assert.That(catalog.ChapterName(CampaignChapter.Laboratory), Is.EqualTo("B2 laboratory"));
 
-            Assert.That(CampaignRules.ChapterGoal(CampaignChapter.Factory), Is.EqualTo("Recover the T9-17 case"));
-            Assert.That(CampaignRules.ChapterGoal(CampaignChapter.Asylum), Is.EqualTo("Trace P046 & reach B2"));
-            Assert.That(CampaignRules.ChapterGoal(CampaignChapter.Laboratory), Is.EqualTo("Transmit complete E-02"));
+            Assert.That(catalog.ChapterGoal(new CampaignState { chapter = CampaignChapter.Factory }), Is.EqualTo("Recover the T9-17 case"));
         }
 
         [Test]
@@ -62,19 +61,20 @@ namespace FPS.Tests
         [Test]
         public void ChapterGoalsRevealIdentifiersOnlyAfterVerification()
         {
+            var catalog = AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(CatalogPath);
             var state = new CampaignState { chapter = CampaignChapter.Asylum };
-            Assert.That(CampaignRules.ChapterGoal(state), Is.EqualTo("Trace the patient transfer to B2"));
+            Assert.That(catalog.ChapterGoal(state), Is.EqualTo("Trace the patient transfer to B2"));
             state.discoveredFiles = CampaignState.FileBit(CampaignFileId.AsylumPatientRecord);
-            Assert.That(CampaignRules.ChapterGoal(state), Does.Not.Contain("P046"));
+            Assert.That(catalog.ChapterGoal(state), Does.Not.Contain("P046"));
             state.completed = CampaignState.Bit(CampaignObjectiveId.AsylumPatient);
-            Assert.That(CampaignRules.ChapterGoal(state), Is.EqualTo("Trace P046's transfer to B2"));
+            Assert.That(catalog.ChapterGoal(state), Is.EqualTo("Trace P046's transfer to B2"));
 
             state.chapter = CampaignChapter.Laboratory;
-            Assert.That(CampaignRules.ChapterGoal(state), Is.EqualTo("Find and transmit the original archive"));
+            Assert.That(catalog.ChapterGoal(state), Is.EqualTo("Find and transmit the original archive"));
             state.discoveredFiles |= CampaignState.FileBit(CampaignFileId.LabIndex);
-            Assert.That(CampaignRules.ChapterGoal(state), Does.Not.Contain("E-02"));
+            Assert.That(catalog.ChapterGoal(state), Does.Not.Contain("E-02"));
             state.completed |= CampaignState.Bit(CampaignObjectiveId.LabArchive);
-            Assert.That(CampaignRules.ChapterGoal(state), Is.EqualTo("Transmit the complete E-02 archive"));
+            Assert.That(catalog.ChapterGoal(state), Is.EqualTo("Transmit the complete E-02 archive"));
         }
 
         [Test]

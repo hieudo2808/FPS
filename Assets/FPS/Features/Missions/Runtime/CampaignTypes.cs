@@ -226,10 +226,15 @@ namespace FPS
     /// <summary>Deterministic chapter and puzzle rules. No scene, timer or networking dependencies.</summary>
     public static class CampaignRules
     {
-        /// <summary>One ammo crate refills half the weapon's reserve capacity, rounded up (balance-batch-1: Vandal 38,
-        /// Classic 12, Warden 23, Operator 8, Bucky 13, Odin 50). The magazine size no longer raises the pack.</summary>
-        public static int SupplyAmmo(int magazineSize, int reserveCapacity) => reserveCapacity <= 0 ? 0
-            : (reserveCapacity + 1) / 2;
+        /// <summary>Rounds one ammo crate adds: it refills the reserve to full, but only when at least a third of the
+        /// reserve is missing, so a crate is never spent on a few rounds (ammo pass 2026-12-12; Vandal refills from
+        /// 250 or less). Returns 0 when the crate should be refused.</summary>
+        public static int SupplyRefill(int reserve, int reserveCapacity)
+        {
+            if (reserveCapacity <= 0) return 0;
+            int missing = reserveCapacity - Math.Max(0, Math.Min(reserve, reserveCapacity));
+            return missing * 3 >= reserveCapacity ? missing : 0;
+        }
 
         /// <summary>Station index encoded in a supply id: "Factory_1_2" and "survival-Factory_1_3-0" are both station 1.</summary>
         public static int SupplyStation(string supplyId)
@@ -248,20 +253,20 @@ namespace FPS
             tank ? tankActive && partySize >= minimumPartySize : reserve ? stationReleased : partySize >= minimumPartySize;
 
         public static int HintTier(float seconds) => seconds >= 75 ? 3 : seconds >= 45 ? 2 : seconds >= 25 ? 1 : 0;
-        public static string HintText(CampaignState state, CampaignObjectiveDefinition definition, float seconds)
+        public static string HintText(CampaignState state, CampaignObjectiveDefinition definition, float seconds, CampaignContentCatalog catalog)
         {
             int tier = HintTier(seconds);
             if (definition == null || tier == 0) return string.Empty;
             string text = tier == 3 && !string.IsNullOrWhiteSpace(definition.hint3) ? definition.hint3
                 : tier >= 2 && !string.IsNullOrWhiteSpace(definition.hint2) ? definition.hint2 : definition.hint;
-            var available = state != null ? Availability(state, definition.id) : default;
-            return available.IsLocked && state != null ? "Requires: " + available.Reason + ". " + text : text;
+            var available = state != null ? Availability(state, definition.id, catalog) : default;
+            return available.IsLocked && state != null ? catalog.RuleText(CampaignRuleTextId.HintRequires, available.Reason, text) : text;
         }
         public static bool FileUnlocked(CampaignState state, CampaignFileId id) =>
             id != CampaignFileId.LabOriginalArchive || state?.Has(CampaignObjectiveId.LabArchive) == true;
 
-        public static string FileLockReason(CampaignFileId id) =>
-            id == CampaignFileId.LabOriginalArchive ? "verify the original archive" : string.Empty;
+        public static string FileLockReason(CampaignFileId id, CampaignContentCatalog catalog) =>
+            id == CampaignFileId.LabOriginalArchive ? catalog.RuleText(CampaignRuleTextId.FileOriginalArchive) : string.Empty;
 
         public static CampaignResult CanDiscover(CampaignState state, CampaignFileDefinition file, bool actorAlive,
             bool sourceBound, bool sourceReachable)
@@ -280,23 +285,6 @@ namespace FPS
             return CampaignResult.Accepted;
         }
 
-        // The one thing each chapter is for; shown on the tracker and as the Missions group title.
-        public static string ChapterName(CampaignChapter chapter) => chapter switch
-        { CampaignChapter.Factory => "Factory", CampaignChapter.Asylum => "Northbridge", _ => "B2 laboratory" };
-        public static string ChapterGoal(CampaignChapter chapter) => chapter switch
-        { CampaignChapter.Factory => "Recover the T9-17 case", CampaignChapter.Asylum => "Trace P046 & reach B2", _ => "Transmit complete E-02" };
-        public static string ChapterGoal(CampaignState state)
-        {
-            if (state == null) return string.Empty;
-            return state.chapter switch
-            {
-                CampaignChapter.Asylum => state.Has(CampaignObjectiveId.AsylumPatient)
-                    ? "Trace P046's transfer to B2" : "Trace the patient transfer to B2",
-                CampaignChapter.Laboratory => state.Has(CampaignObjectiveId.LabArchive)
-                    ? "Transmit the complete E-02 archive" : "Find and transmit the original archive",
-                _ => ChapterGoal(state.chapter)
-            };
-        }
         public static bool IsEncounter(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryRoute or CampaignObjectiveId.AsylumLift or CampaignObjectiveId.LabTransmit;
         public static bool EncounterNeedsHolder(CampaignChapter chapter, bool evidenceTransmitted) =>
             chapter == CampaignChapter.Factory || chapter == CampaignChapter.Laboratory && !evidenceTransmitted;
@@ -363,23 +351,23 @@ namespace FPS
                     : preparation ? CampaignGateWaitReason.Ready : CampaignGateWaitReason.EnterVolume
             };
         }
-        public static string PartyGateText(CampaignPartyGateStatus gate, bool preparation)
+        public static string PartyGateText(CampaignPartyGateStatus gate, bool preparation, CampaignContentCatalog catalog)
         {
-            string volume = preparation ? "preparation area" : "boarding area";
+            string volume = preparation ? catalog.RuleText(CampaignRuleTextId.PreparationArea) : catalog.RuleText(CampaignRuleTextId.BoardingArea);
             string reason = gate.reason switch
             {
-                CampaignGateWaitReason.Tank => "A Tank is closing in",
-                CampaignGateWaitReason.NoLivingOperator => "Waiting for a controllable living operator",
-                CampaignGateWaitReason.DisconnectGrace => "Waiting for disconnected operators to reconnect",
-                CampaignGateWaitReason.Revive => "Revive downed operators before departure",
-                CampaignGateWaitReason.EnterVolume => "Enter the " + volume,
-                CampaignGateWaitReason.Ready => "Ready up in the preparation area",
-                CampaignGateWaitReason.Countdown => $"Remain in the {volume} / {gate.countdownRemaining:0}s countdown",
-                _ => "Waiting for server gate status"
+                CampaignGateWaitReason.Tank => catalog.RuleText(CampaignRuleTextId.GateTank),
+                CampaignGateWaitReason.NoLivingOperator => catalog.RuleText(CampaignRuleTextId.GateNoLivingOperator),
+                CampaignGateWaitReason.DisconnectGrace => catalog.RuleText(CampaignRuleTextId.GateDisconnectGrace),
+                CampaignGateWaitReason.Revive => catalog.RuleText(CampaignRuleTextId.GateRevive),
+                CampaignGateWaitReason.EnterVolume => catalog.RuleText(CampaignRuleTextId.GateEnterVolume, volume),
+                CampaignGateWaitReason.Ready => catalog.RuleText(CampaignRuleTextId.GateReady),
+                CampaignGateWaitReason.Countdown => catalog.RuleText(CampaignRuleTextId.GateCountdown, volume, gate.countdownRemaining),
+                _ => catalog.RuleText(CampaignRuleTextId.GateUnknown)
             };
             // One action line and one count line; a solo operator has nobody to ready up for.
-            return reason + $"\n{gate.insideCount}/{gate.eligibleCount} in zone"
-                + (preparation && gate.eligibleCount > 1 ? $" · READY {gate.readyCount}/{gate.eligibleCount}" : "");
+            return reason + catalog.RuleText(CampaignRuleTextId.GateCount, gate.insideCount, gate.eligibleCount)
+                + (preparation && gate.eligibleCount > 1 ? catalog.RuleText(CampaignRuleTextId.GateReadyCount, gate.readyCount, gate.eligibleCount) : "");
         }
         public static bool CanOpenShipping(CampaignState s) => s != null && s.HasFile(CampaignFileId.FactoryManifest)
             && s.chapter == CampaignChapter.Factory && s.phase == CampaignPhase.Exploring;
@@ -387,11 +375,11 @@ namespace FPS
             | (second < 0 ? CampaignShippingGroup.DestinationReceivingTime : 0);
         public static CampaignShippingGroup ShippingMismatch(int first, int second) => (first != 1 ? CampaignShippingGroup.ShipmentSeal : 0)
             | (second != 1 ? CampaignShippingGroup.DestinationReceivingTime : 0);
-        public static string ShippingGroupNames(CampaignShippingGroup groups) => groups switch
+        public static string ShippingGroupNames(CampaignShippingGroup groups, CampaignContentCatalog catalog) => groups switch
         {
-            CampaignShippingGroup.ShipmentSeal => "Shipment and seal",
-            CampaignShippingGroup.DestinationReceivingTime => "Destination and receiving time",
-            _ => "Shipment, seal, destination and receiving time"
+            CampaignShippingGroup.ShipmentSeal => catalog.RuleText(CampaignRuleTextId.ShippingShipmentSeal),
+            CampaignShippingGroup.DestinationReceivingTime => catalog.RuleText(CampaignRuleTextId.ShippingDestinationTime),
+            _ => catalog.RuleText(CampaignRuleTextId.ShippingAll)
         };
         public static bool LabSecured(CampaignState s) => s.Has(CampaignObjectiveId.LabArchive) && s.Has(CampaignObjectiveId.LabCase);
 
@@ -451,8 +439,8 @@ namespace FPS
             state.tankStage = state.Has(CampaignObjectiveId.FactoryCase) ? CampaignTankStage.Resolved : CampaignTankStage.Dormant;
             state.tankWaitReason = CampaignTankWaitReason.None; state.tankSpawnRemaining = 0; state.tankFallback = false;
         }
-        public static string TankStatus(CampaignState state) => state.tankStage == CampaignTankStage.Active
-            ? "Defeat the Tank before collecting the case" : "Stay alert. A Tank is closing in.";
+        public static string TankStatus(CampaignState state, CampaignContentCatalog catalog) => state.tankStage == CampaignTankStage.Active
+            ? catalog.RuleText(CampaignRuleTextId.TankActive) : catalog.RuleText(CampaignRuleTextId.TankClosing);
 
         public static CampaignFileId ComparisonSource(CampaignObjectiveId id) => id switch
         {
@@ -509,64 +497,64 @@ namespace FPS
             return ready ? CampaignResult.Accepted : CampaignResult.Prerequisite;
         }
 
-        public static CampaignAvailability Availability(CampaignState s, CampaignObjectiveId id)
+        public static CampaignAvailability Availability(CampaignState s, CampaignObjectiveId id, CampaignContentCatalog catalog)
         {
             var result = CanUse(s, id);
-            if (s == null) return new(result, "wait for campaign state");
-            if (id == CampaignObjectiveId.None || !Enum.IsDefined(typeof(CampaignObjectiveId), id)) return new(result, "a valid objective");
-            if (result == CampaignResult.WrongChapter) return new(result, "reach this objective's chapter");
-            if (result == CampaignResult.WrongPhase) return new(result, "return to exploration");
-            if (result == CampaignResult.AlreadyDone) return new(result, "already recorded");
+            if (s == null) return new(result, catalog.RuleText(CampaignRuleTextId.LockCampaignState));
+            if (id == CampaignObjectiveId.None || !Enum.IsDefined(typeof(CampaignObjectiveId), id)) return new(result, catalog.RuleText(CampaignRuleTextId.LockValidObjective));
+            if (result == CampaignResult.WrongChapter) return new(result, catalog.RuleText(CampaignRuleTextId.LockChapter));
+            if (result == CampaignResult.WrongPhase) return new(result, catalog.RuleText(CampaignRuleTextId.LockExploration));
+            if (result == CampaignResult.AlreadyDone) return new(result, catalog.RuleText(CampaignRuleTextId.LockRecorded));
             if (result == CampaignResult.Accepted) return new(result, "");
             if (id == CampaignObjectiveId.FactoryShipping)
-                return new(result, "read Delivery Manifest", new[] { CampaignObjectiveId.FactoryManifest }, CampaignFileId.FactoryManifest);
+                return new(result, catalog.RuleText(CampaignRuleTextId.LockDeliveryManifest), new[] { CampaignObjectiveId.FactoryManifest }, CampaignFileId.FactoryManifest);
             if (id == CampaignObjectiveId.AsylumPatient && s.Has(CampaignObjectiveId.AsylumPower) && s.Has(CampaignObjectiveId.AsylumAccess)
                 && !s.HasFile(CampaignFileId.AsylumDeskLog))
-                return new(result, "read Security Desk Log", new[] { CampaignObjectiveId.AsylumAccess }, CampaignFileId.AsylumDeskLog);
+                return new(result, catalog.RuleText(CampaignRuleTextId.LockSecurityLog), new[] { CampaignObjectiveId.AsylumAccess }, CampaignFileId.AsylumDeskLog);
             if (id == CampaignObjectiveId.LabArchive && s.Has(CampaignObjectiveId.LabPower) && !s.HasFile(CampaignFileId.LabIndex))
-                return new(result, "read B2 Archive Index", new[] { CampaignObjectiveId.LabIndex }, CampaignFileId.LabIndex);
+                return new(result, catalog.RuleText(CampaignRuleTextId.LockArchiveIndex), new[] { CampaignObjectiveId.LabIndex }, CampaignFileId.LabIndex);
             if (CanReadComparisonSource(s, id))
-                return new(result, "read " + (id switch
+                return new(result, catalog.RuleText(id switch
                 {
-                    CampaignObjectiveId.AsylumPatient => "Intake Record",
-                    CampaignObjectiveId.AsylumTransfer => "Mortuary and Freight Lift Entries",
-                    CampaignObjectiveId.LabPower => "Emergency Power Allocation",
-                    _ => "Original Incident Archive"
+                    CampaignObjectiveId.AsylumPatient => CampaignRuleTextId.LockIntake,
+                    CampaignObjectiveId.AsylumTransfer => CampaignRuleTextId.LockMortuary,
+                    CampaignObjectiveId.LabPower => CampaignRuleTextId.LockPowerAllocation,
+                    _ => CampaignRuleTextId.LockOriginalArchive
                 }), file: ComparisonSource(id));
             if (id == CampaignObjectiveId.AsylumTransfer && s.Has(CampaignObjectiveId.AsylumPatient)
                 && !s.HasFile(CampaignFileId.AsylumPatientRecord))
-                return new(result, "read Upper Records Intake Sheet", new[] { CampaignObjectiveId.AsylumPatient }, CampaignFileId.AsylumPatientRecord);
+                return new(result, catalog.RuleText(CampaignRuleTextId.LockUpperRecords), new[] { CampaignObjectiveId.AsylumPatient }, CampaignFileId.AsylumPatientRecord);
             if (id == CampaignObjectiveId.FactoryBackup)
-                return new(result, "pull the production lever first", new[] { CampaignObjectiveId.FactoryIsolate });
+                return new(result, catalog.RuleText(CampaignRuleTextId.LockProductionLever), new[] { CampaignObjectiveId.FactoryIsolate });
             if (id == CampaignObjectiveId.FactoryGenerator)
-                return new(result, "switch cold store to backup first", new[] { CampaignObjectiveId.FactoryBackup });
+                return new(result, catalog.RuleText(CampaignRuleTextId.LockColdStore), new[] { CampaignObjectiveId.FactoryBackup });
             if (id == CampaignObjectiveId.FactoryCase)
             {
                 var objectives = new System.Collections.Generic.List<CampaignObjectiveId>(2);
                 var reasons = new System.Collections.Generic.List<string>(3);
-                if (!UtilitiesReady(s)) { objectives.Add(CampaignObjectiveId.FactoryGenerator); reasons.Add("complete Power"); }
-                if (!LogisticsReady(s)) { objectives.Add(CampaignObjectiveId.FactoryShipping); reasons.Add("complete Logistics"); }
+                if (!UtilitiesReady(s)) { objectives.Add(CampaignObjectiveId.FactoryGenerator); reasons.Add(catalog.RuleText(CampaignRuleTextId.LockPower)); }
+                if (!LogisticsReady(s)) { objectives.Add(CampaignObjectiveId.FactoryShipping); reasons.Add(catalog.RuleText(CampaignRuleTextId.LockLogistics)); }
                 bool needsTank = !FactoryTankResolved(s);
-                if (needsTank) reasons.Add("defeat the Tank");
-                return new(result, string.Join("; ", reasons), objectives.ToArray(), tank: needsTank);
+                if (needsTank) reasons.Add(catalog.RuleText(CampaignRuleTextId.LockTank));
+                return new(result, string.Join(catalog.RuleText(CampaignRuleTextId.LockSeparator), reasons), objectives.ToArray(), tank: needsTank);
             }
             if (id == CampaignObjectiveId.FactoryRoute)
-                return new(result, "recover the evidence case", new[] { CampaignObjectiveId.FactoryCase });
-            return new(result, OtherLockReason(id));
+                return new(result, catalog.RuleText(CampaignRuleTextId.LockEvidenceCase), new[] { CampaignObjectiveId.FactoryCase });
+            return new(result, OtherLockReason(id, catalog));
         }
 
-        public static string LockReason(CampaignState s, CampaignObjectiveId id) => Availability(s, id).Reason;
+        public static string LockReason(CampaignState s, CampaignObjectiveId id, CampaignContentCatalog catalog) => Availability(s, id, catalog).Reason;
 
-        private static string OtherLockReason(CampaignObjectiveId id)
+        private static string OtherLockReason(CampaignObjectiveId id, CampaignContentCatalog catalog)
         {
-            if (id == CampaignObjectiveId.AsylumPower) return "recover the service fuse and access log";
-            if (id == CampaignObjectiveId.AsylumPatient) return "power the records room";
-            if (id == CampaignObjectiveId.AsylumTransfer) return "record the patient entry first";
-            if (id == CampaignObjectiveId.AsylumLift) return "complete the transfer and take the lift card";
-            if (id == CampaignObjectiveId.LabArchive) return "power the archive console";
-            if (id == CampaignObjectiveId.LabCase) return "record the archive";
-            if (id == CampaignObjectiveId.LabTransmit) return "secure the lab case";
-            return "finish the current objective";
+            if (id == CampaignObjectiveId.AsylumPower) return catalog.RuleText(CampaignRuleTextId.LockFuseAccess);
+            if (id == CampaignObjectiveId.AsylumPatient) return catalog.RuleText(CampaignRuleTextId.LockRecordsPower);
+            if (id == CampaignObjectiveId.AsylumTransfer) return catalog.RuleText(CampaignRuleTextId.LockPatientEntry);
+            if (id == CampaignObjectiveId.AsylumLift) return catalog.RuleText(CampaignRuleTextId.LockTransferCard);
+            if (id == CampaignObjectiveId.LabArchive) return catalog.RuleText(CampaignRuleTextId.LockArchivePower);
+            if (id == CampaignObjectiveId.LabCase) return catalog.RuleText(CampaignRuleTextId.LockRecordArchive);
+            if (id == CampaignObjectiveId.LabTransmit) return catalog.RuleText(CampaignRuleTextId.LockLabCase);
+            return catalog.RuleText(CampaignRuleTextId.LockCurrentObjective);
         }
 
         public static CampaignResult TryComplete(CampaignState s, CampaignObjectiveId id, int first = 0, int second = 0)

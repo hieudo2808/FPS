@@ -103,12 +103,14 @@ namespace FPS.Tests
             Assert.That(CampaignRules.TankIsNext(state), Is.EqualTo(!resolved));
             Assert.That(CampaignRules.CanUse(state, CampaignObjectiveId.FactoryCase), Is.EqualTo(expected));
 
-            var availability = CampaignRules.Availability(state, CampaignObjectiveId.FactoryCase);
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(
+                "Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset");
+            var availability = CampaignRules.Availability(state, CampaignObjectiveId.FactoryCase, catalog);
             Assert.That(availability.Result, Is.EqualTo(expected));
             Assert.That(availability.RequiresTankDefeat, Is.EqualTo(!resolved));
 
             state.completed &= ~CampaignState.Bit(CampaignObjectiveId.FactoryShipping);
-            availability = CampaignRules.Availability(state, CampaignObjectiveId.FactoryCase);
+            availability = CampaignRules.Availability(state, CampaignObjectiveId.FactoryCase, catalog);
             Assert.That(availability.Result, Is.EqualTo(CampaignResult.Prerequisite));
             Assert.That(availability.RequiresTankDefeat, Is.EqualTo(!resolved));
             Assert.That(availability.Reason, Is.EqualTo(resolved ? "complete Logistics" : "complete Logistics; defeat the Tank"));

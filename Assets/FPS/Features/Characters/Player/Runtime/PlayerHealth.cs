@@ -305,13 +305,16 @@ namespace FPS
                 && float.IsFinite(source.x) && float.IsFinite(source.y) && float.IsFinite(source.z);
             bool depletedHealth = networkHealth.Value <= 0f;
             DamageFeedbackClientRpc(actualDamage, hasSource ? source : Vector3.zero, hasSource, damageType, depletedHealth);
-            NetworkGameManager.Instance?.NotifyDirectorDamage(this, actualDamage);
+            // Sepsis drain is not combat: counting it made an infected player look pressured, which lowered
+            // difficulty and credited combat exposure with no enemy around. Health is still recorded.
+            float combatDamage = damageType == DamageType.Infection ? 0f : actualDamage;
+            if (combatDamage > 0f) NetworkGameManager.Instance?.NotifyDirectorDamage(this, combatDamage);
 
             NetworkGameManager.Instance?.Telemetry?.RecordHealth(
                 StablePlayerId,
                 NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Tick : 0,
                 networkHealth.Value,
-                actualDamage);
+                combatDamage);
 
             GameLog.Info(() => $"Player took {damage} damage. HP: {networkHealth.Value}/{maxHealth}");
 

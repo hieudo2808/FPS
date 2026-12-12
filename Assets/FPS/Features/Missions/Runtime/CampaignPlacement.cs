@@ -14,16 +14,17 @@ namespace FPS
                 || Mathf.Abs(position.y - hit.position.y) > .55f) return false;
             if (!Physics.Raycast(hit.position + Vector3.up * .4f, Vector3.down, out var ground, .85f, ~0, QueryTriggerInteraction.Ignore)) return false;
             var owner = ground.collider.GetComponentInParent<CampaignChapterRoot>();
-            if (owner != chapter)
-            {
-                // The service road belongs to the outgoing Factory chapter until the interlock commits.
-                bool road = false;
-                for (Transform t = ground.transform; t != null; t = t.parent)
-                    if (t.name == "FactoryAsylumConnection") { road = true; break; }
-                if (chapter.chapter != CampaignChapter.Factory || !road) return false;
-            }
+            if (owner != chapter && !SharesFloor(chapter, ground.transform)) return false;
             floor = hit.position;
             return true;
+        }
+
+        private static bool SharesFloor(CampaignChapterRoot chapter, Transform floor)
+        {
+            if (chapter.sharedFloors != null)
+                foreach (var shared in chapter.sharedFloors)
+                    if (shared != null && floor.IsChildOf(shared)) return true;
+            return false;
         }
 
         public static bool Clear(Vector3 floor, ulong ignoredPlayerId = 0)

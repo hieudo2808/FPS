@@ -2,6 +2,7 @@
     "name": "FPS.CampaignRadio.Tests.Editor",
     "rootNamespace": "FPS.Tests",
     "references": [
+        "Unity.Timeline",
         "FPS"
     ],
     "optionalUnityReferences": [

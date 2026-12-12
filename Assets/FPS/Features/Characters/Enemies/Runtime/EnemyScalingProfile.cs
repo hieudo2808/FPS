@@ -11,7 +11,7 @@ namespace FPS
         [SerializeField] private PlayerCountCurve damageAndStatusMultiplier = new(1f, 1.08f, 1.15f, 1.20f);
         [SerializeField] private PlayerCountCurve controlResistanceMultiplier = new(1f, 1.15f, 1.30f, 1.45f);
         [SerializeField] private PlayerCountCurve abilityCooldownMultiplier = new(1f, 0.95f, 0.90f, 0.85f);
-        [SerializeField] private PlayerCountCurve directorSpawnPressureMultiplier = new(1f, 1.20f, 1.40f, 1.60f);
+        [SerializeField] private PlayerCountCurve directorSpawnPressureMultiplier = new(1f, 1.48f, 1.765f, 1.95f);
 
         [Header("Special max health (before difficulty)")]
         [SerializeField] private PlayerCountCurve screamerHealth = new(150f, 200f, 250f, 300f);

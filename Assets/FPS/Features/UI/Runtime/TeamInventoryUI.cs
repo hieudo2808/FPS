@@ -232,7 +232,7 @@ namespace FPS
             if (campaign == null || id == CampaignFileId.None) { OpenJournal(); return; }
             if (!CampaignRules.FileUnlocked(campaign.State, id))
             {
-                trackingHud?.ShowMessage("Requires: " + CampaignRules.FileLockReason(id));
+                trackingHud?.ShowMessage("Requires: " + CampaignRules.FileLockReason(id, campaign.ContentCatalog));
                 return;
             }
             if (CanShowFile(id)) OpenFile(id);
@@ -395,7 +395,7 @@ namespace FPS
             foreach (var chapter in MissingFilesList.For(campaign.ContentCatalog, discovered,
                          state.chapter, state.phase == CampaignPhase.Completed))
             {
-                AddGroup(CampaignRules.ChapterName(chapter.Chapter) + $" · {chapter.Found.Length}/{chapter.Total}", null);
+                AddGroup(campaign.ContentCatalog?.ChapterName(chapter.Chapter) + $" · {chapter.Found.Length}/{chapter.Total}", null);
                 foreach (var file in chapter.Found)
                 {
                     bool unread = (viewedFiles & CampaignState.FileBit(file.id)) == 0;
@@ -436,7 +436,7 @@ namespace FPS
             viewedFiles |= CampaignState.FileBit(file.id);
             selectedFile = file.id;
             readingRecord = false;
-            ShowSheet((CampaignRules.ChapterName(file.chapter) + " · FILE").ToUpperInvariant(), file.title,
+            ShowSheet((campaign.ContentCatalog?.ChapterName(file.chapter) + " · FILE").ToUpperInvariant(), file.title,
                 CampaignTextHighlight.FormatFileRecord(file, Theme, onPaper: true));
         }
 
@@ -471,7 +471,7 @@ namespace FPS
                     ("EXTRACTION", CampaignFactoryBranch.None),
                     ("POWER", CampaignFactoryBranch.Power), ("LOGISTICS", CampaignFactoryBranch.Logistics)
                 }
-                : new[] { (CampaignRules.ChapterGoal(campaign.State).ToUpperInvariant(), CampaignFactoryBranch.None) };
+                : new[] { ((campaign.ContentCatalog?.ChapterGoal(campaign.State) ?? string.Empty).ToUpperInvariant(), CampaignFactoryBranch.None) };
             foreach (var (label, branch) in groups)
             {
                 var members = steps.Where(step => CampaignRules.FactoryBranchOf(step.id) == branch).ToArray();
@@ -517,7 +517,7 @@ namespace FPS
             bool available = CampaignObjectiveSelection.CanTrack(campaign.State, objective.id);
             bool tracked = trackingHud != null && trackingHud.TrackedObjectiveId == objective.id;
             string body = objective.instructions + (done ? "\n\nRecorded for the squad."
-                : available ? "" : "\n\nRequires: " + CampaignRules.Availability(campaign.State, objective.id).Reason.Replace(" / ", " — "));
+                : available ? "" : "\n\nRequires: " + CampaignRules.Availability(campaign.State, objective.id, campaign.ContentCatalog).Reason.Replace(" / ", " — "));
             string answer = trackingHud?.JournalHintAnswer(objective.id);
             if (!string.IsNullOrWhiteSpace(answer)) body += "\n\nAnswer\n" + answer;
             ShowDetail(null, InteractionPromptView.Sentence(HintKeyText.Format(objective.title)),

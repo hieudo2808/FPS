@@ -58,7 +58,6 @@ namespace FPS
         private bool trackerReduced;
         public float InteractionBandBottom { get; private set; } = HudLayout.InteractionBottom;
         public bool HasEndingDialogue => radio.HasEnding;
-        internal float? InsertionSquadFocusSeconds { get; private set; }
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         internal string RadioCaption => CampaignTextHighlight.StripRichText(subtitle != null ? subtitle.text : string.Empty);
 #endif
@@ -148,7 +147,7 @@ namespace FPS
             InvalidateReaderScroll();
             for (int i = 0; i < hintText.Length; i++)
             {
-                string text = CampaignRules.HintText(state, hintDefinition, i == 0 ? 25f : 45f);
+                string text = CampaignRules.HintText(state, hintDefinition, i == 0 ? 25f : 45f, Campaign.ContentCatalog);
                 hintText[i] = CampaignTextHighlight.Format(HintKeyText.Format(text), Theme);
             }
         }
@@ -250,9 +249,9 @@ namespace FPS
             if (item == null || IsReaderOpen || Campaign == null || Campaign.BlocksInput) return;
             // A locked objective has nothing to operate: say what it needs and keep the player in the world.
             if (!item.documentOnly && item.LinkedFile is { } linkedFile && !CampaignRules.FileUnlocked(Campaign.State, linkedFile.id))
-            { ShowMessage("Requires: " + CampaignRules.FileLockReason(linkedFile.id)); return; }
+            { ShowMessage("Requires: " + CampaignRules.FileLockReason(linkedFile.id, Campaign.ContentCatalog)); return; }
             if (!item.documentOnly && IsLockedForPanel(item.objectiveId))
-            { ShowMessage("Requires: " + CampaignRules.LockReason(Campaign.State, item.objectiveId)); return; }
+            { ShowMessage("Requires: " + CampaignRules.LockReason(Campaign.State, item.objectiveId, Campaign.ContentCatalog)); return; }
             ClearShippingErrors();
             if (item != null && item.documentOnly)
             {
@@ -281,7 +280,7 @@ namespace FPS
             RenderDocument();
         }
         // Locked means neither usable, already recorded, nor waiting only on its own source document.
-        private bool IsLockedForPanel(CampaignObjectiveId id) => CampaignRules.Availability(Campaign.State, id).IsLocked
+        private bool IsLockedForPanel(CampaignObjectiveId id) => CampaignRules.Availability(Campaign.State, id, Campaign.ContentCatalog).IsLocked
             && !CampaignRules.CanReadComparisonSource(Campaign.State, id);
         private void RenderDocument()
         {
@@ -290,7 +289,7 @@ namespace FPS
             if (!focused.documentOnly && IsLockedForPanel(focused.objectiveId))
             {
                 // A checkpoint restore can lock the objective under an open panel.
-                string reason = CampaignRules.LockReason(Campaign.State, focused.objectiveId);
+                string reason = CampaignRules.LockReason(Campaign.State, focused.objectiveId, Campaign.ContentCatalog);
                 Close(); ShowMessage("Requires: " + reason); return;
             }
             RenderReader();
@@ -324,7 +323,7 @@ namespace FPS
             {
                 shippingErrors = receipt.Result == CampaignResult.MissingSelection ? receipt.MissingGroups : receipt.MismatchedGroups;
                 shippingErrorFiles = Campaign.State.discoveredFiles; shippingErrorCompleted = Campaign.State.completed; shippingErrorPhase = Campaign.State.phase;
-                ShowMessage((receipt.Result == CampaignResult.MissingSelection ? "Select: " : "Mismatch: ") + CampaignRules.ShippingGroupNames(shippingErrors));
+                ShowMessage((receipt.Result == CampaignResult.MissingSelection ? "Select: " : "Mismatch: ") + CampaignRules.ShippingGroupNames(shippingErrors, Campaign.ContentCatalog));
                 if (focused?.objectiveId == CampaignObjectiveId.FactoryShipping) { releaseBeforeHold = true; CancelHold(); RenderDocument(); }
                 shippingErrorsUntil = Time.unscaledTime + 4f;
                 return;
@@ -346,7 +345,7 @@ namespace FPS
         private void ExpireShippingErrors() { shippingErrors = CampaignShippingGroup.None; if (focused?.objectiveId == CampaignObjectiveId.FactoryShipping) RenderDocument(); }
         public void ShowResult(CampaignResult result)
         {
-            if(result==CampaignResult.AmmoUnavailable){ShowMessage("Ammo not taken. Carry the matching weapon and make room for the whole pack.");return;}
+            if(result==CampaignResult.AmmoUnavailable){ShowMessage("Ammo not taken. A crate refills you once a third of your reserve is spent.");return;}
             if(result==CampaignResult.Accepted){ResolveTracking(Owner);Close();return;}
             if(result==CampaignResult.Interrupted){releaseBeforeHold=true;holding=false;mouseHeld=false;}
             // A hold that got its answer ends there; the key must be let go before the next hold, so it does not start over.
@@ -386,7 +385,6 @@ namespace FPS
                 nearbyThreat = false;
                 nextThreatCheck = combatUntil = 0;
             }
-            InsertionSquadFocusSeconds = null;
             if (subtitle != null) subtitle.text = string.Empty;
             RefreshPresentation();
             radioAudio.Stop();
@@ -541,9 +539,6 @@ namespace FPS
         {
             int previousCueCount = radio.Transcript.Count;
             if (!radio.Advance((float)GameplayClock.Now(), Campaign.State.chapter, Campaign.State.phase, out string text, out var clip)) return;
-            if (radio.StartsInsertionSquadFocus && Campaign.State.chapter == CampaignChapter.Factory
-                && Campaign.State.phase == CampaignPhase.Insertion)
-                InsertionSquadFocusSeconds = (float)(Campaign.Now - Campaign.PhaseStarted);
             subtitle.text = CampaignTextHighlight.Format(text, Theme);
             RefreshPresentation();
             radioAudio.Present(text, clip);

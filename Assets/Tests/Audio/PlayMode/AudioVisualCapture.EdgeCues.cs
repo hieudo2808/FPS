@@ -249,7 +249,7 @@ namespace FPS.Tests
                 mate = StandInTeammate(mateHit.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(stand - mateHit.position, Vector3.up)));
 
                 Assert.That(target.GetComponent<CampaignObjectiveOutline>(), Is.Not.Null, "authored objective outline");
-                Clock($"objective outline parts={target.GetComponent<CampaignObjectiveOutline>().Parts.Count} at {goal}");
+                Clock($"objective outline proxies={target.GetComponent<CampaignObjectiveOutline>().Outlines.Count} at {goal}");
                 foreach (var skin in mate.GetComponentsInChildren<SkinnedMeshRenderer>(true))
                     Clock($"  mate skin {skin.name} mesh={(skin.sharedMesh != null ? skin.sharedMesh.name : "null")} readable={(skin.sharedMesh != null && skin.sharedMesh.isReadable)} enabled={skin.enabled} active={skin.gameObject.activeInHierarchy} outline={skin.GetComponent<QuickOutline.Outline>() != null} mats={skin.sharedMaterials.Length}");
                 foreach (var (width, height) in new[] { (1920, 1080), (3840, 2160) })

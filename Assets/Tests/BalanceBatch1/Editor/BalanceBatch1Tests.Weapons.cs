@@ -121,11 +121,13 @@ namespace FPS.Tests
             Assert.That(reserve, Is.EqualTo(15));
         }
 
+        // Ammo pass 2026-12-12: a crate refills to full once a third of the reserve is missing (75 -> 25, 24 -> 8).
         [TestCase(37, 0, 38, 75, 0)]
-        [TestCase(38, 0, 12, 38, 12)]
+        [TestCase(38, 0, 37, 75, 0)]
         [TestCase(75, 12, 12, 75, 24)]
-        [TestCase(75, 13, 0, 75, 13)]
-        public void CrateWhileHoldingClassic_RefillsPrimaryFirstThenTriesAWholeClassicPack(
+        [TestCase(75, 13, 11, 75, 24)]
+        [TestCase(60, 20, 0, 60, 20)]
+        public void CrateWhileHoldingClassic_RefillsPrimaryFirstThenTopsUpClassic(
             int primaryReserve, int classicReserve, int expectedPack, int expectedPrimary, int expectedClassic)
         {
             var primary = ScriptableObject.CreateInstance<WeaponData>();

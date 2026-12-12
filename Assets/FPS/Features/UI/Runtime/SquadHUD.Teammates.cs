@@ -17,11 +17,8 @@ namespace FPS
     {
         private const float TagHeight = 2.1f;
         private const float OcclusionInterval = .2f;
-        private const float DownedIconSize = 40f;
         private const float DownedIconHeight = .6f;
 
-        [Tooltip("SA plan B2: icon over a downed teammate (Health.png), tinted deep orange (TeammateCue.Downed).")]
-        [SerializeField] private Sprite downedIcon;
         private readonly Rect[] hudCorners = new Rect[2];
 
         private sealed class TeammateMarker
@@ -54,7 +51,7 @@ namespace FPS
         private void UpdateTeammateMarker(Row row, bool connected)
         {
             PlayerHealth player = row.root.activeSelf ? row.player : null;
-            TeammateMarker marker = row.marker ??= new TeammateMarker();
+            TeammateMarker marker = row.marker ??= new TeammateMarker { tag = row.tag, icon = row.downedIcon };
             if (marker.player != player) Attach(marker, player);
             if (player == null)
             {
@@ -127,10 +124,8 @@ namespace FPS
         private void UpdateTag(Row row, TeammateMarker marker, bool show)
         {
             Camera camera = Camera.main;
-            if (marker.tag == null) marker.tag = CreateTag(row);
-            if (marker.icon == null) marker.icon = CreateDownedIcon(row);
             TMP_Text tag = marker.tag;
-            bool downed = show && camera != null && TeammateCue.ShowDownedIcon(marker.player.LifeState) && downedIcon != null;
+            bool downed = show && camera != null && TeammateCue.ShowDownedIcon(marker.player.LifeState) && marker.icon.sprite != null;
             marker.icon.enabled = downed;
             if (!show || camera == null)
             {
@@ -173,7 +168,7 @@ namespace FPS
         private void PlaceDowned(Row row, TeammateMarker marker, Camera camera)
         {
             float scale = canvas.scaleFactor;
-            float icon = DownedIconSize * scale;
+            float icon = marker.icon.rectTransform.rect.width * scale;
             float label = marker.tag.rectTransform.sizeDelta.y * scale;
             Rect safe = Screen.safeArea, view = camera.pixelRect;
             float inset = HudLayout.Margin * scale;
@@ -196,7 +191,6 @@ namespace FPS
             if (HudMarkerProjection.TryAvoidHud(point, bounds, hudCorners, footprint, float.PositiveInfinity, out Vector2 placement))
                 point = placement;
 
-            marker.icon.color = marker.color;
             marker.icon.rectTransform.position = point;
             float distance = Vector3.Distance(camera.transform.position, marker.player.transform.position);
             int metres = Mathf.RoundToInt(distance);
@@ -211,31 +205,5 @@ namespace FPS
             marker.tag.rectTransform.position = point - new Vector2(0f, icon * .5f);
         }
 
-        private Image CreateDownedIcon(Row row)
-        {
-            var go = new GameObject($"TeammateDownedIcon ({row.root.name})", typeof(RectTransform), typeof(Image));
-            go.transform.SetParent(canvas.transform, false);
-            var image = go.GetComponent<Image>();
-            image.sprite = downedIcon;
-            image.preserveAspect = true;
-            image.raycastTarget = false;
-            image.rectTransform.sizeDelta = Vector2.one * DownedIconSize;
-            image.enabled = false;
-            return image;
-        }
-
-        /// <summary>A copy of the row's name label, so the tag keeps the HUD font and size.</summary>
-        private TMP_Text CreateTag(Row row)
-        {
-            TMP_Text tag = Instantiate(row.name, canvas.transform);
-            tag.name = $"TeammateTag ({row.root.name})";
-            tag.alignment = TextAlignmentOptions.Bottom;
-            tag.raycastTarget = false;
-            RectTransform rect = tag.rectTransform;
-            rect.anchorMin = rect.anchorMax = rect.pivot = new Vector2(.5f, 0f);
-            rect.sizeDelta = new Vector2(320f, rect.sizeDelta.y);
-            tag.enabled = false;
-            return tag;
-        }
     }
 }

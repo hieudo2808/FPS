@@ -529,7 +529,8 @@ namespace FPS
             if (infectionStageText != null)
             {
                 int percent = Mathf.CeilToInt(100f * Mathf.Clamp01(current / PlayerInfectionController.MaxInfection));
-                infectionStageText.text = $"Infection {percent}%";
+                // Label left, value right-aligned at the end of the health track (approved Outbreak HUD).
+                infectionStageText.text = $"Infection<line-height=0>\n<align=right>{percent}%";
                 infectionStageText.color = color;
                 infectionStageText.enabled = true;
             }
@@ -757,20 +758,6 @@ namespace FPS
             RectTransform image = vignette.rectTransform;
             image.sizeDelta = parentSize;
             image.anchoredPosition = -area.center;
-        }
-
-        private (RectMask2D, Image) CreateEdgeStain(RectTransform parent, string name, int sibling)
-        {
-            var stain = new GameObject(name, typeof(RectTransform), typeof(RectMask2D));
-            stain.transform.SetParent(parent, false);
-            if (sibling >= 0) stain.transform.SetSiblingIndex(sibling);
-            var glow = new GameObject("Vignette", typeof(RectTransform), typeof(Image));
-            glow.transform.SetParent(stain.transform, false);
-            var image = glow.GetComponent<Image>();
-            image.sprite = healthDangerBackground != null ? healthDangerBackground.sprite : null;
-            image.raycastTarget = false;
-            stain.SetActive(false);
-            return (stain.GetComponent<RectMask2D>(), image);
         }
 
         private void OnDamageFeedbackReceived(float amount, Vector3 source, bool hasSource, DamageType damageType)

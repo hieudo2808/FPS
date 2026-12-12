@@ -43,9 +43,12 @@ namespace FPS
             float minimumInterval,
             bool specialEnabled,
             float random01,
-            EnemyScalingProfile scalingProfile = null)
+            EnemyScalingProfile scalingProfile = null,
+            bool spawnRateOnly = false)
         {
             float adaptiveMultiplier = Math.Max(0.01f, dynamicMultiplier);
+            // Spawn-rate-only actuation (V3 mode E): the multiplier never compounds through the cap and special chance.
+            float loadMultiplier = spawnRateOnly ? 1f : adaptiveMultiplier;
             float phaseMultiplier = Math.Max(0f, director.SpawnRateMultiplier);
             int safePlayerCount = Math.Max(1, Math.Min(4, playerCount));
             float playerScale = EnemyScalingResolver.GetDirectorSpawnPressureMultiplier(
@@ -60,10 +63,10 @@ namespace FPS
             interval = Math.Max(minimumInterval, interval);
 
             int maxAlive = Math.Max(1, (int)Math.Round(
-                baseMaxAlive * staticStats.maxAliveMultiplier * adaptiveMultiplier));
+                baseMaxAlive * staticStats.maxAliveMultiplier * loadMultiplier));
             bool canSpawn = phaseMultiplier > 0f && !director.ProtectWeakestPlayer
                 && director.Phase != DirectorPhase.Relax && currentAlive < maxAlive;
-            float specialChance = Clamp01(staticStats.specialSpawnChance * adaptiveMultiplier);
+            float specialChance = Clamp01(staticStats.specialSpawnChance * loadMultiplier);
             bool spawnSpecial = canSpawn
                 && specialEnabled
                 && director.SpecialGateOpen

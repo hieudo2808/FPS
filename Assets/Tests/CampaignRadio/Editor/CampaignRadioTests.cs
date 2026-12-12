@@ -129,25 +129,21 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void InsertionFocusStartsOnTheMarkedCaptionAndDoesNotRestartAfterAnAlert()
+        public void InsertionBriefingResumesTheInterruptedCaptionAfterAnAlert()
         {
             var catalog = Load();
             var radio = new CampaignRadioPlayback();
             var briefing = catalog.FindDialogue(CampaignDialogueId.InsertionBriefing);
             radio.Enqueue(briefing, null, Mason, None, 0, CampaignChapter.Factory, 0);
             float now = 0;
-            string flagged = null;
-            // Main's briefing has two lines; Vanguard's reply carries the squad-focus flag.
+            string interrupted = null;
+            // Advance to Vanguard's reply, then interrupt it with an alert.
             for (int i = 0; i <= 1; i++)
             {
                 Assert.That(radio.Advance(now, CampaignChapter.Factory, CampaignPhase.Insertion, out var caption, out _), Is.True);
-                Assert.That(radio.StartsInsertionSquadFocus, Is.EqualTo(i == 1));
                 if (i == 1)
                 {
-                    flagged = caption;
-                    // Before the first cabin exit (8.2 s), so the camera holds the push-in until the first touchdown.
-                    Assert.That(now, Is.InRange(1.6f, 8.2f));
-                    TestContext.WriteLine($"Squad focus flag at {now:F3}s for Mason: {caption}");
+                    interrupted = caption;
                 }
                 else now += Mathf.Max(1.6f, .25f + caption.Length / 19f);
             }
@@ -155,10 +151,8 @@ namespace FPS.Tests
             radio.Enqueue(catalog.FindDialogue(CampaignDialogueId.OperatorDowned), null,
                 Doc, None, 1, CampaignChapter.Factory, now + .1f);
             Assert.That(radio.Advance(now + .1f, CampaignChapter.Factory, CampaignPhase.Insertion, out _, out _), Is.True);
-            Assert.That(radio.StartsInsertionSquadFocus, Is.False);
             Assert.That(radio.Advance(now + 9f, CampaignChapter.Factory, CampaignPhase.Insertion, out var resumed, out _), Is.True);
-            Assert.That(resumed, Is.EqualTo(flagged));
-            Assert.That(radio.StartsInsertionSquadFocus, Is.False);
+            Assert.That(resumed, Is.EqualTo(interrupted));
         }
 
         [Test]

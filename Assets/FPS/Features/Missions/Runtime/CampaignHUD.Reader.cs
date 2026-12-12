@@ -70,7 +70,7 @@ namespace FPS
             if (document == null || IsReaderOpen || Campaign == null || Campaign.BlocksInput) return;
             if (!CampaignRules.FileUnlocked(Campaign.State, document.fileId))
             {
-                ShowMessage("Requires: " + CampaignRules.FileLockReason(document.fileId));
+                ShowMessage("Requires: " + CampaignRules.FileLockReason(document.fileId, Campaign.ContentCatalog));
                 return;
             }
             Close();
@@ -300,7 +300,7 @@ namespace FPS
             bool done = state.Has(objective) || result == CampaignResult.AlreadyDone;
             deviceFiles = state.discoveredFiles; deviceCompleted = state.completed; devicePhase = state.phase; deviceCampaignChapter = state.chapter;
 
-            readerKicker.text = (CampaignRules.ChapterName(CampaignRules.ChapterOf(objective)) + " · " + Section(objective)).ToUpperInvariant();
+            readerKicker.text = (Campaign.ContentCatalog?.ChapterName(CampaignRules.ChapterOf(objective)) + " · " + Section(objective)).ToUpperInvariant();
             readerTitle.text = file != null ? file.title : InteractionPromptView.Sentence(focused.Title);
             string page = file != null && (recorded || ownDocument) && !string.IsNullOrWhiteSpace(file.body)
                 ? CampaignTextHighlight.FormatFileRecord(file, Theme, onPaper: paper)
@@ -340,9 +340,9 @@ namespace FPS
             bool rejected = !done && objective == CampaignObjectiveId.FactoryShipping && shippingErrors != CampaignShippingGroup.None;
             readerStatus.text = done ? "Recorded by squad"
                 : !sourceReady ? "Recording the source document…"
-                : result != CampaignResult.Accepted ? "Requires: " + CampaignRules.LockReason(state, objective)
+                : result != CampaignResult.Accepted ? "Requires: " + CampaignRules.LockReason(state, objective, Campaign.ContentCatalog)
                 : first < 0 || second < 0 ? MissingReaderSelection(objective, paper)
-                : rejected ? "Release rejected: " + CampaignRules.ShippingGroupNames(shippingErrors) + " do not match the manifest." : "";
+                : rejected ? "Release rejected: " + CampaignRules.ShippingGroupNames(shippingErrors, Campaign.ContentCatalog) + " do not match the manifest." : "";
             // A terminal that can confirm keeps the status line reserved, so the rows do not move when the hold starts.
             if (readerStatus.text.Length == 0 && canConfirm && !paper) readerStatus.text = " ";
             readerStatus.color = rejected && first >= 0 && second >= 0 ? Theme.Danger : paper ? InkMuted : Theme.Muted;
@@ -367,7 +367,7 @@ namespace FPS
             var file = Campaign.ContentCatalog?.FindFile(readerFile);
             if (file == null) { Close(); return; }
             ApplyLettering(file.id);
-            readerKicker.text = (CampaignRules.ChapterName(file.chapter) + " · FILE").ToUpperInvariant();
+            readerKicker.text = (Campaign.ContentCatalog?.ChapterName(file.chapter) + " · FILE").ToUpperInvariant();
             readerTitle.text = file.title;
             readerBody.text = CampaignTextHighlight.FormatFileRecord(file, Theme, onPaper: true);
             ClearReaderRows();

@@ -99,7 +99,6 @@ namespace FPS
     public sealed class CampaignRadioCue
     {
         public CampaignRadioRole role;
-        public bool focusInsertionSquad;
         [TextArea(2, 2)] public string english;
         [TextArea(2, 2)] public string vietnamese;
         public CampaignRadioVariant[] variants = Array.Empty<CampaignRadioVariant>();
@@ -150,6 +149,80 @@ namespace FPS
         public CampaignFileId file;
     }
 
+    [Serializable]
+    public sealed class CampaignChapterDefinition
+    {
+        public CampaignChapter chapter;
+        [Tooltip("Shown on the tracker, reader and journal.")]
+        public string name;
+        [Tooltip("The one thing the chapter is for, until revealAfter is complete.")]
+        public string goal;
+        [Tooltip("Optional: goal once revealAfter is complete (identifiers stay hidden until they are verified).")]
+        public string revealedGoal;
+        public CampaignObjectiveId revealAfter = CampaignObjectiveId.None;
+
+        public string GoalFor(CampaignState state) => revealAfter != CampaignObjectiveId.None
+            && !string.IsNullOrEmpty(revealedGoal) && state != null && state.Has(revealAfter) ? revealedGoal : goal;
+    }
+
+    public enum CampaignRuleTextId
+    {
+        HintRequires = 0,
+        FileOriginalArchive = 1,
+        PreparationArea = 2,
+        BoardingArea = 3,
+        GateTank = 4,
+        GateNoLivingOperator = 5,
+        GateDisconnectGrace = 6,
+        GateRevive = 7,
+        GateEnterVolume = 8,
+        GateReady = 9,
+        GateCountdown = 10,
+        GateUnknown = 11,
+        GateCount = 12,
+        GateReadyCount = 13,
+        ShippingShipmentSeal = 14,
+        ShippingDestinationTime = 15,
+        ShippingAll = 16,
+        TankActive = 17,
+        TankClosing = 18,
+        LockCampaignState = 19,
+        LockValidObjective = 20,
+        LockChapter = 21,
+        LockExploration = 22,
+        LockRecorded = 23,
+        LockDeliveryManifest = 24,
+        LockSecurityLog = 25,
+        LockArchiveIndex = 26,
+        LockIntake = 27,
+        LockMortuary = 28,
+        LockPowerAllocation = 29,
+        LockOriginalArchive = 30,
+        LockUpperRecords = 31,
+        LockProductionLever = 32,
+        LockColdStore = 33,
+        LockPower = 34,
+        LockLogistics = 35,
+        LockTank = 36,
+        LockSeparator = 37,
+        LockEvidenceCase = 38,
+        LockFuseAccess = 39,
+        LockRecordsPower = 40,
+        LockPatientEntry = 41,
+        LockTransferCard = 42,
+        LockArchivePower = 43,
+        LockRecordArchive = 44,
+        LockLabCase = 45,
+        LockCurrentObjective = 46
+    }
+
+    [Serializable]
+    public sealed class CampaignRuleTextDefinition
+    {
+        public CampaignRuleTextId id;
+        [TextArea(1, 4)] public string english;
+    }
+
     [CreateAssetMenu(menuName = "FPS/Campaign/Content Catalog")]
     public sealed class CampaignContentCatalog : ScriptableObject
     {
@@ -157,6 +230,27 @@ namespace FPS
         public CampaignKeyItemDefinition[] keyItems = Array.Empty<CampaignKeyItemDefinition>();
         public CampaignDialogueDefinition[] dialogue = Array.Empty<CampaignDialogueDefinition>();
         public CampaignObjectiveDefinition[] objectives = Array.Empty<CampaignObjectiveDefinition>();
+        public CampaignChapterDefinition[] chapters = Array.Empty<CampaignChapterDefinition>();
+        public CampaignRuleTextDefinition[] ruleTexts = Array.Empty<CampaignRuleTextDefinition>();
+
+        public string RuleText(CampaignRuleTextId id, params object[] arguments)
+        {
+            if (ruleTexts != null)
+                foreach (var item in ruleTexts)
+                    if (item != null && item.id == id)
+                        return arguments.Length == 0 ? item.english : string.Format(item.english, arguments);
+            return string.Empty;
+        }
+
+        public CampaignChapterDefinition FindChapter(CampaignChapter chapter)
+        {
+            if (chapters != null)
+                foreach (var item in chapters) if (item != null && item.chapter == chapter) return item;
+            return null;
+        }
+
+        public string ChapterName(CampaignChapter chapter) => FindChapter(chapter)?.name ?? string.Empty;
+        public string ChapterGoal(CampaignState state) => state != null ? FindChapter(state.chapter)?.GoalFor(state) ?? string.Empty : string.Empty;
 
         public CampaignObjectiveDefinition FindObjective(CampaignObjectiveId id)
         {

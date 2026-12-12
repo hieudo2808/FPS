@@ -100,7 +100,7 @@ namespace FPS
         {
             var state = CampaignMissionController.Instance?.State;
             bool fileLocked = documentOnly && !CampaignRules.FileUnlocked(state, fileId);
-            string reason = fileLocked ? CampaignRules.FileLockReason(fileId) : CampaignRules.LockReason(state, objectiveId);
+            string reason = fileLocked ? CampaignRules.FileLockReason(fileId, CampaignMissionController.Instance?.ContentCatalog) : CampaignRules.LockReason(state, objectiveId, CampaignMissionController.Instance?.ContentCatalog);
             return $"\U0001F512[{Key}] {(documentOnly ? Title : ActionPrompt(objectiveId))}\nRequires: {reason}"
                 + (fileLocked || state?.chapter == CampaignChapter.Factory
                     ? ""

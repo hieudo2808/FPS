@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.StaticDifficultyProfileAsset
   difficulty: 0
   stats:
-    hpMultiplier: 0.5
-    damageMultiplier: 0.5
+    hpMultiplier: 0.85
+    damageMultiplier: 0.55
     speedMultiplier: 0.8
     maxConcurrentAttackers: 2
-    spawnIntervalMultiplier: 1.25
-    maxAliveMultiplier: 0.7
-    specialSpawnChance: 0.05
+    spawnIntervalMultiplier: 2.3
+    maxAliveMultiplier: 0.5
+    specialSpawnChance: 0.03
     enableRubberBanding: 0

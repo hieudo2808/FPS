@@ -264,7 +264,7 @@ namespace FPS
         private void UpdateReadyButtonText()
         {
             if (readyButtonText != null)
-                readyButtonText.text = isReady ? "Cancel ready" : "Ready";
+                readyButtonText.text = isReady ? "Unready" : "Ready";
             RefreshEmphasis();
             RefreshStatus();
         }

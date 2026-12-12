@@ -72,14 +72,13 @@ namespace FPS
         private string interrupted;
         private float until, remaining;
         private bool showingAlert;
-        public bool StartsInsertionSquadFocus { get; private set; }
 
         private sealed class Call
         {
             public readonly CampaignDialogueId id;
             public readonly ulong subject;
             public readonly CampaignChapter chapter;
-            private readonly Queue<(string text, AudioClip clip, bool focusInsertionSquad)> cues = new();
+            private readonly Queue<(string text, AudioClip clip)> cues = new();
             public bool HasStarted { get; private set; }
             public float expires;
             public int Count => cues.Count;
@@ -100,10 +99,10 @@ namespace FPS
                 if (scene.CuesFor(second) is not { Length: > 0 } lines) return;
                 foreach (var line in lines)
                     if (line != null && !string.IsNullOrWhiteSpace(line.english))
-                        cues.Enqueue((line.Format(first, second), line == lines[0] ? scene.audio : null, line.focusInsertionSquad));
+                        cues.Enqueue((line.Format(first, second), line == lines[0] ? scene.audio : null));
             }
 
-            public (string text, AudioClip clip, bool focusInsertionSquad) Take()
+            public (string text, AudioClip clip) Take()
             {
                 HasStarted = true;
                 return cues.Dequeue();
@@ -136,7 +135,6 @@ namespace FPS
         {
             caption = string.Empty;
             clip = null;
-            StartsInsertionSquadFocus = false;
             while (alerts.Count > 0 && (alerts.Peek().expires <= now || alerts.Peek().Count == 0))
                 alerts.Dequeue();
             bool hasAlert = alerts.Count > 0;
@@ -153,7 +151,7 @@ namespace FPS
                 story.Dequeue();
                 interrupted = null;
             }
-            if (hasAlert) (caption, clip, StartsInsertionSquadFocus) = alerts.Peek().Take();
+            if (hasAlert) (caption, clip) = alerts.Peek().Take();
             else if (interrupted != null)
             {
                 caption = text = interrupted;
@@ -164,7 +162,7 @@ namespace FPS
             }
             else if (story.Count > 0)
             {
-                (caption, clip, StartsInsertionSquadFocus) = story.Peek().Take();
+                (caption, clip) = story.Peek().Take();
                 transcript.Add(caption);
             }
 
@@ -181,7 +179,6 @@ namespace FPS
         {
             story.Clear(); alerts.Clear();
             text = string.Empty; interrupted = null; until = 0; showingAlert = false;
-            StartsInsertionSquadFocus = false;
         }
     }
 }

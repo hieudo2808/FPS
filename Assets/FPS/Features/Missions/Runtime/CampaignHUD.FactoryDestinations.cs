@@ -44,11 +44,11 @@ namespace FPS
         {
             tracker.anchoredPosition = Vector2.zero;
             stepDoneIcon.gameObject.SetActive(false);
-            locationLabel.text = "Main quest · " + CampaignRules.ChapterName(state.chapter);
+            locationLabel.text = "Main quest · " + Campaign.ContentCatalog?.ChapterName(state.chapter);
             // Aiming or firing keeps the chapter name and the title in place; only the route note gives way.
             locationLabel.gameObject.SetActive(true);
             // The chapter goal is a plain headline; phase titles keep their Tank danger highlight.
-            string title = TrackerTitle(state);
+            string title = TrackerTitle(state, Campaign.ContentCatalog);
             status.text = state.phase == CampaignPhase.Exploring && !CampaignRules.TankIsNext(state)
                 ? title : CampaignTextHighlight.Format(title, Theme);
             float titleWidth = FactoryTrackerWidth - FactoryTextLeft - FactoryTextRight;
@@ -111,12 +111,12 @@ namespace FPS
             return Mathf.Min(width, Mathf.Ceil(high) + 2);
         }
 
-        private string TrackerTitle(CampaignState s)
+        private static string TrackerTitle(CampaignState s, CampaignContentCatalog catalog)
         {
             if (CampaignRules.TankIsNext(s)) return s.tankStage == CampaignTankStage.Active ? "Eliminate the Tank" : "Tank incoming";
             return s.phase switch
             {
-                CampaignPhase.Exploring => CampaignRules.ChapterGoal(s),
+                CampaignPhase.Exploring => catalog != null ? catalog.ChapterGoal(s) : string.Empty,
                 CampaignPhase.Preparing => s.tankStage == CampaignTankStage.Active ? "Evade the Tank" : "Prepare for extraction",
                 CampaignPhase.Encounter => "Hold the extraction route",
                 CampaignPhase.AwaitingParty => "Board with the squad",
@@ -131,13 +131,13 @@ namespace FPS
         private (string label, string step, string count) TrackerRow(CampaignState s)
         {
             if (StepDoneActive) return ("Next", ObjectiveAction(stepDone) + DoneSuffix, ChapterProgress(s));
-            if (CampaignRules.TankIsNext(s)) return ("Tank", CampaignRules.TankStatus(s), "");
+            if (CampaignRules.TankIsNext(s)) return ("Tank", CampaignRules.TankStatus(s, Campaign.ContentCatalog), "");
             return s.phase switch
             {
                 CampaignPhase.Exploring => ("Next", ObjectiveAction(TrackedObjectiveId), ChapterProgress(s)),
-                CampaignPhase.Preparing => ("Squad", CampaignRules.PartyGateText(s.partyGate, true), $"{Campaign.ReadyCount}/{Campaign.ActivePlayerCount}"),
+                CampaignPhase.Preparing => ("Squad", CampaignRules.PartyGateText(s.partyGate, true, Campaign.ContentCatalog), $"{Campaign.ReadyCount}/{Campaign.ActivePlayerCount}"),
                 CampaignPhase.Encounter => ("Time", "Defend the approach", $"{Mathf.CeilToInt(Campaign.Remaining)}s"),
-                CampaignPhase.AwaitingParty => ("Squad", CampaignRules.PartyGateText(s.partyGate, false), ""),
+                CampaignPhase.AwaitingParty => ("Squad", CampaignRules.PartyGateText(s.partyGate, false, Campaign.ContentCatalog), ""),
                 CampaignPhase.Transitioning => ("Next", "Wait for the receiving door", ""),
                 _ => ("", "", "")
             };

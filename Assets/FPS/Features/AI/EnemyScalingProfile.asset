@@ -34,9 +34,9 @@ MonoBehaviour:
     fourPlayers: 0.85
   directorSpawnPressureMultiplier:
     onePlayer: 1
-    twoPlayers: 1.2
-    threePlayers: 1.4
-    fourPlayers: 1.6
+    twoPlayers: 1.48
+    threePlayers: 1.765
+    fourPlayers: 1.95
   screamerHealth:
     onePlayer: 150
     twoPlayers: 200

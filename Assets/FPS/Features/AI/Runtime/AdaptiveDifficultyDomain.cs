@@ -18,6 +18,8 @@ namespace FPS
 
     public enum DirectorRunState { Active, Suspended, Ended }
     public enum DirectorDecisionReason { Pacing, Protection, Recovery, Crescendo, NoActors, CampaignSuspended, Terminal }
+    /// <summary>Structured cause logged when Relax hits its cap (Adaptive Director V3, §11).</summary>
+    public enum RelaxWatchdogReason { WaitingForRecovery, ActiveThreatRemaining, RecentIncapacitation, InvalidCombatRoster, RecoveryTimeout }
 
     public readonly struct DirectorInput
     {
@@ -621,14 +623,14 @@ namespace FPS
             float distressMinExposureSeconds = 5f,
             float distressMinDamageMaxHealth = 0.30f,
             float distressTargetDrop = 0.05f,
-            float easyMinMultiplier = 0.6f,
+            float easyMinMultiplier = 0.7f,
             float easyMaxMultiplier = 1f,
             float mediumMinMultiplier = 0.85f,
-            float mediumMaxMultiplier = 1.15f,
+            float mediumMaxMultiplier = 1.1f,
             float hardMinMultiplier = 0.9f,
-            float hardMaxMultiplier = 1.25f,
-            float pandemoniumMinMultiplier = 1f,
-            float pandemoniumMaxMultiplier = 1.5f,
+            float hardMaxMultiplier = 1.1f,
+            float pandemoniumMinMultiplier = 0.95f,
+            float pandemoniumMaxMultiplier = 1.1f,
             float relaxRecoveryDrift = 0.025f)
         {
             HeadshotWeight = Math.Max(0f, headshotWeight);
@@ -803,6 +805,22 @@ namespace FPS
         public void Reset()
         {
             currentMultiplier = 1f;
+        }
+
+        /// <summary>Start the next evaluation from the committed multiplier, so a shadow run proposes
+        /// from the same value as the active one (Adaptive Director V3, §6).</summary>
+        public void SyncMultiplier(float committed)
+        {
+            if (float.IsFinite(committed)) currentMultiplier = committed;
+        }
+
+        /// <summary>Global limits intersected with the tier envelope of <paramref name="level"/>.</summary>
+        public void GetBounds(DifficultyLevel level, out float min, out float max)
+        {
+            GetTierEnvelope(level, out float tierMin, out float tierMax);
+            min = Math.Max(policy.GlobalMinMultiplier, tierMin);
+            max = Math.Min(policy.GlobalMaxMultiplier, tierMax);
+            if (max < min) max = min;
         }
 
         private float GetPlayerScore(PlayerPerformanceSample sample)

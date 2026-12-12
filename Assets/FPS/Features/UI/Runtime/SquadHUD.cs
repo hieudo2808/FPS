@@ -17,6 +17,8 @@ namespace FPS
             public TMP_Text status;
             public Image health;
             public Image track;
+            public Image downedIcon;
+            public TMP_Text tag;
             [System.NonSerialized] public ulong playerId;
             [System.NonSerialized] public PlayerHealth player;
             [System.NonSerialized] public TeammateMarker marker;

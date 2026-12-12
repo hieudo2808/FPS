@@ -15,9 +15,10 @@ namespace FPS
         private Dictionary<EnemyAI, float> threatDistances = new(), nextThreatDistances = new();
         private int threatCueCount;
         private float nextThreatScan, lastThreatScan;
-        private Image[] threatArcs;
-        private RectMask2D[] threatStains;
-        private Image[] threatStainImages;
+        [Header("Threat proximity cues (authored, one per ThreatProximity.MaxCues, under CombatFeedback)")]
+        [SerializeField] private Image[] threatArcs = new Image[ThreatProximity.MaxCues];
+        [SerializeField] private RectMask2D[] threatStains = new RectMask2D[ThreatProximity.MaxCues];
+        [SerializeField] private Image[] threatStainImages = new Image[ThreatProximity.MaxCues];
 
         private void ClearThreatCues()
         {
@@ -28,7 +29,6 @@ namespace FPS
 
         private void HideThreatCues()
         {
-            if (threatArcs == null) return;
             for (int i = 0; i < threatArcs.Length; i++)
             {
                 if (threatArcs[i] != null) threatArcs[i].enabled = false;
@@ -45,9 +45,8 @@ namespace FPS
                 return;
             }
             if (now >= nextThreatScan) ScanThreats(now);
-            Image template = directionalDamageIndicators.Length > 0 ? directionalDamageIndicators[0] : null;
-            if (threatCueCount == 0 || template == null || template.transform.parent is not RectTransform parent) return;
-            EnsureThreatCues(template, parent);
+            if (threatCueCount == 0 || threatArcs.Length == 0 || threatArcs[0] == null
+                || threatArcs[0].transform.parent is not RectTransform parent) return;
             Vector2 size = parent.rect.size;
             float pulse = ThreatProximity.Pulse(now);
             for (int i = 0; i < threatCueCount; i++)
@@ -118,27 +117,6 @@ namespace FPS
         {
             Vector3 p = view.WorldToViewportPoint(point);
             return p.z > 0f && p.x > .05f && p.x < .95f && p.y > .05f && p.y < .95f;
-        }
-
-        private void EnsureThreatCues(Image template, RectTransform parent)
-        {
-            if (threatArcs != null) return;
-            int count = ThreatProximity.MaxCues;
-            threatArcs = new Image[count];
-            threatStains = new RectMask2D[count];
-            threatStainImages = new Image[count];
-            // White cues sit beneath the red ones: the first red stain or arc marks where the red layer starts.
-            int below = template.transform.GetSiblingIndex();
-            if (damageStains != null && damageStains[0] != null) below = Mathf.Min(below, damageStains[0].transform.GetSiblingIndex());
-            for (int i = 0; i < count; i++)
-            {
-                (threatStains[i], threatStainImages[i]) = CreateEdgeStain(parent, $"ThreatProximityStain{i}", below++);
-                Image arc = Instantiate(template, parent);
-                arc.name = $"ThreatProximityArc{i}";
-                arc.transform.SetSiblingIndex(below++);
-                arc.enabled = false;
-                threatArcs[i] = arc;
-            }
         }
     }
 }

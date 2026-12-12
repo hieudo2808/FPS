@@ -133,7 +133,7 @@ namespace FPS.Tests
             };
 
             Assert.That(CampaignRules.CanUse(state, CampaignObjectiveId.AsylumPower), Is.EqualTo(CampaignResult.Prerequisite));
-            Assert.That(CampaignRules.LockReason(state, CampaignObjectiveId.AsylumPower), Is.EqualTo("recover the service fuse and access log"));
+            Assert.That(CampaignRules.LockReason(state, CampaignObjectiveId.AsylumPower, LoadCatalog()), Is.EqualTo("recover the service fuse and access log"));
             state.completed = CampaignState.Bit(CampaignObjectiveId.AsylumAccess);
             Assert.That(CampaignRules.CanUse(state, CampaignObjectiveId.AsylumPower), Is.EqualTo(CampaignResult.Prerequisite));
             state.completed |= CampaignState.Bit(CampaignObjectiveId.AsylumFuse);
@@ -173,7 +173,7 @@ namespace FPS.Tests
             CampaignRules.RecordFile(state, CampaignFileId.LabIndex);
             Assert.That(CampaignRules.FileUnlocked(state, file.id), Is.False);
             Assert.That(CampaignRules.FileUnlocked(state, CampaignFileId.LabIndex), Is.True);
-            Assert.That(CampaignRules.FileLockReason(file.id), Is.EqualTo("verify the original archive"));
+            Assert.That(CampaignRules.FileLockReason(file.id, LoadCatalog()), Is.EqualTo("verify the original archive"));
             Assert.That(CampaignRules.CanDiscover(state, file, true, true, true), Is.EqualTo(CampaignResult.Prerequisite));
             Assert.That(CampaignRules.ComparisonSource(CampaignObjectiveId.LabArchive), Is.EqualTo(CampaignFileId.None));
 
@@ -257,6 +257,47 @@ namespace FPS.Tests
             foreach (var (where, text) in texts)
                 foreach (var phrase in banned)
                     Assert.That(text, Does.Not.Contain(phrase).IgnoreCase, $"{where} leaks \"{phrase}\"");
+        }
+
+        [Test]
+        public void RuleTextCatalog_CoversEveryKeyExactlyOnce()
+        {
+            var catalog = LoadCatalog();
+            Assert.That(catalog.ruleTexts.Select(item => item.id), Is.EquivalentTo(Enum.GetValues(typeof(CampaignRuleTextId))));
+            Assert.That(catalog.ruleTexts.All(item => !string.IsNullOrEmpty(item.english)), Is.True);
+        }
+
+        [TestCase(true, "preparation area")]
+        [TestCase(false, "boarding area")]
+        public void PartyGateCountdown_PreservesActionCountsAndSoloReadyVisibility(bool preparation, string area)
+        {
+            var gate = new CampaignPartyGateStatus
+            {
+                reason = CampaignGateWaitReason.Countdown, countdownRemaining = 3,
+                insideCount = 2, eligibleCount = 3, readyCount = 1
+            };
+            Assert.That(CampaignRules.PartyGateText(gate, preparation, LoadCatalog()),
+                Is.EqualTo($"Remain in the {area} / 3s countdown\n2/3 in zone" + (preparation ? " · READY 1/3" : "")));
+            gate.insideCount = gate.eligibleCount = gate.readyCount = 1;
+            Assert.That(CampaignRules.PartyGateText(gate, preparation, LoadCatalog()),
+                Is.EqualTo($"Remain in the {area} / 3s countdown\n1/1 in zone"));
+        }
+
+        [Test]
+        public void AuthoredRuleText_ChangesPresentationWithoutChangingPrerequisites()
+        {
+            var catalog = UnityEngine.Object.Instantiate(LoadCatalog());
+            try
+            {
+                catalog.ruleTexts.Single(item => item.id == CampaignRuleTextId.LockColdStore).english = "Authored lock reason";
+                var state = new CampaignState { chapter = CampaignChapter.Factory, phase = CampaignPhase.Exploring };
+                var availability = CampaignRules.Availability(state, CampaignObjectiveId.FactoryGenerator, catalog);
+                Assert.That(availability.Reason, Is.EqualTo("Authored lock reason"));
+                Assert.That(availability.Result, Is.EqualTo(CampaignResult.Prerequisite));
+                Assert.That(availability.RequiredObjectiveIds, Is.EqualTo(new[] { CampaignObjectiveId.FactoryBackup }));
+                Assert.That(state.Has(CampaignObjectiveId.FactoryGenerator), Is.False);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(catalog); }
         }
 
         private static CampaignContentCatalog LoadCatalog()

@@ -9,6 +9,17 @@ namespace FPS
         private DirectorPressure pressure;
         private readonly List<ActorPressureSnapshot> actorPressure = new List<ActorPressureSnapshot>(4);
         private readonly Dictionary<ulong, PlayerHealth> pressureActors = new Dictionary<ulong, PlayerHealth>(4);
+        private readonly List<Vector3> actorPositions = new List<Vector3>(4);
+        private ulong windowRosterSignature;
+        private bool hasWindowRoster, rosterChangedInWindow;
+        private DirectorDecisionReason relaxEntryReason = DirectorDecisionReason.Pacing;
+        private int evaluationSequence;
+        /// <summary>Reference spacing for <see cref="DirectorInput.TeamSeparation01"/> (V3 eq. 25).</summary>
+        public const float TeamSeparationReferenceMetres = 15f;
+        /// <summary>Raised on the server once per committed Relax boundary, with both evaluators' proposals.</summary>
+        public event System.Action<AdaptiveEvaluationTrace> EvaluationCompleted;
+        public AdaptiveEvaluationTrace LastEvaluationTrace { get; private set; }
+        public bool HasEvaluationTrace { get; private set; }
         private double nextPressureSample;
         private bool pressureDirty, needsFreshWindow;
         private DirectorInput pressureInput = new DirectorInput(0, 0, 0, -1, 0, 0, participantCount: 0);
@@ -65,7 +76,9 @@ namespace FPS
             if (noActors && !needsFreshWindow)
             {
                 CancelAdaptiveWindow();
-                adaptiveStateMachine.Reset(now);
+                // An empty roster (everyone loading, respawning or spectating) must not drop a finale
+                // crescendo; terminal and discard paths above still clear it through End().
+                adaptiveStateMachine.Reset(now, keepPendingCrescendo: true);
                 needsFreshWindow = true;
                 spawnTimer = 0;
             }
@@ -89,6 +102,8 @@ namespace FPS
         private void SampleActorPressure(double now, bool countExposure)
         {
             actorPressure.Clear();
+            actorPositions.Clear();
+            ulong rosterSignature = 0;
             float weakest = 1, team = 0;
             bool protect = false, recoverySafe = true;
             float threatRadius = resolvedDirectorPolicy.PressureThreatRadiusMetres;
@@ -125,6 +140,8 @@ namespace FPS
                         health.LifeState == PlayerLifeState.Downed, participating, countExposure);
                     if (!participating) continue;
                     actorPressure.Add(sample);
+                    actorPositions.Add(health.transform.position);
+                    rosterSignature += (sample.PlayerId + 1) * 0x9E3779B97F4A7C15UL;
                     weakest = Mathf.Min(weakest, sample.Health01);
                     team = Mathf.Max(team, sample.Intensity);
                     protect |= sample.Protect;
@@ -132,13 +149,52 @@ namespace FPS
                     sessions.AdaptiveMetrics?.RecordExposure(sample.PlayerId, DirectorServerTick, sample.ExposureSeconds);
                 }
             }
-            pressureInput = new DirectorInput(actorPressure.Count > 0 ? weakest : 0, 0, 0, -1,
+            pressureInput = new DirectorInput(actorPressure.Count > 0 ? weakest : 0,
+                TeamSeparation01(actorPositions, TeamSeparationReferenceMetres), 0, -1,
                 ZombiesAlive, team, protect, recoverySafe, actorPressure.Count);
             intensity = team;
+            TrackWindowRoster(rosterSignature, actorPressure.Count);
+        }
+
+        /// <summary>Mean nearest-teammate distance over the reference spacing, saturated to [0, 1]
+        /// (V3 eq. 25). Solo play is 0. Straight-line distance ignores walls and doors.</summary>
+        public static float TeamSeparation01(IReadOnlyList<Vector3> positions, float referenceMetres)
+        {
+            int count = positions != null ? positions.Count : 0;
+            if (count < 2 || !(referenceMetres > 0f)) return 0f;
+            float sum = 0f;
+            for (int i = 0; i < count; i++)
+            {
+                float nearest = float.MaxValue;
+                for (int j = 0; j < count; j++)
+                    if (j != i) nearest = Mathf.Min(nearest, Vector3.Distance(positions[i], positions[j]));
+                sum += nearest;
+            }
+            return Mathf.Clamp01(sum / (count * referenceMetres));
+        }
+
+        // A window whose roster changed is mixed evidence: it may lower difficulty, never raise it (V3 §12).
+        private void TrackWindowRoster(ulong signature, int participants)
+        {
+            if (participants == 0) return;
+            if (!hasWindowRoster)
+            {
+                windowRosterSignature = signature;
+                hasWindowRoster = true;
+            }
+            else if (signature != windowRosterSignature)
+                rosterChangedInWindow = true;
+        }
+
+        private void ResetWindowRoster()
+        {
+            hasWindowRoster = false;
+            rosterChangedInWindow = false;
         }
 
         private void CancelAdaptiveWindow()
         {
+            ResetWindowRoster();
             NetworkGameManager.Instance?.AdaptiveMetrics?.ResetEncounter(DirectorServerTick);
             pressure.Reset();
             pressureActors.Clear();
@@ -161,11 +217,84 @@ namespace FPS
                 return;
             }
             var samples = metrics.BuildSamples();
-            var evaluation = adaptiveDifficultyEvaluator.Evaluate(DifficultyManager.Instance != null
-                ? DifficultyManager.Instance.CurrentDifficulty.Value : DifficultyLevel.Medium, samples, true);
-            adaptiveDifficultyMultiplier = evaluation.Multiplier;
+            DifficultyLevel level = DifficultyManager.Instance != null
+                ? DifficultyManager.Instance.CurrentDifficulty.Value : DifficultyLevel.Medium;
+            float before = adaptiveDifficultyMultiplier;
+            adaptiveDifficultyEvaluator.GetBounds(level, out float min, out float max);
+            bool rosterChanged = rosterChangedInWindow;
+            bool allowIncrease = relaxEntryReason != DirectorDecisionReason.Protection && !rosterChanged;
+
+            // One snapshot, two proposals, one commit (V3 §6). Both start from the committed multiplier.
+            adaptiveDifficultyEvaluator.SyncMultiplier(before);
+            DynamicDifficultyEvaluation legacy = adaptiveDifficultyEvaluator.Evaluate(level, samples, true);
+            PressureEvaluation pressureProposal = pressureDifficultyController.Propose(before, samples, allowIncrease, min, max);
+            float committed = SelectMultiplier(evaluatorMode, before, legacy, pressureProposal, min, max, allowIncrease);
+            adaptiveDifficultyEvaluator.SyncMultiplier(committed);
+
+            adaptiveDifficultyMultiplier = committed;
             SetAdaptiveState(adaptiveStateMachine.Phase, adaptiveDifficultyMultiplier);
             metrics.CompleteBoundary();
+            ResetWindowRoster();
+
+            var trace = new AdaptiveEvaluationTrace(++evaluationSequence, sealedThroughTick, evaluatorMode,
+                relaxEntryReason, samples.Count, rosterChanged, allowIncrease, before, legacy, pressureProposal, committed);
+            LastEvaluationTrace = trace;
+            HasEvaluationTrace = true;
+            GameLog.Info(() => trace.ToString());
+            EvaluationCompleted?.Invoke(trace);
+        }
+
+        /// <summary>Why a Relax reached the cap (V3 §11 watchdog). Observation only: the cap itself
+        /// (QA D1-06) still resumes the pacing; this tells a valid long recovery from a stall.</summary>
+        public static RelaxWatchdogReason ClassifyCappedRelax(IReadOnlyList<ActorPressureSnapshot> actors)
+        {
+            if (actors == null || actors.Count == 0) return RelaxWatchdogReason.InvalidCombatRoster;
+            bool threats = false, recovering = false, incapacitated = false;
+            for (int i = 0; i < actors.Count; i++)
+            {
+                threats |= actors[i].ThreatCount > 0;
+                recovering |= actors[i].Protect || !actors[i].RecoverySafe;
+                incapacitated |= actors[i].Health01 <= 0f;
+            }
+            return incapacitated ? RelaxWatchdogReason.RecentIncapacitation
+                : threats ? RelaxWatchdogReason.ActiveThreatRemaining
+                : recovering ? RelaxWatchdogReason.WaitingForRecovery
+                : RelaxWatchdogReason.RecoveryTimeout;
+        }
+
+        private void ReportCappedRelax(float relaxSeconds)
+        {
+            RelaxWatchdogReason reason = ClassifyCappedRelax(actorPressure);
+            int alive = ZombiesAlive;
+            GameLog.Warning(() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+                "[Director] Relax capped after {0:0.0} s: {1} (alive {2}, participants {3}, intensity {4:0})",
+                relaxSeconds, reason, alive, actorPressure.Count, intensity));
+        }
+
+        /// <summary>The single commit point. Pressure modes without an eligible player keep the multiplier,
+        /// except for a legacy Distress decrease (downs or heavy damage with little exposure).</summary>
+        public static float SelectMultiplier(DifficultyEvaluatorMode mode, float before,
+            DynamicDifficultyEvaluation legacy, PressureEvaluation pressure, float min, float max, bool allowIncrease)
+        {
+            float committed;
+            switch (mode)
+            {
+                case DifficultyEvaluatorMode.Fixed:
+                    committed = 1f;
+                    break;
+                case DifficultyEvaluatorMode.Pressure:
+                case DifficultyEvaluatorMode.PressureRaw:
+                    committed = pressure.Valid ? pressure.Multiplier
+                        : legacy.HasEvidence && !legacy.HasPerformanceScore && legacy.Multiplier < before ? legacy.Multiplier
+                        : before;
+                    break;
+                default:
+                    committed = legacy.Multiplier;
+                    break;
+            }
+            if (!float.IsFinite(committed)) committed = before;
+            if (!allowIncrease) committed = Mathf.Min(committed, Mathf.Max(before, min));
+            return Mathf.Clamp(committed, min, max);
         }
     }
 }

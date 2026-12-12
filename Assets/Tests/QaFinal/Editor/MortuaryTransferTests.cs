@@ -18,7 +18,7 @@ namespace FPS.Tests.QaFinal.Editor
             var state = Ready();
             state.discoveredFiles &= ~CampaignState.FileBit(missing);
 
-            Assert.That(CampaignRules.Availability(state, Transfer).RequiredFileId, Is.EqualTo(missing));
+            Assert.That(CampaignRules.Availability(state, Transfer, AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(CatalogPath)).RequiredFileId, Is.EqualTo(missing));
             Assert.That(CampaignRules.TryComplete(state, Transfer, 1, 0), Is.EqualTo(CampaignResult.Prerequisite));
             Assert.That(state.Has(Transfer), Is.False);
             Assert.That(CampaignRules.CanUse(state, Lift), Is.EqualTo(CampaignResult.Prerequisite));

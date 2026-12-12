@@ -69,7 +69,7 @@ namespace FPS
         {
             capturedSpawnPlayerCount = ResolvePlayerCountForSpawn();
             var director = AIDirector.Instance;
-            capturedAdaptiveMultiplier = director != null ? director.AdaptiveDifficultyMultiplier : 1f;
+            capturedAdaptiveMultiplier = director != null ? director.AdaptiveEnemyStatMultiplier : 1f;
             DifficultyStats difficulty = DifficultyManager.Instance != null
                 ? DifficultyManager.Instance.GetCurrentStats()
                 : new DifficultyStats { hpMultiplier = 1f, damageMultiplier = 1f };

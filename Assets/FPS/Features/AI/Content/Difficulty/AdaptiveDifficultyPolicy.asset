@@ -31,11 +31,24 @@ MonoBehaviour:
   distressMinDamageMaxHealth: 0.3
   distressTargetDrop: 0.05
   relaxRecoveryDrift: 0.025
-  easyMinMultiplier: 0.6
+  easyMinMultiplier: 0.7
   easyMaxMultiplier: 1
   mediumMinMultiplier: 0.85
-  mediumMaxMultiplier: 1.15
+  mediumMaxMultiplier: 1.1
   hardMinMultiplier: 0.9
-  hardMaxMultiplier: 1.25
-  pandemoniumMinMultiplier: 1
-  pandemoniumMaxMultiplier: 1.5
+  hardMaxMultiplier: 1.1
+  pandemoniumMinMultiplier: 0.95
+  pandemoniumMaxMultiplier: 1.1
+  activeEvaluator: 0
+  actuation: 0
+  pressureMinimumExposureSeconds: 10
+  pressureSaturatingDamageMaxHealth: 0.4
+  pressureReferenceWindowSeconds: 30
+  pressureDamageWeight: 0.7
+  pressureDownWeight: 0.3
+  pressureMedianWeight: 0.6
+  pressureAlpha: 0.35
+  pressureTarget: 0.35
+  pressureGain: 0.4
+  pressureDeadband: 0.04
+  pressureMaxStep: 0.1

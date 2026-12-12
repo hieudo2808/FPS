@@ -62,6 +62,9 @@ namespace FPS
         private DynamicDifficultyPolicy resolvedDifficultyPolicy;
         private DirectorStateMachine adaptiveStateMachine;
         private DynamicDifficultyEvaluator adaptiveDifficultyEvaluator;
+        private PressureDifficultyController pressureDifficultyController;
+        private DifficultyEvaluatorMode evaluatorMode = DifficultyEvaluatorMode.Legacy;
+        private DifficultyActuationProfile actuationProfile = DifficultyActuationProfile.Legacy;
         private readonly SpawnController adaptiveSpawnController = new SpawnController();
         private DirectorDecision adaptiveDecision;
         private float adaptiveDifficultyMultiplier = 1f;
@@ -77,6 +80,11 @@ namespace FPS
         public float AdaptiveDifficultyMultiplier => HasBoundNetworkState
             ? networkAdaptiveMultiplier.Value
             : adaptiveDifficultyMultiplier;
+        /// <summary>Multiplier for new-enemy HP and damage: 1 under spawn-rate-only actuation.</summary>
+        public float AdaptiveEnemyStatMultiplier => actuationProfile == DifficultyActuationProfile.SpawnRateOnly
+            ? 1f : AdaptiveDifficultyMultiplier;
+        public DifficultyActuationProfile ActuationProfile => actuationProfile;
+        public DifficultyEvaluatorMode EvaluatorMode => evaluatorMode;
         public DirectorPhase AdaptivePhase => HasBoundNetworkState
             ? networkAdaptivePhase.Value
             : localAdaptivePhase;
@@ -192,12 +200,17 @@ namespace FPS
         private void UpdateAdaptiveDirector()
         {
             InitializeAdaptiveSystems();
+            bool wasRelax = adaptiveStateMachine.Phase == DirectorPhase.Relax;
+            float relaxSeconds = adaptiveStateMachine.PhaseElapsedSeconds + Time.deltaTime;
             DirectorStepResult result = adaptiveStateMachine.Advance(
                 Time.deltaTime,
                 BuildDirectorInput(), RunState, GetDirectorTime());
             adaptiveDecision = result.Decision;
             DecisionReason = result.Reason;
             SetAdaptiveState(result.Phase, adaptiveDifficultyMultiplier);
+            if (wasRelax && result.PhaseChanged && resolvedDirectorPolicy.MaxRelaxSeconds > 0f
+                && relaxSeconds >= resolvedDirectorPolicy.MaxRelaxSeconds)
+                ReportCappedRelax(relaxSeconds);
 
             if (result.PhaseChanged)
             {
@@ -209,6 +222,7 @@ namespace FPS
             if (!result.EnteredRelax)
                 return;
 
+            relaxEntryReason = result.Reason;
             var metrics = NetworkGameManager.Instance?.AdaptiveMetrics;
             metrics?.RequestBoundary(DirectorServerTick);
         }
@@ -235,7 +249,8 @@ namespace FPS
                 spawnIntervalMin,
                 enableSpecialInfected,
                 UnityEngine.Random.value,
-                enemyScalingProfile);
+                enemyScalingProfile,
+                actuationProfile == DifficultyActuationProfile.SpawnRateOnly);
 
             if (!decision.CanSpawn)
             {
@@ -253,15 +268,17 @@ namespace FPS
             if (decision.SpawnSpecial && TrySpawnSpecial())
                 return;
 
+            float statMultiplier = actuationProfile == DifficultyActuationProfile.SpawnRateOnly
+                ? 1f : adaptiveDifficultyMultiplier;
             GameObject zombie = useSmartSpawning
                 ? ZombieFactory.Instance.SpawnZombieAtSmartPosition(
-                    adaptiveDifficultyMultiplier,
+                    statMultiplier,
                     1f,
-                    adaptiveDifficultyMultiplier)
+                    statMultiplier)
                 : ZombieFactory.Instance.SpawnZombieAtRandomPoint(
-                    adaptiveDifficultyMultiplier,
+                    statMultiplier,
                     1f,
-                    adaptiveDifficultyMultiplier);
+                    statMultiplier);
         }
 
         private int GetOrCaptureSpawnRequestPlayerCount()
@@ -311,6 +328,13 @@ namespace FPS
                     ? adaptiveDifficultyPolicy.ToPolicy()
                     : DynamicDifficultyPolicy.Default;
                 adaptiveDifficultyEvaluator = new DynamicDifficultyEvaluator(resolvedDifficultyPolicy);
+                evaluatorMode = adaptiveDifficultyPolicy != null ? adaptiveDifficultyPolicy.ActiveEvaluator : DifficultyEvaluatorMode.Legacy;
+                actuationProfile = adaptiveDifficultyPolicy != null ? adaptiveDifficultyPolicy.Actuation : DifficultyActuationProfile.Legacy;
+                PressureDifficultyPolicy pressurePolicy = adaptiveDifficultyPolicy != null
+                    ? adaptiveDifficultyPolicy.ToPressurePolicy() : PressureDifficultyPolicy.Default;
+                // Mode C is the same controller without smoothing.
+                if (evaluatorMode == DifficultyEvaluatorMode.PressureRaw) pressurePolicy = pressurePolicy.WithAlpha(1f);
+                pressureDifficultyController = new PressureDifficultyController(pressurePolicy);
             }
         }
 

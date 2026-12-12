@@ -48,18 +48,13 @@ namespace FPS.Tests
         [TestCase(CampaignChapter.Laboratory, CampaignObjectiveId.LabArchive, "E-02")]
         public void TrackerRevealsTheIdentityOnlyAfterTheConfirmedObjective(CampaignChapter chapter, CampaignObjectiveId objective, string identity)
         {
-            var root = new GameObject("Inactive waypoint HUD test");
-            root.SetActive(false);
-            try
-            {
-                var hud = root.AddComponent<CampaignHUD>();
-                var title = typeof(CampaignHUD).GetMethod("TrackerTitle", PrivateInstance);
-                var state = new CampaignState { chapter = chapter, phase = CampaignPhase.Exploring };
-                Assert.That((string)title.Invoke(hud, new object[] { state }), Does.Not.Contain(identity));
-                state.completed |= CampaignState.Bit(objective);
-                Assert.That((string)title.Invoke(hud, new object[] { state }), Does.Contain(identity));
-            }
-            finally { Object.DestroyImmediate(root); }
+            var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(
+                "Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset");
+            var title = typeof(CampaignHUD).GetMethod("TrackerTitle", BindingFlags.NonPublic | BindingFlags.Static);
+            var state = new CampaignState { chapter = chapter, phase = CampaignPhase.Exploring };
+            Assert.That((string)title.Invoke(null, new object[] { state, catalog }), Does.Not.Contain(identity));
+            state.completed |= CampaignState.Bit(objective);
+            Assert.That((string)title.Invoke(null, new object[] { state, catalog }), Does.Contain(identity));
         }
 
         [TestCase(1920, 1080, true)]

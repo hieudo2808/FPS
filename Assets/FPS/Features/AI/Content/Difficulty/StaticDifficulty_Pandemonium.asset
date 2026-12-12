@@ -14,11 +14,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.StaticDifficultyProfileAsset
   difficulty: 3
   stats:
-    hpMultiplier: 3
-    damageMultiplier: 2
-    speedMultiplier: 1.5
-    maxConcurrentAttackers: 6
-    spawnIntervalMultiplier: 0.5
-    maxAliveMultiplier: 1.75
-    specialSpawnChance: 0.35
+    hpMultiplier: 1.15
+    damageMultiplier: 1.5
+    speedMultiplier: 1.25
+    maxConcurrentAttackers: 5
+    spawnIntervalMultiplier: 1.06
+    maxAliveMultiplier: 1.1
+    specialSpawnChance: 0.22
     enableRubberBanding: 1

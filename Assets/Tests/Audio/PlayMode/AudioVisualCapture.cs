@@ -125,6 +125,7 @@ namespace FPS.Tests
             network.SceneManager.OnLoadEventCompleted += OnLoaded;
             network.SceneManager.LoadScene("GameScene", LoadSceneMode.Single);
             yield return WaitFor(() => loaded, 180, "both peers to finish loading GameScene");
+            if (TestContext.CurrentContext.Test.Name.Contains("Insertion")) yield return CaptureInsertionDuringSetup();
             yield return WaitFor(() => CampaignMissionController.Instance != null
                 && CampaignMissionController.Instance.State.phase == CampaignPhase.Exploring, 150, "the two-operator insertion to finish");
             var campaign = CampaignMissionController.Instance;

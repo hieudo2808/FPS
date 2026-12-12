@@ -58,7 +58,7 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void DDA_StrongTeamTargetsOnePointOneTwoFive()
+        public void DDA_StrongTeamTargetIsCappedByMediumCeiling()
         {
             var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
             var sample = PlayerPerformanceSample.Create(1, 1f, 0f, 0f, 0f, 20, 8, 0);
@@ -66,7 +66,8 @@ namespace FPS.Tests
             var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { sample }, true);
 
             Assert.That(result.TeamPerformanceScore, Is.EqualTo(0.75f).Within(0.0001f));
-            Assert.That(result.TargetMultiplier, Is.EqualTo(1.125f).Within(0.0001f));
+            // The raw target is 1.125; the tier pass of 2026-12-12 caps Medium at 1.1.
+            Assert.That(result.TargetMultiplier, Is.EqualTo(1.1f).Within(0.0001f));
         }
 
         [TestCase(1, 4, 1f)]

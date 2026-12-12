@@ -131,9 +131,9 @@ namespace FPS
         public static string ObjectiveAction(CampaignObjectiveId id)
             => InteractionPromptView.Sentence(HintKeyText.Format(CampaignMissionController.Instance?.ContentCatalog?.FindObjective(id)?.title));
 
-        private string NavigationAction() => CampaignRules.TankIsNext(Campaign.State) ? CampaignRules.TankStatus(Campaign.State)
-            : Campaign.State.phase == CampaignPhase.Preparing ? CampaignRules.PartyGateText(Campaign.State.partyGate, true)
-            : Campaign.State.phase == CampaignPhase.AwaitingParty ? CampaignRules.PartyGateText(Campaign.State.partyGate, false)
+        private string NavigationAction() => CampaignRules.TankIsNext(Campaign.State) ? CampaignRules.TankStatus(Campaign.State, Campaign.ContentCatalog)
+            : Campaign.State.phase == CampaignPhase.Preparing ? CampaignRules.PartyGateText(Campaign.State.partyGate, true, Campaign.ContentCatalog)
+            : Campaign.State.phase == CampaignPhase.AwaitingParty ? CampaignRules.PartyGateText(Campaign.State.partyGate, false, Campaign.ContentCatalog)
             : UsesBoardingDestination(Campaign.State) ? "B2 freight lift" : ObjectiveAction(TrackedObjectiveId);
 
         internal static bool UsesBoardingDestination(CampaignState state) =>

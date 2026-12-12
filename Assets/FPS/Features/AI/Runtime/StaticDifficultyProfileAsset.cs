@@ -14,12 +14,12 @@ namespace FPS
         [SerializeField] private DifficultyStats stats = new DifficultyStats
         {
             hpMultiplier = 1f,
-            damageMultiplier = 1f,
-            speedMultiplier = 1f,
+            damageMultiplier = 0.85f,
+            speedMultiplier = 0.95f,
             maxConcurrentAttackers = 3,
-            spawnIntervalMultiplier = 1f,
-            maxAliveMultiplier = 1f,
-            specialSpawnChance = 0.15f,
+            spawnIntervalMultiplier = 1.595f,
+            maxAliveMultiplier = 0.7f,
+            specialSpawnChance = 0.08f,
             enableRubberBanding = false
         };
 
@@ -31,10 +31,10 @@ namespace FPS
     {
         public static DifficultyStats Get(DifficultyLevel level) => level switch
         {
-            DifficultyLevel.Easy => new DifficultyStats { hpMultiplier = 0.5f, damageMultiplier = 0.5f, speedMultiplier = 0.8f, maxConcurrentAttackers = 2, spawnIntervalMultiplier = 1.25f, maxAliveMultiplier = 0.7f, specialSpawnChance = 0.05f },
-            DifficultyLevel.Hard => new DifficultyStats { hpMultiplier = 1.5f, damageMultiplier = 1.5f, speedMultiplier = 1.2f, maxConcurrentAttackers = 4, spawnIntervalMultiplier = 0.75f, maxAliveMultiplier = 1.25f, specialSpawnChance = 0.2f, enableRubberBanding = true },
-            DifficultyLevel.Pandemonium => new DifficultyStats { hpMultiplier = 3f, damageMultiplier = 2f, speedMultiplier = 1.5f, maxConcurrentAttackers = 6, spawnIntervalMultiplier = 0.5f, maxAliveMultiplier = 1.75f, specialSpawnChance = 0.35f, enableRubberBanding = true },
-            _ => new DifficultyStats { hpMultiplier = 1f, damageMultiplier = 1f, speedMultiplier = 1f, maxConcurrentAttackers = 3, spawnIntervalMultiplier = 1f, maxAliveMultiplier = 1f, specialSpawnChance = 0.15f }
+            DifficultyLevel.Easy => new DifficultyStats { hpMultiplier = 0.85f, damageMultiplier = 0.55f, speedMultiplier = 0.8f, maxConcurrentAttackers = 2, spawnIntervalMultiplier = 2.3f, maxAliveMultiplier = 0.5f, specialSpawnChance = 0.03f },
+            DifficultyLevel.Hard => new DifficultyStats { hpMultiplier = 1.1f, damageMultiplier = 1.15f, speedMultiplier = 1.1f, maxConcurrentAttackers = 4, spawnIntervalMultiplier = 1.285f, maxAliveMultiplier = 0.9f, specialSpawnChance = 0.14f, enableRubberBanding = true },
+            DifficultyLevel.Pandemonium => new DifficultyStats { hpMultiplier = 1.15f, damageMultiplier = 1.5f, speedMultiplier = 1.25f, maxConcurrentAttackers = 5, spawnIntervalMultiplier = 1.06f, maxAliveMultiplier = 1.1f, specialSpawnChance = 0.22f, enableRubberBanding = true },
+            _ => new DifficultyStats { hpMultiplier = 1f, damageMultiplier = 0.85f, speedMultiplier = 0.95f, maxConcurrentAttackers = 3, spawnIntervalMultiplier = 1.595f, maxAliveMultiplier = 0.7f, specialSpawnChance = 0.08f }
         };
 
         public static bool TryGetOverride(
