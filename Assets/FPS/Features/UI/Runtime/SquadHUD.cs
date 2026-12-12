@@ -73,7 +73,8 @@ namespace FPS
                 Row row = rows[rowIndex++];
                 row.root.SetActive(true);
                 row.playerId = entry.playerId;
-                row.name.text = CampaignCodename.For(entry.character);
+                row.name.richText = row.tag.richText = false;
+                row.name.text = row.tag.text = TeammateCue.TagText(entry.displayName.ToString());
             }
             for (; rowIndex < rows.Count; rowIndex++)
             {
@@ -100,6 +101,7 @@ namespace FPS
         private void RenderRows()
         {
             if (campaign == null) return;
+            placedCount = 0;
             for (int i = 0; i < rows.Count; i++)
             {
                 Row row = rows[i];

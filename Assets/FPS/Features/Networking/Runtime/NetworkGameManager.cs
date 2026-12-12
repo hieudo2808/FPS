@@ -575,15 +575,16 @@ namespace FPS
             NetworkManager manager = NetworkManager.Singleton;
             if (manager != null && manager.IsListening && manager.IsServer)
             {
-                var clients = new List<ulong>(manager.ConnectedClientsIds);
-                for (int i = 0; i < clients.Count; i++)
-                {
-                    ulong clientId = clients[i];
-                    if (clientId != manager.LocalClientId)
-                        manager.DisconnectClient(clientId, SessionDisconnectReason.HostEndedSession.ToString());
-                }
+                if (NotifySessionEnding(manager))
+                    await Task.Delay(TimeSpan.FromSeconds(HostQuitPolicy.NotifySeconds));
 
-                await Task.Delay(TimeSpan.FromMilliseconds(500));
+                if (manager != null && manager.IsListening && manager.IsServer)
+                {
+                    // Keep a reason for peers which missed the notice.
+                    foreach (ulong clientId in new List<ulong>(manager.ConnectedClientsIds))
+                        if (clientId != manager.LocalClientId)
+                            manager.DisconnectClient(clientId, SessionDisconnectReason.HostEndedSession.ToString());
+                }
             }
 
             LastDisconnectMessage = SessionDisconnectReason.UserLeft.ToString();
@@ -629,12 +630,13 @@ namespace FPS
             room.Players.Clear();
             foreach (ulong clientId in manager.ConnectedClientsIds)
             {
-                TryGetPlayerCharacter(clientId, out var character);
+                byte selection = TryGetPlayerCharacter(clientId, out var character)
+                    && !room.IsTakenByOther(clientId, character) ? (byte)character : PlayerLobbyData.Unselected;
                 if (!TryGetApprovedPlayerName(clientId, out var name)) name = "Player";
                 room.Players.Add(new PlayerLobbyData
                 {
                     clientId = clientId, playerName = new FixedString64Bytes(name),
-                    characterId = (byte)character, isReady = false
+                    characterId = selection, isReady = false
                 });
             }
             room.LobbyDifficulty.Value = SelectedDifficulty;
@@ -649,6 +651,8 @@ namespace FPS
 
         private void EnterReturnedLobby()
         {
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
             matchStarted = false;
             IsInLobby = true;
             sessionCoordinator.Transition(SessionState.Lobby);
@@ -656,18 +660,17 @@ namespace FPS
 
         public void StartMatch() => _ = StartMatchAsync();
 
-        public Task<SessionOperationResult> StartMatchAsync(CancellationToken cancellationToken = default)
-            => StartMatchAsync(null, cancellationToken);
-
-        internal async Task<SessionOperationResult> StartMatchAsync(
-            Func<SessionOperationResult> validateDeploy, CancellationToken cancellationToken = default)
+        public async Task<SessionOperationResult> StartMatchAsync(CancellationToken cancellationToken = default)
         {
+            var room = WaitingRoomManager.Instance;
+            if (room == null)
+                return SessionOperationResult.Failure(SessionFailureReason.Busy, "The lobby is unavailable.");
             if (!IsHosting || !IsInLobby)
                 return SessionOperationResult.Failure(SessionFailureReason.Unknown, "Only the lobby host can start the match.");
             if (cancellationToken.IsCancellationRequested)
                 return SessionOperationResult.Failure(SessionFailureReason.Cancelled, "Match loading was cancelled.");
 
-            var validation = validateDeploy?.Invoke() ?? SessionOperationResult.Success();
+            var validation = room.ValidateDeploy();
             if (!validation.Succeeded) return validation;
 
             if (!sessionCoordinator.TryBegin(
@@ -703,7 +706,7 @@ namespace FPS
             }
 
             // A ready-state update can arrive during the frame we left for rendering.
-            validation = validateDeploy?.Invoke() ?? SessionOperationResult.Success();
+            validation = room.ValidateDeploy();
             if (!validation.Succeeded)
             {
                 sessionCoordinator.Complete(operation, SessionState.Lobby);
@@ -1354,23 +1357,6 @@ namespace FPS
                 health.SetCampaignSpectating();
         }
 
-        internal bool SetPlayerCharacter(ulong clientId, PlayerCharacterId characterId)
-        {
-            if (!Enum.IsDefined(typeof(PlayerCharacterId), characterId)
-                || playerRegistry == null
-                || !playerRegistry.TryGetByClientId(clientId, out PlayerSessionRecord record))
-            {
-                return false;
-            }
-
-            if (!TryGetPlayerPrefab(characterId, out _))
-                return false;
-
-            record.CharacterId = characterId;
-            SyncLobbyCharacterSelectionsToRegistry();
-            return true;
-        }
-
         internal bool TryGetPlayerCharacter(ulong clientId, out PlayerCharacterId characterId)
         {
             if (playerRegistry != null && playerRegistry.TryGetByClientId(clientId, out PlayerSessionRecord record))
@@ -1764,23 +1750,29 @@ namespace FPS
             return false;
         }
 
-        private IEnumerator NotifyClientsThenQuit(NetworkManager manager)
+        private static bool NotifySessionEnding(NetworkManager manager)
         {
-            intentionalShutdown = true;
             var clients = new List<ulong>(manager.ConnectedClientsIds);
             clients.Remove(NetworkManager.ServerClientId);
-            GameLog.Info($"[Session] Window close: notifying {clients.Count} client(s) before quitting.");
+            if (clients.Count == 0 || manager.CustomMessagingManager == null) return false;
             using (var writer = new FastBufferWriter(1, Allocator.Temp))
             {
                 // Let NGO and the transport send the notice while the peers are still connected.
                 manager.CustomMessagingManager.SendNamedMessage(HostEndedMessage, clients, writer);
             }
 
-            yield return new WaitForSecondsRealtime(HostQuitPolicy.NotifySeconds);
+            return true;
+        }
+
+        private IEnumerator NotifyClientsThenQuit(NetworkManager manager)
+        {
+            intentionalShutdown = true;
+            if (NotifySessionEnding(manager))
+                yield return new WaitForSecondsRealtime(HostQuitPolicy.NotifySeconds);
             if (manager != null && manager.IsListening)
             {
                 // Keep the disconnect reason for peers that did not handle the notice.
-                clients = new List<ulong>(manager.ConnectedClientsIds);
+                var clients = new List<ulong>(manager.ConnectedClientsIds);
                 foreach (ulong clientId in clients)
                     if (clientId != NetworkManager.ServerClientId)
                         manager.DisconnectClient(clientId, SessionDisconnectReason.HostEndedSession.ToString());

@@ -57,7 +57,7 @@ Transform:
   m_GameObject: {fileID: 179555055053509699}
   serializedVersion: 2
   m_LocalRotation: {x: -0.000000059604645, y: -0.00000019371508, z: -0.000000119209275, w: -1}
-  m_LocalPosition: {x: 5.308539e-10, y: 0.0015930014, z: 0.0023022469}
+  m_LocalPosition: {x: -0.000010299152, y: 0.0016330009, z: 0.0023022466}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -324,10 +324,7 @@ MonoBehaviour:
   alignAuthoredSightAxis: 1
   aimedSightCameraLocalPosition: {x: 0, y: 0, z: 0.35}
   weaponData: {fileID: 11400000, guid: ae34ccdb45f4d834d8db00259aaada52, type: 2}
-  bulletPool: {fileID: 1298869149142028883}
-  allowInstantiateFallbackInDevelopment: 1
-  magazineOnGun: {fileID: 0}
-  magazineInHand: {fileID: 0}
+  muzzleTracer: {fileID: 0}
 --- !u!1 &886638281883437379
 GameObject:
   m_ObjectHideFlags: 0
@@ -749,7 +746,7 @@ Transform:
   m_GameObject: {fileID: 1805125436121461355}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 2.4239877e-10, y: -7.494266e-11, z: 0.00425415}
+  m_LocalPosition: {x: -0.000004043347, y: -0.000045399724, z: 0.004254151}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []

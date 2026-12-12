@@ -14,6 +14,7 @@ namespace FPS
         [SerializeField, Range(0f, 45f)] private float launchElevation = 10f;
         [SerializeField, Min(.1f)] private float fuseDuration = 6f;
         private readonly NetworkVariable<ThrowableKind> kind = new();
+        private ThrowableKind initialKind;
         private Rigidbody body;
         private Vector3 launchVelocity;
         private NetworkObject thrower;
@@ -22,7 +23,7 @@ namespace FPS
         private bool detonated;
         public void InitializeServer(ThrowableKind throwable, ulong owner, NetworkObject source, Vector3 direction)
         {
-            kind.Value = throwable; attacker = owner; thrower = source;
+            initialKind = throwable; attacker = owner; thrower = source;
             launchVelocity = CalculateLaunchVelocity(direction);
         }
 
@@ -93,6 +94,8 @@ namespace FPS
         }
         public override void OnNetworkSpawn()
         {
+            // NGO has bound the NetworkVariable before serializing the spawn to observers.
+            if (IsServer) kind.Value = initialKind;
             body = GetComponent<Rigidbody>();
             body.isKinematic = !IsServer;
             if (incendiaryCore != null) incendiaryCore.SetActive(kind.Value == ThrowableKind.Incendiary);

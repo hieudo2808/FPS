@@ -24,6 +24,17 @@ namespace FPS
         private static GameObject gameplaySelection;
         private static int backFrame = -1;
         private static bool changing, clearing;
+        public static bool LeavingGameplay { get; private set; }
+
+        public static void LeaveGameplay()
+        {
+            LeavingGameplay = true;
+            cursorLock = CursorLockMode.None;
+            cursorVisible = true;
+            Clear();
+            Cursor.lockState = CursorLockMode.None;
+            Cursor.visible = true;
+        }
         public static event Action Changed;
         public static UiScreen Top => entries.Count == 0 ? UiScreen.Gameplay : entries[^1].screen;
         public static bool Contains(UiScreen screen) => entries.Exists(e => e.screen == screen);
@@ -37,12 +48,18 @@ namespace FPS
                 foreach (var entry in entries) if (entry.root != null) entry.root.SetActive(false);
                 Cursor.visible = cursorVisible; Cursor.lockState = cursorLock;
             }
+            LeavingGameplay = false;
             entries.Clear(); Changed = null; backFrame = -1; changing = clearing = false;
             InputManager.GameplayInputBlocked = false;
             SceneManager.activeSceneChanged -= OnSceneChanged;
             SceneManager.activeSceneChanged += OnSceneChanged;
         }
-        private static void OnSceneChanged(Scene before, Scene after) => Clear();
+        private static void OnSceneChanged(Scene before, Scene after)
+        {
+            if (LeavingGameplay) LeaveGameplay();
+            else Clear();
+            LeavingGameplay = false;
+        }
 
         public static void Push(UiScreen screen, GameObject root, Action close, Action back = null, bool blocksGameplay = true)
         {

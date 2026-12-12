@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="vi"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Factory · Bằng chứng từ máy chủ phòng</title>
+<style>
+*{box-sizing:border-box}body{background:#101416;color:#e5eded;font:16px/1.5 system-ui;margin:0 auto;padding:3vw;max-width:1540px}h1{font-size:clamp(24px,3vw,40px);letter-spacing:-.03em;line-height:1.2;margin:.3em 0}header{color:#efad77;font-weight:700}main{display:grid;grid-template-columns: minmax(0,1fr) minmax(320px,29%);gap:2vw;align-items:start}video{display:block;max-height:69vh;width:100%;background:#000}button{color:inherit;font:inherit;text-align:left;padding:.7em;border:0;border-top:1px solid #415055;display:flex;gap:1em;width:100%;background:none;cursor:pointer}button:hover,button[aria-pressed=true]{background:#24363a}time,a{color:#98dfd3}time{font-variant-numeric:tabular-nums}p{color:#c4cecf}aside{font-size:.94rem}#note{font-size:1.1em}a{margin-right:1em} @media(max-width:850px){main{display:block}aside{margin-top:2em}}
+</style>
+<header>OUTBREAK PROTOCOL &nbsp; / &nbsp; MULTIPLAYER 01 &nbsp; / &nbsp; 12.12.2026</header>
+<h1>Factory nhìn từ máy chủ phòng</h1>
+<p>Chọn mốc để dừng tại khung hình cần xem. Bấm phát để theo dõi diễn biến. Bốn ảnh đều khớp với video này.</p>
+<main><section><video controls preload="metadata" src="../TeamLog/Outbreak%20Protocol%202026-12-12%2015-11-27.mp4"></video>
+<p id="note" aria-live="polite"></p><a id="pic" hidden>Ảnh gốc</a>
+<a href="MP1-2026-12-12.md">Báo cáo kỹ thuật</a><a href="MP1/MatchVideo.txt">Kết quả ghép ảnh</a></section><aside aria-label="Các mốc video"></aside></main>
+<script>
+const marks=[
+[0.1,'Chờ vào trận','Bản ghi bắt đầu khi đã qua phòng chờ. Không có hình màn chọn nhân vật hoặc hàng số 4.'],
+[30,'Bốn người đáp xuống','Cảnh đổ bộ có bốn nhân vật. Tư thế trong phim mở màn và trạng thái điều khiển sau đó cần được xét riêng.'],
+[41.819,'Ba dòng RAVEN','Trong góc nhìn thứ nhất của host có ba đồng đội cùng tên đặc vụ. Vạch vàng là sơn sân đáp.','155830'],
+[51.859,'Vật thể che tầm nhìn','Vật thể đen chiếm gần hết khung hình. Vẫn thấy viền và nhãn đồng đội phía sau.','155841'],
+[56.908,'Nhãn chồng lên nhau','Hai nhãn cùng xuất hiện gần một vị trí trên màn hình. Không có bước tách nhãn thường trong UpdateTag.','155845'],
+[71.356,'Tư thế khác nhau','Một đồng đội giơ tay cao, hai người hạ tay. Video không ghi phím điều khiển của từng người.','155901'],
+[167,'Vật thể màu đỏ','Biến thể màu đỏ cũng lớn hơn người. Đối chiếu tỷ lệ mô hình cầm tay trong bản build.'],
+[177.9,'Con trỏ ở Leave Match','Con trỏ vẫn hiện. Dòng gợi ý cho biết thao tác kết thúc phòng cho cả đội. Video tiếp tục gameplay, không ghi được bước trở về menu.'],
+[187.5,'Vật thể đỏ và đồng đội','Có thể so sánh trực tiếp hình dáng và kích thước tương đối trong cùng khung hình.'],
+[210.7,'Kết thúc bản ghi','Host vẫn ở sân đáp. Không thể suy ra thời điểm mất kết nối của máy khác từ khung này.']];
+const v=document.querySelector("video"), pic=document.querySelector("#pic"), list=document.querySelector("aside");
+function choose(i){const [s,title,note,file]=marks[i];v.pause();v.currentTime=s;document.querySelector("#note").textContent=note;pic.hidden=!file;if(file){pic.href='../TeamLog/Screenshot%202026-12-12%20'+file+'.png';pic.textContent='Ảnh '+file}Array.from(list.children).forEach((b,j)=>b.setAttribute("aria-pressed",i===j))}
+marks.forEach(([s,title],i)=>{const b=document.createElement("button"),t=document.createElement("time");t.textContent=new Date(s*1000).toISOString().slice(14,19);b.append(t,title);b.onclick=()=>choose(i);list.append(b)});
+if(v.readyState)choose(2);else v.addEventListener("loadedmetadata",()=>choose(2),{once:true});
+</script></html>

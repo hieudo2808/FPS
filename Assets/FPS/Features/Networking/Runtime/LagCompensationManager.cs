@@ -77,6 +77,13 @@ namespace FPS
             return NetworkManager.Singleton.IsServer;
         }
 
+        // NGO processes remote RPCs in EarlyUpdate, then advances its server clock
+        // by this frame's unscaled interval in PreUpdate. Account for it just once.
+        public static double ReceiveTime(double clock, bool early, double dt)
+        {
+            return early ? clock + dt : clock;
+        }
+
         public static double GetServerTime()
         {
             if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening)

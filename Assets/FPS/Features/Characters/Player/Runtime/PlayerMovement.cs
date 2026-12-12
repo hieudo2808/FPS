@@ -91,6 +91,11 @@ namespace FPS
         private Dictionary<int, PlayerInputPayload> pendingInputs;
         private readonly List<int> staleInputTicks = new();
         private int nextServerTick;
+        private int lastSnapshotTick = -1;
+        private uint transferSerial;
+        private int lastServerSampleTick;
+        private long tickOffset;
+        private bool ownerClockInitialized;
         private PlayerInputPayload lastInput;
         private bool hasLastInput;
         private bool hasStartedServerTicking;
@@ -160,6 +165,7 @@ namespace FPS
                     ? NetworkManager.ServerTime.Tick
                     : 0
             };
+            lastServerSampleTick = networkTimer.CurrentTick;
             groundMask = LayerMask.GetMask("Ground");
             playerHealth = GetComponent<PlayerHealth>();
             weaponManager = GetComponent<WeaponManager>();
@@ -243,6 +249,8 @@ namespace FPS
                 }
             }
 
+            if (IsOwner && !IsServer && NetworkManager != null && NetworkManager.IsListening)
+                AlignOwnerClock(NetworkManager.ServerTime.Tick);
             networkTimer.Accumulate(Time.deltaTime);
 
             while (networkTimer.CanTick())
@@ -366,8 +374,10 @@ namespace FPS
             }
             else
             {
+                input.tick = (int)(input.tick + tickOffset);
                 var packet = new PlayerCommandPacket
                 {
+                    transferSerial = transferSerial,
                     commandCount = (byte)Mathf.Min(3, sentInputHistoryCount + 1),
                     latest = input,
                     previous1 = previousSentInput1,
@@ -390,7 +400,8 @@ namespace FPS
         [ServerRpc(Delivery = RpcDelivery.Unreliable)]
         private void SendInputServerRpc(PlayerCommandPacket packet, ServerRpcParams rpcParams = default)
         {
-            if (rpcParams.Receive.SenderClientId != OwnerClientId)
+            if (rpcParams.Receive.SenderClientId != OwnerClientId || packet.transferSerial != transferSerial
+                || serverReplicationStopped || packet.commandCount == 0 || packet.commandCount > 3)
                 return;
 
             if (pendingInputs == null)
@@ -400,18 +411,10 @@ namespace FPS
             for (int i = count - 1; i >= 0; i--)
             {
                 PlayerInputPayload input = packet.GetCommand(i);
-                int expectedTick = hasStartedServerTicking
-                    ? nextServerTick
-                    : NetworkManager.ServerTime.Tick;
-                if (!TrySanitizeInput(input, expectedTick, out PlayerInputPayload sanitized))
-                {
+                // Validate age against the network clock, not the cursor of a starving queue.
+                if (!TrySanitizeInput(input, NetworkManager.ServerTime.Tick, out PlayerInputPayload sanitized)
+                    || (hasProcessedCommandSequence && !NetworkSequence.IsNewer(input.sequence, lastProcessedCommandSequence)))
                     continue;
-                }
-
-                if (hasStartedServerTicking && sanitized.tick < nextServerTick)
-                {
-                    continue;
-                }
 
                 if (pendingInputs.Count >= 256 && !pendingInputs.ContainsKey(sanitized.tick))
                 {
@@ -528,23 +531,41 @@ namespace FPS
 
         public bool TryGetLatestFireReference(out uint inputSequence, out int inputTick)
         {
-            if (IsOwner)
+            if (IsOwner && !IsServer)
             {
-                inputSequence = localCommandSequence;
-                // Owner actions use NGO's local clock; ServerTime is buffered for remote presentation.
-                int netTick = NetworkManager != null && NetworkManager.IsListening ? NetworkManager.LocalTime.Tick : 0;
-                inputTick = netTick > 0 ? netTick : (networkTimer != null ? networkTimer.CurrentTick : 0);
-                return true;
+                // Use the sequence and network timestamp of the same emitted command.
+                inputSequence = previousSentInput1.sequence;
+                inputTick = previousSentInput1.tick;
+                return sentInputHistoryCount != 0;
             }
+            return TryGetConfirmedFireReference(out inputSequence, out inputTick);
+        }
 
+        // NGO buffers ServerTime behind the server and predicts LocalTime ahead.
+        // Estimate the action time separately from the input history lookup key.
+        public int EstimateActionTick(int sampleTick)
+        {
+            if (IsServer || NetworkManager == null || !NetworkManager.IsListening) return sampleTick;
+            int behind = NetworkManager.ServerTime.Tick;
+            return behind + (NetworkManager.LocalTime.Tick - behind) / 2;
+        }
+
+        public bool TryGetConfirmedFireReference(out uint inputSequence, out int inputTick)
+        {
             inputSequence = confirmedFireInputSequence;
             inputTick = confirmedFireTick;
             return hasConfirmedFireReference;
         }
 
-        public bool TryGetConfirmedFireReference(out uint inputSequence, out int inputTick)
+        // Keep prediction indexes monotonic. Only the timestamp on the wire follows NGO.
+        private void AlignOwnerClock(int tick)
         {
-            return TryGetLatestFireReference(out inputSequence, out inputTick);
+            long error = tick - (networkTimer.CurrentTick + tickOffset);
+            if (!ownerClockInitialized || error > 8 || error < -8)
+            {
+                tickOffset = (long)tick - networkTimer.CurrentTick;
+                ownerClockInitialized = true;
+            }
         }
 
         private static bool IsFinite(float value)
@@ -561,6 +582,15 @@ namespace FPS
             if (serverReplicationStopped || pendingInputs == null)
                 return;
 
+            if (!hasStartedServerTicking && pendingInputs.Count > 0)
+                CleanupOldInputs();
+            if (hasStartedServerTicking && repeatedInputTicks > maxRepeatedInputTicks && pendingInputs.Count > 0)
+            {
+                // Consume at most one command per server step even after a long outage.
+                CleanupOldInputs();
+                if (pendingInputs.Count >= SERVER_INPUT_BUFFER_TICKS)
+                    nextServerTick = GetMinPendingTick();
+            }
             if (!hasStartedServerTicking)
             {
                 // FIX 2: Chờ đủ buffer trước khi bắt đầu simulate
@@ -605,6 +635,7 @@ namespace FPS
                 {
                     input.move = Vector2.zero;
                     input.sprint = false;
+                    input.aim = false;
                 }
             }
 
@@ -616,14 +647,19 @@ namespace FPS
                 input.jumpPressed = false;
                 // A downed player cannot move but still turns to aim the sidearm.
                 bool canLook = health != null && health.IsDownedConscious && CampaignMissionController.Instance?.BlocksInput != true;
-                if (!canLook) input.yaw = transform.eulerAngles.y;
+                if (!canLook)
+                {
+                    input.yaw = transform.eulerAngles.y;
+                    input.aim = false;
+                }
             }
             transform.rotation = Quaternion.Euler(0f, input.yaw, 0f);
             SimulateTick(input, TICK_DT);
             RecordServerAim(input, nextServerTick);
 
-            if (nextServerTick % STATE_SEND_EVERY_N_TICKS == 0)
-                SendStateClientRpc(CaptureState(nextServerTick));
+            // Snapshot time cannot move backwards when the input cursor is re-anchored.
+            if (++lastServerSampleTick % STATE_SEND_EVERY_N_TICKS == 0)
+                SendStateClientRpc(CaptureState(lastServerSampleTick));
 
             nextServerTick++;
         }
@@ -644,13 +680,12 @@ namespace FPS
 
         private void CleanupOldInputs()
         {
-            if (pendingInputs.Count <= 200)
-                return;
-
             staleInputTicks.Clear();
-            foreach (var key in pendingInputs.Keys)
-                if (key < nextServerTick - 100)
-                    staleInputTicks.Add(key);
+            int oldest = NetworkManager.ServerTime.Tick - NetworkHardeningRuntime.Current.MaxPastInputTicks;
+            foreach (var pair in pendingInputs)
+                if (pair.Key < oldest || (hasProcessedCommandSequence &&
+                    !NetworkSequence.IsNewer(pair.Value.sequence, lastProcessedCommandSequence)))
+                    staleInputTicks.Add(pair.Key);
 
             foreach (var key in staleInputTicks)
                 pendingInputs.Remove(key);
@@ -663,6 +698,13 @@ namespace FPS
         [ClientRpc(Delivery = RpcDelivery.Unreliable)]
         private void SendStateClientRpc(PlayerStatePayload state)
         {
+            if (state.transferSerial != transferSerial)
+            {
+                // Late observers did not receive earlier scene transfers.
+                if (IsOwner || IsServer || !NetworkSequence.IsNewer(state.transferSerial, transferSerial)) return;
+                transferSerial = state.transferSerial;
+                remoteSnapshots.Reset();
+            }
             if (IsOwner && !IsServer)
             {
                 Reconcile(state);
@@ -681,12 +723,16 @@ namespace FPS
 
         private void Reconcile(PlayerStatePayload serverState)
         {
+            if (serverState.tick <= lastSnapshotTick) return;
+            lastSnapshotTick = serverState.tick;
             CaptureConfirmedFireReference(serverState.lastProcessedCommand);
-            int index = serverState.tick % BUFFER_SIZE;
+            if (!hasConfirmedFireReference || confirmedFireInputSequence != serverState.lastProcessedCommand)
+                return;
+            int index = confirmedFireTick % BUFFER_SIZE;
             var predicted = stateBuffer[index];
 
             // Bỏ qua nếu tick không khớp (state cũ hơn buffer)
-            if (predicted.tick != serverState.tick)
+            if (predicted.tick != confirmedFireTick)
                 return;
 
             float error = Vector3.Distance(predicted.position, serverState.position);
@@ -700,7 +746,7 @@ namespace FPS
                 : transform.position;
 
             ApplyAuthoritativeState(serverState);
-            ReplayFrom(serverState.tick + 1);
+            ReplayFrom(confirmedFireTick + 1);
 
             // Cập nhật tick positions sau replay
             previousTickPosition = transform.position;
@@ -727,7 +773,7 @@ namespace FPS
             if (inputBuffer == null || networkTimer == null)
                 return;
 
-            int newestTick = networkTimer.CurrentTick;
+            int newestTick = networkTimer.CurrentTick - 1;
             int oldestTick = Mathf.Max(0, newestTick - BUFFER_SIZE + 1);
             for (int tick = newestTick; tick >= oldestTick; tick--)
             {
@@ -798,8 +844,24 @@ namespace FPS
             aimHeld = state.aiming;
         }
 
+        internal void SetTransferSerial(uint serial) => transferSerial = serial;
+
         public void TeleportForRespawn(Vector3 position, Quaternion rotation)
         {
+            pendingInputs?.Clear();
+            hasStartedServerTicking = hasLastInput = hasProcessedCommandSequence = false;
+            lastInput = previousSentInput1 = previousSentInput2 = default;
+            sentInputHistoryCount = 0;
+            repeatedInputTicks = nextServerTick = 0;
+            lastProcessedCommandSequence = 0;
+            lastSnapshotTick = -1;
+            hasConfirmedFireReference = ownerClockInitialized = hasTickedOnce = false;
+            jumpQueued = sprintHeld = aimHeld = serverSprinting = false;
+            cachedMove = Vector2.zero;
+            networkTimer?.Reset();
+            if (inputBuffer != null) System.Array.Clear(inputBuffer, 0, inputBuffer.Length);
+            if (stateBuffer != null) System.Array.Clear(stateBuffer, 0, stateBuffer.Length);
+            if (serverAimHistory != null) System.Array.Clear(serverAimHistory, 0, serverAimHistory.Length);
             bool controllerWasEnabled = controller != null && controller.enabled;
             if (controller != null)
                 controller.enabled = false;
@@ -1040,6 +1102,7 @@ namespace FPS
             return new PlayerStatePayload
             {
                 tick = tick,
+                transferSerial = transferSerial,
                 lastProcessedCommand = lastProcessedCommandSequence,
                 position = transform.position,
                 planarSpeed = planarSpeed,

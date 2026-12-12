@@ -127,7 +127,9 @@ namespace FPS
 
         private void BeginMenuLoading()
         {
-            if (NeedsMenuLoad) ShowSceneLoading(LoadingDestination.Menu);
+            if (!NeedsMenuLoad) return;
+            UiStateStack.LeaveGameplay();
+            ShowSceneLoading(LoadingDestination.Menu);
         }
 
         private async Task ReturnToMenuCoreAsync(bool clearReconnectCredentials)

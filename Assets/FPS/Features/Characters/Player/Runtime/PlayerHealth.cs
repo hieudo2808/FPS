@@ -81,10 +81,24 @@ namespace FPS
                 SendCampaignTransfer();
         }
 
+        private void BeginTransfer()
+        {
+            campaignTransferSerial++;
+            GetComponent<PlayerMovement>()?.SetTransferSerial(campaignTransferSerial);
+        }
+
+        private bool AcceptTransfer(uint serial)
+        {
+            if (IsServer || !NetworkSequence.IsNewer(serial, campaignTransferSerial)) return false;
+            campaignTransferSerial = serial;
+            GetComponent<PlayerMovement>()?.SetTransferSerial(serial);
+            return true;
+        }
+
         public void RelocateCampaign(Vector3 position, Quaternion rotation)
         {
             if (!IsServer) return;
-            campaignTransferSerial++;
+            BeginTransfer();
             campaignTransferPending = true;
             campaignTransferPosition = position;
             campaignTransferRotation = rotation;
@@ -100,8 +114,11 @@ namespace FPS
         [ClientRpc]
         private void CampaignTransferClientRpc(Vector3 position, Quaternion rotation, uint serial)
         {
-            ApplyRespawnPose(position, rotation);
-            if (IsOwner) AcknowledgeCampaignTransferServerRpc(serial);
+            if (AcceptTransfer(serial))
+            {
+                ApplyRespawnPose(position, rotation);
+            }
+            if (IsOwner && serial == campaignTransferSerial) AcknowledgeCampaignTransferServerRpc(serial);
         }
         [ServerRpc]
         private void AcknowledgeCampaignTransferServerRpc(uint serial)
@@ -134,7 +151,7 @@ namespace FPS
             preparedSnapshot = snapshot;
             preparedAsReconnect = true;
             ApplyPreparedSnapshotServer();
-            BeginReconnectRestoreClientRpc(snapshot, CreateOwnerRpcParams());
+            BeginReconnectRestoreClientRpc(snapshot, campaignTransferSerial, CreateOwnerRpcParams());
         }
 
         public float CurrentHealth => networkHealth.Value;
@@ -189,7 +206,7 @@ namespace FPS
             HealthChangedEvent?.Invoke(networkHealth.Value, maxHealth);
 
             if (IsServer && preparedAsReconnect)
-                BeginReconnectRestoreClientRpc(preparedSnapshot, CreateOwnerRpcParams());
+                BeginReconnectRestoreClientRpc(preparedSnapshot, campaignTransferSerial, CreateOwnerRpcParams());
         }
 
         public override void OnNetworkDespawn()
@@ -385,12 +402,18 @@ namespace FPS
 
             GetComponent<SurvivalInventory>()?.CancelUseServer();
             GetComponent<SurvivalInventory>()?.CancelThrowServer();
+            if (campaignTransferPending)
+            {
+                campaignTransferPending = false;
+                networkInputReady.Value = true;
+            }
+            BeginTransfer();
             ApplyRespawnPose(position, rotation);
             networkIsDead.Value = false;
             networkLifeState.Value = PlayerLifeState.Alive;
             networkLifeStateDeadline.Value = 0.0;
             networkHealth.Value = maxHealth;
-            RespawnClientRpc(position, rotation);
+            RespawnClientRpc(position, rotation, campaignTransferSerial);
         }
 
         public void PrepareInitialSpawn(SessionPlayerId playerId)
@@ -501,6 +524,7 @@ namespace FPS
                 : 0.0;
             networkInputReady.Value = !preparedAsReconnect;
             GetComponent<PlayerInfectionController>()?.SetInfectionServer(preparedSnapshot.infection);
+            BeginTransfer();
             ApplyRespawnPose(preparedSnapshot.position, preparedSnapshot.rotation);
 
             WeaponManager manager = GetComponent<WeaponManager>();
@@ -526,8 +550,9 @@ namespace FPS
         }
 
         [ClientRpc]
-        private void BeginReconnectRestoreClientRpc(PlayerRuntimeSnapshot snapshot, ClientRpcParams rpcParams = default)
+        private void BeginReconnectRestoreClientRpc(PlayerRuntimeSnapshot snapshot, uint serial, ClientRpcParams rpcParams = default)
         {
+            if (!IsServer && !AcceptTransfer(serial)) return;
             snapshot.ValidateSchema();
             CombatFeedbackReset?.Invoke();
             ApplyRespawnPose(snapshot.position, snapshot.rotation);
@@ -552,16 +577,16 @@ namespace FPS
             });
             if (IsSpawned && NetworkManager != null && NetworkManager.IsListening)
             {
-                AcknowledgeReconnectRestoreServerRpc(snapshot.revision);
+                AcknowledgeReconnectRestoreServerRpc(snapshot.revision, serial);
             }
         }
 
         [ServerRpc]
-        private void AcknowledgeReconnectRestoreServerRpc(uint revision, ServerRpcParams rpcParams = default)
+        private void AcknowledgeReconnectRestoreServerRpc(uint revision, uint serial, ServerRpcParams rpcParams = default)
         {
             if (rpcParams.Receive.SenderClientId != OwnerClientId)
                 return;
-            if (!preparedAsReconnect || revision != preparedSnapshot.revision)
+            if (serial != campaignTransferSerial || !preparedAsReconnect || revision != preparedSnapshot.revision)
                 return;
 
             networkInputReady.Value = true;
@@ -580,10 +605,11 @@ namespace FPS
         }
 
         [ClientRpc]
-        private void RespawnClientRpc(Vector3 position, Quaternion rotation)
+        private void RespawnClientRpc(Vector3 position, Quaternion rotation, uint serial)
         {
+            if (!IsServer && !AcceptTransfer(serial)) return;
             CombatFeedbackReset?.Invoke();
-            ApplyRespawnPose(position, rotation);
+            if (!IsServer) ApplyRespawnPose(position, rotation);
         }
 
         private void ApplyRespawnPose(Vector3 position, Quaternion rotation)

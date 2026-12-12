@@ -64,6 +64,8 @@ namespace FPS
                 && currentInteractable is ILockedInteractable locked && !currentInteractable.CanInteract && locked.CanInspect)
                 locked.TrackLockedObjective();
 
+            if (InputManager.Instance != null && InputManager.Instance.ActionsAsset?.FindAction("Interact")?.WasPressedThisFrame() == true)
+                GameLog.Info(() => $"[Interact] F down target={(currentInteractable as Component)?.name ?? "none"} canInteract={currentInteractable?.CanInteract} inputDown={GetInteractInputDown()} gameplayBlocked={InputManager.GameplayInputBlocked} frame={Time.frameCount}");
             if (currentInteractable != null)
             {
                 if (currentInteractable.CanInteract && GetInteractInputDown())

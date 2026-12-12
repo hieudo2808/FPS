@@ -161,7 +161,7 @@ namespace FPS
 
         public void LeaveMatch()
         {
-            UiStateStack.Clear();
+            UiStateStack.LeaveGameplay();
             EventSystem.current?.SetSelectedGameObject(null);
             if (NetworkGameManager.Instance != null)
                 NetworkGameManager.Instance.Disconnect();

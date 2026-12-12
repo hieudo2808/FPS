@@ -306,8 +306,6 @@ namespace FPS
             // deadline is published; otherwise Weapon ignores the presentation
             // update and only the gun controller's Entry state is visible.
             UpdateWeaponVisibility(CurrentWeaponIndex);
-            GetComponent<PlayerVisibilityController>()?
-                .RefreshWeaponPresentation(CurrentWeaponIndex);
             if (primaryIsEquipped)
                 CurrentWeapon?.GetComponent<Weapon>()?.PrepareFirstPersonPresentation(false);
             // Reset the old pose before publishing Equip: the host applies the
@@ -330,6 +328,8 @@ namespace FPS
             Weapon weapon = selected.GetComponent<Weapon>();
             weapon?.BindFirstPersonPresentation(GetComponent<MouseMovement>()?.BodyCam, firstPersonArmsAnimator);
             weapon?.SetOwner(IsOwner);
+            // The visibility component may have bound the prefab default before this spawn callback.
+            GetComponent<PlayerVisibilityController>()?.RefreshWeaponPresentation(CurrentWeaponIndex);
             return true;
         }
 
@@ -579,7 +579,17 @@ namespace FPS
         private void HandleCombatAvailabilityChanged(bool canUseCombat)
         {
             if (!canUseCombat)
+            {
+                // Relocation can interrupt Equip while its Animator waits for an explicit exit.
+                if (thirdPersonEquipCompletionPending)
+                {
+                    SetAnimatorFloatIfPresent(characterAnimation, "EquipNormalizedTime", 1f);
+                    GetComponent<PlayerVisibilityController>()?
+                        .SetThirdPersonWeaponAnimationFloat("EquipNormalizedTime", 1f);
+                    TriggerAnimation("EquipComplete");
+                }
                 ResetThirdPersonActionState();
+            }
 
             // A downed player keeps the weapons marked usable while downed (the sidearm).
             foreach (GameObject weaponObject in EnumerateConfiguredWeapons())

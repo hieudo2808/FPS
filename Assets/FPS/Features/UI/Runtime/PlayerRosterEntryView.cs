@@ -14,14 +14,15 @@ namespace FPS
         [SerializeField] private Color detailColor = new Color32(189, 187, 180, 255);
         [SerializeField] private LayoutElement layout;
         [SerializeField] private TMP_Text openSlotLabel;
-        [SerializeField] private float occupiedHeight = 60f;
+        [SerializeField] private float occupiedHeight = 54f;
         [SerializeField] private float openSlotHeight = 38f;
 
         public void SetPlayer(string name, bool host, bool ready, PlayerCharacterId character)
         {
             SetOccupied(true);
+            playerName.richText = false;
             playerName.text = name;
-            detail.text = CampaignCodename.For(character) + (host ? "  \u00b7  Leader" : "");
+            detail.text = ((byte)character == PlayerLobbyData.Unselected ? "Not selected" : CampaignCodename.For(character)) + (host ? "  \u00b7  Leader" : "");
             detail.color = detailColor;
             readiness.text = ready ? "Ready" : "Not ready";
             readiness.color = ready ? readyColor : mutedColor;

@@ -23,7 +23,7 @@ MonoBehaviour:
   transferSeconds: 6
   endingSeconds: 10
   disconnectGraceSeconds: 30
-  interactionRange: 2.5
+  interactionRange: 3.5
   bleedoutSeconds: 30
   bleedoutDamageSeconds: 0.25
   reviveSeconds: 4

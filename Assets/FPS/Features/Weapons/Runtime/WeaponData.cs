@@ -163,6 +163,8 @@ namespace FPS
         public bool showScopeOverlay;
         [Tooltip("Transparent scope housing and reticle shown after physical ADS aligns with the camera.")]
         public Sprite scopeOverlaySprite;
+        [Tooltip("Show a small HUD dot while aimed. Leave off for iron sights: the front post is the aim point.")]
+        public bool showAdsReticle;
         [Tooltip("Lower the weapon immediately after a shot so the authored Fire/bolt animation remains visible.")]
         public bool exitAimAfterShot;
 

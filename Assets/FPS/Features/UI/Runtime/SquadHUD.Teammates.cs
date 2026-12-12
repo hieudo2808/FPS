@@ -7,16 +7,11 @@ using UnityEngine.UI;
 
 namespace FPS
 {
-    /// <summary>
-    /// SA plan B1: teammates get a light green outline where walls hide them (orange while downed) and a
-    /// screen tag with name and distance when far away or out of sight. Local presentation only.
-    /// SA plan B2: a downed teammate also gets an orange icon with the distance, seen through walls and held
-    /// on the screen edge when they are out of view.
-    /// </summary>
+    /// <summary>Screen-space player names, through-wall outlines and downed icons.</summary>
     public sealed partial class SquadHUD
     {
-        private const float TagHeight = 2.1f;
-        private const float OcclusionInterval = .2f;
+        private readonly Rect[] placedTags = new Rect[3];
+        private int placedCount;
         private const float DownedIconHeight = .6f;
 
         private readonly Rect[] hudCorners = new Rect[2];
@@ -29,9 +24,7 @@ namespace FPS
             public bool shown;
             public Color color;
             public TMP_Text tag;
-            public bool occluded;
-            public float nextOcclusion;
-            public int shownMetres = -1;
+            public Transform head;
             public Image icon;
             public bool atEdge;
             public Vector2 lastBearing;
@@ -91,8 +84,7 @@ namespace FPS
             marker.player = player;
             marker.shown = false;
             marker.color = default;
-            marker.occluded = false;
-            marker.shownMetres = -1;
+            marker.head = null;
             marker.outlines = Array.Empty<Outline>();
             if (player == null) return;
 
@@ -106,6 +98,14 @@ namespace FPS
                 // Read/Write and must not touch the shared asset: each teammate gets its own copy, put back on detach.
                 // The character bodies (DownedKneeMesh) are readable; held weapons are not and stay unoutlined.
                 if (skin.sharedMesh == null || !skin.sharedMesh.isReadable) continue;
+                if (marker.head == null)
+                    foreach (Transform bone in skin.bones)
+                        if (bone != null && (bone.name.Equals("Head", StringComparison.OrdinalIgnoreCase)
+                            || bone.name.EndsWith(":Head", StringComparison.OrdinalIgnoreCase)))
+                        {
+                            marker.head = bone;
+                            break;
+                        }
                 Mesh original = skin.sharedMesh;
                 Mesh copy = Instantiate(original);
                 copy.name = original.name + " (teammate outline)";
@@ -134,38 +134,51 @@ namespace FPS
             }
             if (downed)
             {
-                PlaceDowned(row, marker, camera);
+                PlaceDowned(marker, camera);
                 return;
             }
 
-            Vector3 feet = marker.player.transform.position;
-            Vector3 eye = camera.transform.position;
-            float distance = Vector3.Distance(eye, feet);
-            if (Time.unscaledTime >= marker.nextOcclusion)
-            {
-                marker.nextOcclusion = Time.unscaledTime + OcclusionInterval;
-                marker.occluded = Physics.Linecast(eye, feet + Vector3.up * 1.3f, out RaycastHit hit,
-                        Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                    && !hit.collider.transform.IsChildOf(marker.player.transform);
-            }
-
-            Vector3 screen = camera.WorldToScreenPoint(feet + Vector3.up * TagHeight);
-            tag.enabled = screen.z > camera.nearClipPlane && camera.pixelRect.Contains(screen)
-                && TeammateCue.ShowTag(distance, marker.occluded);
+            Vector3 head = marker.head != null ? marker.head.position
+                : marker.player.transform.position + Vector3.up * 1.75f;
+            Vector3 screen = camera.WorldToScreenPoint(head);
+            tag.enabled = TeammateCue.ShowTag(screen, camera.pixelRect, camera.nearClipPlane);
             if (!tag.enabled) return;
-            int metres = Mathf.RoundToInt(distance);
-            if (metres != marker.shownMetres)
-            {
-                marker.shownMetres = metres;
-                tag.text = TeammateCue.TagText(row.name.text, distance);
-            }
+
+            float scale = canvas.scaleFactor;
+            float headPixels = Mathf.Abs(camera.WorldToScreenPoint(head + camera.transform.up * .22f).y - screen.y);
+            tag.enableAutoSizing = false;
+            tag.fontSize = Mathf.Clamp(headPixels / scale * .72f, 1f, 15f);
+            tag.textWrappingMode = TextWrappingModes.NoWrap;
+            tag.overflowMode = TextOverflowModes.Ellipsis;
+            tag.alignment = TextAlignmentOptions.Center;
             tag.color = marker.color;
-            tag.rectTransform.pivot = new Vector2(.5f, 0f);
-            tag.rectTransform.position = new Vector3(screen.x, screen.y, 0f);
+            RectTransform rect = tag.rectTransform;
+            rect.pivot = new Vector2(.5f, .5f);
+            float w = Mathf.Min(rect.rect.width, tag.preferredWidth + 6f) * scale;
+            float h = (tag.fontSize * 1.3f + 2f) * scale;
+            Rect view = camera.pixelRect;
+            float x = Mathf.Clamp(screen.x - w * .5f, view.xMin, view.xMax - w);
+            float y = Mathf.Min(screen.y + headPixels * .85f, view.yMax - h);
+            var box = new Rect(x, y, w, h);
+            // Search in stable roster order. Try below when the top edge is full.
+            for (int pass = 0; pass < 2; pass++)
+            {
+                box.y = y;
+                for (int i = 0; i < placedCount; i++)
+                {
+                    if (!box.Overlaps(placedTags[i])) continue;
+                    box.y = pass == 0 ? placedTags[i].yMax + scale : placedTags[i].yMin - h - scale;
+                    i = -1;
+                }
+                if (box.yMax <= view.yMax) break;
+            }
+            box.y = Mathf.Max(box.y, view.yMin);
+            if (placedCount < placedTags.Length) placedTags[placedCount++] = box;
+            rect.position = box.center;
         }
 
         /// <summary>Icon over the body, clamped to the screen edge and moved off the corner HUD blocks; the tag sits under it.</summary>
-        private void PlaceDowned(Row row, TeammateMarker marker, Camera camera)
+        private void PlaceDowned(TeammateMarker marker, Camera camera)
         {
             float scale = canvas.scaleFactor;
             float icon = marker.icon.rectTransform.rect.width * scale;
@@ -192,13 +205,8 @@ namespace FPS
                 point = placement;
 
             marker.icon.rectTransform.position = point;
-            float distance = Vector3.Distance(camera.transform.position, marker.player.transform.position);
-            int metres = Mathf.RoundToInt(distance);
-            if (metres != marker.shownMetres)
-            {
-                marker.shownMetres = metres;
-                marker.tag.text = TeammateCue.TagText(row.name.text, distance);
-            }
+            marker.tag.enableAutoSizing = false;
+            marker.tag.fontSize = 14f;
             marker.tag.enabled = true;
             marker.tag.color = marker.color;
             marker.tag.rectTransform.pivot = new Vector2(.5f, 1f);

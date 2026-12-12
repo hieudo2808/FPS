@@ -3,7 +3,8 @@
     "rootNamespace": "FPS.Tests",
     "references": [
         "FPS",
-        "Unity.Netcode.Runtime"
+        "Unity.Netcode.Runtime",
+        "Unity.Collections"
     ],
     "optionalUnityReferences": [
         "TestAssemblies"

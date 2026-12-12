@@ -8,7 +8,7 @@ namespace FPS
 {
     public static class NetworkProtocol
     {
-        public const ushort Version = 17;
+        public const ushort Version = 19;
         public const ushort SnapshotSchemaVersion = 12;
     }
 

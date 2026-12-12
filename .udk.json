@@ -25,13 +25,9 @@
     },
     {
       "id": "unity-compile-clean",
-      "match": ["Assets/**/*.cs"],
-      "timeout": 10,
-      "cmd": [
-        "python",
-        "-c",
-        "import json, sys, urllib.request; req = urllib.request.Request('http://127.0.0.1:8090/skill/debug_get_errors', data=b'{}', headers={'Content-Type': 'application/json'}); data = None\ntry:\n    with urllib.request.urlopen(req, timeout=2) as r: data = json.loads(r.read().decode('utf-8'))\nexcept Exception:\n    sys.exit(0)\nlogs = (data or {}).get('result', {}).get('logs', []) or []\ncs_errs = [l.get('message', '') for l in logs if 'error CS' in str(l.get('message', ''))]\nif cs_errs:\n    print('\\n'.join(cs_errs[:5])); sys.exit(1)"
-      ]
+      "match": ["Assets/*.cs", "Assets/*.asmdef", "Assets/*.asmref", "Packages/manifest.json", "Packages/packages-lock.json"],
+      "timeout": 30,
+      "cmd": ["python", "Tools/check_unity_compile.py"]
     }
   ],
   "on_demand": []

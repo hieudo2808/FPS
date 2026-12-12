@@ -145,9 +145,14 @@ namespace FPS
             hintDefinition = campaign?.ContentCatalog?.FindObjective(TrackedObjectiveId);
             hintPacer.Observe(state, TrackedObjectiveId);
             InvalidateReaderScroll();
+            if (state == null || campaign.ContentCatalog == null)
+            {
+                System.Array.Clear(hintText, 0, hintText.Length);
+                return;
+            }
             for (int i = 0; i < hintText.Length; i++)
             {
-                string text = CampaignRules.HintText(state, hintDefinition, i == 0 ? 25f : 45f, Campaign.ContentCatalog);
+                string text = CampaignRules.HintText(state, hintDefinition, i == 0 ? 25f : 45f, campaign.ContentCatalog);
                 hintText[i] = CampaignTextHighlight.Format(HintKeyText.Format(text), Theme);
             }
         }
@@ -246,6 +251,7 @@ namespace FPS
         }
         public void Open(CampaignInteractable item)
         {
+            GameLog.Info(() => $"[Interact] open {item?.objectiveId} readerOpen={IsReaderOpen} blocks={Campaign?.BlocksInput} fileLocked={(item != null && !item.documentOnly && item.LinkedFile is { } f && Campaign != null && !CampaignRules.FileUnlocked(Campaign.State, f.id))} panelLocked={(item != null && !item.documentOnly && Campaign != null && IsLockedForPanel(item.objectiveId))} canUse={(item != null && Campaign != null ? CampaignRules.CanUse(Campaign.State, item.objectiveId).ToString() : "-")} t={Time.unscaledTime:0.00}");
             if (item == null || IsReaderOpen || Campaign == null || Campaign.BlocksInput) return;
             // A locked objective has nothing to operate: say what it needs and keep the player in the world.
             if (!item.documentOnly && item.LinkedFile is { } linkedFile && !CampaignRules.FileUnlocked(Campaign.State, linkedFile.id))
@@ -345,6 +351,7 @@ namespace FPS
         private void ExpireShippingErrors() { shippingErrors = CampaignShippingGroup.None; if (focused?.objectiveId == CampaignObjectiveId.FactoryShipping) RenderDocument(); }
         public void ShowResult(CampaignResult result)
         {
+            GameLog.Info(() => $"[Interact] server result {result} t={Time.unscaledTime:0.00}");
             if(result==CampaignResult.AmmoUnavailable){ShowMessage("Ammo not taken. A crate refills you once a third of your reserve is spent.");return;}
             if(result==CampaignResult.Accepted){ResolveTracking(Owner);Close();return;}
             if(result==CampaignResult.Interrupted){releaseBeforeHold=true;holding=false;mouseHeld=false;}
@@ -459,6 +466,8 @@ namespace FPS
                 if(!owner.CanUseCombat || Campaign.BlocksInput) { Close(); return; }
                 bool pressed=!releaseBeforeHold&&(mouseHeld||actions?.FindAction("Interact")?.IsPressed()==true);
                 if(fire&&!mouseHeld)pressed=false;
+                if (actions?.FindAction("Interact")?.WasPressedThisFrame() == true)
+                    GameLog.Info(() => $"[Interact] hold {focused.objectiveId} hand={handHold} pressed={pressed} releaseBeforeHold={releaseBeforeHold} choices={first}/{second} done={Campaign.State.Has(focused.objectiveId)} canUse={CampaignRules.CanUse(Campaign.State, focused.objectiveId)} inReach={focused.InReach(owner, Campaign.settings.interactionRange)} frame={Time.frameCount}");
                 if(!focused.InReach(owner,Campaign.settings.interactionRange)){CancelHold();SetInteractionText("");if(handHold)Close();return;}
                 if(pressed&&first>=0&&second>=0&&!Campaign.State.Has(focused.objectiveId)
                     && CampaignRules.CanUse(Campaign.State, focused.objectiveId) == CampaignResult.Accepted)
@@ -481,7 +490,7 @@ namespace FPS
                     if (wasHolding && !ringFull && !pressed && !anyHold)
                         ShowMessage("Hold cancelled. Nothing was recorded; hold again to confirm.");
                     // Released or no longer usable: a hand action simply ends; pressing again starts a new hold.
-                    if (handHold && (!pressed || CampaignRules.CanUse(Campaign.State, focused.objectiveId) != CampaignResult.Accepted)) { Close(); SetInteractionText(""); return; }
+                    if (handHold && (!pressed || CampaignRules.CanUse(Campaign.State, focused.objectiveId) != CampaignResult.Accepted)) { var hf = focused; GameLog.Info(() => $"[Interact] hand hold closed {hf.objectiveId} pressed={pressed} anyHold={anyHold} wasHolding={wasHolding} heldFor={Time.unscaledTime - holdStart:0.00}s releaseBeforeHold={releaseBeforeHold} canUse={CampaignRules.CanUse(Campaign.State, hf.objectiveId)} frame={Time.frameCount}"); Close(); SetInteractionText(""); return; }
                 }
                 PresentHint(interactionText);
                 return;

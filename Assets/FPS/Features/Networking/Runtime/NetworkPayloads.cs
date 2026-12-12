@@ -68,6 +68,7 @@ namespace FPS
 
     public struct PlayerCommandPacket : INetworkSerializable
     {
+        public uint transferSerial;
         public byte commandCount;
         public PlayerInputPayload latest;
         public PlayerInputPayload previous1;
@@ -86,6 +87,7 @@ namespace FPS
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
+            serializer.SerializeValue(ref transferSerial);
             serializer.SerializeValue(ref commandCount);
             serializer.SerializeValue(ref latest);
             serializer.SerializeValue(ref previous1);
@@ -99,6 +101,7 @@ namespace FPS
     public struct PlayerStatePayload : INetworkSerializable
     {
         public int tick;
+        public uint transferSerial;
         public uint lastProcessedCommand;
         public Vector3 position;
         public float planarSpeed;
@@ -110,6 +113,7 @@ namespace FPS
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref tick);
+            serializer.SerializeValue(ref transferSerial);
             serializer.SerializeValue(ref lastProcessedCommand);
             serializer.SerializeValue(ref position);
             serializer.SerializeValue(ref planarSpeed);

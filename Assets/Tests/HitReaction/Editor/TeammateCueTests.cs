@@ -23,12 +23,13 @@ namespace FPS.Tests
             Assert.That(TeammateCue.Downed, Is.Not.EqualTo(SelectedUiTheme.Current.Accent), "downed must not read as an objective");
         }
 
-        [TestCase(8f, false, false)]
-        [TestCase(8f, true, true)]
-        [TestCase(24f, false, true)]
-        public void TheTagShowsWhenFarOrHidden(float distance, bool occluded, bool shown)
+        [TestCase(50f, 8f, true)]
+        [TestCase(50f, 24f, true)]
+        [TestCase(50f, -1f, false)]
+        [TestCase(120f, 8f, false)]
+        public void OnlyProjectedHeadsInsideTheViewAreShown(float x, float distance, bool shown)
         {
-            Assert.That(TeammateCue.ShowTag(distance, occluded), Is.EqualTo(shown));
+            Assert.That(TeammateCue.ShowTag(new Vector3(x, 50, distance), new Rect(0, 0, 100, 100), .1f), Is.EqualTo(shown));
         }
 
         [TestCase(PlayerLifeState.Downed, true)]
@@ -40,9 +41,9 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void TheTagReadsNameAndWholeMetres()
+        public void TheTagShowsOnlyPlayerName()
         {
-            Assert.That(TeammateCue.TagText("Sage", 23.6f), Is.EqualTo("Sage  24 m"));
+            Assert.That(TeammateCue.TagText("Minh"), Is.EqualTo("Minh"));
         }
     }
 }

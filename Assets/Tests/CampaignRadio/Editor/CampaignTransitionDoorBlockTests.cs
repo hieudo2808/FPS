@@ -1,0 +1,94 @@
+using System.Collections.Generic;
+using System.Linq;
+using NUnit.Framework;
+using UnityEditor.SceneManagement;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+
+namespace FPS.Tests
+{
+    /// <summary>
+    /// Chapter entry/exit doors only gate progression if their closed leaf physically blocks a player.
+    /// The server can keep a door closed (CampaignMissionController.ApplyDoorTargets), but if the leaf
+    /// has no solid collider across the opening a player walks through it before the chapter is finished.
+    /// The scene is authored in the Closed pose, so the sweep runs against the edit-time transforms.
+    /// </summary>
+    public sealed class CampaignTransitionDoorBlockTests
+    {
+        private const string GameScenePath = "Assets/FPS/Scenes/GameScene.unity";
+        // Player CharacterController (character prefabs): radius 0.5, height 2.
+        private const float PlayerRadius = .5f;
+        private const float PlayerHeight = 2f;
+        private const float LateralStep = .4f;
+        private Scene preview;
+        private CampaignMissionController controller;
+
+        [OneTimeSetUp]
+        public void LoadAuthoredScene()
+        {
+            preview = EditorSceneManager.OpenPreviewScene(GameScenePath);
+            controller = preview.GetRootGameObjects()
+                .SelectMany(root => root.GetComponentsInChildren<CampaignMissionController>(true)).Single();
+            Physics.SyncTransforms();
+        }
+
+        [OneTimeTearDown]
+        public void ClosePreview()
+        {
+            if (preview.IsValid()) EditorSceneManager.ClosePreviewScene(preview);
+        }
+
+        private static IEnumerable<TestCaseData> TransitionDoors()
+        {
+            yield return new TestCaseData(CampaignChapter.Factory, true).SetName("FactoryEntryDoor_FactoryInterlock_BlocksPlayerWhenClosed");
+            yield return new TestCaseData(CampaignChapter.Factory, false).SetName("FactoryExitDoor_AsylumInterlock_BlocksPlayerWhenClosed");
+        }
+
+        [TestCaseSource(nameof(TransitionDoors))]
+        public void ClosedTransitionDoorBlocksAPlayerAcrossItsWholeOpening(CampaignChapter chapter, bool entry)
+        {
+            var root = controller.chapters.Single(c => c != null && c.chapter == chapter);
+            CampaignDoor door = entry ? root.entryDoor : root.exitDoor;
+            Assert.That(door, Is.Not.Null, $"{chapter} has no {(entry ? "entry" : "exit")} door");
+            Assert.That(door.doorAnimator, Is.Not.Null, $"{door.name} has no animated leaf");
+            Assert.That(door.safetyVolume, Is.Not.Null, $"{door.name} has no safety volume describing its opening");
+
+            BoxCollider opening = door.safetyVolume;
+            Transform frame = opening.transform;
+            Vector3 size = Vector3.Scale(opening.size, frame.lossyScale);
+            // The thin axis of the opening volume is the direction a player walks through the door.
+            int thin = size.x <= size.y && size.x <= size.z ? 0 : size.z <= size.y ? 2 : 1;
+            int wide = thin == 0 ? 2 : 0;
+            Vector3 through = frame.TransformDirection(Axis(thin)).normalized;
+            Vector3 across = frame.TransformDirection(Axis(wide)).normalized;
+            Vector3 center = frame.TransformPoint(opening.center);
+            float floor = center.y - size.y * .5f;
+            float approach = size[thin] * .5f + PlayerRadius + 1f;
+            float halfOpening = size[wide] * .5f - PlayerRadius;
+            PhysicsScene physics = preview.GetPhysicsScene();
+            Transform leaf = door.doorAnimator.transform;
+
+            var gaps = new List<string>();
+            for (float offset = -halfOpening; offset <= halfOpening + .001f; offset += LateralStep)
+            foreach (float direction in new[] { 1f, -1f })
+            {
+                Vector3 start = center + across * offset - through * (approach * direction);
+                start.y = floor;
+                Vector3 bottom = start + Vector3.up * (PlayerRadius + .05f);
+                Vector3 top = start + Vector3.up * (PlayerHeight - PlayerRadius);
+                bool blocked = physics.CapsuleCast(bottom, top, PlayerRadius, through * direction, out RaycastHit hit,
+                        approach * 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                    && hit.collider.transform.IsChildOf(leaf);
+                if (!blocked)
+                    gaps.Add($"offset {offset:0.0} m, {(direction > 0 ? "forward" : "back")}"
+                        + (hit.collider != null ? $" (first hit {hit.collider.name})" : " (no hit)"));
+            }
+
+            Assert.That(gaps, Is.Empty,
+                $"{door.name} ({chapter} {(entry ? "entry" : "exit")} door) lets a player through its closed leaf at: "
+                + string.Join("; ", gaps));
+        }
+
+        private static Vector3 Axis(int index) => index == 0 ? Vector3.right : index == 1 ? Vector3.up : Vector3.forward;
+    }
+}

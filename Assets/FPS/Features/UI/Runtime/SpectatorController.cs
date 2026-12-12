@@ -140,8 +140,11 @@ namespace FPS
             }
             spectatorCamera.enabled = true;
             if (spectatorListener != null) spectatorListener.enabled = true;
-            Cursor.visible = false;
-            Cursor.lockState = CursorLockMode.Locked;
+            if (!UiStateStack.LeavingGameplay)
+            {
+                Cursor.visible = false;
+                Cursor.lockState = CursorLockMode.Locked;
+            }
         }
 
         private void StopSpectating()

@@ -11,6 +11,7 @@ namespace FPS
     /// </summary>
     public struct PlayerLobbyData : INetworkSerializable, IEquatable<PlayerLobbyData>
     {
+        public const byte Unselected = byte.MaxValue;
         public ulong clientId;
         public FixedString64Bytes playerName;
         public bool isReady;
@@ -137,15 +138,12 @@ namespace FPS
             for (int i = 0; i < Players.Count; i++)
                 if (Players[i].clientId == clientId) return;
 
-            PlayerCharacterId selectedCharacter = PlayerCharacterId.Clove;
-            NetworkGameManager.Instance?.TryGetPlayerCharacter(clientId, out selectedCharacter);
-
             Players.Add(new PlayerLobbyData
             {
                 clientId = clientId,
                 playerName = "Player",
                 isReady = false,
-                characterId = (byte)selectedCharacter
+                characterId = PlayerLobbyData.Unselected
             });
 
             ApplyApprovedName(clientId);
@@ -200,10 +198,10 @@ namespace FPS
                 return;
 
             ulong senderId = rpcParams.Receive.SenderClientId;
-            if (!Enum.IsDefined(typeof(PlayerCharacterId), characterId))
-                return;
-
-            if (playerPrefabCatalog == null || !playerPrefabCatalog.TryGetPrefab(characterId, out _))
+            bool release = (byte)characterId == PlayerLobbyData.Unselected;
+            if (!release && (!Enum.IsDefined(typeof(PlayerCharacterId), characterId)
+                || playerPrefabCatalog == null || !playerPrefabCatalog.TryGetPrefab(characterId, out _)
+                || IsTakenByOther(senderId, characterId)))
                 return;
 
             for (int i = 0; i < Players.Count; i++)
@@ -212,11 +210,12 @@ namespace FPS
                     continue;
 
                 PlayerLobbyData data = Players[i];
+                if (data.characterId == (byte)characterId) return;
                 data.characterId = (byte)characterId;
                 // A character change invalidates a previous ready vote.
                 data.isReady = false;
                 Players[i] = data;
-                NetworkGameManager.Instance?.SetPlayerCharacter(senderId, characterId);
+                // Commit the final selection to the session only after deploy validation.
                 return;
             }
         }
@@ -259,6 +258,7 @@ namespace FPS
                 if (Players[i].clientId == senderId)
                 {
                     var data = Players[i];
+                    if (!data.isReady && !HasCompleteSelection()) return;
                     data.isReady = !data.isReady;
                     Players[i] = data;
                     break;
@@ -266,9 +266,31 @@ namespace FPS
             }
         }
 
+        public bool IsTakenByOther(ulong sender, PlayerCharacterId character)
+        {
+            foreach (var member in Players)
+                if (member.clientId != sender && member.characterId == (byte)character)
+                    return true;
+            return false;
+        }
+
+        public bool HasCompleteSelection()
+        {
+            if (Players.Count == 0) return false;
+            for (int i = 0; i < Players.Count; i++)
+            {
+                var row = Players[i];
+                if (!Enum.IsDefined(typeof(PlayerCharacterId), row.characterId)) return false;
+                for (int j = 0; j < i; j++)
+                    if (Players[j].clientId == row.clientId || Players[j].characterId == row.characterId)
+                        return false;
+            }
+            return true;
+        }
+
         public bool AreAllPlayersReady()
         {
-            if (Players.Count < 1) return false;
+            if (!HasCompleteSelection()) return false;
 
             for (int i = 0; i < Players.Count; i++)
                 if (!Players[i].isReady) return false;
@@ -305,10 +327,10 @@ namespace FPS
             var sessions = NetworkGameManager.Instance;
             if (sessions == null)
                 return Task.FromResult(SessionOperationResult.Failure(SessionFailureReason.Unknown, "The lobby is unavailable."));
-            return sessions.StartMatchAsync(ValidateDeploy);
+            return sessions.StartMatchAsync();
         }
 
-        private SessionOperationResult ValidateDeploy()
+        internal SessionOperationResult ValidateDeploy()
         {
             if (this == null || !IsSpawned || !IsServer)
                 return SessionOperationResult.Failure(SessionFailureReason.Unknown, "Only the lobby host can deploy the squad.");
@@ -321,6 +343,15 @@ namespace FPS
                 return SessionOperationResult.Failure(SessionFailureReason.Unknown, "The squad's character selection could not be loaded.");
             }
 
+            if (NetworkManager == null || NetworkManager.ConnectedClientsIds.Count != Players.Count)
+                return SessionOperationResult.Failure(SessionFailureReason.Busy, "Waiting for the roster to synchronize.");
+            foreach (var row in Players)
+            {
+                if (!NetworkManager.ConnectedClients.ContainsKey(row.clientId)
+                    || !playerPrefabCatalog.TryGetPrefab((PlayerCharacterId)row.characterId, out _)
+                    || !NetworkGameManager.Instance.TryGetPlayerCharacter(row.clientId, out _))
+                    return SessionOperationResult.Failure(SessionFailureReason.Busy, "Waiting for the roster to synchronize.");
+            }
             NetworkGameManager.Instance.SelectedDifficulty = LobbyDifficulty.Value;
             return SessionOperationResult.Success();
         }

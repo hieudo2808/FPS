@@ -3,7 +3,7 @@ using UnityEngine;
 namespace FPS
 {
     /// <summary>
-    /// SA plan B1: when a teammate gets an outline through walls and a screen tag with name and distance.
+    /// SA plan B1: when a teammate gets an outline through walls and a screen tag with a player name.
     /// Presentation only, read from the replicated life state on each peer.
     /// </summary>
     public static class TeammateCue
@@ -12,7 +12,6 @@ namespace FPS
         /// <summary>FB-06: a deeper orange than the objective colour, so a downed teammate never reads as an objective.</summary>
         public static readonly Color Downed = new Color32(0xF9, 0x73, 0x16, 0xFF);
         public const float OutlineWidth = 3f;
-        public const float TagDistance = 15f;
 
         /// <summary>Alive or downed teammates who are connected; the dead, spectators and dropped players get none.</summary>
         public static bool OutlineVisible(PlayerLifeState state, bool connected) =>
@@ -22,12 +21,13 @@ namespace FPS
         public static Color OutlineColor(PlayerLifeState state) =>
             state == PlayerLifeState.Downed ? Downed : Ally;
 
-        /// <summary>The tag appears for a teammate far away or behind cover; one in plain sight nearby needs none.</summary>
-        public static bool ShowTag(float distance, bool occluded) => occluded || distance > TagDistance;
+        // Visibility follows the projected head, independently of distance and occlusion.
+        public static bool ShowTag(Vector3 head, Rect viewport, float nearPlane) =>
+            head.z > nearPlane && viewport.Contains(head);
 
         /// <summary>SA plan B2: only a downed teammate gets the icon that shows through walls and holds to the screen edge.</summary>
         public static bool ShowDownedIcon(PlayerLifeState state) => state == PlayerLifeState.Downed;
 
-        public static string TagText(string name, float distance) => $"{name}  {Mathf.RoundToInt(distance)} m";
+        public static string TagText(string name) => string.IsNullOrWhiteSpace(name) ? "Player" : name;
     }
 }

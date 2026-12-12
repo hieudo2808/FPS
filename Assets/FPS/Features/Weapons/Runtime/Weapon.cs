@@ -199,10 +199,32 @@ namespace FPS
                 aimBlockedUntilRelease = InputManager.Instance != null
                     && InputManager.Instance.GetAimInput();
             }
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Camera.onPreCull += LogRenderedSight;
+#endif
         }
+
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        private float nextSightLogTime;
+
+        // Measures the sight as the weapon camera actually renders it, after every LateUpdate.
+        private void LogRenderedSight(Camera rendering)
+        {
+            if (rendering != cachedWeaponCamera || !isOwner || aimBlend < 1f || aimSight == null
+                || aimSightEnd == null || cachedCamera == null || Time.unscaledTime < nextSightLogTime)
+                return;
+            nextSightLogTime = Time.unscaledTime + 1f;
+            Vector3 rear = cachedCamera.transform.InverseTransformPoint(aimSight.position);
+            Vector3 front = rendering.WorldToViewportPoint(aimSightEnd.position);
+            GameLog.Info(() => $"[ADS] {name} rendered rearSight(cam m)={rear.ToString("F3")} frontPost(viewport)=({front.x:F3},{front.y:F3}) worldFov={cachedCamera.fieldOfView:0.0} weaponFov={rendering.fieldOfView:0.0} frame={Time.frameCount}");
+        }
+#endif
 
         private void OnDisable()
         {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+            Camera.onPreCull -= LogRenderedSight;
+#endif
             continuousAutoFire = false;
             stabilityPrediction.ClearPending();
             if (recoilController != null) recoilController.Release(this);
@@ -501,8 +523,8 @@ namespace FPS
             PlayerMovement movement = cachedFireHandler != null
                 ? cachedFireHandler.GetComponent<PlayerMovement>()
                 : null;
-            if (movement == null || !movement.TryGetConfirmedFireReference(
-                    out uint inputSequence, out int serverTick))
+            if (movement == null || !movement.TryGetLatestFireReference(
+                    out uint inputSequence, out int inputTick))
             {
                 return;
             }
@@ -525,6 +547,8 @@ namespace FPS
             }
             aimed &= weaponData.supportsAim;
             stabilityContext.aimed = aimed;
+            if (aimed)
+                GameLog.Info(() => $"[ADS] {name} shot {Vector3.Angle(cam.transform.forward, shotDirection):0.00} deg off the sight frame={Time.frameCount}");
             if (aimed && weaponData.exitAimAfterShot)
                 BeginExitAimAfterShot();
 
@@ -580,7 +604,8 @@ namespace FPS
                 cachedFireHandler.RequestFireServerRpc(new FireCommand
                 {
                     sequence = sequence,
-                    estimatedServerTick = serverTick,
+                    inputTick = inputTick,
+                    estimatedServerTick = movement.EstimateActionTick(inputTick),
                     inputSequence = inputSequence,
                     weaponSlot = weaponSlot,
                     continuousAuto = continuousAuto,
@@ -594,6 +619,14 @@ namespace FPS
                 if (HUDManager.HasInstance)
                     HUDManager.Instance.UpdateAmmoInfo();
             }
+        }
+
+        // The viewmodel is drawn by the weapon camera (its own FOV) but tracers are drawn by the
+        // world camera: re-project so the tracer starts where the player sees the muzzle.
+        public static Vector3 ProjectViewmodelPoint(Camera weaponCamera, Camera worldCamera, Vector3 point)
+        {
+            Vector3 viewport = weaponCamera.WorldToViewportPoint(point);
+            return viewport.z > 0f ? worldCamera.ViewportToWorldPoint(viewport) : point;
         }
 
         public void SpawnVisualBullet(Vector3 position, Vector3 direction)
@@ -639,6 +672,9 @@ namespace FPS
 
             Transform visualOrigin = muzzle != null ? muzzle : bulletSpawnPoint;
             Vector3 muzzlePosition = visualOrigin != null ? visualOrigin.position : transform.position;
+            if (isOwner && visualOrigin != null && cachedWeaponCamera != null && cachedWeaponCamera.isActiveAndEnabled
+                && cachedCamera != null && visualOrigin.IsChildOf(cachedWeaponCamera.transform))
+                muzzlePosition = ProjectViewmodelPoint(cachedWeaponCamera, cachedCamera, muzzlePosition);
             float maximumTravelDistance = weaponData.MaximumTravelDistance;
             if (cachedInfection == null)
                 cachedInfection = GetComponentInParent<PlayerInfectionController>();
@@ -1122,11 +1158,12 @@ namespace FPS
                 return;
             }
 
-            bool wantsAim = ResolveToggleAimRequest(aimButtonPressed, input != null && input.GetAimInputDown())
-                && !isReloading
-                && !IsEquipping();
+            bool toggledOn = ResolveToggleAimRequest(aimButtonPressed, input != null && input.GetAimInputDown());
+            bool equipping = IsEquipping();
+            bool wantsAim = toggledOn && !isReloading && !equipping;
             if (wantsAim && !aimRequested)
             {
+                GameLog.Info(() => $"[ADS] {name} on frame={Time.frameCount}");
                 aimRequested = true;
                 if (!TryCalculateAimedViewmodelPose())
                 {
@@ -1137,6 +1174,8 @@ namespace FPS
             }
             else if (!wantsAim)
             {
+                if (aimRequested)
+                    GameLog.Info(() => $"[ADS] {name} off frame={Time.frameCount} toggle={toggledOn} reloading={isReloading} equipping={equipping}");
                 aimRequested = false;
             }
 
@@ -1213,7 +1252,7 @@ namespace FPS
                     aimHudActive,
                     weaponData.showScopeOverlay && scopePresentationVisible,
                     weaponData.scopeOverlaySprite,
-                    showAdsReticle: !weaponData.showScopeOverlay);
+                    showAdsReticle: weaponData.showAdsReticle);
             }
         }
 
@@ -1225,8 +1264,12 @@ namespace FPS
             scopePresentationVisible = visible;
         }
 
-        private void ForceExitAimPresentation()
+        private void ForceExitAimPresentation(
+            [System.Runtime.CompilerServices.CallerMemberName] string caller = "",
+            [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
         {
+            if (aimRequested || aimBlend > 0f)
+                GameLog.Info(() => $"[ADS] {name} forced off by {caller}:{line} frame={Time.frameCount} blend={aimBlend:0.00}");
             bool ownedScopePresentation = isOwner || aimRequested || aimBlend > 0f || scopePresentationVisible;
             aimBlockedUntilRelease = InputManager.Instance != null
                 && InputManager.Instance.GetAimInput();
@@ -1250,6 +1293,7 @@ namespace FPS
             // exposes the opaque optic in the center for one frame and looks
             // like camera recoil. ApplyAimPresentation keeps the HUD until the
             // lowering blend has moved the weapon clear of the target.
+            GameLog.Info(() => $"[ADS] {name} off after shot frame={Time.frameCount}");
             aimRequested = false;
             aimBlockedUntilRelease = true;
         }
@@ -1312,6 +1356,11 @@ namespace FPS
         {
             if (!viewmodelHipPoseCached || viewmodelRoot == null)
                 return;
+
+            // Solve against the sight as the arms animation posed it this frame. A pose
+            // captured when aim began drifts as Idle/Fire keep animating the weapon.
+            if (blend > 0f)
+                TryCalculateAimedViewmodelPose();
 
             viewmodelRoot.SetLocalPositionAndRotation(
                 Vector3.LerpUnclamped(hipViewmodelLocalPosition, aimedViewmodelLocalPosition, blend),

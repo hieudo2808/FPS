@@ -22,6 +22,7 @@ namespace FPS
     public struct FireCommand : INetworkSerializable
     {
         public ushort sequence;
+        public int inputTick;
         public int estimatedServerTick;
         public uint inputSequence;
         public byte weaponSlot;
@@ -30,6 +31,7 @@ namespace FPS
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
             serializer.SerializeValue(ref sequence);
+            serializer.SerializeValue(ref inputTick);
             serializer.SerializeValue(ref estimatedServerTick);
             serializer.SerializeValue(ref inputSequence);
             serializer.SerializeValue(ref weaponSlot);
@@ -269,7 +271,7 @@ namespace FPS
 
             PlayerMovement movement = GetComponent<PlayerMovement>();
             if (movement == null || !movement.TryBuildServerAim(
-                    command.estimatedServerTick,
+                    command.inputTick,
                     command.inputSequence,
                     out Vector3 origin,
                     out Vector3 direction,
@@ -283,7 +285,13 @@ namespace FPS
             if (NetworkManager != null && NetworkManager.IsListening && NetworkManager.NetworkConfig.NetworkTransport != null)
                 rttSeconds = NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(senderClientId) / 1000.0;
 
-            int currentServerTick = GetServerTick();
+            int tickRate = NetworkManager != null && NetworkManager.NetworkConfig.TickRate > 0
+                ? (int)NetworkManager.NetworkConfig.TickRate : NetworkGameplayPolicy.SimulationHz;
+            double receivedAt = LagCompensationManager.ReceiveTime(
+                LagCompensationManager.GetServerTime(),
+                NetworkUpdateLoop.UpdateStage == NetworkUpdateStage.EarlyUpdate && !IsOwner,
+                Time.unscaledDeltaTime);
+            int currentServerTick = (int)Math.Floor(receivedAt * tickRate);
             int estimatedTick = command.estimatedServerTick > 0 ? command.estimatedServerTick : currentServerTick;
             if (currentServerTick - estimatedTick > (int)(NetworkGameplayPolicy.SimulationHz * NetworkGameplayPolicy.MaxRewindSeconds))
             {
@@ -291,10 +299,10 @@ namespace FPS
             }
 
             bool okTick = LagCompensationManager.TryResolveRewindTime(
-                    LagCompensationManager.GetServerTime(),
+                    receivedAt,
                     currentServerTick,
                     estimatedTick,
-                    NetworkManager != null && NetworkManager.NetworkConfig.TickRate > 0 ? (int)NetworkManager.NetworkConfig.TickRate : NetworkGameplayPolicy.SimulationHz,
+                    tickRate,
                     rttSeconds,
                     out double rewindTime);
             if (!okTick)

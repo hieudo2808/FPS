@@ -1,25 +1,25 @@
 # FPS Project Working Rules
 
-## Precedence and design approvals
+## Project authority
 
-- Direct user instructions and approved designs override these rules and skill guidance.
-- Before implementing: get gameplay flow approval for changes to gameplay behavior, interactables, quests, or narrative; get mockup approval for visible UI changes; get approval before generating images.
-- Record which rules were applied when reporting verification.
+- Follow explicit user instructions and approved designs. Project decisions take precedence over generic skill defaults.
+- Complete authorized work independently. Don't ask when you still can do it yourself.
 
-## Unity workflow
+## Assets and UI
 
-- Use Unity-Skills first for Editor state, scenes, prefabs, serialized references, and GUIDs; use Codebase Memory first for C# architecture, symbols, and callers. Narrow searches before reading source and cross-check against files, Git status, and Editor state.
-- Use the existing Unity Editor via API; ask permission before Play Mode or foreground actions that interrupt the user.
-- Before Editor-dependent read-only tasks, check scene state; if an authored scene is dirty, report it and stop.
-- Run Save Gate before and after Editor mutations and tests: save authored scenes, call `AssetDatabase.SaveAssets()`, skip Untitled/temporary scenes, and verify authored scenes are clean at the end.
+- Reuse existing art and approved designs. Do not improvise models, icons, textures or other artwork from primitives, procedural shapes or generated substitutes without an explicit request.
+- If suitable artwork is missing, preserve the existing visual where possible, complete independent work and report the missing asset. Use temporary blockouts only when requested.
+- Create technical assets such as prefabs, materials and ScriptableObjects as needed to implement the requested behavior using existing visuals.
+- Style UI through `SelectedUiTheme`.
 
-## Art, UI, and gameplay authority
+## Verification
 
-- Reuse existing assets, fonts, frames, icons, and prefabs; use marked greybox placeholders when missing and authored assets for final UI/props. Style UI via `SelectedUiTheme` (see `unity-ui-specialist`); use contextual HUD, decals, physical signage, or screen-space tags instead of world-space floating text.
-- The server decides mission completion, phase, prerequisites, and Tank state; clients display state and send requests.
+- For implementation changes, verify compilation and check for new runtime Console errors in the affected flow.
+- Test changed multiplayer flows as host and client. Retain relevant Editor test results.
+- For visible UI changes, capture before/after Game views and playtest the changed interaction.
+- Report checks performed, results and remaining gaps. Never treat unavailable checks as passed.
 
-## Verification and reports
+## Reports
 
-- Test changed multiplayer flows as both host and client and retain Editor test results.
-- For visible UI changes, capture before/after Game views at 1080p and 4K and playtest the changed step.
-- Write project reports in Vietnamese under `Reports/` (outside `Assets/`), citing code, scene state, playtest evidence, or inference; delete temporary review artifacts after sign-off.
+- When a project report is requested or required, write it in Vietnamese under `Reports/`, outside `Assets/`.
+- Cite evidence and distinguish observations from inference. Remove temporary review artifacts after sign-off.

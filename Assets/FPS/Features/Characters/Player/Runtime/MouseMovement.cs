@@ -197,7 +197,7 @@ namespace FPS
             if (!subscribedToSettings)
                 SubscribeToSettings();
 
-            if (InputManager.GameplayInputBlocked)
+            if (UiStateStack.LeavingGameplay || InputManager.GameplayInputBlocked)
             {
                 Cursor.visible = true;
                 Cursor.lockState = CursorLockMode.None;

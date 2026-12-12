@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using TMPro;
 using Unity.Netcode;
 using UnityEngine;
@@ -38,6 +39,9 @@ namespace FPS
         [SerializeField] private CanvasGroup lobbyShellGroup;
         [SerializeField] private ConfirmDialogView confirmDialog;
 
+        private readonly List<PlayerCharacterId> available = new(5);
+        private int confirmedSelection;
+        private bool selectionsComplete;
         private bool isReady;
         private bool allReady;
         private bool starting;
@@ -64,7 +68,7 @@ namespace FPS
 
             UpdateReadyButtonText();
             UpdateStartButton(false);
-            if (readyButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(readyButton.gameObject);
+            if (readyButton != null && EventSystem.current != null) EventSystem.current.SetSelectedGameObject(characterDropdown != null ? characterDropdown.gameObject : readyButton.gameObject);
         }
 
         private void OnEnable() => InvokeRepeating(nameof(TrySubscribe), 0.1f, 0.5f);
@@ -114,11 +118,35 @@ namespace FPS
 
         public void OnCharacterDropdownChanged(int value)
         {
-            if (value < 0 || value >= CharacterOptions.Length || WaitingRoomManager.Instance == null)
-                return;
-
-            WaitingRoomManager.Instance.SetCharacterServerRpc(CharacterOptions[value]);
+            var room = WaitingRoomManager.Instance;
+            if (room == null || !room.IsSpawned || starting || characterDropdown == null) return;
+            characterDropdown.SetValueWithoutNotify(confirmedSelection);
+            if (value < 0 || value >= available.Count || value == confirmedSelection) return;
+            room.SetCharacterServerRpc(available[value]);
             FocusMemory.Select(FocusMemory.Resolve(characterDropdown, readyButton));
+        }
+
+        private void BindSelection(WaitingRoomManager room, PlayerLobbyData local)
+        {
+            if (characterDropdown == null) return;
+            if (characterDropdown.IsExpanded) characterDropdown.Hide();
+            available.Clear();
+            available.Add((PlayerCharacterId)PlayerLobbyData.Unselected);
+            var labels = new List<string>(5)
+            {
+                local.characterId == PlayerLobbyData.Unselected ? "Choose operator" : "Clear selection"
+            };
+            foreach (var character in CharacterOptions)
+            {
+                if (room.IsTakenByOther(local.clientId, character)) continue;
+                available.Add(character);
+                labels.Add(room.GetCharacterDisplayName(character));
+            }
+            confirmedSelection = Mathf.Max(0, available.IndexOf((PlayerCharacterId)local.characterId));
+            characterDropdown.ClearOptions();
+            characterDropdown.AddOptions(labels);
+            characterDropdown.SetValueWithoutNotify(confirmedSelection);
+            characterDropdown.RefreshShownValue();
         }
 
         private void RefreshPlayerList()
@@ -127,6 +155,8 @@ namespace FPS
 
             var players = WaitingRoomManager.Instance.Players;
             int count = players.Count;
+            selectionsComplete = WaitingRoomManager.Instance.HasCompleteSelection();
+            isReady = false;
 
             if (NetworkManager.Singleton != null)
             {
@@ -138,12 +168,7 @@ namespace FPS
 
                     localPlayerFound = true;
                     isReady = players[i].isReady;
-                    if (characterDropdown != null)
-                    {
-                        int selected = Array.IndexOf(CharacterOptions, (PlayerCharacterId)players[i].characterId);
-                        if (selected >= 0)
-                            characterDropdown.SetValueWithoutNotify(selected);
-                    }
+                    BindSelection(WaitingRoomManager.Instance, players[i]);
                     break;
                 }
 
@@ -165,10 +190,7 @@ namespace FPS
                     // Every free seat keeps its own "Open slot" row (approved Outbreak lobby, 2026-12-09).
                     if (i >= count) { slot.SetOpenSlot(); continue; }
                     var data = players[i];
-                    PlayerCharacterId character = Enum.IsDefined(typeof(PlayerCharacterId), data.characterId)
-                        ? (PlayerCharacterId)data.characterId
-                        : PlayerCharacterId.Clove;
-                    slot.SetPlayer(data.playerName.ToString(), i == 0, data.isReady, character);
+                    slot.SetPlayer(data.playerName.ToString(), i == 0, data.isReady, (PlayerCharacterId)data.characterId);
                 }
             }
 
@@ -176,6 +198,7 @@ namespace FPS
                 playerCountText.text = $"{count} / 4";
 
             UpdateReadyButtonText();
+            UpdateStartButton(WaitingRoomManager.Instance.AreAllPlayersReady());
 
             if (joinCodeText != null && NetworkGameManager.HasInstance)
                 joinCodeText.text = NetworkGameManager.Instance.CurrentJoinCode;
@@ -263,6 +286,8 @@ namespace FPS
 
         private void UpdateReadyButtonText()
         {
+            if (readyButton != null)
+                readyButton.interactable = !starting && (selectionsComplete || isReady);
             if (readyButtonText != null)
                 readyButtonText.text = isReady ? "Unready" : "Ready";
             RefreshEmphasis();
@@ -296,6 +321,7 @@ namespace FPS
         {
             if (Time.unscaledTime < noticeUntil) return;
             string text = starting ? "Starting the match..."
+                : !selectionsComplete ? "Everyone must choose a different operator before the squad can ready up."
                 : IsHost && allReady ? "Everyone is ready. Deploy the squad when you are set."
                 : !isReady ? (IsHost ? "Mark yourself ready. You deploy once everyone is ready." : "Mark yourself ready. The leader deploys when everyone is ready.")
                 : IsHost ? "Waiting for the rest of the squad to be ready."
