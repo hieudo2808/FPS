@@ -3,8 +3,6 @@ using System.Linq;
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.SceneManagement;
-using UnityEngine.UI;
 
 namespace FPS
 {
@@ -15,6 +13,7 @@ namespace FPS
         public const string WaitingForSquadStatus = "Waiting for squad...";
 
         [SerializeField] private GameObject content;
+        [SerializeField] private RectTransform spinner;
         [SerializeField] private TMP_Text tipLabel;
         [SerializeField] private TMP_Text statusLabel;
         [SerializeField, TextArea] private string[] tips;
@@ -48,31 +47,41 @@ namespace FPS
             }
 
             tipLabel.text = nextTip;
-            content.SetActive(true);
             SetStatus(LoadingStatus);
-            SceneManager.sceneLoaded -= HandleSceneLoaded;
-            SceneManager.sceneLoaded += HandleSceneLoaded;
+            spinner.localRotation = Quaternion.identity;
+            content.SetActive(true);
+            enabled = true;
             BlockNavigation();
         }
 
-        /// <summary>Shows the session's loading stage next to the spinner (HorizontalLayoutGroup + ContentSizeFitter handle sizing).</summary>
+        /// <summary>Shows the session's loading stage next to the spinner.</summary>
         public void SetStatus(string status)
         {
             if (statusLabel == null || statusLabel.text == status) return;
             statusLabel.text = status;
-            statusLabel.ForceMeshUpdate();
-            if (statusLabel.transform.parent is RectTransform group)
-                LayoutRebuilder.ForceRebuildLayoutImmediate(group);
+            // The status group is pinned to the bottom-right corner. Widen it leftward for longer text,
+            // so the spinner stays beside the words instead of under them.
+            if (statusLabel.transform.parent is not RectTransform group) return;
+            if (authoredStatusWidth < 0f) authoredStatusWidth = group.rect.width;
+            float spinnerColumn = authoredStatusWidth - statusLabel.rectTransform.rect.width;
+            float needed = statusLabel.GetPreferredValues(status).x + spinnerColumn;
+            group.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(authoredStatusWidth, needed));
         }
+
+        private float authoredStatusWidth = -1f;
 
         public void Hide()
         {
-            SceneManager.sceneLoaded -= HandleSceneLoaded;
             content.SetActive(false);
             RestoreNavigation();
+            enabled = false;
         }
 
-        private void HandleSceneLoaded(Scene _, LoadSceneMode __) => BlockNavigation();
+        private void Update()
+        {
+            spinner.Rotate(0f, 0f, -360f * Time.unscaledDeltaTime);
+            BlockNavigation();
+        }
 
         private void BlockNavigation()
         {
@@ -100,10 +109,6 @@ namespace FPS
             previousSelection = null;
         }
 
-        private void OnDisable()
-        {
-            SceneManager.sceneLoaded -= HandleSceneLoaded;
-            RestoreNavigation();
-        }
+        private void OnDisable() => RestoreNavigation();
     }
 }

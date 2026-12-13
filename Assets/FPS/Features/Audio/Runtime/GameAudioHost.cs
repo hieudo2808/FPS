@@ -67,7 +67,8 @@ namespace FPS
         }
 
         internal AudioVoice Play(SoundEvent sound, AudioClip clip, AudioBus bus, Vector3 position, Transform follow,
-            bool local, float volumeScale, float minDistance, float maxDistance, bool? loopOverride = null)
+            bool local, float volumeScale, float minDistance, float maxDistance, bool? loopOverride = null,
+            float pitchScale = 1f)
         {
             if (follow != null) position = follow.position;
             float now = Time.unscaledTime;
@@ -113,7 +114,7 @@ namespace FPS
             source.clip = clip;
             source.outputAudioMixerGroup = GameAudio.Group(bus);
             source.volume = Mathf.Clamp01(volume);
-            source.pitch = pitch;
+            source.pitch = pitch * pitchScale;
             source.loop = loop;
             source.ignoreListenerPause = bus == AudioBus.UI;
             source.priority = priority;
@@ -130,7 +131,7 @@ namespace FPS
             slot.fadePerSecond = 0f;
             source.Play();
             GameAudio.Report(sound, clip, bus, position, local);
-            GameAudio.ReportStart(new AudioStartInfo(slot.id, sound, clip, bus, position, local, source.volume, pitch,
+            GameAudio.ReportStart(new AudioStartInfo(slot.id, sound, clip, bus, position, local, source.volume, source.pitch,
                 source.spatialBlend, source.minDistance, source.maxDistance, loop));
             return new AudioVoice(slotIndex, slot.id);
         }

@@ -63,11 +63,32 @@ namespace FPS
             foreach (var cue in data.equipCues) Schedule(cue, 1f, Mathf.Max(0f, elapsedSeconds), CueKind.Equip);
         }
 
-        public void DryFire(WeaponData data)
+        public bool DryFire(WeaponData data)
         {
-            if (data == null || data.dryFireSound == null || !IsLocal || Time.time < nextDryFire) return;
+            if (data == null || !IsLocal || Time.time < nextDryFire) return false;
             nextDryFire = Time.time + 0.3f;
             GameAudio.PlayLocal(data.dryFireSound);
+            return true;
+        }
+
+        public void PlayReloadCommit(WeaponData data)
+        {
+            if (data == null || !IsLocal || !GameAudio.CanPlay) return;
+            if (data.reloadMode == ReloadMode.PerShell || data.reloadCues == null || data.reloadCues.Length == 0)
+            {
+                if (data.reloadInsertSound == null) return;
+                GameAudio.PlayLocal(data.reloadInsertSound);
+                ReloadCuesPlayed++;
+                return;
+            }
+
+            foreach (var cue in data.reloadCues)
+            {
+                if (!cue.atAmmoCommit || cue.clip == null || cue.volume <= 0f) continue;
+                GameAudio.PlayClip(cue.clip, AudioBus.Weapons, Muzzle, cue.volume, FoleyMinDistance, FoleyMaxDistance,
+                    transform, local: true);
+                ReloadCuesPlayed++;
+            }
         }
 
         /// <summary>
@@ -99,7 +120,11 @@ namespace FPS
             if (data.reloadMode != ReloadMode.PerShell && data.reloadCues != null && data.reloadCues.Length > 0)
             {
                 // The reload clip plays at its own speed (stretched by the multiplier), so cue times scale with it.
-                foreach (var cue in data.reloadCues) Schedule(cue, Mathf.Max(0.01f, multiplier), elapsed, CueKind.Reload);
+                foreach (var cue in data.reloadCues)
+                {
+                    if (IsLocal && cue.atAmmoCommit) continue;
+                    Schedule(cue, Mathf.Max(0.01f, multiplier), elapsed, CueKind.Reload);
+                }
                 return;
             }
             if (data.reloadStartSound == null && data.reloadInsertSound == null && data.reloadEndSound == null)
@@ -108,9 +133,12 @@ namespace FPS
             if (data.reloadMode == ReloadMode.PerShell)
             {
                 At(0.02f * multiplier, data.reloadStartSound, elapsed);
-                for (int k = 0; k < timeline.rounds; k++)
-                    At(AudioRules.ShellInsertCue(data.PerShellOpeningDuration, data.PerShellInterval, k, multiplier),
-                        data.reloadInsertSound, elapsed);
+                if (!IsLocal)
+                {
+                    for (int k = 0; k < timeline.rounds; k++)
+                        At(AudioRules.ShellInsertCue(data.PerShellOpeningDuration, data.PerShellInterval, k, multiplier),
+                            data.reloadInsertSound, elapsed);
+                }
                 At(AudioRules.ShellReloadEndCue(data.PerShellOpeningDuration, data.PerShellInterval,
                     data.PerShellClosingDuration, timeline.rounds, multiplier), data.reloadEndSound, elapsed);
             }
@@ -119,7 +147,7 @@ namespace FPS
                 AudioRules.MagazineReloadCues(data.ReloadAmmoCommitDuration, data.ReloadDuration, multiplier,
                     out float start, out float insert, out float end);
                 At(start, data.reloadStartSound, elapsed);
-                At(insert, data.reloadInsertSound, elapsed);
+                if (!IsLocal) At(insert, data.reloadInsertSound, elapsed);
                 At(end, data.reloadEndSound, elapsed);
             }
         }

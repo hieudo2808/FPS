@@ -103,6 +103,7 @@ MonoBehaviour:
   - time: 2.15
     clip: {fileID: 8300000, guid: c127e9cdc08d8b04ba0052c2fe2ba8c6, type: 3}
     volume: 0.6
+    atAmmoCommit: 1
   - time: 2.25
     clip: {fileID: 8300000, guid: b8df294aed2c23a4799ef4c6277cea2c, type: 3}
     volume: 0.6

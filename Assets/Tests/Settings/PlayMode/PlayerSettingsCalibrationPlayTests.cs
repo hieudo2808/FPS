@@ -39,7 +39,7 @@ namespace FPS.Tests
             inputBlocked = InputManager.GameplayInputBlocked;
             bindings = PlayerPrefs.HasKey("InputBindings") ? PlayerPrefs.GetString("InputBindings") : null;
             foreach (string key in new[] { "MouseSensitivity", "MouseSensitivity.v2", "master", "master.v2",
-                "music", "music.v2", "sfx", "sfx.v2", SettingsManager.PanelOpacityKey })
+                "music", "music.v2", "sfx", "sfx.v2", HudSkin.PanelOpacityKey })
                 floatPreferences.Add(key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : null);
             foreach (string key in new[] { "GraphicsQuality", "ResolutionWidth", "ResolutionHeight",
                 "Fullscreen", "ResolutionConfigured" })

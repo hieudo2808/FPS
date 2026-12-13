@@ -28,6 +28,12 @@ namespace FPS
         private int openedFrame = -1;
         public bool IsOpen => gameObject.activeSelf;
 
+        private void Awake()
+        {
+            confirmButton?.onClick.AddListener(Confirm);
+            cancelButton?.onClick.AddListener(Cancel);
+        }
+
         public void Show(LeaveConfirmCopy copy, Action onConfirm, Action onCancel,
             Selectable opener = null, string cancelText = "Cancel")
         {
@@ -38,9 +44,12 @@ namespace FPS
             if (cancelLabel != null) cancelLabel.text = cancelText;
             if (cancelHint != null) cancelHint.Text = copy.Hint;
             if (warningIcon != null) warningIcon.enabled = copy.Destructive;
-            var theme = SelectedUiTheme.Current;
-            if (confirmOutline != null) confirmOutline.color = copy.Destructive ? theme.MenuDanger : theme.MenuMuted;
-            if (confirmLabel != null) confirmLabel.color = copy.Destructive ? theme.MenuDanger : theme.MenuText;
+            if (confirmOutline != null)
+            {
+                confirmOutline.color = copy.Destructive ? MenuTheme.Danger : MenuTheme.Muted;
+                if (confirmButton.TryGetComponent<SurvivalMenuItem>(out var action))
+                    action.Tone = copy.Destructive ? MenuTone.Danger : MenuTone.Normal;
+            }
             confirmed = onConfirm; cancelled = onCancel;
             openedFrame = Time.frameCount;
             gameObject.SetActive(true);

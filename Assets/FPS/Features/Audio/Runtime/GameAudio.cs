@@ -147,9 +147,9 @@ namespace FPS
             => clip != null && Host != null ? Host.Play(null, clip, bus, position, follow, local, volume, minDistance, maxDistance) : default;
 
         internal static AudioVoice PlayCue(SoundEvent sound, AudioBus bus, Vector3 position,
-            bool local = false, bool loop = false, float volume = 1f, Transform follow = null)
+            bool local = false, bool loop = false, float volume = 1f, Transform follow = null, float pitchScale = 1f)
             => sound != null && Host != null
-                ? Host.Play(sound, null, bus, position, follow, local, volume, 0f, 0f, loop)
+                ? Host.Play(sound, null, bus, position, follow, local, volume, 0f, 0f, loop, pitchScale)
                 : default;
 
         internal static void RefreshListener() => host?.RefreshListener();

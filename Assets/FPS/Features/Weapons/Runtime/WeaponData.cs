@@ -13,12 +13,15 @@ namespace FPS
         [Min(0f)] public float time;
         public AudioClip clip;
         [Range(0f, 1f)] public float volume;
+        [Tooltip("Play this insert cue for the local owner when the reload credits ammo.")]
+        public bool atAmmoCommit;
 
         public WeaponSoundCue(float time, AudioClip clip, float volume)
         {
             this.time = time;
             this.clip = clip;
             this.volume = volume;
+            atAmmoCommit = false;
         }
     }
 

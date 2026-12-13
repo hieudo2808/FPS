@@ -64,8 +64,8 @@ namespace FPS
         private void Awake() { Instance = this; HudSignals.NotifySourcesChanged(); }
         private void OnEnable()
         {
-            SettingsManager.PanelOpacityChanged += ApplyTrackerOpacity;
-            ApplyTrackerOpacity(SettingsManager.PanelOpacity);
+            HudSkin.PanelOpacityChanged += ApplyTrackerOpacity;
+            ApplyTrackerOpacity(HudSkin.PanelOpacity);
             HudSignals.SourcesChanged += BindSources;
             UiStateStack.Changed += RefreshPresentation;
             InputManager.InputStateChanged += RefreshPresentation;
@@ -75,7 +75,7 @@ namespace FPS
         {
             ClearObjectiveOutlines();
             radioAudio.Stop();
-            SettingsManager.PanelOpacityChanged -= ApplyTrackerOpacity;
+            HudSkin.PanelOpacityChanged -= ApplyTrackerOpacity;
             HudSignals.SourcesChanged -= BindSources;
             UiStateStack.Changed -= RefreshPresentation;
             InputManager.InputStateChanged -= RefreshPresentation;
@@ -87,7 +87,7 @@ namespace FPS
         private void OnDestroy() { if (Instance == this) { Instance = null; InteractionMessageChanged?.Invoke(); } }
         private void ApplyTrackerOpacity(float opacity)
         {
-            SettingsManager.SetPanelAlpha(trackerSurface, FactoryShadeAlpha, opacity);
+            HudSkin.SetPanelAlpha(trackerSurface, FactoryShadeAlpha, opacity);
         }
         private void LateUpdate()
         {

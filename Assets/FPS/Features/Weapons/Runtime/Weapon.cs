@@ -59,6 +59,7 @@ namespace FPS
         [SerializeField] private ParticleSystem muzzleTracer;
 
         public event System.Action AmmoChanged;
+        public event System.Action ReloadAmmoCommitted;
         private int reportedAmmo = -1, reportedReserve = -1;
         private bool reportedReload;
         private int currentAmmo;
@@ -263,6 +264,7 @@ namespace FPS
                 return;
             }
 
+            HandleEmptyTrigger(InputManager.Instance?.GetFireInputDown() == true);
             if (canShoot && !isReloading && !IsEquipping())
             {
                 if (pendingServerShots == 0 && currentAmmo <= 0 && reservedAmmo > 0)
@@ -272,6 +274,16 @@ namespace FPS
             }
 
             UpdatePerShellReloadPresentation();
+        }
+
+        private void HandleEmptyTrigger(bool triggerPressed)
+        {
+            if (!triggerPressed || currentAmmo > 0 || pendingServerShots > 0 || isReloading || IsEquipping() ||
+                !NetworkMatchStateManager.IsGameplayActive)
+                return;
+
+            if ((ResolveAudio()?.DryFire(weaponData) ?? true) && HUDManager.HasInstance)
+                HUDManager.Instance.ShowEmptyTrigger(this);
         }
 
         private bool TryInterruptPerShellReloadWithFire()
@@ -513,12 +525,7 @@ namespace FPS
             if (weaponData == null) return;
             if (combatInputBlocked || !HasCombatPermission()) return;
             if (IsEquipping() || isReloading) return;
-            if (currentAmmo - pendingServerShots <= 0)
-            {
-                if (currentAmmo <= 0 && pendingServerShots <= 0)
-                    ResolveAudio()?.DryFire(weaponData);
-                return;
-            }
+            if (currentAmmo - pendingServerShots <= 0) return;
 
             PlayerMovement movement = cachedFireHandler != null
                 ? cachedFireHandler.GetComponent<PlayerMovement>()
@@ -937,7 +944,7 @@ namespace FPS
             if (!canPresentCombat)
                 SetCombatAvailability(false);
 
-            int previousMagazineAmmo = currentAmmo;
+            bool ammoCommitted = isOwner && canPresentCombat && isReloading && magazineAmmo > currentAmmo;
             bool reloadStarted = !isReloading && reloading;
             bool reloadFinished = isReloading && !reloading;
             pendingServerShots = 0;
@@ -960,7 +967,9 @@ namespace FPS
             // Network reconciliation owns ammo/reload state only.  The local
             // fire gate is owned by ShootCooldown; resetting it here
             // lets every server response bypass the configured fire interval.
+            if (ammoCommitted) ReloadAmmoCommitted?.Invoke();
             ReportCombatTelemetry();
+            if (ammoCommitted) ResolveAudio()?.PlayReloadCommit(weaponData);
         }
 
         public void ApplyAuthoritativePresentation(

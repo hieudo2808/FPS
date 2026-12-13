@@ -11,13 +11,17 @@ namespace FPS
         [Header("Authored Layout")]
         [SerializeField] private RectTransform peripheralRoot;
         [SerializeField] private GameObject centerHudRoot;
-        [SerializeField] private TMP_Text healthMaxCaption; // "/ 100 HP" beside the health number (Outbreak HUD)
-        [SerializeField] private Image equippedWeaponFade, ammoWarningIcon, infectionFill;
+        [SerializeField] private TMP_Text selectedHealthCaption;
+        [SerializeField] private TMP_Text ammoSlash;
+        [SerializeField] private Image equippedWeaponFade, ammoWarningIcon;
         [SerializeField] private TMP_Text primaryKeyLabel, secondaryKeyLabel;
+        [SerializeField] private RectTransform equippedKeycap, holsteredKeycap;
         [SerializeField] private RectTransform adsReticleRect;
-        [SerializeField] private UnityEngine.UI.Outline adsReticleOutline;
+        [SerializeField] private Outline adsReticleOutline;
         [SerializeField] private SurvivalHotbar survivalHotbar;
         [SerializeField] private InteractionPromptView promptView;
+        [Header("Legacy Disconnect")]
+        [SerializeField] private Button disconnectButton;
 
         [Header("Health")]
         [SerializeField] private TextMeshProUGUI healthText;
@@ -26,6 +30,7 @@ namespace FPS
         [SerializeField] private Image healthDangerBackground;
 
         [Header("Infection")]
+        [SerializeField] private Image infectionFill;
         [SerializeField] private Image infectionIcon;
         [SerializeField] private TextMeshProUGUI infectionStageText;
         [SerializeField] private GameObject sepsisWarning;
@@ -45,10 +50,14 @@ namespace FPS
         [Header("Throwables")]
         [SerializeField] private TextMeshProUGUI grenadeKeyText;
         [SerializeField] private TextMeshProUGUI grenadeCount;
+        [SerializeField] private TextMeshProUGUI incendiaryCount;
+        [SerializeField] private TextMeshProUGUI medkitCount;
+        [SerializeField] private TextMeshProUGUI antidoteCount;
 
         [Header("Combat Info")]
         [SerializeField] private TextMeshProUGUI killCountText;
         [SerializeField] private TextMeshProUGUI zombieCountText;
+        [SerializeField] private TextMeshProUGUI phaseText;
         [SerializeField] private TextMeshProUGUI difficultyText;
         [SerializeField] private TextMeshProUGUI playerCountText;
 
@@ -61,18 +70,28 @@ namespace FPS
         [SerializeField] private float hitMarkerDuration = 0.18f;
         [SerializeField] private Image[] directionalDamageIndicators = new Image[4];
 
+        [Header("Weapon Prompts")]
+        [SerializeField] private Image firePromptIcon;
+        [SerializeField] private Image aimPromptIcon;
+        [SerializeField] private TextMeshProUGUI firePromptText;
+        [SerializeField] private TextMeshProUGUI aimPromptText;
+
         [Header("Aiming")]
         [SerializeField] private GameObject crosshairRoot;
         [SerializeField] private GameObject scopeOverlayRoot;
         [SerializeField] private Image scopeOverlayImage;
 
+        [Header("Prompts")]
+        [SerializeField] private TextMeshProUGUI interactionPromptText;
         private bool interactionPromptRequested;
-        public bool HasInteractionPrompt => interactionPromptRequested;
+        public bool HasInteractionPrompt => interactionPromptRequested && interactionPromptText != null;
         internal RectTransform VisibleInteractionPrompt => promptView != null ? promptView.VisibleRect : null;
         internal RectTransform VisibleUsePrompt => survivalHotbar != null ? survivalHotbar.VisibleUsePrompt : null;
         internal RectTransform VisibleHotbar => survivalHotbar != null ? survivalHotbar.VisiblePanel : null;
         internal RectTransform VisibleThreatWarning => specialThreatWarningText != null && specialThreatWarningText.isActiveAndEnabled
             ? specialThreatWarningText.rectTransform : null;
+        [SerializeField] private GameObject waveAnnouncementPanel;
+        [SerializeField] private TextMeshProUGUI waveAnnouncementText;
 
         [Header("Special Threat")]
         [SerializeField] private TextMeshProUGUI specialThreatWarningText;
@@ -89,15 +108,17 @@ namespace FPS
         private PlayerHealth playerHealth;
         private PlayerInfectionController playerInfection;
         private SurvivalInventory survivalInventory;
-        private float hitMarkerUntil;
         private float vignetteTargetAlpha, vignetteAlpha, vignetteVelocity;
         private float damageFlashAlpha;
         private struct DamageCue { public Vector3 source; public float until; }
         private readonly DamageCue[] damageCues = new DamageCue[4];
-        [SerializeField] private RectMask2D[] damageStains = new RectMask2D[4];
-        [SerializeField] private Image[] damageStainImages = new Image[4];
+        private readonly float[] damageCornerRemaining = new float[4];
         private float specialThreatWarningUntil;
         private Vector3 specialThreatWorldPosition;
+        private int validatedCrosshairScreenWidth = -1;
+        private int validatedCrosshairScreenHeight = -1;
+        private Vector2 validatedHudSize;
+        private bool crosshairAlignmentWarningIssued;
         private InputManager promptInput;
 
         private AIDirector boundDirector;
@@ -110,6 +131,7 @@ namespace FPS
             HudSignals.SourcesChanged += BindSources;
             InputManager.InputStateChanged += UpdateHudVisibility;
             UiStateStack.Changed += UpdateHudVisibility;
+            CampaignHUD.InteractionMessageChanged += UpdateInteractionPromptVisibility;
             SpecialThreatSignal.Raised += OnSpecialThreatRaised;
             BindSources();
         }
@@ -119,12 +141,15 @@ namespace FPS
             HudSignals.SourcesChanged -= BindSources;
             InputManager.InputStateChanged -= UpdateHudVisibility;
             UiStateStack.Changed -= UpdateHudVisibility;
+            CampaignHUD.InteractionMessageChanged -= UpdateInteractionPromptVisibility;
             SpecialThreatSignal.Raised -= OnSpecialThreatRaised;
             UnbindSources();
             CancelInvoke(nameof(UpdateMatchFlowInfo));
             UpdateHudVisibility();
             ClearCombatFeedback();
+            FinishHealthAnimation();
             if (specialThreatWarningText != null) specialThreatWarningText.enabled = false;
+            if (interactionPromptText != null) interactionPromptText.gameObject.SetActive(false);
         }
 
         private void BindSources()
@@ -149,7 +174,9 @@ namespace FPS
             }
             boundMatch = NetworkMatchStateManager.Instance;
             if (boundMatch != null)
+            {
                 boundMatch.OnStateChanged += OnMatchChanged;
+            }
             UpdateWeaponPromptBindings(); UpdateCombatInfo(); RefreshMatch(); UpdateHudVisibility();
         }
 
@@ -157,7 +184,7 @@ namespace FPS
         {
             if (promptInput != null) promptInput.PromptBindingsChanged -= UpdateWeaponPromptBindings;
             if (weaponManager != null) weaponManager.WeaponIndexChanged -= OnWeaponIndexChanged;
-            if (currentWeapon != null) currentWeapon.AmmoChanged -= UpdateAmmoInfo;
+            UnsubscribeWeaponFeedback();
             if (survivalInventory != null) survivalInventory.InventoryChanged -= UpdateSurvivalInventoryUI;
             if (boundDirector != null) boundDirector.CountersChanged -= UpdateCombatInfo;
             if (boundDifficulty != null) boundDifficulty.CurrentDifficulty.OnValueChanged -= OnDifficultyChanged;
@@ -167,7 +194,9 @@ namespace FPS
                 boundNetwork.OnClientDisconnected -= UpdateCombatInfo;
             }
             if (boundMatch != null)
+            {
                 boundMatch.OnStateChanged -= OnMatchChanged;
+            }
             UnsubscribeInfection(); UnsubscribeHealth();
             weaponManager = null; currentWeapon = unusedWeapon = null; survivalInventory = null;
         }
@@ -186,6 +215,7 @@ namespace FPS
         private void UpdateHudVisibility()
         {
             bool visible = isActiveAndEnabled && HudLayout.GameplayVisible && !CampaignStatusUI.ShowsSpectating(playerHealth);
+            UpdateInteractionPromptVisibility();
             if (adsReticleRect != null) adsReticleRect.GetComponent<Image>().enabled = visible;
             if (scopeOverlayImage != null) scopeOverlayImage.enabled = visible;
             if (peripheralRoot != null) peripheralRoot.gameObject.SetActive(visible);
@@ -194,26 +224,135 @@ namespace FPS
 
         private void Start()
         {
+            if (firePromptText != null) firePromptText.transform.parent.gameObject.SetActive(false);
+            if (aimPromptText != null) aimPromptText.transform.parent.gameObject.SetActive(false);
+            // Director phases are internal pacing state, not player-facing HUD information.
+            if (phaseText != null)
+            {
+                phaseText.text = string.Empty;
+                phaseText.gameObject.SetActive(false);
+            }
             SetAimHudVisible(false, false);
+            weaponManager = WeaponManager.LocalInstance;
+            if (weaponManager != null)
+            {
+                UpdateWeaponUI();
+            }
+
+            if (disconnectButton != null)
+            {
+                disconnectButton.onClick.AddListener(OnDisconnectClicked);
+            }
+
+            if (interactionPromptText != null)
+            {
+                interactionPromptText.gameObject.SetActive(false);
+            }
+
+            if (waveAnnouncementPanel != null)
+            {
+                waveAnnouncementPanel.SetActive(false);
+            }
+
+            if (waveAnnouncementText != null && string.IsNullOrEmpty(waveAnnouncementText.text))
+            {
+                waveAnnouncementText.text = "Incoming horde";
+            }
+
             ClearCombatFeedback();
-            if (respawnCountdownText != null) respawnCountdownText.gameObject.SetActive(false);
-            UpdateHealthUI(100f, 100f);
+
+            if (respawnCountdownText != null)
+            {
+                respawnCountdownText.gameObject.SetActive(false);
+            }
+
+            ResetHealthPresentation(playerHealth != null ? playerHealth.CurrentHealth : 100f,
+                playerHealth != null ? playerHealth.MaxHealth : 100f);
             UpdateInfectionUI(0f, 0f, InfectionStage.None);
             UpdateAmmoInfo();
             UpdateCombatInfo();
+            BindSources();
+        }
+
+        private void PlaceAmmoNumbers()
+        {
+            if (currentAmmo == null || reservedAmmo == null || ammoSlash == null) return;
+            float reserveWidth = Mathf.Ceil(reservedAmmo.GetPreferredValues().x) + 2;
+            float reserveLeft = HudLayout.CombatWidth - 21 - reserveWidth;
+            float slashLeft = reserveLeft - 16;
+            float magazineWidth = Mathf.Min(104, Mathf.Ceil(currentAmmo.GetPreferredValues().x) + 2);
+            float magazineLeft = slashLeft - magazineWidth - 3;
+            CombatHudArt.Place(reservedAmmo.rectTransform, reserveLeft, 61, reserveWidth, 44);
+            CombatHudArt.Place(ammoSlash.rectTransform, slashLeft, 61, 14, 44);
+            CombatHudArt.Place(currentAmmo.rectTransform, magazineLeft, 30, magazineWidth, 77);
+            if (ammoTypeUI != null) CombatHudArt.Place(ammoTypeUI.rectTransform, magazineLeft - 32, 53, 25, 32);
+            if (ammoWarningIcon != null && ammoStatusText != null)
+            {
+                ammoWarningIcon.enabled = !string.IsNullOrEmpty(ammoStatusText.text);
+                float statusWidth = Mathf.Ceil(ammoStatusText.GetPreferredValues().x);
+                CombatHudArt.Place(ammoWarningIcon.rectTransform, HudLayout.CombatWidth - statusWidth - 46, -23, 19, 19);
+                ammoWarningIcon.color = ammoStatusText.color;
+            }
+        }
+
+        private void FitWeaponBindings()
+        {
+            if (primaryKeyLabel == null || secondaryKeyLabel == null) return;
+            float keyWidth = Mathf.Clamp(Mathf.Max(primaryKeyLabel.GetPreferredValues().x,
+                secondaryKeyLabel.GetPreferredValues().x) + 9, 32, 65);
+            const float CapHeight = 28, Left = 18;
+            void PlaceRow(TMP_Text key, TMP_Text label, Image icon, bool equipped, float y)
+            {
+                var cap = equipped ? equippedKeycap : holsteredKeycap;
+                if (cap != null) CombatHudArt.Place(cap, Left, y, keyWidth, CapHeight);
+                CombatHudArt.Place(key.rectTransform, Left + 2, y, keyWidth - 4, CapHeight);
+                float iconLeft = Left + keyWidth + 9;
+                if (icon != null) CombatHudArt.Place(icon.rectTransform, iconLeft, y - 3, 94, 34);
+                if (label != null) CombatHudArt.Place(label.rectTransform, iconLeft + 101, y - 3,
+                    302 - iconLeft - 101, 34);
+            }
+            PlaceRow(primaryKeyLabel, weaponNameText, weaponIcon, true, 24);
+            PlaceRow(secondaryKeyLabel, unusedWeaponNameText, unusedWeaponIcon, false, 77);
         }
 
         private void Update()
         {
+            ValidateCrosshairAlignmentIfNeeded();
+            UpdateHealthAnimation();
             UpdateCombatFeedback();
             UpdateSpecialThreatWarning();
+        }
+
+        private void UpdateInteractionPromptVisibility()
+        {
+            if (interactionPromptText != null)
+                interactionPromptText.gameObject.SetActive(false);
         }
 
         protected override void OnDestroy()
         {
             UnbindSources();
-            SpecialThreatSignal.Raised -= OnSpecialThreatRaised;
             base.OnDestroy();
+            if (promptInput != null) promptInput.PromptBindingsChanged -= UpdateWeaponPromptBindings;
+
+            if (disconnectButton != null)
+            {
+                disconnectButton.onClick.RemoveListener(OnDisconnectClicked);
+            }
+
+            UnsubscribeHealth();
+            UnsubscribeInfection();
+            if (survivalInventory != null)
+                survivalInventory.InventoryChanged -= UpdateSurvivalInventoryUI;
+            SpecialThreatSignal.Raised -= OnSpecialThreatRaised;
+            if (adsReticleRect != null && !adsReticleRect.IsChildOf(transform))
+            {
+                if (Application.isPlaying)
+                    Destroy(adsReticleRect.gameObject);
+                else
+                    DestroyImmediate(adsReticleRect.gameObject);
+            }
+
         }
 
         private void OnSpecialThreatRaised(Vector3 worldPosition, float durationSeconds)
@@ -273,15 +412,15 @@ namespace FPS
             if (survivalHotbar != null) survivalHotbar.Bind(null);
             ClearCombatFeedback();
             playerHealth = localHealth;
-            if (playerHealth == null) { UpdateHealthUI(0, 100); return; }
+            if (playerHealth == null) { ResetHealthPresentation(0, 100); return; }
 
             playerHealth.HealthChangedEvent += UpdateHealthUI;
             playerHealth.DirectionalDamageReceived += OnDirectionalDamageReceived;
             playerHealth.DamageFeedbackReceived += OnDamageFeedbackReceived;
             playerHealth.LifeStateChanged += OnLocalLifeStateChanged;
             playerHealth.PlayerDeathEvent += ClearCombatFeedback;
-            playerHealth.CombatFeedbackReset += ClearCombatFeedback;
-            UpdateHealthUI(playerHealth.CurrentHealth, playerHealth.MaxHealth);
+            playerHealth.CombatFeedbackReset += OnLocalCombatFeedbackReset;
+            ResetHealthPresentation(playerHealth.CurrentHealth, playerHealth.MaxHealth);
 
             playerInfection = player.GetComponent<PlayerInfectionController>();
             if (playerInfection != null)
@@ -324,22 +463,31 @@ namespace FPS
             playerHealth.DamageFeedbackReceived -= OnDamageFeedbackReceived;
                 playerHealth.LifeStateChanged -= OnLocalLifeStateChanged;
                 playerHealth.PlayerDeathEvent -= ClearCombatFeedback;
-                playerHealth.CombatFeedbackReset -= ClearCombatFeedback;
+                playerHealth.CombatFeedbackReset -= OnLocalCombatFeedbackReset;
                 playerHealth = null;
             }
+        }
+
+        private void OnDisconnectClicked()
+        {
+            NetworkGameManager.Instance?.Disconnect();
         }
 
         public void UpdateWeaponUI()
         {
             var manager = weaponManager != null ? weaponManager : WeaponManager.LocalInstance;
-            if (currentWeapon != null) currentWeapon.AmmoChanged -= UpdateAmmoInfo;
+            UnsubscribeWeaponFeedback();
             GameObject currentObj = manager != null ? manager.CurrentWeapon : null;
             GameObject unusedObj = manager != null ? manager.UnusedWeapon : null;
 
             currentWeapon = currentObj != null ? currentObj.GetComponent<Weapon>() : null;
             unusedWeapon = unusedObj != null && unusedObj != currentObj ? unusedObj.GetComponent<Weapon>() : null;
 
-            if (isActiveAndEnabled && currentWeapon != null) currentWeapon.AmmoChanged += UpdateAmmoInfo;
+            if (isActiveAndEnabled && currentWeapon != null)
+            {
+                currentWeapon.AmmoChanged += UpdateAmmoInfo;
+                currentWeapon.ReloadAmmoCommitted += OnReloadAmmoCommitted;
+            }
             UpdateWeaponVisuals();
             UpdateAmmoInfo();
         }
@@ -355,12 +503,12 @@ namespace FPS
 
             int magazine = currentWeapon.Data != null ? currentWeapon.Data.magazineSize : Mathf.Max(currentWeapon.CurrentAmmo, 1);
             float ammoPercent = magazine > 0 ? currentWeapon.CurrentAmmo / (float)magazine : 0f;
-            Color ammoColor = ammoPercent <= 0f ? CriticalColor : ammoPercent <= 0.25f ? WarningColor : TextColor;
+            Color ammoColor = ammoPercent <= 0f ? CriticalColor : ammoPercent <= LowMagazineThreshold ? WarningColor : TextColor;
 
             if (currentAmmo != null)
             {
                 currentAmmo.text = currentWeapon.CurrentAmmo.ToString();
-                currentAmmo.color = ammoColor;
+                ammoBaseColor = ammoColor;
             }
 
             if (reservedAmmo != null)
@@ -377,7 +525,7 @@ namespace FPS
                     ammoStatusText.text = "DRY";
                     ammoStatusText.color = CriticalColor;
                 }
-                else if (ammoPercent <= 0.25f)
+                else if (ammoPercent <= LowMagazineThreshold)
                 {
                     ammoStatusText.text = "Low ammo";
                     ammoStatusText.color = Theme.Danger;
@@ -389,19 +537,15 @@ namespace FPS
                 }
             }
 
-            UpdateAmmoWarning();
+            ObserveMagazine(ammoPercent);
+            RenderAmmoFeedback(HudLayout.GameplayVisible, Time.unscaledTime);
+            PlaceAmmoNumbers();
             UpdateWeaponVisuals();
-        }
-
-        private void UpdateAmmoWarning()
-        {
-            if (ammoWarningIcon == null || ammoStatusText == null) return;
-            ammoWarningIcon.enabled = !string.IsNullOrEmpty(ammoStatusText.text);
-            ammoWarningIcon.color = ammoStatusText.color;
         }
 
         private void SetAmmoUnavailable()
         {
+            ObserveMagazine(0f);
             if (ammoTypeUI != null) ammoTypeUI.enabled = false;
             if (currentAmmo != null)
             {
@@ -420,7 +564,7 @@ namespace FPS
                 ammoStatusText.text = "";
                 ammoStatusText.color = MutedColor;
             }
-            UpdateAmmoWarning();
+            PlaceAmmoNumbers();
             if (equippedWeaponFade != null) equippedWeaponFade.enabled = false;
 
             if (weaponNameText != null)
@@ -461,6 +605,29 @@ namespace FPS
             bool second = weaponManager != null && weaponManager.CurrentWeaponIndex == 1;
             if (primaryKeyLabel != null) primaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon2" : "Weapon1", second ? "2" : "1");
             if (secondaryKeyLabel != null) secondaryKeyLabel.text = SurvivalHotbar.Key(second ? "Weapon1" : "Weapon2", second ? "1" : "2");
+            FitWeaponBindings();
+            UpdateActionPrompt("Fire", "Fire", firePromptIcon, firePromptText);
+            UpdateActionPrompt("Aim", "AIM", aimPromptIcon, aimPromptText);
+        }
+
+        private void UpdateActionPrompt(string action, string caption, Image icon, TMP_Text label)
+        {
+            string path = promptInput != null ? promptInput.GetPromptBindingPath(action) : string.Empty;
+            string sprite = path.ToLowerInvariant() switch
+            {
+                "<mouse>/leftbutton" => "FPSSample/UI_HUD_LMB",
+                "<mouse>/rightbutton" => "FPSSample/UI_HUD_RMB",
+                _ => null
+            };
+            if (icon != null)
+            {
+                icon.enabled = sprite != null;
+                icon.sprite = sprite != null ? HudSkin.Get(sprite) : null;
+            }
+            if (label == null) return;
+            label.text = sprite != null ? caption : (promptInput != null ? promptInput.GetPromptDisplayName(action) : "--") + " " + caption;
+            label.rectTransform.anchoredPosition = new Vector2(sprite != null ? 28 : 0, 0);
+            label.rectTransform.sizeDelta = new Vector2(sprite != null ? 148 : 176, 24);
         }
 
         private void SetWeaponIcon(Image target, Weapon weapon)
@@ -485,37 +652,12 @@ namespace FPS
 
         public void SetInteractionPrompt(string text, bool visible)
         {
+            if (interactionPromptText == null)
+                return;
+            // The legacy band text stays hidden; the prompt is drawn under the crosshair.
+            interactionPromptText.gameObject.SetActive(false);
             if (promptView != null) promptView.SetWorld(text, visible);
             interactionPromptRequested = visible;
-        }
-
-        private void UpdateHealthUI(float current, float max)
-        {
-            max = Mathf.Max(1f, max);
-            float percent = Mathf.Clamp01(current / max);
-            int currentRounded = Mathf.CeilToInt(current);
-            Color healthColor = percent <= 0.25f ? CriticalColor : percent <= 0.5f ? WarningColor : TextColor;
-
-            if (healthText != null)
-            {
-                healthText.SetText("{0}", currentRounded);
-                healthText.color = healthColor;
-                if (healthMaxCaption != null) healthMaxCaption.SetText("/ {0} HP", Mathf.CeilToInt(max));
-            }
-
-            if (healthStateText != null)
-            {
-                healthStateText.gameObject.SetActive(false);
-            }
-
-            if (healthFill != null)
-            {
-                healthFill.enabled = true;
-                healthFill.fillAmount = percent;
-                healthFill.color = healthColor;
-            }
-
-            vignetteTargetAlpha = Mathf.Clamp01((.45f - percent) / .45f) * .35f;
         }
 
         private void UpdateInfectionUI(float previous, float current, InfectionStage stage)
@@ -529,8 +671,7 @@ namespace FPS
             if (infectionStageText != null)
             {
                 int percent = Mathf.CeilToInt(100f * Mathf.Clamp01(current / PlayerInfectionController.MaxInfection));
-                // Label left, value right-aligned at the end of the health track (approved Outbreak HUD).
-                infectionStageText.text = $"Infection<line-height=0>\n<align=right>{percent}%";
+                infectionStageText.text = $"Infection {percent}%";
                 infectionStageText.color = color;
                 infectionStageText.enabled = true;
             }
@@ -618,16 +759,6 @@ namespace FPS
             }
         }
 
-        public void ShowHitConfirmed(HitboxZone zone, float finalDamage)
-        {
-            if (hitMarker == null || !LocalPlayerAlive) return;
-            hitMarker.color = zone == HitboxZone.Head ? WarningColor : TextColor;
-            hitMarkerUntil = Time.unscaledTime + hitMarkerDuration;
-            hitMarker.enabled = HudLayout.GameplayVisible;
-            if (hitMarker.enabled)
-                GameAudio.PlayCue(GameAudioSettings.Load()?.hitConfirm, AudioBus.UI, Vector3.zero, local: true);
-        }
-
         public void SetAimHudVisible(
             bool aiming,
             bool showScopeOverlay,
@@ -672,6 +803,74 @@ namespace FPS
             }
         }
 
+        public void SetScopeVisible(bool visible)
+        {
+            SetAimHudVisible(visible, visible);
+        }
+
+        public bool ValidateCrosshairAlignment(out float pixelError)
+        {
+            RectTransform crosshairRect = crosshairRoot != null
+                ? crosshairRoot.GetComponent<RectTransform>()
+                : null;
+            Canvas canvas = crosshairRect != null
+                ? crosshairRect.GetComponentInParent<Canvas>(true)
+                : null;
+            if (crosshairRect == null || canvas == null)
+            {
+                pixelError = float.PositiveInfinity;
+                return false;
+            }
+
+            Canvas.ForceUpdateCanvases();
+            Camera uiCamera = canvas.renderMode == RenderMode.ScreenSpaceOverlay
+                ? null
+                : canvas.worldCamera;
+            Vector3 crosshairWorldCenter = crosshairRect.TransformPoint(crosshairRect.rect.center);
+            Vector2 crosshairPixel = RectTransformUtility.WorldToScreenPoint(
+                uiCamera,
+                crosshairWorldCenter);
+            Vector2 screenCenter = new Vector2(Screen.width * 0.5f, Screen.height * 0.5f);
+            pixelError = Vector2.Distance(crosshairPixel, screenCenter);
+            return pixelError <= 0.5f;
+        }
+
+        private void ValidateCrosshairAlignmentIfNeeded()
+        {
+            Vector2 hudSize = peripheralRoot != null ? peripheralRoot.rect.size : Vector2.zero;
+            if (validatedCrosshairScreenWidth == Screen.width
+                && validatedCrosshairScreenHeight == Screen.height && validatedHudSize == hudSize)
+            {
+                return;
+            }
+
+            validatedCrosshairScreenWidth = Screen.width;
+            validatedCrosshairScreenHeight = Screen.height;
+            validatedHudSize = hudSize;
+            if (survivalHotbar != null && hudSize.x > 0) survivalHotbar.FitBetweenCorners(hudSize.x);
+            RefreshInteractionLayout(CampaignHUD.Instance != null ? CampaignHUD.Instance.InteractionBandBottom : HudLayout.InteractionBottom);
+            if (ValidateCrosshairAlignment(out float pixelError))
+            {
+                crosshairAlignmentWarningIssued = false;
+                return;
+            }
+
+            if (crosshairAlignmentWarningIssued || float.IsPositiveInfinity(pixelError))
+                return;
+
+            crosshairAlignmentWarningIssued = true;
+            GameLog.Warning(() =>
+                $"[HUD] Crosshair is {pixelError:F2}px away from screen center at {Screen.width}x{Screen.height}; allowed error is 0.5px.");
+        }
+
+        public float RefreshInteractionLayout(float bottom)
+        {
+            if (interactionPromptText == null) return HudLayout.InteractionHeight;
+            // The prompt lives under the crosshair now; the band below keeps its base height for campaign hints.
+            HudLayout.CentralBand(interactionPromptText.rectTransform, interactionPromptText.canvas, bottom, HudLayout.InteractionHeight);
+            return HudLayout.InteractionHeight;
+        }
+
         private bool LocalPlayerAlive => playerHealth != null && playerHealth.IsOwner && playerHealth.IsSpawned
             && !playerHealth.IsDead && playerHealth.LifeState == PlayerLifeState.Alive;
 
@@ -685,13 +884,12 @@ namespace FPS
 
         private void ClearCombatFeedback()
         {
-            hitMarkerUntil = 0;
+            ClearThreatCues();
+            ClearWeaponFeedback();
             vignetteAlpha = vignetteVelocity = 0;
             damageFlashAlpha = 0f;
-            if (hitMarker != null) hitMarker.enabled = false;
             if (healthDangerBackground != null) healthDangerBackground.enabled = false;
             ClearDirectionalCues();
-            ClearThreatCues();
         }
 
         private void ClearDirectionalCues()
@@ -701,43 +899,7 @@ namespace FPS
                 damageCues[i] = default;
                 if (i < directionalDamageIndicators.Length && directionalDamageIndicators[i] != null)
                     directionalDamageIndicators[i].enabled = false;
-                if (damageStains != null && i < damageStains.Length && damageStains[i] != null)
-                    damageStains[i].gameObject.SetActive(false);
             }
-        }
-
-        private bool TryDamageBearing(Vector3 source, out float angle)
-        {
-            angle = 0;
-            if (playerHealth == null || !float.IsFinite(source.x) || !float.IsFinite(source.y) || !float.IsFinite(source.z)) return false;
-            Vector3 direction = source - playerHealth.transform.position;
-            direction.y = 0;
-            if (direction.sqrMagnitude < .0001f || !float.IsFinite(direction.sqrMagnitude)) return false;
-            Transform view = Camera.main != null ? Camera.main.transform : playerHealth.transform;
-            Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
-            // At vertical pitch, camera right still describes the owner's yaw.
-            if (forward.sqrMagnitude < .0001f) forward = Vector3.Cross(view.right, Vector3.up);
-            angle = Vector3.SignedAngle(forward, direction, Vector3.up);
-            return true;
-        }
-
-        private void OnDirectionalDamageReceived(Vector3 source)
-        {
-            // Solo and co-op alike (SA decision 2026-12-09): hits from one side refresh one arc, at most four arcs.
-            if (!LocalPlayerAlive || !TryDamageBearing(source, out float bearing)) return;
-            float now = Time.unscaledTime;
-            int slot = 0;
-            for (int i = 0; i < damageCues.Length; i++)
-            {
-                if (damageCues[i].until > now && TryDamageBearing(damageCues[i].source, out float existing)
-                    && EdgeIndicatorLayout.SameDirection(existing, bearing))
-                {
-                    slot = i;
-                    break;
-                }
-                if (damageCues[i].until < damageCues[slot].until) slot = i;
-            }
-            damageCues[slot] = new DamageCue { source = source, until = now + EdgeIndicatorLayout.HitLifetimeSeconds };
         }
 
         private static void PlaceEdgeArc(RectTransform rect, float bearing, Vector2 parentSize)
@@ -760,17 +922,73 @@ namespace FPS
             image.anchoredPosition = -area.center;
         }
 
+        private bool TryDamageBearing(Vector3 source, out float angle)
+        {
+            angle = 0;
+            if (playerHealth == null || !float.IsFinite(source.x) || !float.IsFinite(source.y) || !float.IsFinite(source.z)) return false;
+            Vector3 direction = source - playerHealth.transform.position;
+            direction.y = 0;
+            if (direction.sqrMagnitude < .0001f || !float.IsFinite(direction.sqrMagnitude)) return false;
+            Transform view = Camera.main != null ? Camera.main.transform : playerHealth.transform;
+            Vector3 forward = Vector3.ProjectOnPlane(view.forward, Vector3.up);
+            // At vertical pitch, camera right still describes the owner's yaw.
+            if (forward.sqrMagnitude < .0001f) forward = Vector3.Cross(view.right, Vector3.up);
+            angle = Vector3.SignedAngle(forward, direction, Vector3.up);
+            return true;
+        }
+
+        private void OnDirectionalDamageReceived(Vector3 source)
+        {
+            if (!NetworkMatchStateManager.IsSoloSession) return;
+            if (!LocalPlayerAlive || !TryDamageBearing(source, out float bearing)) return;
+            float now = Time.unscaledTime;
+            int slot = 0;
+            for (int i = 0; i < damageCues.Length; i++)
+            {
+                if (damageCues[i].until > now && TryDamageBearing(damageCues[i].source, out float existing)
+                    && DamageCornerForBearing(existing) == DamageCornerForBearing(bearing))
+                {
+                    slot = i;
+                    break;
+                }
+                if (damageCues[i].until < damageCues[slot].until) slot = i;
+            }
+            damageCues[slot] = new DamageCue { source = source, until = now + 1f };
+        }
+
+        private static int DamageCornerForBearing(float angle)
+        {
+            float absolute = Mathf.Abs(angle);
+            if (absolute >= 157.5f) return 2;
+            int side = angle < 0f ? 0 : 1;
+            return absolute <= 112.5f ? side : side + 2;
+        }
+
+        private static void PlaceDamageIndicatorAtCorner(RectTransform rect, int corner, float angle)
+        {
+            bool right = (corner & 1) != 0;
+            bool top = corner < 2;
+            rect.anchorMin = rect.anchorMax = new Vector2(right ? 1f : 0f, top ? 1f : 0f);
+            rect.pivot = new Vector2(.5f, .5f);
+            rect.localScale = Vector3.one;
+            rect.localRotation = Quaternion.Euler(0f, 0f, -angle);
+            float radians = angle * Mathf.Deg2Rad;
+            float sin = Mathf.Abs(Mathf.Sin(radians)), cos = Mathf.Abs(Mathf.Cos(radians));
+            Vector2 half = rect.rect.size * .5f;
+            float x = half.x * cos + half.y * sin + 28f;
+            float y = half.x * sin + half.y * cos + (top ? 146f : 12f);
+            rect.anchoredPosition = new Vector2(right ? -x : x, top ? -y : y);
+        }
+
         private void OnDamageFeedbackReceived(float amount, Vector3 source, bool hasSource, DamageType damageType)
         {
             if (!LocalPlayerAlive || amount <= 0f) return;
             // Keep the hit readable across several captured/rendered frames while still returning quickly.
             var (flashAlpha, applyKick) = DamageFeedbackFor(damageType);
-            // A hit with a direction shows its edge arc and stain instead of the full-screen flash.
-            if (applyKick && hasSource && TryDamageBearing(source, out _))
-                flashAlpha = 0f;
+            if (applyKick && NetworkMatchStateManager.IsSoloSession && hasSource && TryDamageBearing(source, out _))
+                flashAlpha = 0.08f;
             damageFlashAlpha = Mathf.Max(damageFlashAlpha, flashAlpha);
-            if (applyKick)
-                MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource, DamageTilt.Strength(amount, playerHealth.MaxHealth));
+            if (applyKick) MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource);
         }
 
         public static (float flashAlpha, bool applyKick) DamageFeedbackFor(DamageType damageType) =>
@@ -783,7 +1001,8 @@ namespace FPS
             bool visible = alive && HudLayout.GameplayVisible;
             float now = Time.unscaledTime;
             damageFlashAlpha = Mathf.MoveTowards(damageFlashAlpha, 0f, 1.8f * Time.unscaledDeltaTime);
-            if (hitMarker != null) hitMarker.enabled = visible && now < hitMarkerUntil;
+            RenderHitMarker(visible, now);
+            RenderAmmoFeedback(visible, now);
             vignetteAlpha = Mathf.SmoothDamp(vignetteAlpha, alive ? vignetteTargetAlpha : 0,
                 ref vignetteVelocity, .15f, Mathf.Infinity, Time.unscaledDeltaTime);
             if (healthDangerBackground != null)
@@ -792,31 +1011,30 @@ namespace FPS
                 healthDangerBackground.color = SelectedUiTheme.WithAlpha(Theme.Danger, dangerAlpha);
                 healthDangerBackground.enabled = visible && dangerAlpha > .001f;
             }
+            bool showDirection = NetworkMatchStateManager.IsSoloSession;
+            UpdateThreatCues(visible, now);
+            if (!showDirection) ClearDirectionalCues();
             for (int i = 0; i < directionalDamageIndicators.Length; i++)
             {
                 if (directionalDamageIndicators[i] != null) directionalDamageIndicators[i].enabled = false;
-                if (damageStains != null && i < damageStains.Length && damageStains[i] != null)
-                    damageStains[i].gameObject.SetActive(false);
             }
-            UpdateThreatCues(visible, now);
-            if (!visible) return;
-            for (int i = 0; i < damageCues.Length && i < directionalDamageIndicators.Length; i++)
+            if (!visible || !showDirection) return;
+            System.Array.Clear(damageCornerRemaining, 0, damageCornerRemaining.Length);
+            foreach (DamageCue cue in damageCues)
             {
-                float remaining = damageCues[i].until - now;
-                Image arc = directionalDamageIndicators[i];
-                if (arc == null || remaining <= 0 || !TryDamageBearing(damageCues[i].source, out float bearing)) continue;
-                if (arc.transform.parent is not RectTransform parent) continue;
-                Vector2 size = parent.rect.size;
-                float alpha = EdgeIndicatorLayout.HitAlpha(remaining);
-                arc.enabled = true;
-                PlaceEdgeArc(arc.rectTransform, bearing, size);
-                arc.color = SelectedUiTheme.WithAlpha(CriticalColor, alpha);
-                if (damageStains == null || i >= damageStains.Length || damageStains[i] == null || damageStainImages[i] == null) continue;
-                damageStains[i].gameObject.SetActive(true);
-                PlaceEdgeStain(damageStains[i], damageStainImages[i], bearing, size);
-                damageStainImages[i].color = SelectedUiTheme.WithAlpha(CriticalColor, .6f * alpha);
+                float remaining = cue.until - now;
+                if (remaining <= 0 || !TryDamageBearing(cue.source, out float angle)) continue;
+                int corner = DamageCornerForBearing(angle);
+                if (remaining <= damageCornerRemaining[corner] || corner >= directionalDamageIndicators.Length) continue;
+                Image image = directionalDamageIndicators[corner];
+                if (image == null) continue;
+                damageCornerRemaining[corner] = remaining;
+                image.enabled = true;
+                PlaceDamageIndicatorAtCorner(image.rectTransform, corner, angle);
+                image.color = SelectedUiTheme.WithAlpha(CriticalColor, Mathf.Clamp01(remaining / .3f));
             }
         }
+
     }
 }
 
