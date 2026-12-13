@@ -13,7 +13,7 @@ MonoBehaviour:
   m_Name: NetworkHardeningConfig
   m_EditorClassIdentifier: FPS::FPS.NetworkHardeningConfig
   operationTimeoutSeconds: 35
-  sceneLoadTimeoutSeconds: 45
+  sceneLoadTimeoutSeconds: 120
   reconnectGraceSeconds: 60
   reconnectTransportGraceSeconds: 5
   maxPlayers: 4

@@ -106,6 +106,7 @@ namespace FPS
         private Task cleanupTask;
         private Task leaveSessionTask;
         private bool applicationQuitting;
+        private bool quitAccepted;
         private string pendingMatchLoadError;
         // QA D6-03: the automatic reconnect can be cancelled from its overlay; a host quitting with clients tells
         // them first; the menu explains a disconnect the player did not choose.
@@ -796,7 +797,9 @@ namespace FPS
                 return;
             }
 
-            if (returningToLobby)
+            // A peer admitted while the squad loads is outside NGO's scene event, so the load
+            // would count it as unfinished and cancel the match for everyone. It can join once the match is running.
+            if (returningToLobby || State == SessionState.LoadingMatch)
             {
                 Reject(response, SessionFailureReason.MatchAlreadyStarted);
                 return;
@@ -1080,7 +1083,9 @@ namespace FPS
                 return;
 
             OnClientDisconnected?.Invoke();
-            if (intentionalShutdown)
+            // Quitting the game (or leaving Play Mode) shuts NGO down before this object hears OnApplicationQuit;
+            // that is the player's own exit, not a lost session.
+            if (intentionalShutdown || IsAppExiting)
                 return;
 
             string transportReason = manager.DisconnectReason;
@@ -1734,6 +1739,12 @@ namespace FPS
             applicationQuitting = true;
         }
 
+        private bool IsAppExiting => applicationQuitting || quitAccepted
+#if UNITY_EDITOR
+            || !UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode
+#endif
+            ;
+
         /// <summary>QA D6-03: give up the automatic reconnect and return to the menu.</summary>
         public void CancelReconnect()
         {
@@ -1754,7 +1765,10 @@ namespace FPS
             bool server = manager != null && manager.IsListening && manager.IsServer;
             int peers = server ? manager.ConnectedClientsIds.Count - (manager.IsHost ? 1 : 0) : 0;
             if (!isActiveAndEnabled || !HostQuitPolicy.ShouldDefer(server, peers, hostQuitPending, hostQuitReady))
+            {
+                quitAccepted = true;
                 return true;
+            }
 
             if (!hostQuitPending)
             {
