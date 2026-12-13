@@ -105,17 +105,17 @@ namespace FPS
             for (int i = 0; i < rows.Count; i++)
             {
                 Row row = rows[i];
-                bool connected = false;
+                bool connected = false, left = false;
                 for (int slot = 0; row.root.activeSelf && slot < campaign.InsertionPartySize; slot++)
                 {
                     CampaignInsertionParticipant entry = campaign.InsertionParticipant(slot);
-                    if (entry.playerId == row.playerId) { connected = entry.connected; break; }
+                    if (entry.playerId == row.playerId) { connected = entry.connected; left = entry.HasLeft; break; }
                 }
                 UpdateTeammateMarker(row, connected);
                 if (!row.root.activeSelf) continue;
                 if (!connected || row.player == null)
                 {
-                    row.status.text = "Reconnecting";
+                    row.status.text = left ? "Left" : "Reconnecting";
                     row.status.color = Theme.Muted;
                     row.health.fillAmount = 0;
                     row.track.enabled = row.health.enabled = false;

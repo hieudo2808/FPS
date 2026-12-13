@@ -62,7 +62,8 @@ namespace FPS
         Kicked,
         ProtocolRejected,
         ReconnectExpired,
-        TransportFailure
+        TransportFailure,
+        SessionLost
     }
 
     public enum ConnectionIntent : byte
@@ -248,16 +249,20 @@ namespace FPS
             return true;
         }
 
+        public bool IsCurrent(SessionOperation operation) => activeOperation != null && operation.Version == operationVersion;
+
         public void CancelActive(SessionState nextState = SessionState.Offline)
         {
-            if (activeOperation != null)
+            // Detach first: Cancel() runs the operation's continuations synchronously, and they may call Complete or CancelActive.
+            CancellationTokenSource cancelled = activeOperation;
+            if (cancelled != null)
             {
-                try { activeOperation.Cancel(); }
-                catch (ObjectDisposedException) { }
-                try { activeOperation.Dispose(); }
-                catch (ObjectDisposedException) { }
                 activeOperation = null;
                 operationVersion++;
+                try { cancelled.Cancel(); }
+                catch (ObjectDisposedException) { }
+                try { cancelled.Dispose(); }
+                catch (ObjectDisposedException) { }
             }
 
             Transition(nextState);

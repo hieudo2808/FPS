@@ -65,14 +65,23 @@ namespace FPS
                 return false;
             }
 
+            ulong abandoned = 0;
             foreach (PlayerSessionRecord existing in byStableId.Values)
             {
                 if (!string.Equals(existing.UnityPlayerId, unityPlayerId, StringComparison.Ordinal))
                     continue;
+                if (!existing.IsConnected)
+                {
+                    // The player left and came back without reconnect credentials: the reservation is theirs to give up.
+                    abandoned = existing.PlayerId.Value;
+                    break;
+                }
 
                 failure = SessionFailureReason.DuplicateConnection;
                 return false;
             }
+            if (abandoned != 0)
+                byStableId.Remove(abandoned);
 
             if (byStableId.Count >= capacity)
             {
@@ -205,6 +214,13 @@ namespace FPS
 
             record.VerifiedCampaignOwner = authenticatedPlayerId;
             return true;
+        }
+
+        /// <summary>Whether the player still has a seat: connected, or disconnected within their reconnect window.</summary>
+        public bool HoldsSeat(SessionPlayerId stableId, double now)
+        {
+            ExpireReservations(now);
+            return TryGetByStableId(stableId, out _);
         }
 
         public void ExpireReservations(double now)

@@ -2077,9 +2077,10 @@ MonoBehaviour:
     instructions: With cold-store power active, logistics verified, and the Tank
       eliminated, retrieve the sealed T9-17 Evidence Case and its transfer addendum.
     result: T9-17 Evidence Case secured. Seal intact.
-    hint: Complete Power and Logistics first, then eliminate the Tank guarding cold
-      storage.
-    hint2: The Tank must be killed before the cold-store case unlocks.
+    hint: The case unlocks once the Tank is down. Follow the waypoint to the cold-store
+      vault.
+    hint2: The case sits low in the refrigerated vault. Aim at the case itself
+      and hold [F].
     hint3: Approach the refrigerated vault and hold [F] to secure the T9-17 Evidence
       Case.
     choices: []
@@ -2203,7 +2204,7 @@ MonoBehaviour:
     instructions: Set the emergency panel so the archive terminal and the exit lift
       both run within capacity.
     result: 'Emergency power balanced: SAFETY, DATA, and FREIGHT LIFT online.'
-    hint: Read Emergency Power Allocation (FILE_08) at the power panel.
+    hint: Read Emergency Power Allocation at the power panel.
     hint2: Add the loads for the circuits the squad needs and check them against
       the available capacity.
     hint3: Turn TEST RIG off, then switch DATA and FREIGHT LIFT on alongside SAFETY
@@ -2215,11 +2216,11 @@ MonoBehaviour:
     title: Verify the original archive
     targetLabel: Archive workstation
     instructions: Select the original archive that ties lot T9-17 to the patient
-      you traced at Northbridge (FILE_07).
+      you traced at Northbridge, using the B2 Archive Index.
     result: Original E-02 archive verified with full patient table and Cole's halt
       order.
-    hint: With DATA powered, open the Archive Terminal and check FILE_07 in your
-      Journal.
+    hint: With DATA powered, open the Archive Terminal and check the B2 Archive
+      Index in your Journal.
     hint2: Reject the earlier lot and the archive without patient identities.
     hint3: Select archive E-02 (lot T9-17, group C12, patient P046) to recover the
       unredacted archive.

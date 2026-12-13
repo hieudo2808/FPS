@@ -206,6 +206,10 @@ namespace FPS
             return health != null && health.StablePlayerId.Equals(id);
         }
 
+        /// <summary>Server: whether a player is connected or can still reconnect to their seat.</summary>
+        public bool HoldsSeat(SessionPlayerId id)
+            => playerRegistry == null || !id.IsValid || playerRegistry.HoldsSeat(id, GetServerTime());
+
         public void NotifyDirectorDamage(PlayerHealth source, float actualDamage)
         {
             if (source != null && TryGetRegisteredActor(source.StablePlayerId, out var actor) && actor == source)
@@ -423,6 +427,11 @@ namespace FPS
                 _ = RequestCampaignOwnerProofAsync(currentSession);
                 sessionCoordinator.Complete(operation, SessionState.Lobby);
                 return SessionOperationResult.Success();
+            }
+            catch (OperationCanceledException) when (!cancellationToken.IsCancellationRequested && !sessionCoordinator.IsCurrent(operation))
+            {
+                // HandleClientDisconnected already cancelled this join, reported the host's reason and started cleanup.
+                return SessionOperationResult.Failure(SessionFailureReason.HostUnavailable, LastDisconnectMessage);
             }
             catch (OperationCanceledException)
             {
@@ -1096,7 +1105,14 @@ namespace FPS
                 return;
             }
 
-            if (MatchLoading == MatchLoadingStage.Hidden && (State == SessionState.InMatch || State == SessionState.Reconnecting)
+            if (manager.IsServer)
+            {
+                // The hosted session closed under the host (the session service dropped it, or the relay timed out).
+                // There is no other host to reconnect to, so return to the menu with that reason instead of retrying as a client.
+                Debug.LogWarning($"[Session] The hosted session closed unexpectedly (transport reason '{transportReason}', session state {currentSession?.State.ToString() ?? "none"}).");
+                LastDisconnectMessage = SessionDisconnectReason.SessionLost.ToString();
+            }
+            else if (MatchLoading == MatchLoadingStage.Hidden && (State == SessionState.InMatch || State == SessionState.Reconnecting)
                 && localStablePlayerId.IsValid
                 && !string.IsNullOrEmpty(localReconnectToken))
             {

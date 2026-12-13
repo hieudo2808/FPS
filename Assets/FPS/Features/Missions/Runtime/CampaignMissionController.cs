@@ -406,6 +406,7 @@ namespace FPS
                 openDoorMask.Value=mask;
             }
             if (!IsServer || !NetworkMatchStateManager.IsGameplayActive) return;
+            ReleaseLapsedParticipants();
             if (GameplayClock.IsPaused) { UpdateHolds(); return; }
             UpdateSupplies();
             if (dialogueSpecialRegistry == null && SpecialInfectedRegistry.Instance != null)
@@ -738,18 +739,22 @@ namespace FPS
         public CampaignInteractable Objective(CampaignObjectiveId id) => chapters?.SelectMany(c => c.objectives ?? Array.Empty<CampaignInteractable>()).FirstOrDefault(o => o != null && o.objectiveId == id);
         public CampaignInteractable Document(CampaignFileId id) => fileSources?.FirstOrDefault(o => o != null && o.fileId == id);
 
-        private CampaignInteractable ReachableFileSource(CampaignFileDefinition definition, PlayerHealth actor)
+        private CampaignInteractable ReachableFileSource(CampaignFileDefinition definition, PlayerHealth actor, out bool bound)
         {
-            CampaignInteractable source = (fileSources ?? Array.Empty<CampaignInteractable>()).FirstOrDefault(item =>
-                item != null && item.isActiveAndEnabled && item.ProvidesFile(definition, ContentCatalog)
-                && item.InReach(actor, settings.interactionRange));
-            if (source != null || !definition.required) return source;
+            var candidates = (fileSources ?? Array.Empty<CampaignInteractable>()).Where(item =>
+                item != null && item.isActiveAndEnabled && item.ProvidesFile(definition, ContentCatalog));
             // Required clues may be surfaced by a terminal/console instead of a loose paper pickup.
             // The catalog's objective.file link is the authority; never accept an ID without a reachable scene object.
-            return (Current != null ? Current.objectives ?? Array.Empty<CampaignInteractable>() : Array.Empty<CampaignInteractable>())
-                .FirstOrDefault(item => item != null && item.isActiveAndEnabled
-                    && item.ProvidesFile(definition, ContentCatalog)
-                    && item.InReach(actor, settings.interactionRange));
+            if (definition.required)
+                candidates = candidates.Concat((Current != null ? Current.objectives ?? Array.Empty<CampaignInteractable>() : Array.Empty<CampaignInteractable>())
+                    .Where(item => item != null && item.isActiveAndEnabled && item.ProvidesFile(definition, ContentCatalog)));
+            bound = false;
+            foreach (var item in candidates)
+            {
+                bound = true;
+                if (item.InReach(actor, settings.interactionRange)) return item;
+            }
+            return null;
         }
 
         private void RefreshDocuments()
@@ -818,9 +823,10 @@ namespace FPS
             if (!TryPlayer(client, out var actor) || !actor.CanUseCombat) return;
             // The client sends only an ID. The server chooses a registered, reachable source;
             // optional lore never receives the objective/console fallback.
-            CampaignInteractable document = ReachableFileSource(definition, actor);
+            CampaignInteractable document = ReachableFileSource(definition, actor, out bool bound);
+            // A source that exists but is out of reach reads as "move closer", not as missing prerequisites.
             CampaignResult result = CampaignRules.CanDiscover(state, definition, actor.LifeState == PlayerLifeState.Alive,
-                document != null && CombatRoster.IsParticipating(actor), document != null);
+                bound && CombatRoster.IsParticipating(actor), document != null);
             if (result == CampaignResult.Accepted)
             {
                 CampaignRules.RecordFile(state, id);

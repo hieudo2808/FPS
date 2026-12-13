@@ -124,8 +124,15 @@ namespace FPS
         {
             if (actor == null || !actor.CanUseCombat) return false;
             Vector3 eye = actor.transform.position + Vector3.up * 1.55f;
-            if (Vector3.Distance(eye, TargetPosition) > range) return false;
-            if (!Physics.Linecast(eye, TargetPosition, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
+            // The crosshair may rest on any face of a wide body (a desk, a panel), so its nearest face counts as well as its centre.
+            return Reaches(eye, TargetPosition, range)
+                || interactionBody != null && Reaches(eye, interactionBody.ClosestPointOnBounds(eye), range);
+        }
+
+        private bool Reaches(Vector3 eye, Vector3 point, float range)
+        {
+            if (Vector3.Distance(eye, point) > range) return false;
+            if (!Physics.Linecast(eye, point, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
             return OwnsCollider(hit.collider);
         }
 

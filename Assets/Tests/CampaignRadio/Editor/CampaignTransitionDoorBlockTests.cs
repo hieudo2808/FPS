@@ -50,6 +50,22 @@ namespace FPS.Tests
             var root = controller.chapters.Single(c => c != null && c.chapter == chapter);
             CampaignDoor door = entry ? root.entryDoor : root.exitDoor;
             Assert.That(door, Is.Not.Null, $"{chapter} has no {(entry ? "entry" : "exit")} door");
+            AssertClosedLeafBlocksOpening(door, $"{chapter} {(entry ? "entry" : "exit")} door");
+        }
+
+        // Factory progression gates share the Concrete_fence_v2_Gate leaf with the interlocks.
+        [TestCase("Gate_ExtractionEmergencyCorridor")]
+        [TestCase("Gate_LogisticsCargoReturn")]
+        [TestCase("Gate_DeconExit")]
+        public void ClosedFactoryProgressionGateBlocksAPlayerAcrossItsWholeOpening(string doorName)
+        {
+            var doors = controller.doors.Where(d => d != null && d.name == doorName).ToArray();
+            Assert.That(doors, Has.Length.EqualTo(1), $"{doorName} must be listed once in CampaignMissionController.doors");
+            AssertClosedLeafBlocksOpening(doors[0], doors[0].rule.ToString() + " gate");
+        }
+
+        private void AssertClosedLeafBlocksOpening(CampaignDoor door, string label)
+        {
             Assert.That(door.doorAnimator, Is.Not.Null, $"{door.name} has no animated leaf");
             Assert.That(door.safetyVolume, Is.Not.Null, $"{door.name} has no safety volume describing its opening");
 
@@ -76,17 +92,17 @@ namespace FPS.Tests
                 start.y = floor;
                 Vector3 bottom = start + Vector3.up * (PlayerRadius + .05f);
                 Vector3 top = start + Vector3.up * (PlayerHeight - PlayerRadius);
+                // Blocked when the leaf, or any solid prop in front of it, stops the player before the door plane.
                 bool blocked = physics.CapsuleCast(bottom, top, PlayerRadius, through * direction, out RaycastHit hit,
                         approach * 2f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
-                    && hit.collider.transform.IsChildOf(leaf);
+                    && (hit.collider.transform.IsChildOf(leaf) || hit.distance <= approach - size[thin] * .5f);
                 if (!blocked)
                     gaps.Add($"offset {offset:0.0} m, {(direction > 0 ? "forward" : "back")}"
                         + (hit.collider != null ? $" (first hit {hit.collider.name})" : " (no hit)"));
             }
 
             Assert.That(gaps, Is.Empty,
-                $"{door.name} ({chapter} {(entry ? "entry" : "exit")} door) lets a player through its closed leaf at: "
-                + string.Join("; ", gaps));
+                $"{door.name} ({label}) lets a player through its closed leaf at: " + string.Join("; ", gaps));
         }
 
         private static Vector3 Axis(int index) => index == 0 ? Vector3.right : index == 1 ? Vector3.up : Vector3.forward;

@@ -157,8 +157,9 @@ namespace FPS
             }
         }
 
+        // Only a page with choices has an answer to look up; a lever or a case is done with the hands.
         internal string JournalHintAnswer(CampaignObjectiveId objective) =>
-            hintDefinition?.id == objective ? hintPacer.Answer(hintDefinition) : string.Empty;
+            hintDefinition?.id == objective && !CampaignInteractable.IsHandAction(objective) ? hintPacer.Answer(hintDefinition) : string.Empty;
         private void RefreshCampaign()
         {
             CancelInvoke(nameof(RefreshTracker));
@@ -173,6 +174,7 @@ namespace FPS
                     if (focused?.objectiveId == CampaignObjectiveId.FactoryShipping && AnyPanelOpen) { CancelHold(); RenderDocument(); }
                 }
                 ResolveTracking(Owner);
+                ShowResumeNotice();
                 if (Owner != null) RenderPhaseControls();
                 if (focused != null && AnyPanelOpen && (PowerSelectionChanged() || !holding && DeviceStateChanged()))
                     RenderDocument();
@@ -280,7 +282,10 @@ namespace FPS
             OpenReader(CampaignInteractable.IsPaper(item.objectiveId) ? ReaderSkin.Paper : ReaderSkin.Terminal, item);
             // Reading the page records its source document; there is no separate "record" button any more.
             if (CampaignRules.CanReadComparisonSource(Campaign.State, item.objectiveId))
+            {
                 Campaign.RequestDiscoverFile(CampaignRules.ComparisonSource(item.objectiveId));
+                nextSourceRetry = Time.unscaledTime + SourceRetrySeconds;
+            }
             if (item.objectiveId == CampaignObjectiveId.FactoryManifest && !Campaign.State.HasFile(CampaignFileId.FactoryManifest))
                 Campaign.RequestDiscoverFile(CampaignFileId.FactoryManifest);
             RenderDocument();
@@ -366,6 +371,25 @@ namespace FPS
         /// <summary>The message currently shown (acceptance fixtures read this).</summary>
         public string MessageText => feedback != null ? feedback.text : null;
         public void ShowMessage(string text) => ShowMessage(text, 4f);
+        private bool resumeNoticeShown;
+        // The resume control lives in the Journal and only before the first step, so the host is told where it is once.
+        private void ShowResumeNotice()
+        {
+            if (resumeNoticeShown || !Campaign.CanResumeSavedCampaign || Campaign.State.phase != CampaignPhase.Exploring
+                || !System.IO.File.Exists(CampaignCheckpoint.SavePath)) return;
+            resumeNoticeShown = true;
+            ShowMessage($"Saved checkpoint found. Journal [{SurvivalHotbar.Key("Journal", "J")}] › Missions › Resume checkpoint.", 10f);
+        }
+        private float nextSourceRetry;
+        // The server records a page's source only within reach; while the page waits on it, ask again so stepping closer finishes it.
+        private void RetrySourceRecording()
+        {
+            if (!IsReaderOpen || focused == null || Time.unscaledTime < nextSourceRetry
+                || !CampaignRules.CanReadComparisonSource(Campaign.State, focused.objectiveId)) return;
+            nextSourceRetry = Time.unscaledTime + SourceRetrySeconds;
+            Campaign.RequestDiscoverFile(CampaignRules.ComparisonSource(focused.objectiveId));
+        }
+        private const float SourceRetrySeconds = 1.5f;
         public void ShowMessage(string text, float seconds){if(IsReaderOpen&&text=="New file added")return;message=text;feedback.text=text;RefreshPresentation();messageUntil=Time.unscaledTime+seconds;}
         // An open device screen lends its footer line to the toast; hand it back when the toast expires.
         private void ClearMessage() { message=""; feedback.text=""; if (canvas != null && IsDocumentOpen) RefreshPresentation(); }
@@ -414,6 +438,7 @@ namespace FPS
             if (InGameMenuUI.IsMenuOpen) { CancelHold(); CancelAid(); return; }
             if (Campaign == null || !Campaign.IsSpawned) return;
             var owner = Owner;
+            RetrySourceRecording();
             var size = ((RectTransform)canvas.transform).rect.size;
             if (layoutSize != size) { layoutSize = size; RefreshPresentation(); }
             // Aiming or firing reduces the tracker; nothing else redraws it while exploring.

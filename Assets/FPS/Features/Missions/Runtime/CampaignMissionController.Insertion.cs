@@ -28,6 +28,9 @@ namespace FPS
         public Quaternion rotation;
         public bool connected;
         public string Codename => CampaignCodename.For(character);
+        /// <summary>Marks a disconnected participant whose reconnect seat is gone: they left the squad.</summary>
+        public const ulong LeftClientId = ulong.MaxValue;
+        public bool HasLeft => !connected && clientId == LeftClientId;
 
         public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
         {
@@ -110,6 +113,22 @@ namespace FPS
                 var entry = insertionRoster[i];
                 if (entry.clientId != client) continue;
                 entry.connected = false;
+                insertionRoster[i] = entry;
+            }
+        }
+
+        private double nextRosterCheck;
+        // A disconnected participant keeps the squad row as "reconnecting" only while the session still holds their seat.
+        private void ReleaseLapsedParticipants()
+        {
+            var session = NetworkGameManager.Instance;
+            if (session == null || insertionRoster == null || Now < nextRosterCheck) return;
+            nextRosterCheck = Now + 1;
+            for (int i = 0; i < InsertionPartySize; i++)
+            {
+                var entry = insertionRoster[i];
+                if (entry.connected || entry.HasLeft || session.HoldsSeat(new SessionPlayerId(entry.playerId))) continue;
+                entry.clientId = CampaignInsertionParticipant.LeftClientId;
                 insertionRoster[i] = entry;
             }
         }

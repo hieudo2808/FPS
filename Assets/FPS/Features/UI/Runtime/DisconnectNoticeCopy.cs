@@ -11,6 +11,7 @@ namespace FPS
         public const string HostEnded = "The host ended the session.";
         public const string HostLost = "Lost connection to the host.";
         public const string ReconnectExpired = "Could not reconnect in time.";
+        public const string SessionLost = "The online session closed unexpectedly. Host a new room to continue.";
 
         public static string For(string reason)
         {
@@ -24,6 +25,7 @@ namespace FPS
                     SessionDisconnectReason.Kicked => "You were removed from the session.",
                     SessionDisconnectReason.ProtocolRejected => "The host is running a different version.",
                     SessionDisconnectReason.TransportFailure => RelayConnectionPolicy.RelayUnreachable,
+                    SessionDisconnectReason.SessionLost => SessionLost,
                     _ => HostLost
                 };
             if (reason == "Reconnect reservation expired.") return ReconnectExpired;
