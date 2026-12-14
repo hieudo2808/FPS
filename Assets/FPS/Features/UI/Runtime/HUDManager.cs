@@ -110,9 +110,10 @@ namespace FPS
         private SurvivalInventory survivalInventory;
         private float vignetteTargetAlpha, vignetteAlpha, vignetteVelocity;
         private float damageFlashAlpha;
-        private struct DamageCue { public Vector3 source; public float until; }
-        private readonly DamageCue[] damageCues = new DamageCue[4];
-        private readonly float[] damageCornerRemaining = new float[4];
+        private const float BloodHoldSeconds = .08f;
+        private const float BloodFadeSeconds = .78f;
+        private Image bloodOverlay;
+        private float bloodHitTime, bloodHitOpacity;
         private float specialThreatWarningUntil;
         private Vector3 specialThreatWorldPosition;
         private int validatedCrosshairScreenWidth = -1;
@@ -133,6 +134,7 @@ namespace FPS
             UiStateStack.Changed += UpdateHudVisibility;
             CampaignHUD.InteractionMessageChanged += UpdateInteractionPromptVisibility;
             SpecialThreatSignal.Raised += OnSpecialThreatRaised;
+            ConfigureBloodOverlay();
             BindSources();
         }
 
@@ -415,7 +417,6 @@ namespace FPS
             if (playerHealth == null) { ResetHealthPresentation(0, 100); return; }
 
             playerHealth.HealthChangedEvent += UpdateHealthUI;
-            playerHealth.DirectionalDamageReceived += OnDirectionalDamageReceived;
             playerHealth.DamageFeedbackReceived += OnDamageFeedbackReceived;
             playerHealth.LifeStateChanged += OnLocalLifeStateChanged;
             playerHealth.PlayerDeathEvent += ClearCombatFeedback;
@@ -459,8 +460,7 @@ namespace FPS
             if (playerHealth != null)
             {
                 playerHealth.HealthChangedEvent -= UpdateHealthUI;
-                playerHealth.DirectionalDamageReceived -= OnDirectionalDamageReceived;
-            playerHealth.DamageFeedbackReceived -= OnDamageFeedbackReceived;
+                playerHealth.DamageFeedbackReceived -= OnDamageFeedbackReceived;
                 playerHealth.LifeStateChanged -= OnLocalLifeStateChanged;
                 playerHealth.PlayerDeathEvent -= ClearCombatFeedback;
                 playerHealth.CombatFeedbackReset -= OnLocalCombatFeedbackReset;
@@ -889,17 +889,8 @@ namespace FPS
             vignetteAlpha = vignetteVelocity = 0;
             damageFlashAlpha = 0f;
             if (healthDangerBackground != null) healthDangerBackground.enabled = false;
-            ClearDirectionalCues();
-        }
-
-        private void ClearDirectionalCues()
-        {
-            for (int i = 0; i < damageCues.Length; i++)
-            {
-                damageCues[i] = default;
-                if (i < directionalDamageIndicators.Length && directionalDamageIndicators[i] != null)
-                    directionalDamageIndicators[i].enabled = false;
-            }
+            bloodHitOpacity = 0f;
+            RenderBloodOverlay(false, Time.unscaledTime);
         }
 
         private static void PlaceEdgeArc(RectTransform rect, float bearing, Vector2 parentSize)
@@ -937,56 +928,60 @@ namespace FPS
             return true;
         }
 
-        private void OnDirectionalDamageReceived(Vector3 source)
+        private void ConfigureBloodOverlay()
         {
-            if (!NetworkMatchStateManager.IsSoloSession) return;
-            if (!LocalPlayerAlive || !TryDamageBearing(source, out float bearing)) return;
-            float now = Time.unscaledTime;
-            int slot = 0;
-            for (int i = 0; i < damageCues.Length; i++)
+            bloodOverlay = null;
+            foreach (Image image in directionalDamageIndicators)
             {
-                if (damageCues[i].until > now && TryDamageBearing(damageCues[i].source, out float existing)
-                    && DamageCornerForBearing(existing) == DamageCornerForBearing(bearing))
-                {
-                    slot = i;
-                    break;
-                }
-                if (damageCues[i].until < damageCues[slot].until) slot = i;
+                if (image == null) continue;
+                image.enabled = false;
+                if (bloodOverlay == null) bloodOverlay = image;
             }
-            damageCues[slot] = new DamageCue { source = source, until = now + 1f };
-        }
+            if (bloodOverlay == null) return;
 
-        private static int DamageCornerForBearing(float angle)
-        {
-            float absolute = Mathf.Abs(angle);
-            if (absolute >= 157.5f) return 2;
-            int side = angle < 0f ? 0 : 1;
-            return absolute <= 112.5f ? side : side + 2;
-        }
+            bloodOverlay.raycastTarget = false;
+            bloodOverlay.sprite = Theme.HudMeleeBlood;
+            bloodOverlay.type = Image.Type.Simple;
+            bloodOverlay.preserveAspect = true;
 
-        private static void PlaceDamageIndicatorAtCorner(RectTransform rect, int corner, float angle)
-        {
-            bool right = (corner & 1) != 0;
-            bool top = corner < 2;
-            rect.anchorMin = rect.anchorMax = new Vector2(right ? 1f : 0f, top ? 1f : 0f);
+            var rect = bloodOverlay.rectTransform;
+            // The hit marker shares the full-screen canvas and stays above this sprite.
+            if (hitMarker != null && hitMarker.transform.parent is RectTransform screen)
+            {
+                rect.SetParent(screen, false);
+                rect.SetAsFirstSibling();
+            }
+            rect.anchorMin = new Vector2(.25f, .17f);
+            rect.anchorMax = new Vector2(.75f, .83f);
             rect.pivot = new Vector2(.5f, .5f);
-            rect.localScale = Vector3.one;
-            rect.localRotation = Quaternion.Euler(0f, 0f, -angle);
-            float radians = angle * Mathf.Deg2Rad;
-            float sin = Mathf.Abs(Mathf.Sin(radians)), cos = Mathf.Abs(Mathf.Cos(radians));
-            Vector2 half = rect.rect.size * .5f;
-            float x = half.x * cos + half.y * sin + 28f;
-            float y = half.x * sin + half.y * cos + (top ? 146f : 12f);
-            rect.anchoredPosition = new Vector2(right ? -x : x, top ? -y : y);
+            rect.offsetMin = rect.offsetMax = Vector2.zero;
+            rect.localRotation = Quaternion.identity;
+            float scale = Theme.HudMeleeBloodScale;
+            rect.localScale = new Vector3(scale, scale, 1f);
+        }
+
+        private void RenderBloodOverlay(bool visible, float now)
+        {
+            if (bloodOverlay == null) return;
+            float fade = 1f - Mathf.Clamp01((now - bloodHitTime - BloodHoldSeconds) / BloodFadeSeconds);
+            float opacity = bloodHitOpacity * fade * fade;
+            bloodOverlay.enabled = visible && bloodOverlay.sprite != null && opacity > .001f;
+            if (bloodOverlay.enabled) bloodOverlay.color = SelectedUiTheme.SurfaceTint(opacity);
         }
 
         private void OnDamageFeedbackReceived(float amount, Vector3 source, bool hasSource, DamageType damageType)
         {
             if (!LocalPlayerAlive || amount <= 0f) return;
-            // Keep the hit readable across several captured/rendered frames while still returning quickly.
+            if (damageType == DamageType.Melee)
+            {
+                float severity = DamageTilt.Strength(amount, playerHealth.MaxHealth);
+                bloodHitTime = Time.unscaledTime;
+                bloodHitOpacity = Mathf.Lerp(.58f, .78f, Mathf.InverseLerp(1f, DamageTilt.HeavyStrength, severity));
+                MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource, 2.35f * severity, shake: true);
+                return;
+            }
+
             var (flashAlpha, applyKick) = DamageFeedbackFor(damageType);
-            if (applyKick && NetworkMatchStateManager.IsSoloSession && hasSource && TryDamageBearing(source, out _))
-                flashAlpha = 0.08f;
             damageFlashAlpha = Mathf.Max(damageFlashAlpha, flashAlpha);
             if (applyKick) MouseMovement.LocalInstance?.ApplyDamageKick(source, hasSource);
         }
@@ -1011,28 +1006,8 @@ namespace FPS
                 healthDangerBackground.color = SelectedUiTheme.WithAlpha(Theme.Danger, dangerAlpha);
                 healthDangerBackground.enabled = visible && dangerAlpha > .001f;
             }
-            bool showDirection = NetworkMatchStateManager.IsSoloSession;
             UpdateThreatCues(visible, now);
-            if (!showDirection) ClearDirectionalCues();
-            for (int i = 0; i < directionalDamageIndicators.Length; i++)
-            {
-                if (directionalDamageIndicators[i] != null) directionalDamageIndicators[i].enabled = false;
-            }
-            if (!visible || !showDirection) return;
-            System.Array.Clear(damageCornerRemaining, 0, damageCornerRemaining.Length);
-            foreach (DamageCue cue in damageCues)
-            {
-                float remaining = cue.until - now;
-                if (remaining <= 0 || !TryDamageBearing(cue.source, out float angle)) continue;
-                int corner = DamageCornerForBearing(angle);
-                if (remaining <= damageCornerRemaining[corner] || corner >= directionalDamageIndicators.Length) continue;
-                Image image = directionalDamageIndicators[corner];
-                if (image == null) continue;
-                damageCornerRemaining[corner] = remaining;
-                image.enabled = true;
-                PlaceDamageIndicatorAtCorner(image.rectTransform, corner, angle);
-                image.color = SelectedUiTheme.WithAlpha(CriticalColor, Mathf.Clamp01(remaining / .3f));
-            }
+            RenderBloodOverlay(visible, now);
         }
 
     }

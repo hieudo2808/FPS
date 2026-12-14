@@ -5,7 +5,7 @@ using UnityEngine.UI;
 namespace FPS
 {
     /// <summary>
-    /// SA plan A2: white pulsing edge arcs for zombies running in from outside the view. Local presentation only;
+    /// Pulsing red edge arcs for zombies running in from outside the view. Local presentation only;
     /// each peer reads the replicated zombie state, so host and clients behave alike.
     /// </summary>
     public partial class HUDManager
@@ -51,27 +51,16 @@ namespace FPS
             float pulse = ThreatProximity.Pulse(now);
             for (int i = 0; i < threatCueCount; i++)
             {
-                if (!TryDamageBearing(threatCues[i].position, out float bearing) || HitCueNear(bearing, now)) continue;
+                if (!TryDamageBearing(threatCues[i].position, out float bearing)) continue;
                 float alpha = ThreatProximity.Intensity(threatCues[i].count) * pulse;
                 Image arc = threatArcs[i];
                 arc.enabled = true;
                 PlaceEdgeArc(arc.rectTransform, bearing, size);
-                arc.color = SelectedUiTheme.WithAlpha(TextColor, alpha);
+                arc.color = SelectedUiTheme.WithAlpha(Theme.Danger, alpha);
                 threatStains[i].gameObject.SetActive(true);
                 PlaceEdgeStain(threatStains[i], threatStainImages[i], bearing, size);
-                threatStainImages[i].color = SelectedUiTheme.WithAlpha(TextColor, .35f * alpha);
+                threatStainImages[i].color = SelectedUiTheme.WithAlpha(Theme.Danger, .35f * alpha);
             }
-        }
-
-        // The red hit cue owns its direction while it shows.
-        private bool HitCueNear(float bearing, float now)
-        {
-            foreach (DamageCue cue in damageCues)
-            {
-                if (cue.until > now && TryDamageBearing(cue.source, out float hit) && EdgeIndicatorLayout.SameDirection(hit, bearing))
-                    return true;
-            }
-            return false;
         }
 
         private void ScanThreats(float now)

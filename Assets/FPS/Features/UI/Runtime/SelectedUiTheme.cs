@@ -35,6 +35,8 @@ namespace FPS
         public float HudSmall = 28, HudBody = 32, HudTitle = 42;
         public float HudNumber = 92, HudReserve = 53;
         public Color HudHeal = new Color32(150, 235, 173, 255);
+        public Sprite HudMeleeBlood;
+        public float HudMeleeBloodScale = 2.5f;
         public float HudRailOpacity = .84f;
         public TMP_FontAsset HudNumericFont => HudSkin.FontAsset();
         public Color HudMuted => Color.Lerp(Muted, Text, .6f);

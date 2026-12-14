@@ -8,6 +8,7 @@ namespace FPS
     public class MouseMovement : NetworkBehaviour
     {
         private const float MouseDegreesPerUnit = 0.07f;
+        private const float DamageShakeSeconds = .18f;
         private static readonly int AnimBobWeight = Animator.StringToHash("BobWeight");
 
         [Header("Rotation Limits")]
@@ -34,6 +35,7 @@ namespace FPS
         private Vector2 cosmeticRecoil;
         private Vector2 damageTiltPeak;
         private float damageTiltStart = float.NegativeInfinity;
+        private bool shakeOnDamage;
         // Downed: the eyes are low, the head is propped on the ground, so turning and pitch are limited.
         private bool lookConstrained;
         private float constraintYaw, constraintHalfYaw, constraintMinPitch, constraintMaxPitch;
@@ -97,7 +99,11 @@ namespace FPS
             ResetDamageKick();
         }
 
-        private void ResetDamageKick() => damageTiltPeak = Vector2.zero;
+        private void ResetDamageKick()
+        {
+            damageTiltPeak = Vector2.zero;
+            shakeOnDamage = false;
+        }
 
         public override void OnNetworkSpawn()
         {
@@ -258,15 +264,21 @@ namespace FPS
         public void SetCosmeticRecoil(float pitch) => SetCosmeticRecoil(new Vector2(pitch, 0));
         public void SetCosmeticRecoil(Vector2 offset) => cosmeticRecoil = offset;
 
-        /// <summary>Leans the view away from a hit (SA plan A4). A new hit restarts the lean in its own direction; hits never stack.</summary>
-        public void ApplyDamageKick(Vector3 source, bool hasSource, float strength = 1f)
+        /// <summary>Starts a short cosmetic hit reaction in the direction of the impact.</summary>
+        public void ApplyDamageKick(Vector3 source, bool hasSource, float strength = 1f, bool shake = false)
         {
             if (!IsOwner) return;
             damageTiltPeak = DamageTilt.Peak(transform.right, transform.forward, source - transform.position, hasSource, strength);
             damageTiltStart = Time.unscaledTime;
+            shakeOnDamage = shake;
         }
 
-        private Vector2 DamageTiltNow => damageTiltPeak * DamageTilt.Envelope(Time.unscaledTime - damageTiltStart);
+        private float DamageShakeYaw(float elapsed)
+        {
+            if (!shakeOnDamage || elapsed >= DamageShakeSeconds) return 0f;
+            float fade = 1f - elapsed / DamageShakeSeconds;
+            return 3f * fade * Mathf.Sin(elapsed * 12f * 2f * Mathf.PI);
+        }
 
         private void LateUpdate()
         {
@@ -320,8 +332,9 @@ namespace FPS
             if (bodyCam != null)
             {
                 float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
-                Vector2 tilt = DamageTiltNow * motionScale;
-                Vector2 visualKick = cosmeticRecoil + new Vector2(tilt.x, 0f);
+                float elapsed = Time.unscaledTime - damageTiltStart;
+                Vector2 tilt = damageTiltPeak * (DamageTilt.Envelope(elapsed) * motionScale);
+                Vector2 visualKick = cosmeticRecoil + new Vector2(tilt.x, DamageShakeYaw(elapsed) * motionScale);
                 bodyCam.transform.localRotation = Quaternion.Euler(
                     Mathf.Clamp(xRotation - visualKick.x, minRotationX, maxRotationX) + lookOffset.x,
                     visualKick.y + lookOffset.y,
