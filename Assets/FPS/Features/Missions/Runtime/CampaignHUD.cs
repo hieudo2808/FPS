@@ -478,6 +478,7 @@ namespace FPS
                 || Campaign.BlocksInput || HintCombat, distanceSquared);
             if (readerSkin != ReaderSkin.None)
             {
+                UpdateReaderScroll();
                 UpdateReaderSelectKey();
                 if (focused == null)
                 {

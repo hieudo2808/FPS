@@ -88,6 +88,9 @@ namespace FPS
             readerReleaseFirst = true; releaseBeforeHold = item != null;
             readerBody.rectTransform.anchoredPosition = Vector2.zero;
             readerScroll ??= readerViewport.GetComponent<ScrollRect>();
+            // The active reader handles the wheel itself so paper can scroll with a locked cursor,
+            // and terminal pages do not count both direct input and a UI scroll event.
+            readerScroll.scrollSensitivity = 0f;
             readerScroll.StopMovement();
             readerScroll.verticalNormalizedPosition = 1f;
             ApplySkin(skin, item);
@@ -368,7 +371,7 @@ namespace FPS
             RestoreRowFocus(previous);
             Canvas.ForceUpdateCanvases();
             RestoreReaderScroll();
-            readerScrollHint.gameObject.SetActive(readerBody.preferredHeight > readerViewport.rect.height + 1);
+            RefreshReaderScrollHint();
         }
 
         private void RenderLooseFile()
@@ -389,7 +392,7 @@ namespace FPS
             AddHint("Open in journal", SurvivalHotbar.Key("Journal", "J"));
             Canvas.ForceUpdateCanvases();
             RestoreReaderScroll();
-            readerScrollHint.gameObject.SetActive(readerBody.preferredHeight > readerViewport.rect.height + 1);
+            RefreshReaderScrollHint();
             recordedLooseFile = Campaign.State.HasFile(readerFile);
         }
         private bool recordedLooseFile;
@@ -677,6 +680,33 @@ namespace FPS
         }
 
         // ---------- per-frame ----------
+
+        private void UpdateReaderScroll()
+        {
+            if (UiStateStack.Top != UiScreen.Document || readerScroll == null || Mouse.current == null) return;
+            float wheel = Mouse.current.scroll.ReadValue().y;
+            if (Mathf.Approximately(wheel, 0f)) return;
+            float overflow = readerScroll.content.rect.height - readerViewport.rect.height;
+            if (overflow <= 1f) return;
+            // Unity normalizes a wheel detent to one unit by default. The Windows
+            // platform-specific range uses 120 units per detent when enabled.
+            if (InputSystem.settings.scrollDeltaBehavior == InputSettings.ScrollDeltaBehavior.KeepPlatformSpecificInputRange
+                && (Application.platform == RuntimePlatform.WindowsEditor || Application.platform == RuntimePlatform.WindowsPlayer))
+                wheel /= 120f;
+            const float readerUnitsPerDetent = 44f;
+            readerScroll.StopMovement();
+            readerScroll.verticalNormalizedPosition = Mathf.Clamp01(
+                readerScroll.verticalNormalizedPosition + wheel * readerUnitsPerDetent / overflow);
+            RefreshReaderScrollHint();
+        }
+
+        private void RefreshReaderScrollHint()
+        {
+            bool overflow = readerScroll.content.rect.height > readerViewport.rect.height + 1f;
+            readerScrollHint.gameObject.SetActive(overflow);
+            if (overflow)
+                readerScrollHint.text = readerScroll.verticalNormalizedPosition <= .001f ? "End of document" : "Scroll for more";
+        }
 
         /// <summary>Hold progress shown on the page (signature line) and in the key hint.</summary>
         private void ShowReaderHold(float held)
