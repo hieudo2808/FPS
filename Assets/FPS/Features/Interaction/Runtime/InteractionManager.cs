@@ -53,7 +53,8 @@ namespace FPS
         private void Update()
         {
             if (!IsOwner || !IsSpawned) return;
-            if (survivalInventory != null && survivalInventory.IsUsingItem)
+            if (CampaignMissionController.Instance?.BlocksInput == true || CampaignHUD.IsDocumentOpen
+                || survivalInventory != null && survivalInventory.IsUsingItem)
             {
                 DeselectCurrent(); SetPromptVisible(false); return;
             }
@@ -123,30 +124,83 @@ namespace FPS
             int mask = effectiveInteractableMask != 0
                 ? effectiveInteractableMask
                 : Physics.DefaultRaycastLayers;
+            IInteractable target = null;
+            Collider focus = null;
             if (Physics.Raycast(ray, out RaycastHit hit, interactRange, mask))
             {
-                IInteractable interactable = hit.collider.GetComponentInParent<IInteractable>();
-
-                bool inspectable = interactable is ILockedInteractable locked && locked.CanInspect;
-                if (interactable != null && (interactable.CanInteract || inspectable)
-                    && (!(interactable is CampaignSupply supply) || supply.HasCapacity(survivalInventory))
-                    && (!(interactable is CampaignSupplyOption) || (survivalInventory != null && survivalInventory.CanAdd(PickupType.Medkit, 1)))
-                    && (!(interactable is PickupItem item) || SurvivalRules.Capacity(item.Type) == 0 || (survivalInventory != null && survivalInventory.CanAdd(item.Type, item.ItemAmount))))
-                {
-                    if (interactable == currentInteractable)
-                    {
-                        SetPromptText(interactable.CanInteract ? interactable.GetInteractText()
-                            : ((ILockedInteractable)interactable).GetLockedText());
-                        return;
-                    }
-
-                    DeselectCurrent();
-                    SelectNew(interactable, hit.collider.transform);
-                    return;
-                }
+                target = EligibleTarget(hit.collider, ray.origin, false);
+                if (target != null) focus = hit.collider;
             }
 
-            DeselectCurrent();
+            // Only loose items get aim assistance. A direct hit on a mission control always wins.
+            if (target == null)
+                target = NearbyPickup(ray, mask, out focus);
+
+            if (target == null) { DeselectCurrent(); return; }
+            if (target != currentInteractable)
+            {
+                DeselectCurrent();
+                SelectNew(target, focus.transform);
+            }
+            else
+                SetPromptText(target.CanInteract ? target.GetInteractText() : ((ILockedInteractable)target).GetLockedText());
+        }
+
+        private const float PickupAssistRadius = .18f;
+        private const float PickupAssistSlope = .0875f; // tan(5 degrees)
+        private readonly Collider[] nearby = new Collider[32];
+        private readonly System.Collections.Generic.List<Collider> pickupColliders = new();
+
+        private IInteractable NearbyPickup(Ray ray, int mask, out Collider focus)
+        {
+            focus = null;
+            IInteractable best = null;
+            float bestScore = float.PositiveInfinity;
+            int count = Physics.OverlapCapsuleNonAlloc(ray.origin, ray.GetPoint(interactRange), PickupAssistRadius, nearby, mask);
+            for (int i = 0; i < count; i++)
+            {
+                var candidate = nearby[i];
+                Vector3 delta = candidate.bounds.center - ray.origin;
+                float depth = Vector3.Dot(delta, ray.direction);
+                if (depth <= 0) continue;
+                // The top of a rack or a long item can be far from its collider centre.
+                Vector3 point = candidate.ClosestPointOnBounds(ray.GetPoint(depth));
+                delta = point - ray.origin;
+                depth = Vector3.Dot(delta, ray.direction);
+                if (depth <= 0 || delta.sqrMagnitude > interactRange * interactRange) continue;
+                float offsetSquared = (delta - depth * ray.direction).sqrMagnitude;
+                float radius = Mathf.Min(PickupAssistRadius, PickupAssistSlope * depth);
+                if (offsetSquared > radius * radius) continue;
+                float score = offsetSquared / (depth * depth) + depth * .0001f;
+                if (focus != null && (score > bestScore || (score == bestScore && candidate.GetInstanceID() >= focus.GetInstanceID()))) continue;
+                var target = EligibleTarget(candidate, ray.origin, true);
+                if (target == null) continue;
+                focus = candidate;
+                best = target;
+                bestScore = score;
+            }
+            return best;
+        }
+
+        private IInteractable EligibleTarget(Collider hit, Vector3 origin, bool pickupsOnly)
+        {
+            var target = hit.GetComponentInParent<IInteractable>();
+            bool pickup = target is PickupItem or CampaignSupply or CampaignSupplyOption;
+            if (target == null || (pickupsOnly && !pickup)) return null;
+            if (!target.CanInteract && !(target is ILockedInteractable locked && locked.CanInspect)) return null;
+            if (target is CampaignSupply supply && !supply.HasCapacity(survivalInventory)) return null;
+            if (target is CampaignSupplyOption && (survivalInventory == null || !survivalInventory.CanAdd(PickupType.Medkit, 1))) return null;
+            if (target is PickupItem item)
+            {
+                // A reusable rack remains in the world, but the server rejects a duplicate primary.
+                if (item.Type == PickupType.Weapon && WeaponManager.LocalInstance?.ActivePrimaryWeaponId == item.PrimaryWeapon)
+                    return null;
+                if (SurvivalRules.Capacity(item.Type) > 0
+                    && (survivalInventory == null || !survivalInventory.CanAdd(item.Type, item.ItemAmount))) return null;
+            }
+            if (pickup && requireLineOfSight && !VisiblePickupPoint(origin, hit.bounds.center, ((Component)target).transform))
+                return null;
+            return target;
         }
 
         private void OnDisable() => DeselectCurrent();
@@ -254,35 +308,28 @@ namespace FPS
             if (!pickup.CanInteract)
                 return PickupResultCode.AlreadyClaimed;
 
-            Vector3 delta = targetNetObj.transform.position - transform.position;
-            float allowedRange = Mathf.Max(0.1f, interactRange * 1.5f);
-            if (delta.sqrMagnitude > allowedRange * allowedRange)
-                return PickupResultCode.OutOfRange;
-
-            if (requireLineOfSight && !HasLineOfSight(targetNetObj))
-                return PickupResultCode.LineOfSightBlocked;
-
-            reusable = pickup.IsReusable;
-            return pickup.TryClaimServer(GetComponent<NetworkObject>());
+            // Validate the actual item from standing eye height, independently of the client's aim.
+            Vector3 eye = transform.position + Vector3.up * 1.55f;
+            float allowedRange = Mathf.Max(.1f, interactRange * 1.5f);
+            bool inRange = false;
+            pickup.GetComponentsInChildren(false, pickupColliders);
+            foreach (var collider in pickupColliders)
+            {
+                if (!collider.enabled) continue;
+                var point = collider.bounds.center;
+                if ((point - eye).sqrMagnitude > allowedRange * allowedRange) continue;
+                inRange = true;
+                if (requireLineOfSight && !VisiblePickupPoint(eye, point, pickup.transform)) continue;
+                reusable = pickup.IsReusable;
+                return pickup.TryClaimServer(GetComponent<NetworkObject>());
+            }
+            return inRange ? PickupResultCode.LineOfSightBlocked : PickupResultCode.OutOfRange;
         }
 
-        private bool HasLineOfSight(NetworkObject target)
+        private static bool VisiblePickupPoint(Vector3 origin, Vector3 point, Transform item)
         {
-            Vector3 origin = transform.position + Vector3.up * 0.5f;
-            Vector3 destination = target.transform.position;
-            Vector3 direction = destination - origin;
-            float distance = direction.magnitude;
-            if (distance <= 0.001f)
-                return true;
-
-            if (!Physics.Raycast(origin, direction / distance, out RaycastHit hit, distance,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-            {
-                return true;
-            }
-
-            NetworkObject hitObject = hit.collider.GetComponentInParent<NetworkObject>();
-            return hitObject == target || hitObject == NetworkObject;
+            return !Physics.Linecast(origin, point, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                || hit.collider.transform.IsChildOf(item);
         }
 
         private static ClientRpcParams CreateTargetRpcParams(ulong clientId)

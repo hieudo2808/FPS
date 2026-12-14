@@ -63,7 +63,7 @@ namespace FPS
         public static WeaponManager LocalInstance { get; private set; }
 
         /// <summary>
-        /// Raised after the networked weapon index has been applied locally.
+        /// Raised after a slot change or an in-place replacement of the equipped primary.
         /// Presentation systems use this to update first/third-person visuals
         /// without polling the network variable every frame.
         /// </summary>
@@ -116,7 +116,7 @@ namespace FPS
             BindFirstPersonPresentation();
             ApplyOwnerStateToWeapons();
             HandleCombatAvailabilityChanged(playerHealth != null && playerHealth.CanUseCombat);
-            UpdateWeaponVisibility(networkedWeaponIndex.Value);
+            UpdateWeaponVisibility(CurrentWeaponIndex);
             CurrentWeapon?.GetComponent<Weapon>()?.PrepareFirstPersonPresentation(false);
             ReportCurrentWeaponTelemetry();
             HudSignals.NotifySourcesChanged();
@@ -297,17 +297,11 @@ namespace FPS
             if (!ApplyPrimaryWeapon(current))
                 return;
 
-            // Replacing the primary object does not change its slot index, so
-            // OnWeaponChanged is not raised.  Clear any Reload/Equip state from
-            // the previous controller before binding and driving the new one.
-            ResetThirdPersonActionState();
             bool primaryIsEquipped = CurrentWeaponIndex == PrimarySlotIndex;
-            // The selected object must be active before the authoritative equip
-            // deadline is published; otherwise Weapon ignores the presentation
-            // update and only the gun controller's Entry state is visible.
-            UpdateWeaponVisibility(CurrentWeaponIndex);
             if (primaryIsEquipped)
-                CurrentWeapon?.GetComponent<Weapon>()?.PrepareFirstPersonPresentation(false);
+                RefreshEquippedWeapon();
+            else if (IsOwner && HUDManager.HasInstance)
+                HUDManager.Instance.UpdateWeaponUI();
             // Reset the old pose before publishing Equip: the host applies the
             // NetworkVariable callback synchronously during this publication.
             if (IsServer)
@@ -327,9 +321,12 @@ namespace FPS
             weapons[PrimarySlotIndex] = selected;
             Weapon weapon = selected.GetComponent<Weapon>();
             weapon?.BindFirstPersonPresentation(GetComponent<MouseMovement>()?.BodyCam, firstPersonArmsAnimator);
-            weapon?.SetOwner(IsOwner);
-            // The visibility component may have bound the prefab default before this spawn callback.
-            GetComponent<PlayerVisibilityController>()?.RefreshWeaponPresentation(CurrentWeaponIndex);
+            // SetOwner also switches the shared arms layer. Never change the sidearm pose
+            // when replacing the holstered primary (ownership is bound at spawn).
+            if (CurrentWeaponIndex == PrimarySlotIndex)
+                weapon?.SetOwner(IsOwner);
+            if (!IsSpawned)
+                UpdateWeaponVisibility(CurrentWeaponIndex);
             return true;
         }
 
@@ -411,11 +408,16 @@ namespace FPS
 
         private void OnWeaponChanged(int oldIndex, int newIndex)
         {
+            RefreshEquippedWeapon();
+            ReportCurrentWeaponTelemetry();
+        }
+
+        private void RefreshEquippedWeapon()
+        {
             ResetThirdPersonActionState();
-            UpdateWeaponVisibility(newIndex);
+            UpdateWeaponVisibility(CurrentWeaponIndex);
             CurrentWeapon?.GetComponent<Weapon>()?.PrepareFirstPersonPresentation(false);
             WeaponIndexChanged?.Invoke(CurrentWeaponIndex);
-            ReportCurrentWeaponTelemetry();
         }
 
         private void UpdateWeaponVisibility(int index)
@@ -425,7 +427,7 @@ namespace FPS
             if (primaryWeaponCandidates != null)
             {
                 foreach (PrimaryWeaponCandidate candidate in primaryWeaponCandidates)
-                    if (candidate?.WeaponObject != null)
+                    if (candidate?.WeaponObject != null && candidate.WeaponObject != CurrentWeapon)
                         candidate.WeaponObject.SetActive(false);
             }
 
@@ -437,6 +439,8 @@ namespace FPS
                 weapons[i].SetActive(i == index);
             }
 
+            // Bind renderers and the animation profile only after the new object is active.
+            GetComponent<PlayerVisibilityController>()?.RefreshWeaponPresentation(index);
             if (IsOwner && HUDManager.HasInstance)
                 HUDManager.Instance.UpdateWeaponUI();
         }

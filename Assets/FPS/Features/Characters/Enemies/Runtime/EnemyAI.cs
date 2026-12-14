@@ -1111,12 +1111,14 @@ namespace FPS
             return currentState == State.Attack && meleeAttack.IsActionLocked(Time.time);
         }
 
+        protected virtual bool FaceMovement => currentState == State.Chase;
+
         protected virtual Vector3 GetLookDirection()
         {
             if (currentState == State.Attack && meleeAttack.TryGetLockedFacing(Time.time, out Vector3 attackFacing))
                 return attackFacing;
 
-            if (currentState == State.Chase)
+            if (FaceMovement)
             {
                 if (IsAgentReady())
                 {

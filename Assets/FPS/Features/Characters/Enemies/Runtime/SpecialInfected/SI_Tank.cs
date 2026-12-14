@@ -158,7 +158,9 @@ namespace FPS
             }
 
             StopAgentMotion();
-            if (abilityReady)
+            // Turn during approach, then commit the same facing to the windup and hit.
+            Vector3 toward = Vector3.ProjectOnPlane(target.position - transform.position, Vector3.up);
+            if (abilityReady && (toward.sqrMagnitude < .0001f || Vector3.Angle(transform.forward, toward) <= 12f))
                 UseAbility();
         }
 
@@ -815,12 +817,11 @@ namespace FPS
                 isStaggered = false;
         }
 
-        protected override Vector3 GetLookDirection()
-        {
-            if ((isPerformingAbility || isStaggered) && CurrentTarget != null)
-                return CurrentTarget.position - transform.position;
-            return base.GetLookDirection();
-        }
+        // The custom brain never enters EnemyAI's generic Chase state.
+        protected override bool ShouldRotateForPresentation() =>
+            !isDead && !isStaggered && !isPerformingAbility && CurrentTarget != null;
+
+        protected override bool FaceMovement => IsAgentReady() && !agent.isStopped && agent.hasPath;
 
         protected override EnemyLocomotionState ResolveReplicatedLocomotion()
         {

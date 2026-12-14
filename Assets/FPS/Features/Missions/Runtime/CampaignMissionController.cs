@@ -598,8 +598,12 @@ namespace FPS
             if (!gate.canCountdown) { boardingSince = -1; PublishPartyGate(gate); return; }
             if (boardingSince < 0) boardingSince = Now;
             gate.countdownRemaining = Mathf.Max(0, Mathf.CeilToInt(settings.boardingSeconds - (float)(Now - boardingSince)));
+            // Feet can be inside the boarding area while the character still overlaps the gate.
+            // Warn during the countdown and keep elapsed time while the squad steps clear.
+            bool blocked = Current.entryDoor != null && !Current.entryDoor.IsClosed && Current.entryDoor.DoorwayOccupied();
+            if (blocked) gate.reason = CampaignGateWaitReason.ClearDoor;
             PublishPartyGate(gate);
-            if (Now - boardingSince >= settings.boardingSeconds)
+            if (!blocked && Now - boardingSince >= settings.boardingSeconds)
             {
                 boardingOverrideUsed = gate.overrideActive;
                 transferred = false; SetPhase(CampaignPhase.Transitioning);
@@ -629,10 +633,18 @@ namespace FPS
                     : HasDisconnectGrace() || boarded != eligible))
                 { SetPhase(CampaignPhase.AwaitingParty); return; }
             }
-            if (Current.entryDoor != null && !Current.entryDoor.IsClosed) { closingSince = -1; return; }
+            if (!transferred && Current.entryDoor != null && !Current.entryDoor.IsClosed)
+            {
+                // If safety reopens the gate, operators must still be able to step clear.
+                closingSince = -1;
+                transferLocked.Value = false;
+                return;
+            }
             if (closingSince < 0)
             {
-                closingSince = Now; transferLocked.Value = true;
+                closingSince = Now;
+                phaseStarted.Value = closingSince;
+                transferLocked.Value = true;
                 if (state.chapter == CampaignChapter.Asylum) EmitDialogue(CampaignDialogueId.AsylumTransition);
             }
             if (Now - closingSince < settings.transferSeconds) return;

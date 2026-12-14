@@ -203,6 +203,109 @@ namespace FPS.Tests
             TestContext.WriteLine($"C kept {c.CurrentHealth} HP after B disconnected mid-swing. Reused zombie acquired B's replacement actor {replacement.NetworkObjectId}.");
         }
 
+        [UnityTest, Timeout(30000)]
+        public IEnumerator TankTurnsFromRearChaseAndReplicatesCommittedFacing()
+        {
+            Assert.That(NetworkManager.Singleton, Is.Null);
+            ranInBackground = Application.runInBackground;
+            previousScene = SceneManager.GetActiveScene();
+            testScene = SceneManager.CreateScene("Tank turning");
+            SceneManager.SetActiveScene(testScene);
+            BuildFloor();
+            zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/FPS/Features/Characters/Content/Enemies/Tanker/Prefabs/Tank.prefab");
+            actorTemplate = new GameObject("Tank target");
+            WriteField(actorTemplate.AddComponent<NetworkObject>(), "GlobalObjectIdHash", 1988298720u);
+            actorTemplate.AddComponent<PlayerHealth>();
+            actorTemplate.AddComponent<NetworkTransform>();
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            host = CreateManager("Tank host");
+            Assert.That(host.StartHost(), Is.True);
+            var client = CreateManager("Tank client");
+            Assert.That(client.StartClient(), Is.True);
+            yield return WaitFor(() => client.IsConnectedClient, "client connection");
+            var target = SpawnActor(client.LocalClientId, 103, Origin);
+            var profiler = new GameObject("Tank profiler").AddComponent<PlayerProfiler>();
+            yield return WaitFor(() => profiler.PlayerCount == 1, "target registered");
+            var tank = Object.Instantiate(zombiePrefab, Vector3.forward * 8, Quaternion.identity).GetComponent<SI_Tank>();
+            tank.GetComponent<NetworkObject>().Spawn();
+            yield return WaitFor(() => tank.IsPerformingAbility, "Tank turns to attack");
+            Vector3 expected = (target.transform.position - tank.transform.position).normalized;
+            Assert.That(Vector3.Angle(tank.transform.forward, expected), Is.LessThan(15f));
+            var committed = tank.transform.rotation;
+            yield return WaitFor(() => client.SpawnManager.SpawnedObjects.TryGetValue(tank.NetworkObjectId, out var replica)
+                && Vector3.Angle(replica.transform.forward, expected) < 15f, "replicated facing");
+            target.transform.position += Vector3.right * 3;
+            yield return new WaitForSeconds(.25f);
+            Assert.That(Quaternion.Angle(tank.transform.rotation, committed), Is.LessThan(1f));
+        }
+
+        [UnityTest, Timeout(30000)]
+        public IEnumerator PrimaryReplacementRefreshesOwnerAndObserverWithoutChangingSlot()
+        {
+            Assert.That(NetworkManager.Singleton, Is.Null);
+            ranInBackground = Application.runInBackground;
+            previousScene = SceneManager.GetActiveScene();
+            testScene = SceneManager.CreateScene("Primary replacement");
+            SceneManager.SetActiveScene(testScene);
+            zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ZombiePath);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/FPS/Features/Characters/Content/Players/Clove/ClovePlayer.prefab");
+            var source = prefab.GetComponent<WeaponManager>();
+            actorTemplate = new GameObject("Loadout");
+            WriteField(actorTemplate.AddComponent<NetworkObject>(), "GlobalObjectIdHash", 1988298719u);
+            var loadout = actorTemplate.AddComponent<WeaponManager>();
+            var visibility = actorTemplate.AddComponent<PlayerVisibilityController>();
+            var candidates = new List<PrimaryWeaponCandidate>();
+            var models = new List<ThirdPersonWeaponPresentation>();
+            foreach (var id in new[] { PrimaryWeaponId.Vandal, PrimaryWeaponId.Odin })
+            {
+                Assert.That(source.TryGetPrimaryCandidate(id, out var authored), Is.True);
+                var data = authored.GetComponent<Weapon>().Data;
+                var local = new GameObject(id.ToString());
+                local.transform.SetParent(actorTemplate.transform);
+                WriteField(local.AddComponent<Weapon>(), "weaponData", data);
+                var candidate = new PrimaryWeaponCandidate();
+                WriteField(candidate, "id", id);
+                WriteField(candidate, "weaponObject", local);
+                candidates.Add(candidate);
+                var remote = new GameObject("Remote " + id);
+                remote.transform.SetParent(actorTemplate.transform);
+                var model = new ThirdPersonWeaponPresentation();
+                WriteField(model, "weaponData", data);
+                WriteField(model, "weaponObject", remote);
+                models.Add(model);
+            }
+            WriteField(loadout, "primaryWeaponCandidates", candidates);
+            WriteField(visibility, "firstPersonWeaponSlots", new[] { candidates[0].WeaponObject });
+            WriteField(visibility, "thirdPersonWeaponPresentations", models.ToArray());
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            host = CreateManager("Equipment host");
+            Assert.That(host.StartHost(), Is.True);
+            var client = CreateManager("Equipment client");
+            Assert.That(client.StartClient(), Is.True);
+            yield return WaitFor(() => client.IsConnectedClient, "client connection");
+            var actor = Object.Instantiate(actorTemplate).GetComponent<NetworkObject>();
+            actor.SpawnAsPlayerObject(client.LocalClientId);
+            yield return WaitFor(() => client.LocalClient.PlayerObject != null, "replicated player");
+            var server = actor.GetComponent<WeaponManager>();
+            var owner = client.LocalClient.PlayerObject.GetComponent<WeaponManager>();
+            var original = owner.CurrentWeapon;
+            int changes = 0;
+            owner.WeaponIndexChanged += _ => changes++;
+            Assert.That(server.TryReplacePrimaryWeaponServer(PrimaryWeaponId.Odin), Is.True);
+            yield return WaitFor(() => owner.ActivePrimaryWeaponId == PrimaryWeaponId.Odin, "replacement");
+            Assert.That(changes, Is.EqualTo(1));
+            Assert.That(owner.CurrentWeaponIndex, Is.Zero);
+            Assert.That(original.activeSelf, Is.False);
+            Assert.That(owner.CurrentWeapon.name, Is.EqualTo("Odin"));
+            Assert.That(owner.CurrentWeapon.activeInHierarchy, Is.True);
+            var observer = actor.GetComponent<PlayerVisibilityController>().ThirdPersonWeaponPresentations;
+            Assert.That(observer[0].WeaponObject.activeSelf, Is.False);
+            Assert.That(observer[1].WeaponObject.activeSelf, Is.True);
+            Assert.That(owner.GetComponent<PlayerVisibilityController>().ThirdPersonWeaponPresentations[1].WeaponObject.activeSelf, Is.False);
+        }
+
         [UnityTearDown]
         public IEnumerator CleanUp()
         {

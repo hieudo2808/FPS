@@ -100,6 +100,75 @@ namespace FPS.Tests
         }
 
         [Test]
+        public void CustomTankFacesRearTargetUntilAttackCommits()
+        {
+            var tank = root.AddComponent<SI_Tank>();
+            var target = new GameObject("Target").transform;
+            target.SetParent(root.transform);
+            target.localPosition = Vector3.back * 2;
+            typeof(EnemyAI).GetMethod("SetCurrentTarget", Hidden, null, new[] { typeof(Transform), typeof(int) }, null)
+                .Invoke(tank, new object[] { target, 0 });
+            var canTurn = typeof(SI_Tank).GetMethod("ShouldRotateForPresentation", Hidden);
+            Assert.That(canTurn.Invoke(tank, null), Is.True);
+            var direction = (Vector3)typeof(SI_Tank).GetMethod("GetLookDirection", Hidden).Invoke(tank, null);
+            Assert.That(direction.normalized, Is.EqualTo(Vector3.back));
+            Field(tank, "isPerformingAbility").SetValue(tank, true);
+            Assert.That(canTurn.Invoke(tank, null), Is.False);
+            Field(tank, "isPerformingAbility").SetValue(tank, false);
+            Field(tank, "isStaggered").SetValue(tank, true);
+            Assert.That(canTurn.Invoke(tank, null), Is.False);
+        }
+
+        [Test]
+        public void OffsetPickupIsReachableAboveTableButNotThroughWall()
+        {
+            var manager = root.AddComponent<InteractionManager>();
+            var eye = new Vector3(450, 1.55f, 450);
+            var ray = new Ray(eye, new Vector3(0, -.55f, 2));
+            var pickup = new GameObject("Supply");
+            pickup.transform.SetParent(root.transform);
+            pickup.transform.position = eye + new Vector3(.1f, -.55f, 2);
+            var item = pickup.AddComponent<PickupItem>();
+            var box = pickup.AddComponent<BoxCollider>();
+            box.size = Vector3.one * .1f;
+            var table = root.AddComponent<BoxCollider>();
+            table.center = new Vector3(450, .45f, 452);
+            table.size = new Vector3(2, .9f, 1);
+            root.SetActive(true);
+            Physics.SyncTransforms();
+            var scan = typeof(InteractionManager).GetMethod("NearbyPickup", Hidden);
+            object[] args = { ray, Physics.DefaultRaycastLayers, null };
+            Assert.That(scan.Invoke(manager, args), Is.SameAs(item));
+            Assert.That(args[2], Is.SameAs(box));
+            table.center = eye + Vector3.forward;
+            table.size = new Vector3(2, 3, .1f);
+            Physics.SyncTransforms();
+            Assert.That(scan.Invoke(manager, args), Is.Null);
+        }
+
+        [Test]
+        public void BoardingCanOverlapDoorUntilBodyIsFullyInside()
+        {
+            var door = root.AddComponent<CampaignDoor>();
+            door.safetyVolume = root.AddComponent<BoxCollider>();
+            door.safetyVolume.isTrigger = true;
+            door.safetyVolume.size = new Vector3(6, 3, 1);
+            root.transform.position = new Vector3(450, 1.5f, 450);
+            var body = new GameObject("Blocking body");
+            body.transform.SetParent(root.transform, false);
+            body.AddComponent<Rigidbody>().isKinematic = true;
+            body.AddComponent<CapsuleCollider>().radius = .5f;
+            root.SetActive(true);
+            var occupied = typeof(CampaignDoor).GetMethod("DoorwayOccupied", Hidden);
+            body.transform.localPosition = Vector3.forward * .85f;
+            Physics.SyncTransforms();
+            Assert.That(occupied.Invoke(door, null), Is.True);
+            body.transform.localPosition = Vector3.forward * 2;
+            Physics.SyncTransforms();
+            Assert.That(occupied.Invoke(door, null), Is.False);
+        }
+
+        [Test]
         public void InitialPrimaryRebindsVisibility()
         {
             var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/FPS/Features/Characters/Content/Players/Clove/ClovePlayer.prefab");

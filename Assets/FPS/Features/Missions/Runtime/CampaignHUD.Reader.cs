@@ -23,6 +23,7 @@ namespace FPS
         [SerializeField] private RectTransform readerRoot, readerPage, readerContent, readerViewport, readerChoices, readerHints;
         [SerializeField] private Image readerBackdrop, readerSheet, readerDivider, readerSignTrack, readerSignFill;
         private Image readerHoldFill;
+        private TMP_Text readerPinHint;
         [SerializeField] private GameObject readerSignRow;
         private enum DocumentLettering : byte { Printed, Handwritten, Terminal }
         [SerializeField] private TMP_Text readerKicker, readerTitle, readerBody, readerScrollHint, readerStatus, readerSignLabel, readerSignature;
@@ -351,9 +352,9 @@ namespace FPS
             ClearHints();
             if (hasChoices) AddHint(power ? "Choose load" : paper ? "Choose line" : "Choose entry", "W", "S");
             if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", ReaderActionKey);
-            else if (CanPinReaderFile()) AddHint("Pin key data", ReaderActionKey);
+            else if (CanPinReaderFile()) AddPinHint();
             if (canConfirm) readerHoldFill = AddHint(paper ? "Hold to " + ConfirmVerb(objective) : "Hold to confirm",
-                SurvivalHotbar.Key("Interact", "F"), withFill: true);
+                SurvivalHotbar.Key("Interact", "F"), withFill: true).HoldFill;
             // Only Esc leaves an objective page; F is kept for confirming, so it never closes the puzzle by surprise.
             AddHint(paper ? "Put down" : "Step back", "Esc");
             RestoreRowFocus(previous);
@@ -375,7 +376,7 @@ namespace FPS
             readerStatus.gameObject.SetActive(false);
             ClearHints();
             if (Campaign.State.HasFile(readerFile)) AddNote("Saved to journal");
-            if (CanPinReaderFile()) AddHint("Pin key data", ReaderActionKey);
+            if (CanPinReaderFile()) AddPinHint();
             AddHint("Put down", SurvivalHotbar.Key("Interact", "F"));
             AddHint("Open in journal", SurvivalHotbar.Key("Journal", "J"));
             Canvas.ForceUpdateCanvases();
@@ -570,10 +571,9 @@ namespace FPS
             else
             {
                 background.sprite = Theme.Keycap; background.type = Image.Type.Sliced;
-                background.color = selected ? Theme.Text : SelectedUiTheme.WithAlpha(Theme.Muted, .5f);
-                colors.normalColor = Color.white; colors.highlightedColor = colors.selectedColor = colors.pressedColor = Theme.Accent;
+                view.BindTerminal(selected);
                 text.rectTransform.offsetMin = new Vector2(18, 0); text.rectTransform.offsetMax = new Vector2(-18, 0);
-                text.color = selected ? Theme.Text : Theme.Muted;
+                if (showState) text.rectTransform.offsetMax = new Vector2(-114, 0);
                 FitRowHeight(view.Layout, text, 36 + 96);
                 if (showState)
                 {
@@ -607,6 +607,14 @@ namespace FPS
         {
             if (EventSystem.current == null) return;
             if (readerRows.Count == 0) { EventSystem.current.SetSelectedGameObject(null); return; }
+            // Rows are separate from the scrolling document. Keep navigation inside the choices.
+            for (int i = 0; i < readerRows.Count; i++)
+                readerRows[i].navigation = new Navigation
+                {
+                    mode = Navigation.Mode.Explicit,
+                    selectOnUp = i > 0 ? readerRows[i - 1] : null,
+                    selectOnDown = i + 1 < readerRows.Count ? readerRows[i + 1] : null
+                };
             int pick = index >= 0 ? Mathf.Min(index, readerRows.Count - 1) : Mathf.Max(0, readerSelectedRow);
             EventSystem.current.SetSelectedGameObject(readerRows[pick].gameObject);
         }
@@ -615,6 +623,7 @@ namespace FPS
 
         private void ClearHints()
         {
+            readerPinHint = null;
             readerHoldFill = null;
             // No plate behind the hints: like the gameplay HUD, keycaps and shadowed text sit straight on the scene.
             foreach (Transform child in readerHints) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
@@ -637,7 +646,7 @@ namespace FPS
             if (line.OutlineMaterial != null) { note.fontSharedMaterial = line.OutlineMaterial; note.UpdateMeshPadding(); }
         }
 
-        private Image AddHint(string action, string key, string secondKey = null, bool withFill = false)
+        private ReaderHintView AddHint(string action, string key, string secondKey = null, bool withFill = false)
         {
             var hint = Instantiate(hintPrefab, readerHints, false);
             hint.name = "Hint";
@@ -645,9 +654,8 @@ namespace FPS
             if (secondKey != null) AddKeycap(hint, secondKey);
             hint.Action.text = action;
             hint.HoldTrack.gameObject.SetActive(withFill);
-            if (!withFill) return null;
-            hint.HoldFill.fillAmount = 0;
-            return hint.HoldFill;
+            if (withFill) hint.HoldFill.fillAmount = 0;
+            return hint;
         }
 
         // Keycaps go before the action label, in the order given.
@@ -691,6 +699,20 @@ namespace FPS
 
         private static string ReaderActionKey => InputManager.Instance?.GetBindingDisplayName("ReadKeyData") ?? "Space";
 
+        private void AddPinHint()
+        {
+            readerPinHint = AddHint("", ReaderActionKey).Action;
+            RefreshPinHint();
+        }
+
+        private void RefreshPinHint()
+        {
+            if (readerPinHint == null || !IsReaderOpen) return;
+            bool pinned = TeamInventoryUI.Instance?.PinnedFileId == CurrentReaderFile;
+            readerPinHint.text = pinned ? "Unpin KEY DATA  ·  Pinned to HUD" : "Pin KEY DATA to HUD";
+            readerPinHint.color = pinned ? Theme.Accent : Theme.Text;
+        }
+
         private bool CanPinReaderFile()
         {
             var campaign = Campaign;
@@ -705,7 +727,11 @@ namespace FPS
             if (InputManager.Instance?.GetReadKeyDataInputDown() != true) return;
             if (readerRows.Count == 0)
             {
-                if (CanPinReaderFile()) TeamInventoryUI.Instance?.PinFile(CurrentReaderFile);
+                var inventory = TeamInventoryUI.Instance;
+                if (!CanPinReaderFile() || inventory == null) return;
+                if (inventory.PinnedFileId == CurrentReaderFile) inventory.UnpinFile();
+                else inventory.PinFile(CurrentReaderFile);
+                RefreshPinHint();
                 return;
             }
             var selected = EventSystem.current?.currentSelectedGameObject;

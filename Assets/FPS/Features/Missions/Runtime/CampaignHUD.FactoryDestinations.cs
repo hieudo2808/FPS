@@ -139,9 +139,20 @@ namespace FPS
                 CampaignPhase.Preparing => ("Squad", CampaignRules.PartyGateText(s.partyGate, true, Campaign.ContentCatalog), $"{s.partyGate.insideCount}/{s.partyGate.eligibleCount}"),
                 CampaignPhase.Encounter => ("Time", "Defend the approach", $"{Mathf.CeilToInt(Campaign.Remaining)}s"),
                 CampaignPhase.AwaitingParty => ("Squad", CampaignRules.PartyGateText(s.partyGate, false, Campaign.ContentCatalog), ""),
-                CampaignPhase.Transitioning => ("Next", "Wait for the receiving door", ""),
+                CampaignPhase.Transitioning => TransferRow(),
                 _ => ("", "", "")
             };
+        }
+
+        private (string label, string step, string count) TransferRow()
+        {
+            if (!Campaign.BlocksInput)
+                return Campaign.Current?.entryDoor != null && Campaign.ResolvedDoorOpen(Campaign.Current.entryDoor)
+                    ? ("Gate", "Door blocked. Move fully inside.", "")
+                    : ("Gate", "Closing gate", "");
+            int seconds = Mathf.CeilToInt(Campaign.settings.transferSeconds - (float)(Campaign.Now - Campaign.PhaseStarted));
+            return seconds > 0 ? ("Time", "Transferring squad", $"{seconds}s")
+                : ("Squad", "Waiting for players", "");
         }
 
         // Steps finished out of the chapter's steps, counted the same way as the Missions tab.

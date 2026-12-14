@@ -180,7 +180,7 @@ namespace FPS
                     RenderDocument();
                 if (focused == null && readerFile != CampaignFileId.None && Campaign.State.HasFile(readerFile) != recordedLooseFile)
                     RenderReader();
-                if (Campaign.State.phase is CampaignPhase.Encounter or CampaignPhase.Preparing)
+                if (Campaign.State.phase is CampaignPhase.Encounter or CampaignPhase.Preparing or CampaignPhase.Transitioning)
                     InvokeRepeating(nameof(RefreshTracker), 1f, 1f);
             }
             hintPaused = Owner == null || !Owner.CanUseCombat;
@@ -230,6 +230,7 @@ namespace FPS
                 Mathf.Max(HudLayout.FeedbackBottom, InteractionBandBottom + progress.rectTransform.rect.height + 12), HudLayout.FeedbackHeight);
             feedback.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(HudLayout.FeedbackHeight, feedback.preferredHeight));
             RefreshPinnedClue();
+            RefreshPinHint();
             PlaceNarrowBands();
             progress.enabled = HudLayout.GameplayVisible;
             feedback.enabled = HudLayout.GameplayVisible || (IsDocumentOpen && !TeamInventoryUI.IsOpen
@@ -614,7 +615,12 @@ namespace FPS
             if (renderedPhase == phase) return;
             readySent = false; readyHoldStart = -1;
             renderedPhase = phase;
-            if (phase is CampaignPhase.Preparing or CampaignPhase.Failed or CampaignPhase.Completed) Close();
+            if (phase is CampaignPhase.Preparing or CampaignPhase.AwaitingParty or CampaignPhase.Transitioning
+                or CampaignPhase.Failed or CampaignPhase.Completed)
+            {
+                InteractionPromptView.Instance?.SetCampaign(null);
+                Close();
+            }
         }
     }
 }

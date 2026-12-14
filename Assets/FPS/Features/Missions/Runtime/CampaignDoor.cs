@@ -60,17 +60,34 @@ namespace FPS
             // Anti-crush may reopen a moving door, but must never unlock a closed
             // progression gate just because somebody approaches its safety sensor.
             // The authority replicates this result; clients do not decide safety.
-            if (!open && !IsClosed && safetyVolume != null)
+            return open || (!IsClosed && DoorwayOccupied());
+        }
+
+        private readonly Collider[] safetyHits = new Collider[32];
+
+        internal bool DoorwayOccupied()
+        {
+            if (safetyVolume == null || !safetyVolume.enabled || !safetyVolume.gameObject.activeInHierarchy) return false;
+            Transform frame = safetyVolume.transform;
+            Vector3 size = Vector3.Scale(safetyVolume.size, frame.lossyScale);
+            Vector3 half = new Vector3(Mathf.Abs(size.x), Mathf.Abs(size.y), Mathf.Abs(size.z)) * .5f;
+            Vector3 center = frame.TransformPoint(safetyVolume.center);
+            int count = Physics.OverlapBoxNonAlloc(center, half, safetyHits, frame.rotation, ~0, QueryTriggerInteraction.Ignore);
+            // A full buffer must never hide an occupant behind the other colliders.
+            var hits = safetyHits;
+            if (count == hits.Length)
             {
-                Bounds b = safetyVolume.bounds;
-                Transform leaf = doorAnimator != null ? doorAnimator.transform : null;
-                foreach (Collider hit in Physics.OverlapBox(b.center, b.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Ignore))
-                {
-                    if (leaf != null && (hit.transform == leaf || hit.transform.IsChildOf(leaf))) continue;
-                    if (hit.GetComponentInParent<PlayerHealth>() != null || hit.attachedRigidbody != null) { open = true; break; }
-                }
+                hits = Physics.OverlapBox(center, half, frame.rotation, ~0, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
             }
-            return open;
+            Transform leaf = doorAnimator != null ? doorAnimator.transform : null;
+            for (int i = 0; i < count; i++)
+            {
+                Collider hit = hits[i];
+                if (leaf != null && hit.transform.IsChildOf(leaf)) continue;
+                if (hit.attachedRigidbody != null || hit.GetComponentInParent<PlayerHealth>() != null) return true;
+            }
+            return false;
         }
     }
 }

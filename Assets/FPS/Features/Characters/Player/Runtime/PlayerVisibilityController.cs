@@ -104,13 +104,11 @@ namespace FPS
         public override void OnNetworkSpawn()
         {
             weaponManager = GetComponent<WeaponManager>();
-            if (weaponManager != null) weaponManager.WeaponIndexChanged += RefreshWeaponVisibility;
             SetupVisibility(IsOwner);
         }
 
         public override void OnNetworkDespawn()
         {
-            if (weaponManager != null) weaponManager.WeaponIndexChanged -= RefreshWeaponVisibility;
             weaponManager = null;
         }
 

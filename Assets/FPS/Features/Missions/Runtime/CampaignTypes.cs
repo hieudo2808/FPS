@@ -9,7 +9,7 @@ namespace FPS
     public enum CampaignTankStage : byte { Dormant, Pending, Active, Resolved, SpawnFailed }
     public enum CampaignTankWaitReason : byte { None, NoActor, Reading, Protection, SpecialBusy, NoSpawnService, NoSafePosition, SpawnRejected }
     public enum CampaignFactoryBranch : byte { None, Power, Logistics }
-    public enum CampaignGateWaitReason : byte { None, Tank, NoLivingOperator, DisconnectGrace, Revive, EnterVolume, Ready, Countdown }
+    public enum CampaignGateWaitReason : byte { None, Tank, NoLivingOperator, DisconnectGrace, Revive, EnterVolume, Ready, Countdown, ClearDoor }
     [Serializable]
     public struct CampaignPartyGateStatus
     {
@@ -362,6 +362,7 @@ namespace FPS
                 CampaignGateWaitReason.Revive => catalog.RuleText(CampaignRuleTextId.GateRevive),
                 CampaignGateWaitReason.EnterVolume => catalog.RuleText(CampaignRuleTextId.GateEnterVolume, volume),
                 CampaignGateWaitReason.Ready => catalog.RuleText(CampaignRuleTextId.GateReady),
+                CampaignGateWaitReason.ClearDoor => "Door blocked. Move fully inside.",
                 CampaignGateWaitReason.Countdown => catalog.RuleText(CampaignRuleTextId.GateCountdown, volume, gate.countdownRemaining),
                 _ => catalog.RuleText(CampaignRuleTextId.GateUnknown)
             };
