@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using System.Linq;
+using System.Reflection;
 using NUnit.Framework;
 using UnityEditor.SceneManagement;
 using UnityEngine;
@@ -42,6 +43,21 @@ namespace FPS.Tests
         {
             yield return new TestCaseData(CampaignChapter.Factory, true).SetName("FactoryEntryDoor_FactoryInterlock_BlocksPlayerWhenClosed");
             yield return new TestCaseData(CampaignChapter.Factory, false).SetName("FactoryExitDoor_AsylumInterlock_BlocksPlayerWhenClosed");
+        }
+
+        [Test]
+        public void MissionTerminalHasGlassAndBothFocusCameras()
+        {
+            var hud = preview.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<CampaignHUD>(true)).Single();
+            const BindingFlags fields = BindingFlags.Instance | BindingFlags.NonPublic;
+            foreach (var (field, name) in new[] { ("terminalFocusShot", "TerminalFocusShot"), ("terminalReturnShot", "TerminalReturnShot") })
+            {
+                var shot = typeof(CampaignHUD).GetField(field, fields)?.GetValue(hud) as Component;
+                Assert.That(shot, Is.Not.Null, field);
+                Assert.That(shot.gameObject.name, Is.EqualTo(name));
+                Assert.That(shot.gameObject.activeSelf, Is.False, "The shot should activate only when using the reader.");
+            }
+            Assert.That(controller.Objective(CampaignObjectiveId.FactoryShipping).screenSurface, Is.Not.Null);
         }
 
         [TestCaseSource(nameof(TransitionDoors))]

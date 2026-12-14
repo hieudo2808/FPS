@@ -513635,6 +513635,8 @@ MonoBehaviour:
   pinnedData: {fileID: 177500506}
   terminalCanvas: {fileID: 1812418846}
   readerRoot: {fileID: 1348675714}
+  terminalReturnShot: {fileID: 1461475155}
+  terminalFocusShot: {fileID: 1584922266}
   readerPage: {fileID: 2026879388}
   readerContent: {fileID: 1435011577}
   readerViewport: {fileID: 1865492621}

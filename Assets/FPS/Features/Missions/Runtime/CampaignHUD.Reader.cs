@@ -151,14 +151,16 @@ namespace FPS
         private bool TryFocusTerminal(CampaignInteractable item)
         {
             var surface = item != null ? item.screenSurface : null;
-            var cam = Owner != null ? Owner.GetComponentInChildren<Camera>() : null;
-            if (surface == null || cam == null || terminalCanvas == null) return false;
+            var cam = Owner != null ? Owner.GetComponent<MouseMovement>()?.BodyCam : null;
+            if (surface == null || cam == null || terminalCanvas == null || terminalFocusShot == null
+                || terminalReturnShot == null || !cam.TryGetComponent(out CinemachineBrain brain)) return false;
             Vector2 size = new(Mathf.Abs(surface.lossyScale.x), Mathf.Abs(surface.lossyScale.y));
-            float tanV = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad), tanH = tanV * cam.aspect;
+            var lens = terminalFocusShot.Lens;
+            float tanV = Mathf.Tan(lens.FieldOfView * .5f * Mathf.Deg2Rad), tanH = tanV * cam.aspect;
             // Leave the top band for messages and the bottom band for key hints and subtitles. A CRT carries a deep
             // lower lip with knobs under its glass, so it is framed smaller and higher to keep that lip above the hints.
             bool crt = Mathf.Abs(size.x - size.y) < .01f;
-            float Reach(float glassShare) => Mathf.Max(size.y * .5f / (tanV * glassShare), size.x * .5f / (tanH * .62f), cam.nearClipPlane + .12f);
+            float Reach(float glassShare) => Mathf.Max(size.y * .5f / (tanV * glassShare), size.x * .5f / (tanH * .62f), lens.NearClipPlane + .12f);
             float distance = Reach(crt ? .62f : .70f), lift = crt ? .20f : .14f;
             Vector3 level = Vector3.ProjectOnPlane(surface.forward, Vector3.up);
             if (level.sqrMagnitude < 1e-4f) level = surface.forward;
@@ -166,7 +168,7 @@ namespace FPS
             // Below the screen centre, so the monitor sits above the key hints at the bottom of the view.
             Vector3 position = surface.position + level * distance - Vector3.up * (distance * tanV * lift);
             Quaternion rotation = Quaternion.LookRotation(-level, Vector3.up);
-            BeginTerminalFocus(cam, position, rotation);
+            BeginTerminalFocus(cam, brain, position, rotation);
 
             terminalCanvas.worldCamera = cam;
             terminalCanvas.gameObject.SetActive(true);
@@ -208,13 +210,19 @@ namespace FPS
             ClearReaderRows();
         }
 
-        private void BeginTerminalFocus(Camera cam, Vector3 position, Quaternion rotation)
+        private void BeginTerminalFocus(Camera cam, CinemachineBrain brain, Vector3 position, Quaternion rotation)
         {
-            if (terminalReturnShot == null || terminalFocusShot == null || !cam.TryGetComponent(out CinemachineBrain brain)) return;
             if (terminalBrain != brain) FinishTerminalFocus();
             terminalBrain = brain;
             if (!terminalReturning && !terminalFocusShot.gameObject.activeSelf)
+            {
                 terminalReturnShot.transform.SetPositionAndRotation(cam.transform.position, cam.transform.rotation);
+                var returnLens = terminalReturnShot.Lens;
+                returnLens.FieldOfView = cam.fieldOfView;
+                returnLens.NearClipPlane = cam.nearClipPlane;
+                returnLens.FarClipPlane = cam.farClipPlane;
+                terminalReturnShot.Lens = returnLens;
+            }
             terminalReturning = false;
             terminalReturnShot.gameObject.SetActive(true);
             brain.enabled = true;

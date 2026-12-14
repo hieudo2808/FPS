@@ -120,6 +120,24 @@ namespace FPS.Tests
         }
 
         [Test]
+        public void FullPickupCanShowFeedbackWithoutBecomingAnAimAssistTarget()
+        {
+            var manager = root.AddComponent<InteractionManager>();
+            var inventory = root.AddComponent<SurvivalInventory>();
+            Field(manager, "survivalInventory").SetValue(manager, inventory);
+            Field(manager, "requireLineOfSight").SetValue(manager, false);
+            var item = root.AddComponent<PickupItem>();
+            Field(item, "pickupType").SetValue(item, PickupType.FragGrenade);
+            var collider = root.AddComponent<BoxCollider>();
+
+            var eligible = typeof(InteractionManager).GetMethod("EligibleTarget", Hidden);
+            var blocked = typeof(InteractionManager).GetMethod("PickupDoesNotFit", Hidden);
+            Assert.That(blocked.Invoke(manager, new object[] { item }), Is.True);
+            Assert.That(eligible.Invoke(manager, new object[] { collider, Vector3.zero, false }), Is.SameAs(item));
+            Assert.That(eligible.Invoke(manager, new object[] { collider, Vector3.zero, true }), Is.Null);
+        }
+
+        [Test]
         public void OffsetPickupIsReachableAboveTableButNotThroughWall()
         {
             var manager = root.AddComponent<InteractionManager>();

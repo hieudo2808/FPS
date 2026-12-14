@@ -69,7 +69,7 @@ namespace FPS
                 GameLog.Info(() => $"[Interact] F down target={(currentInteractable as Component)?.name ?? "none"} canInteract={currentInteractable?.CanInteract} inputDown={GetInteractInputDown()} gameplayBlocked={InputManager.GameplayInputBlocked} frame={Time.frameCount}");
             if (currentInteractable != null)
             {
-                if (currentInteractable.CanInteract && GetInteractInputDown())
+                if (currentInteractable.CanInteract && GetInteractInputDown() && !PickupDoesNotFit(currentInteractable))
                     TryInteract();
 
                 // Pickups/interactables have higher context priority than treatment.
@@ -143,7 +143,7 @@ namespace FPS
                 SelectNew(target, focus.transform);
             }
             else
-                SetPromptText(target.CanInteract ? target.GetInteractText() : ((ILockedInteractable)target).GetLockedText());
+                UpdateTargetPrompt(target);
         }
 
         private const float PickupAssistRadius = .18f;
@@ -188,16 +188,10 @@ namespace FPS
             bool pickup = target is PickupItem or CampaignSupply or CampaignSupplyOption;
             if (target == null || (pickupsOnly && !pickup)) return null;
             if (!target.CanInteract && !(target is ILockedInteractable locked && locked.CanInspect)) return null;
-            if (target is CampaignSupply supply && !supply.HasCapacity(survivalInventory)) return null;
-            if (target is CampaignSupplyOption && (survivalInventory == null || !survivalInventory.CanAdd(PickupType.Medkit, 1))) return null;
-            if (target is PickupItem item)
-            {
-                // A reusable rack remains in the world, but the server rejects a duplicate primary.
-                if (item.Type == PickupType.Weapon && WeaponManager.LocalInstance?.ActivePrimaryWeaponId == item.PrimaryWeapon)
-                    return null;
-                if (SurvivalRules.Capacity(item.Type) > 0
-                    && (survivalInventory == null || !survivalInventory.CanAdd(item.Type, item.ItemAmount))) return null;
-            }
+            // Nearby aim assistance still skips items that cannot be taken.
+            if (pickupsOnly && PickupDoesNotFit(target)) return null;
+            if (target is PickupItem { Type: PickupType.Weapon } weapon
+                && WeaponManager.LocalInstance?.ActivePrimaryWeaponId == weapon.PrimaryWeapon) return null;
             if (pickup && requireLineOfSight && !VisiblePickupPoint(origin, hit.bounds.center, ((Component)target).transform))
                 return null;
             return target;
@@ -215,9 +209,26 @@ namespace FPS
             currentPickupPresentation = hitTransform.GetComponentInParent<SurvivalPickupPresentation>();
             currentPickupPresentation?.Highlight(true);
 
-            SetPromptText(interactable.CanInteract ? interactable.GetInteractText()
-                : interactable is ILockedInteractable locked ? locked.GetLockedText() : interactable.GetInteractText());
+            UpdateTargetPrompt(interactable);
             SetPromptVisible(true);
+        }
+
+        private bool PickupDoesNotFit(IInteractable target) => target switch
+        {
+            CampaignSupply supply => !supply.HasCapacity(survivalInventory),
+            CampaignSupplyOption => survivalInventory == null || !survivalInventory.CanAdd(PickupType.Medkit, 1),
+            PickupItem item when SurvivalRules.Capacity(item.Type) > 0 =>
+                survivalInventory == null || !survivalInventory.CanAdd(item.Type, item.ItemAmount),
+            _ => false
+        };
+
+        private void UpdateTargetPrompt(IInteractable target)
+        {
+            if (PickupDoesNotFit(target))
+                SetPromptText("Not enough inventory space");
+            else
+                SetPromptText(!target.CanInteract && target is ILockedInteractable locked
+                    ? locked.GetLockedText() : target.GetInteractText());
         }
 
         private void DeselectCurrent()
