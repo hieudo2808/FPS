@@ -249,6 +249,8 @@ namespace FPS
         public bool GetMedkitInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Medkit");
         public bool GetAntidoteInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Antidote");
         public bool GetSprintInput() => !GameplayInputBlocked && IsPressed("Sprint");
+        public bool GetTesterGodModeInputDown() => !GameplayInputBlocked && WasPressedThisFrame("TesterGodMode");
+        public bool GetTesterSpeedInputDown() => !GameplayInputBlocked && WasPressedThisFrame("TesterSpeed");
         public bool GetPauseInputDown() => WasPressedThisFrame("Pause");
         // Escape stays available for menus in scenes opened without the gameplay action map.
         internal static bool MenuBackPressed => Keyboard.current?.escapeKey.wasPressedThisFrame == true

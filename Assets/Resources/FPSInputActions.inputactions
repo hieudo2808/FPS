@@ -147,6 +147,18 @@
                     "initialStateCheck": false
                 },
                 {
+                    "name": "TesterGodMode",
+                    "type": "Button",
+                    "id": "e76e36d2-cd06-47d1-9b9a-a8f4285407dc",
+                    "expectedControlType": "Button"
+                },
+                {
+                    "name": "TesterSpeed",
+                    "type": "Button",
+                    "id": "15167b80-2854-473f-a742-6d2f78acb8b6",
+                    "expectedControlType": "Button"
+                },
+                {
                     "name": "Crouch",
                     "type": "Button",
                     "id": "e2c9c2ab-2a5c-4a76-93b8-759e2f26e1f8",
@@ -370,6 +382,20 @@
                     "action": "ReadKeyData",
                     "isComposite": false,
                     "isPartOfComposite": false
+                },
+                {
+                    "name": "",
+                    "id": "1e78f978-23ca-44fe-a5fb-825b70ca8684",
+                    "path": "<Keyboard>/f8",
+                    "groups": "Keyboard&Mouse",
+                    "action": "TesterGodMode"
+                },
+                {
+                    "name": "",
+                    "id": "8a2e49f7-be34-412d-aabe-45fb92cda2fd",
+                    "path": "<Keyboard>/f9",
+                    "groups": "Keyboard&Mouse",
+                    "action": "TesterSpeed"
                 },
                 {
                     "name": "",

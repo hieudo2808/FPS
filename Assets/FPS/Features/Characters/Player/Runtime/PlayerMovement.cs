@@ -1021,6 +1021,8 @@ namespace FPS
             float currentSpeed = input.sprint
                 ? speed
                 : speed / walkMultiplier;
+            if (playerHealth != null)
+                currentSpeed *= playerHealth.TesterMoveSpeedMultiplier;
             if (infectionController != null)
                 currentSpeed *= infectionController.MovementSpeedMultiplier;
 

@@ -15,6 +15,13 @@ namespace FPS
         [Header("Health Settings")]
         [SerializeField] private float maxHealth = 100f;
 
+        [Header("Tester Shortcuts (Editor and Player Builds)")]
+        [SerializeField, Min(1f)] private float testerSpeedMultiplier = 2f;
+        private readonly NetworkVariable<bool> testerGodMode = new(false);
+        private readonly NetworkVariable<bool> testerSpeedBoost = new(false);
+        public bool TesterGodMode => testerGodMode.Value;
+        public float TesterMoveSpeedMultiplier => testerSpeedBoost.Value ? testerSpeedMultiplier : 1f;
+
         private NetworkVariable<float> networkHealth = new NetworkVariable<float>(
             100f,
             NetworkVariableReadPermission.Everyone,
@@ -75,10 +82,29 @@ namespace FPS
 
         private void Update()
         {
+            if (IsSpawned && IsOwner && CanUseCombat && InputManager.Instance != null)
+            {
+                if (InputManager.Instance.GetTesterGodModeInputDown()) ToggleTesterModeServerRpc(true);
+                if (InputManager.Instance.GetTesterSpeedInputDown()) ToggleTesterModeServerRpc(false);
+            }
             if (!GameplayClock.IsPaused && IsServer && CampaignMissionController.Instance != null && LifeState == PlayerLifeState.Downed && CampaignNow >= LifeStateDeadline)
                 Die();
             if (IsServer && campaignTransferPending && TransferNow >= nextCampaignTransferRetry)
                 SendCampaignTransfer();
+        }
+
+        // Tester shortcuts are intentionally available in builds, per the tester workflow.
+        [ServerRpc(RequireOwnership = true)]
+        private void ToggleTesterModeServerRpc(bool godMode)
+        {
+            if (!CanUseCombat || GameplayClock.IsPaused) return;
+            if (godMode)
+            {
+                testerGodMode.Value = !testerGodMode.Value;
+                if (testerGodMode.Value) Heal(maxHealth);
+            }
+            else testerSpeedBoost.Value = !testerSpeedBoost.Value;
+            GameLog.Info(() => $"[Tester] Player {OwnerClientId}: god={TesterGodMode}, movement=x{TesterMoveSpeedMultiplier}");
         }
 
         private void BeginTransfer()
@@ -184,6 +210,8 @@ namespace FPS
         {
             if (IsServer)
             {
+                testerGodMode.Value = false;
+                testerSpeedBoost.Value = false;
                 if (hasPreparedSnapshot && preparedAsReconnect)
                     ApplyPreparedSnapshotServer();
                 else
@@ -300,6 +328,7 @@ namespace FPS
             HitboxZone zone = HitboxZone.Body, DamageType damageType = DamageType.Unspecified)
         {
             if (!IsServer || GameplayClock.IsPaused) return;
+            if (TesterGodMode) return;
             if (networkIsDead.Value) return;
             var campaign = CampaignMissionController.Instance;
             if (campaign != null && (campaign.BlocksInput || CampaignNow < campaignProtectionUntil)) return;

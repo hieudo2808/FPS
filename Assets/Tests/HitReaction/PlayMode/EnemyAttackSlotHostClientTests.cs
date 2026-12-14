@@ -33,6 +33,66 @@ namespace FPS.Tests
         private ushort port;
         private bool ranInBackground;
 
+        [UnityTest, Timeout(20000)]
+        public IEnumerator TesterShortcutsReplicateImmunityAndMovementForHostAndClient()
+        {
+            Assert.That(NetworkManager.Singleton, Is.Null, "Use a menu-free PlayMode test scene.");
+            ranInBackground = Application.runInBackground;
+            previousScene = SceneManager.GetActiveScene();
+            testScene = SceneManager.CreateScene("Tester Shortcuts Network Test");
+            SceneManager.SetActiveScene(testScene);
+            zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(ZombiePath);
+            actorTemplate = new GameObject("Tester actor template");
+            WriteField(actorTemplate.AddComponent<NetworkObject>(), "GlobalObjectIdHash", 1988298718u);
+            actorTemplate.AddComponent<PlayerHealth>();
+            actorTemplate.AddComponent<CharacterController>();
+            actorTemplate.AddComponent<PlayerMovement>().enabled = false;
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            host = CreateManager("Tester Host");
+            Assert.That(host.StartHost(), Is.True);
+            var client = CreateManager("Tester Client");
+            Assert.That(client.StartClient(), Is.True);
+            yield return WaitFor(() => client.IsConnectedClient, "tester client connection");
+            var hostActor = SpawnActor(NetworkManager.ServerClientId, 201, Vector3.left * 10f);
+            var clientActor = SpawnActor(client.LocalClientId, 202, Vector3.right * 10f);
+            yield return WaitFor(() => client.LocalClient.PlayerObject != null, "tester client player");
+            var clientOwner = client.LocalClient.PlayerObject.GetComponent<PlayerHealth>();
+            var toggle = typeof(PlayerHealth).GetMethod("ToggleTesterModeServerRpc", Private);
+            float timeScale = Time.timeScale;
+            foreach (var pair in new[] { (server: hostActor, owner: hostActor), (server: clientActor, owner: clientOwner) })
+            {
+                Assert.That(pair.server.TesterGodMode, Is.False);
+                Assert.That(pair.owner.TesterMoveSpeedMultiplier, Is.EqualTo(1f));
+                pair.server.TakeDamage(20f);
+                toggle.Invoke(pair.owner, new object[] { true });
+                yield return WaitFor(() => pair.server.TesterGodMode && pair.owner.TesterGodMode
+                    && pair.owner.CurrentHealth == pair.owner.MaxHealth, "replicated god mode and heal");
+                uint revision = pair.server.DamageRevision;
+                pair.server.TakeDamage(10000f);
+                pair.server.TakeInfectionDamage(10000f);
+                Assert.That(pair.server.CurrentHealth, Is.EqualTo(pair.server.MaxHealth));
+                Assert.That(pair.server.LifeState, Is.EqualTo(PlayerLifeState.Alive));
+                Assert.That(pair.server.DamageRevision, Is.EqualTo(revision));
+                toggle.Invoke(pair.owner, new object[] { false });
+                yield return WaitFor(() => pair.server.TesterMoveSpeedMultiplier == 2f
+                    && pair.owner.TesterMoveSpeedMultiplier == 2f, "replicated speed boost");
+                foreach (var actor in new[] { pair.server, pair.owner })
+                {
+                    var movement = actor.GetComponent<PlayerMovement>();
+                    var simulate = typeof(PlayerMovement).GetMethod("SimulateTick", Private);
+                    simulate.Invoke(movement, new object[] { new PlayerInputPayload { move = Vector2.up }, 1f / 60f });
+                    Assert.That(movement.PlanarSpeed, Is.EqualTo(5f).Within(.001f), "Boosted walking on server and owner");
+                }
+                toggle.Invoke(pair.owner, new object[] { false });
+                toggle.Invoke(pair.owner, new object[] { true });
+                yield return WaitFor(() => !pair.server.TesterGodMode && !pair.owner.TesterGodMode
+                    && pair.server.TesterMoveSpeedMultiplier == 1f && pair.owner.TesterMoveSpeedMultiplier == 1f, "shortcuts off");
+                pair.server.TakeDamage(10f);
+                Assert.That(pair.server.CurrentHealth, Is.EqualTo(pair.server.MaxHealth - 10f));
+                Assert.That(Time.timeScale, Is.EqualTo(timeScale), "Speed affects movement only");
+            }
+        }
+
         [UnityTest, Timeout(35000)]
         public IEnumerator ActorCompactionAndMidSwingDisconnectKeepMovementAndDamageOnTheRightPeer()
         {
