@@ -2055,8 +2055,8 @@ MonoBehaviour:
   - id: 5
     title: Verify the shipping release
     targetLabel: Shipping terminal
-    instructions: Match both shipment fields against your recorded Delivery Manifest
-      (FILE_02). Wrong selections do not lock the terminal.
+    instructions: Match both shipment fields against your recorded Delivery Manifest.
+      Wrong selections do not lock the terminal.
     result: 'Shipping release verified: shipment AL-04, seal K6, bound for Northbridge
       at 02:40.'
     hint: Compare the terminal fields with the Delivery Manifest saved in your Journal.

@@ -3,7 +3,9 @@
     "rootNamespace": "FPS.Tests",
     "references": [
         "Unity.Timeline",
-        "FPS"
+        "FPS",
+        "Unity.Netcode.Runtime",
+        "Unity.AI.Navigation"
     ],
     "optionalUnityReferences": [
         "TestAssemblies"

@@ -565,6 +565,10 @@ namespace FPS
                 string hint = hintText[tier - 1];
                 if (!string.IsNullOrWhiteSpace(JournalHintAnswer(TrackedObjectiveId)))
                     hint += "\n" + $"Answer in the journal [{SurvivalHotbar.Key("Journal", "J")}]";
+                else if (CampaignInteractable.IsHandAction(TrackedObjectiveId) && hintDefinition.id == TrackedObjectiveId
+                    && hintPacer.Answer(hintDefinition) is { Length: > 0 } last)
+                    // A lever or a case has no journal answer, so its last hint replaces the band text.
+                    hint = CampaignTextHighlight.Format(HintKeyText.Format(last), Theme);
                 SetInteractionText(string.IsNullOrWhiteSpace(hint) ? "" : hint);
             }
             progress.color = Theme.Accent;

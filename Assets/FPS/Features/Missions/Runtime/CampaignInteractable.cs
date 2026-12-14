@@ -73,7 +73,8 @@ namespace FPS
             ? $"[{Key}] Read {InteractionPromptView.Sentence(Title ?? "document")}"
             : HandAction ? HandActionPrompt()
             : $"[{Key}] {ActionPrompt(objectiveId)}"
-                + (holdSeconds > 0 && !IsPaper(objectiveId) ? $"\n[{Key}] Hold to confirm" : "");
+                // F opens the screen; the answer is chosen there and only then held to confirm.
+                + (holdSeconds > 0 && !IsPaper(objectiveId) ? $"\nChoose on screen, then hold [{Key}] to confirm" : "");
         /// <summary>Physical steps (levers, breakers, cases, fuses, the lift button, the radio) are held in the world with the crosshair ring; no screen.</summary>
         public static bool IsHandAction(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryIsolate or CampaignObjectiveId.FactoryBackup
             or CampaignObjectiveId.FactoryGenerator or CampaignObjectiveId.FactoryCase or CampaignObjectiveId.FactoryRoute

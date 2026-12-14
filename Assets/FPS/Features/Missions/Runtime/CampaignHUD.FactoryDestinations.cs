@@ -135,7 +135,8 @@ namespace FPS
             return s.phase switch
             {
                 CampaignPhase.Exploring => ("Next", ObjectiveAction(TrackedObjectiveId), ChapterProgress(s)),
-                CampaignPhase.Preparing => ("Squad", CampaignRules.PartyGateText(s.partyGate, true, Campaign.ContentCatalog), $"{Campaign.ReadyCount}/{Campaign.ActivePlayerCount}"),
+                // The count is the gate's own: operators in the zone out of those it waits for (downed included).
+                CampaignPhase.Preparing => ("Squad", CampaignRules.PartyGateText(s.partyGate, true, Campaign.ContentCatalog), $"{s.partyGate.insideCount}/{s.partyGate.eligibleCount}"),
                 CampaignPhase.Encounter => ("Time", "Defend the approach", $"{Mathf.CeilToInt(Campaign.Remaining)}s"),
                 CampaignPhase.AwaitingParty => ("Squad", CampaignRules.PartyGateText(s.partyGate, false, Campaign.ContentCatalog), ""),
                 CampaignPhase.Transitioning => ("Next", "Wait for the receiving door", ""),

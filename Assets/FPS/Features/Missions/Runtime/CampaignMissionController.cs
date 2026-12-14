@@ -72,7 +72,9 @@ namespace FPS
         public double PhaseStarted => phaseStarted.Value;
         public float Remaining => Mathf.Max(0, settings.Duration(state.chapter) - (float)(Now - phaseStarted.Value));
         public int ReadyCount => readyCount.Value;
-        public bool CanResumeSavedCampaign => IsServer && (state.phase == CampaignPhase.Failed || state.chapter == CampaignChapter.Factory && state.checkpoint == 0 && state.completed == 0);
+        // Reading the manifest completes its objective through the file alone, so it counts as starting the run.
+        public bool CanResumeSavedCampaign => IsServer && (state.phase == CampaignPhase.Failed || state.chapter == CampaignChapter.Factory && state.checkpoint == 0
+            && state.completed == 0 && !state.HasFile(CampaignFileId.FactoryManifest));
         public bool IsFinale => state.phase == CampaignPhase.Encounter;
         public bool SuppressSpawns => !initialized || state.phase is CampaignPhase.Insertion or CampaignPhase.Preparing or CampaignPhase.AwaitingParty or CampaignPhase.Transitioning or CampaignPhase.Completed or CampaignPhase.Failed || Now < readingUntil;
         public bool BlocksInput => state.phase is CampaignPhase.Insertion or CampaignPhase.Completed or CampaignPhase.Failed || transferLocked.Value;

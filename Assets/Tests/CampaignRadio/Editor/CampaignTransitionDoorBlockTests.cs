@@ -53,6 +53,24 @@ namespace FPS.Tests
             AssertClosedLeafBlocksOpening(door, $"{chapter} {(entry ? "entry" : "exit")} door");
         }
 
+        // A closed door is blocked at runtime by its carving NavigationBlocker. If its moving leaf is also baked
+        // into the NavMesh, the baked mesh stays cut after the door opens and HUD guidance reports "Route unavailable"
+        // (the Lab extraction cabin did this during boarding).
+        [Test]
+        public void EveryCampaignDoorLeafIsLeftOutOfTheNavMeshBake()
+        {
+            var doors = controller.doors.Where(d => d != null).ToArray();
+            Assert.That(doors, Is.Not.Empty);
+            foreach (var door in doors)
+            {
+                Assert.That(door.doorAnimator, Is.Not.Null, $"{door.name} has no animated leaf");
+                Assert.That(door.navigationBlocker, Is.Not.Null, $"{door.name} has no NavigationBlocker");
+                bool ignored = door.doorAnimator.GetComponentsInParent<Unity.AI.Navigation.NavMeshModifier>(true)
+                    .Any(m => m.ignoreFromBuild && (m.applyToChildren || m.gameObject == door.doorAnimator.gameObject));
+                Assert.That(ignored, Is.True, $"{door.name}: the leaf under {door.doorAnimator.name} is baked into the NavMesh");
+            }
+        }
+
         // Factory progression gates share the Concrete_fence_v2_Gate leaf with the interlocks.
         [TestCase("Gate_ExtractionEmergencyCorridor")]
         [TestCase("Gate_LogisticsCargoReturn")]
