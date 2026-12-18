@@ -18,12 +18,13 @@ namespace FPS
         private Rigidbody body;
         private Vector3 launchVelocity;
         private NetworkObject thrower;
-        private ulong attacker;
+        private ulong attacker, attackerSessionId;
         private double deadline;
         private bool detonated;
         public void InitializeServer(ThrowableKind throwable, ulong owner, NetworkObject source, Vector3 direction)
         {
             initialKind = throwable; attacker = owner; thrower = source;
+            attackerSessionId = source != null && source.TryGetComponent<PlayerHealth>(out var actor) ? actor.StablePlayerId.Value : 0;
             launchVelocity = CalculateLaunchVelocity(direction);
         }
 
@@ -131,8 +132,8 @@ namespace FPS
             foreach (var collider in GetComponentsInChildren<Collider>()) collider.enabled = false;
             Vector3 point = surface == null ? surfacePoint : surfacePoint + normal * .12f;
             GameLog.Info(() => $"[Grenade] {kind.Value} detonated at {surfacePoint:F2} on {(surface != null ? surface.name : "fuse")}.");
-            if (kind.Value == ThrowableKind.Frag) SurvivalDamage.Apply(point, 4f, attacker, false);
-            else SurvivalFireZone.SpawnAtImpact(fireZonePrefab, surfacePoint, normal, surface, attacker, NetworkManager);
+            if (kind.Value == ThrowableKind.Frag) SurvivalDamage.Apply(point, 4f, attacker, false, attackerSessionId: attackerSessionId);
+            else SurvivalFireZone.SpawnAtImpact(fireZonePrefab, surfacePoint, normal, surface, attacker, NetworkManager, attackerSessionId);
             ExplosionClientRpc(point, normal, kind.Value);
             NetworkObject.Despawn();
         }

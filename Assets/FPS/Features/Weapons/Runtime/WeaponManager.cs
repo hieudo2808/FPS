@@ -207,49 +207,33 @@ namespace FPS
                 weaponObject?.GetComponent<Weapon>()?.BindFirstPersonPresentation(bodyCamera, firstPersonArmsAnimator);
         }
 
-        /// <summary>
-        /// Replaces the owned primary weapon after a server-validated pickup.
-        /// Candidate objects are authored on the player prefab but do not become
-        /// inventory slots until the server selects one here.
-        /// </summary>
-        public bool TryReplacePrimaryWeaponServer(PrimaryWeaponId weaponId)
+        // World pickups replace the magazine and keep the shared reserve. Slot switches and snapshot restore never
+        // pass through this path. A same-ID pickup does not trigger NetworkVariable.OnValueChanged.
+        internal bool TryPickUpPrimaryServer(PrimaryWeaponId weaponId)
         {
-            return TryReplacePrimaryWeaponServer(weaponId, carryOverAmmo: false);
+            if (!IsServer || !TryGetPrimaryCandidate(weaponId, out var candidate)
+                || !candidate.TryGetComponent(out Weapon weapon) || weapon.Data == null
+                || !TryGetComponent(out WeaponFireHandler handler)) return false;
+
+            var ammo = (weapon.Data.magazineSize, handler.CaptureWeaponSnapshot(PrimarySlotIndex).reserveAmmo);
+            if (networkedPrimaryWeapon.Value == weaponId)
+            {
+                handler.HandleServerPrimaryWeaponReplaced(CurrentWeaponIndex == PrimarySlotIndex, ammo);
+                ReportCurrentWeaponTelemetry();
+                return true;
+            }
+            pendingPrimaryPickupAmmo = ammo;
+            bool replaced = TryReplacePrimaryWeaponServer(weaponId);
+            if (!replaced) pendingPrimaryPickupAmmo = null;
+            return replaced;
         }
 
-        internal bool TryReplacePrimaryWeaponServer(PrimaryWeaponId weaponId, bool carryOverAmmo)
+        public bool TryReplacePrimaryWeaponServer(PrimaryWeaponId weaponId)
         {
-            if ((IsSpawned || carryOverAmmo) && !IsServer)
-                return false;
+            if (IsSpawned && !IsServer) return false;
             PrimaryWeaponId previous = networkedPrimaryWeapon.Value;
-            if (carryOverAmmo && previous == weaponId)
-                return false;
-            if (!TryGetPrimaryCandidate(weaponId, out GameObject candidate) || candidate == null)
-                return false;
-            WeaponData newData = candidate.GetComponent<Weapon>()?.Data;
-            if (newData == null)
-                return false;
-
-            int roundsBefore = 0;
-            int roundsAfter = 0;
-            if (carryOverAmmo)
-            {
-                WeaponFireHandler fireHandler = GetComponent<WeaponFireHandler>();
-                if (fireHandler == null)
-                    return false;
-
-                WeaponData oldData = GetWeapon(PrimarySlotIndex)?.Data;
-                WeaponRuntimeSnapshot oldAmmo = oldData != null
-                    ? fireHandler.CaptureWeaponSnapshot(PrimarySlotIndex)
-                    : default;
-                WeaponAmmoRules.CarryOver(oldAmmo.magazineAmmo, oldAmmo.reserveAmmo,
-                    oldData != null ? oldData.magazineSize : 0, oldData != null ? oldData.ReserveCapacity : 0,
-                    newData.magazineSize, newData.ReserveCapacity, out int magazine, out int reserve);
-                // The server's NetworkVariable callback consumes this before publishing owner ammo.
-                pendingPrimaryPickupAmmo = (magazine, reserve);
-                roundsBefore = oldAmmo.magazineAmmo + oldAmmo.reserveAmmo;
-                roundsAfter = magazine + reserve;
-            }
+            if (!TryGetPrimaryCandidate(weaponId, out GameObject candidate) || candidate == null
+                || candidate.GetComponent<Weapon>()?.Data == null) return false;
 
             // Snapshot restoration may run in a sibling's OnNetworkSpawn before
             // this manager. Preserve that selection instead of applying defaults.
@@ -287,6 +271,15 @@ namespace FPS
             }
 
             weaponObject = null;
+            return false;
+        }
+
+        internal bool IsPrimaryAmmo(WeaponData data)
+        {
+            if (data == null || primaryWeaponCandidates == null) return false;
+            foreach (var candidate in primaryWeaponCandidates)
+                if (candidate?.WeaponObject != null && candidate.WeaponObject.GetComponent<Weapon>()?.Data == data)
+                    return true;
             return false;
         }
 

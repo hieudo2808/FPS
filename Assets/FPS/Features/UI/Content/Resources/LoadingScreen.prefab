@@ -11,6 +11,7 @@ GameObject:
   - component: {fileID: 2199268611146318528}
   - component: {fileID: 5562797183657941106}
   - component: {fileID: 9057180941972767328}
+  - component: {fileID: 5635916179923962452}
   m_Layer: 0
   m_Name: Spinner
   m_TagString: Untagged
@@ -75,6 +76,28 @@ MonoBehaviour:
   m_FillOrigin: 0
   m_UseSpriteMesh: 0
   m_PixelsPerUnitMultiplier: 1
+--- !u!95 &5635916179923962452
+Animator:
+  serializedVersion: 7
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1446382549919244685}
+  m_Enabled: 1
+  m_Avatar: {fileID: 0}
+  m_Controller: {fileID: 9100000, guid: 527dd292efc818c4cafb7680939ec105, type: 2}
+  m_CullingMode: 0
+  m_UpdateMode: 2
+  m_ApplyRootMotion: 0
+  m_LinearVelocityBlending: 0
+  m_StabilizeFeet: 0
+  m_AnimatePhysics: 0
+  m_WarningMessage: 
+  m_HasTransformHierarchy: 1
+  m_AllowConstantClipSamplingOptimization: 1
+  m_KeepAnimatorStateOnDisable: 0
+  m_WriteDefaultValuesOnDisable: 0
 --- !u!1 &1661814098581418277
 GameObject:
   m_ObjectHideFlags: 0
@@ -575,7 +598,6 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   content: {fileID: 8918219703928309057}
-  spinner: {fileID: 2199268611146318528}
   tipLabel: {fileID: 2325711029630224056}
   statusLabel: {fileID: 5127643085169507109}
   tips:

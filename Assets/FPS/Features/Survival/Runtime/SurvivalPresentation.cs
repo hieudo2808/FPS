@@ -43,6 +43,8 @@ namespace FPS
         private Animator activeGrenadeAnimator;
         private int activeGrenadeLayer = -1;
         private ThrowableKind heldKind = (ThrowableKind)255;
+        [SerializeField] private AnimationClip treatSelf, treatAlly;
+        private Transform treatmentBody;
         private uint soundedThrowSequence;
         private bool hasSoundedThrow;
         private readonly Vector3[] flightPoints = new Vector3[160];
@@ -52,6 +54,7 @@ namespace FPS
             inventory = GetComponent<SurvivalInventory>();
             look = GetComponent<MouseMovement>();
             var visibility = GetComponent<PlayerVisibilityController>();
+            if (!IsOwner) treatmentBody = visibility?.Body;
             Transform arms = null;
             if (IsOwner)
             {
@@ -288,7 +291,16 @@ namespace FPS
                     if (activeItem != null) activeItem.SetActive(false);
                     activeItem = next;
                 }
-                if (activeItem != null) activeItem.SetActive(true);
+                if (activeItem != null)
+                {
+                    activeItem.SetActive(true);
+                    if (!IsOwner && treatmentBody != null)
+                    {
+                        // Generic arm-only clips overlay the current locomotion pose.
+                        var clip = inventory.IsSelfUse ? treatSelf : treatAlly;
+                        clip.SampleAnimation(treatmentBody.gameObject, Mathf.Clamp01(inventory.UseProgress) * clip.length);
+                    }
+                }
             }
             else if (activeItem != null) { activeItem.SetActive(false); activeItem = null; }
 

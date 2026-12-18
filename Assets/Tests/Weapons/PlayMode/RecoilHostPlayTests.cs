@@ -36,7 +36,7 @@ namespace FPS.Tests.Weapons.PlayMode
         {
             if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
             string text = message + "\n" + stack;
-            if (text.Contains("Recoil") || text.Contains("WeaponStability")) recoilErrors.Add(message);
+            if (text.Contains("Recoil") || text.Contains("WeaponStability") || text.Contains("CampaignMissionController") || text.Contains("CaptureCabin")) recoilErrors.Add(message);
         }
 
         private static IEnumerator Wait(Func<bool> condition, float seconds, string what)
@@ -63,8 +63,9 @@ namespace FPS.Tests.Weapons.PlayMode
             }
         }
 
-        [UnityTest, Timeout(600000)]
-        public IEnumerator HostSpraysVandal()
+        private GameObject hostPlayer;
+
+        private IEnumerator StartFactoryHost()
         {
             Assert.That(NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening, Is.True,
                 "Stop any live session before running this fixture.");
@@ -101,7 +102,7 @@ namespace FPS.Tests.Weapons.PlayMode
             var catalog = Resources.Load<PlayerPrefabCatalog>("PlayerPrefabCatalog");
             Assert.That(catalog.TryGetPrefab(PlayerCharacterId.Brimstone, out var prefab), Is.True);
             NetworkSpawnManager.Instance.TryGetNextSpawnPose(out var position, out var rotation);
-            var instance = Object.Instantiate(prefab, position, rotation);
+            var instance = hostPlayer = Object.Instantiate(prefab, position, rotation);
             var health = instance.GetComponent<PlayerHealth>();
             health.PrepareInitialSpawn(new SessionPlayerId(1UL));
             instance.GetComponent<NetworkObject>().SpawnAsPlayerObject(NetworkManager.ServerClientId);
@@ -117,18 +118,114 @@ namespace FPS.Tests.Weapons.PlayMode
             // Same flow as MatchLoadingHostTests: the server only accepts shots once gameplay is active.
             yield return Wait(() => CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsSpawned,
                 30, "campaign controller");
-            CampaignMissionController.Instance.RequestReady(true);
             yield return Wait(() => CampaignMissionController.Instance.State.phase == CampaignPhase.Exploring
                 && NetworkMatchStateManager.IsGameplayActive, 120, "Factory Exploring");
             yield return Wait(() => weapons.IsSpawned && weapons.WeaponCount > 0, 30, "weapon manager");
 
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator HospitalLiftOpensIntoLaboratoryOnHost()
+        {
+            yield return StartFactoryHost();
+            var mission = CampaignMissionController.Instance;
+            var hospital = mission.chapters[(int)CampaignChapter.Asylum];
+            var lab = mission.chapters[(int)CampaignChapter.Laboratory];
+            var door = Array.Find(mission.doors, d => d != null && d.rule == CampaignDoorRule.LabArrival);
+            var rider = hostPlayer.GetComponent<PlayerHealth>();
+            var centre = hospital.boardingArea.bounds.center;
+            centre.y = -3.76f;
+            Vector3 heading = Vector3.ProjectOnPlane(hospital.entryDoor.transform.position - centre, Vector3.up);
+            mission.State.chapter = CampaignChapter.Asylum;
+            mission.State.factoryTankDefeated = true;
+            typeof(CampaignMissionController).GetMethod("SetPhase", AnyMember).Invoke(mission, new object[] { CampaignPhase.AwaitingParty });
+            yield return Wait(() => hospital.entryDoor.IsOpen, 15, "freight lift doors");
+            foreach (var marker in lab.arrivals)
+                Debug.Log($"[B2] {marker.position}, floor {CampaignPlacement.TryFloor(lab, marker.position, out _)}, clear {CampaignPlacement.Clear(marker.position)}");
+            rider.RelocateCampaign(centre,Quaternion.LookRotation(heading));
+            yield return Wait(() => mission.State.phase == CampaignPhase.Transitioning, 8, "automatic boarding");
+            yield return Wait(() => hospital.entryDoor.IsClosed, 8, "freight lift sealed");
+            double departure = mission.Now;
+            bool observedTravel = false;
+            while (mission.State.chapter == CampaignChapter.Asylum && mission.Now - departure < 28)
+            {
+                double elapsed = mission.Now - departure;
+                if (elapsed >= 1 && elapsed < 5)
+                {
+                    observedTravel = true;
+                    Assert.Less(Vector3.Distance(rider.transform.position,centre),1f,"Moved before docking");
+                    Assert.IsTrue(hospital.entryDoor.IsClosed);
+                }
+                if (mission.State.phase == CampaignPhase.Failed) break;
+                yield return null;
+            }
+            Debug.Log($"[B2] {mission.State.chapter}, {mission.State.phase}, {mission.Now-departure:F2}s, rider {rider.transform.position}");
+            Assert.IsTrue(observedTravel);
+            Assert.AreEqual(CampaignChapter.Laboratory,mission.State.chapter);
+            yield return Wait(() => door.IsOpen, 10, "Lab arrival doors");
+            Assert.IsTrue(rider.IsInputReady);
+            Assert.Less(Vector3.Distance(rider.transform.position,lab.arrivals[0].position),5f);
+            Assert.That(recoilErrors,Is.Empty);
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator FactoryHostOperatorOnlyPresentsAcceptedShots()
+        {
+            yield return StartFactoryHost();
+            var manager = hostPlayer.GetComponent<WeaponManager>();
+            var handler = hostPlayer.GetComponent<WeaponFireHandler>();
+            var movement = hostPlayer.GetComponent<PlayerMovement>();
+            if (manager.ActivePrimaryWeaponId != PrimaryWeaponId.Operator)
+                Assert.True(manager.TryReplacePrimaryWeaponServer(PrimaryWeaponId.Operator));
+            if (manager.CurrentWeaponIndex != 0) manager.RequestEquipWeaponServerRpc(0);
+            var gun = manager.GetWeapon(0);
+            yield return Wait(() => gun.didStart && !gun.IsEquipPresentationActive && !handler.IsServerEquipping
+                && movement.TryGetLatestFireReference(out _, out _), 15, "Operator ready");
+            Assert.AreEqual(network.ServerTime.Tick, movement.EstimateActionTick(network.ServerTime.Tick - 13));
+            var muzzle = (GameObject)typeof(Weapon).GetField("muzzleEffect", AnyMember).GetValue(gun);
+            var effects = muzzle.GetComponentsInChildren<ParticleSystem>(true);
+            var cooldown = typeof(Weapon).GetMethod("ShootCooldown", AnyMember);
+            IEnumerator Pull() => (IEnumerator)cooldown.Invoke(gun, null);
+            int full = handler.ServerMagazineAmmo;
+            Assert.True(Pull().MoveNext());
+            Assert.AreEqual(full - 1, handler.ServerMagazineAmmo);
+            Assert.AreEqual(full - 1, gun.CurrentAmmo);
+            Assert.True(Array.Exists(effects, fx => fx.isPlaying));
+            foreach (var fx in effects) fx.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
+
+            // Force a second request in the same frame, bypassing the local input gate only.
+            bool delayed = Pull().MoveNext();
+            var state = (WeaponOwnerState)typeof(WeaponFireHandler).GetProperty("DiagnosticOwnerState", AnyMember).GetValue(handler);
+            bool flashed = Array.Exists(effects, fx => fx.isPlaying);
+            Debug.Log($"[HostFire] Operator {full}->{gun.CurrentAmmo} server={handler.ServerMagazineAmmo} retry={state.lastFireResult} flash={flashed} extraCooldown={delayed}");
+            Assert.AreEqual(FireRejectReason.CooldownOrAmmo, state.lastFireResult);
+            Assert.AreEqual(full - 1, handler.ServerMagazineAmmo);
+            Assert.AreEqual(handler.ServerMagazineAmmo, gun.CurrentAmmo);
+            Assert.False(flashed);
+            Assert.False(delayed);
+            yield return new WaitForSeconds(gun.Data.FireInterval + .1f);
+            Assert.True(Pull().MoveNext());
+            Assert.AreEqual(full - 2, handler.ServerMagazineAmmo);
+            Assert.AreEqual(handler.ServerMagazineAmmo, gun.CurrentAmmo);
+            Assert.That(recoilErrors, Is.Empty);
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator HostSpraysVandal()
+        {
+            yield return StartFactoryHost();
+            var instance = hostPlayer;
+            var weapons = instance.GetComponent<WeaponManager>();
+            var fireHandler = instance.GetComponent<WeaponFireHandler>();
+            var mouse = instance.GetComponentInChildren<MouseMovement>();
             if (weapons.ActivePrimaryWeaponId != PrimaryWeaponId.Vandal)
                 Assert.That(weapons.TryReplacePrimaryWeaponServer(PrimaryWeaponId.Vandal), Is.True);
             int vandalSlot = -1;
             int FindVandal()
             {
-                for (int i = 0; i < weapons.WeaponCount; i++)
-                    if (weapons.GetWeapon(i)?.Data != null && weapons.GetWeapon(i).Data.weaponName == "Vandal") return i;
+                if (weapons.ActivePrimaryWeaponId == PrimaryWeaponId.Vandal
+                    && weapons.TryGetPrimaryCandidate(PrimaryWeaponId.Vandal, out var candidate)
+                    && weapons.GetWeapon(0)?.Data != null && weapons.GetWeapon(0).gameObject == candidate) return 0;
                 return -1;
             }
             yield return Wait(() => (vandalSlot = FindVandal()) >= 0, 15, "Vandal in the primary slot");

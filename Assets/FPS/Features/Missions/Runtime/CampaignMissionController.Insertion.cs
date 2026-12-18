@@ -66,6 +66,7 @@ namespace FPS
                 if (people.Length != clients.Count || people.Any(p => !p.IsInputReady)) return false;
                 if (people.Length > 4) throw new InvalidOperationException("Insertion supports at most four players.");
                 var catalog = ResolveCharacterCatalog();
+                var arrivals = Current.arrivals;
                 var entries = new CampaignInsertionParticipant[people.Length];
                 for (int slot = 0; slot < people.Length; slot++)
                 {
@@ -78,8 +79,9 @@ namespace FPS
                         clientId = player.OwnerClientId, playerId = player.StablePlayerId.Value,
                         displayName = new FixedString64Bytes(NetworkGameManager.Instance != null && NetworkGameManager.Instance.TryGetApprovedPlayerName(player.OwnerClientId, out var playerName) ? playerName : "Operator"),
                         character = source.id, connected = true,
-                        arrival = CampaignInsertionLayout.Arrival(chapters[0].arrivals, people.Length, slot),
-                        rotation = chapters[0].arrivals[slot].rotation
+                        arrival = state.chapter == CampaignChapter.Factory
+                            ? CampaignInsertionLayout.Arrival(arrivals, people.Length, slot) : arrivals[slot].position,
+                        rotation = arrivals[slot].rotation
                     };
                 }
                 for (int slot = 0; slot < people.Length; slot++)

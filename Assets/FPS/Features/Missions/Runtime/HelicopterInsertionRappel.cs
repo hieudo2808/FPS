@@ -54,10 +54,8 @@ namespace FPS
         [Header("Operators: inactive templates that carry their take Timeline")]
         public PlayableDirector[] operatorTemplates = new PlayableDirector[4];
         public PlayerCharacterId[] operatorCharacters = { PlayerCharacterId.Brimstone, PlayerCharacterId.Clove, PlayerCharacterId.Gekko, PlayerCharacterId.Sage };
-        [Header("Insertion audio")]
+        [Header("Insertion visuals")]
         public GameObject doorModel;
-        [SerializeField] private AnimationTrack cabinDoorTrack;
-        [SerializeField] private SoundEvent rotorLoop, doorOpenSound, doorCloseSound;
 #if UNITY_EDITOR
         private int previewFrame;
 #endif
@@ -69,7 +67,7 @@ namespace FPS
         private readonly List<PlayableDirector> operators = new();
         private readonly Dictionary<TrackAsset, UnityEngine.Object> authoredBindings = new();
         private bool presenting;
-        private float nextVisibilityScan, doorOpens, doorCloses;
+        private float nextVisibilityScan;
 
         public float Duration => (float)shotDirector.playableAsset.duration;
         public IReadOnlyList<PlayableDirector> Operators => operators;
@@ -86,12 +84,6 @@ namespace FPS
             foreach (var party in parties)
                 foreach (var track in Tracks(party.group))
                     authoredBindings[track] = shotDirector.GetGenericBinding(track);
-            doorOpens = float.PositiveInfinity;
-            foreach (var clip in cabinDoorTrack.GetClips())
-            {
-                doorOpens = Mathf.Min(doorOpens, (float)clip.start);
-                doorCloses = Mathf.Max(doorCloses, (float)clip.start);
-            }
         }
 
         private void LateUpdate()
@@ -193,7 +185,7 @@ namespace FPS
                 shotCamera.enabled = visible;
             }
             if (live)
-                audio.Sample(t, doorOpens, doorCloses, shotCamera, transform, doorModel, rotorLoop, doorOpenSound, doorCloseSound);
+                audio.EnsureShotListener(shotCamera);
         }
 
         public void StopPresentation()

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace FPS
 {
@@ -16,9 +17,10 @@ namespace FPS
             public double deadline;
             public bool active;
             public FireEffect fire;
-            public ParticleSystem flames;
+            public ParticleSystem flames, ground, heat;
             public List<Vector3> fireSites;
             public double startedAt, nextFlames;
+            public int fireBatch;
         }
         [Tooltip("Disabled authored child with a 3D AudioSource, cloned for sound-only entries.")]
         [SerializeField] private AudioSource audioTemplate;
@@ -57,23 +59,18 @@ namespace FPS
             if (entry == null)
             {
                 GameObject go = Instantiate(source != null ? source : audioTemplate.gameObject, transform);
-                go.transform.SetParent(transform, false);
                 entry = new Entry { source = source, instance = go, particles = go.GetComponentsInChildren<ParticleSystem>(true), fire = fire };
                 // Every pooled effect prefab & audioTemplate carries pre-authored AudioSource & Flames ParticleSystem settings.
                 entry.audio = go.GetComponent<AudioSource>();
                 if (fire != FireEffect.None)
                 {
-                    foreach (var particle in entry.particles)
+                    entry.flames = System.Array.Find(entry.particles, p => p.name == "Flames");
+                    if (fire == FireEffect.Loop)
                     {
-                        if (particle.name == "Flames") entry.flames = particle;
-                        if (fire == FireEffect.Burst)
-                        {
-                            var emission = particle.emission;
-                            emission.enabled = false;
-                        }
+                        entry.heat = System.Array.Find(entry.particles, p => p.name == "LocalHeat");
+                        entry.ground = System.Array.Find(entry.particles, p => p.name == "Ground Flames");
+                        entry.fireSites = new List<Vector3>(38);
                     }
-                    if (entry.flames != null && fire == FireEffect.Loop)
-                        entry.fireSites = new List<Vector3>(21);
                 }
                 entries.Add(entry);
             }
@@ -143,6 +140,7 @@ namespace FPS
             if (entry.fireSites != null)
             {
                 BuildFireSites(entry.fireSites, point, rotation);
+                entry.fireBatch = 0;
                 EmitFireLoop(entry, Time.timeAsDouble);
             }
             return entry.instance;
@@ -150,69 +148,70 @@ namespace FPS
 
         private static void BuildFireSites(List<Vector3> sites, Vector3 point, Quaternion rotation)
         {
+            var world = instance != null ? instance.gameObject.scene.GetPhysicsScene() : Physics.defaultPhysicsScene;
             sites.Clear();
             sites.Add(point);
-            for (int ring = 1; ring <= 2; ring++)
+            for (int ring = 1; ring <= 3; ring++)
             {
-                int count = ring == 1 ? 8 : 12;
-                float radius = SurvivalFireZone.Radius * (ring == 1 ? .41f : .8f);
+                int count = ring == 1 ? 7 : ring == 2 ? 12 : 18;
+                float radius = SurvivalFireZone.Radius * (ring == 1 ? .31f : ring == 2 ? .59f : .87f);
                 for (int i = 0; i < count; i++)
                 {
-                    float angle = (i + .5f * ring) * Mathf.PI * 2f / count;
+                    float angle = (i + .5f * ring + VisualRange(-.2f,.2f)) * Mathf.PI * 2f / count;
                     Vector3 candidate = point + rotation * new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius);
-                    if (!SurvivalFireZone.TryGetFloorBelow(candidate + Vector3.up * .65f, 1.4f, out RaycastHit hit)) continue;
+                    if (!SurvivalFireZone.TryGetFloorBelow(candidate + Vector3.up * .65f, 1.4f, out RaycastHit hit, world)) continue;
                     Vector3 site = hit.point + hit.normal * .12f;
-                    if (SurvivalDamage.HasLineOfSight(point, site, null, null)) sites.Add(site);
+                    var delta = site - point;
+                    if (!world.Raycast(point, delta.normalized, out _, delta.magnitude, Physics.DefaultRaycastLayers,
+                        QueryTriggerInteraction.Ignore)) sites.Add(site);
                 }
             }
         }
 
         private static void EmitFireLoop(Entry entry, double now)
         {
-            entry.nextFlames = now + .22d;
-            foreach (Vector3 site in entry.fireSites)
+            // Stagger neighboring cells so they do not all restart on the same frame.
+            entry.nextFlames = now + .08d;
+            var origin = entry.instance.transform.position;
+            float age = (float)(now - entry.startedAt);
+            int batch = entry.fireBatch++ & 1;
+            for (int i = batch; i < entry.fireSites.Count; i += 2)
             {
-                Vector3 jitter = new Vector3(VisualRange(-.17f, .17f), 0f, VisualRange(-.17f, .17f));
+                Vector3 site = entry.fireSites[i];
+                if ((site - origin).magnitude > .9f + age * 12) continue;
+                float height = Mathf.PerlinNoise(site.x * .65f + age,site.z * .65f + age * .73f);
                 var emission = new ParticleSystem.EmitParams
                 {
-                    position = site + jitter,
-                    velocity = Vector3.up * VisualRange(.55f, 1.35f),
-                    startLifetime = VisualRange(.4f, .72f),
-                    startSize = VisualRange(1.05f, 1.5f)
+                    position = site + new Vector3(VisualRange(-.56f,.56f),0,VisualRange(-.56f,.56f)),
+                    velocity = new Vector3(VisualRange(-.38f,.38f), .1f + height * .58f,VisualRange(-.2f,.42f)),
+                    startSize3D = new Vector3(VisualRange(2.1f,3.2f),1.05f + 5.1f * height * height,1)
                 };
                 entry.flames.Emit(emission, 1);
+                // A broad, low layer joins adjacent tongues at the floor.
+                entry.ground.Emit(new ParticleSystem.EmitParams
+                {
+                    position = site + new Vector3(VisualRange(-.62f,.62f),0,VisualRange(-.62f,.62f))
+                }, 1);
+                if (entry.heat != null && visualRandom.NextDouble() < .12)
+                {
+                    var point = entry.heat.main.simulationSpace == ParticleSystemSimulationSpace.World
+                        ? site : entry.heat.transform.InverseTransformPoint(site);
+                    entry.heat.Emit(new ParticleSystem.EmitParams { position = point, velocity = Vector3.up * .3f, startSize = 2.1f }, 1);
+                }
             }
         }
 
         private static float VisualRange(float low, float high) => Mathf.Lerp(low, high, (float)visualRandom.NextDouble());
 
-        private static void Ignite(SurvivalCatalog catalog, Vector3 point, Vector3 normal)
-        {
-            var entry = Instance?.Rent(catalog.fireEffect, point, Quaternion.identity, .5f,
-                catalog.fireClip, .32f, fire: FireEffect.Burst);
-            if (entry == null || entry.flames == null) return;
-            for (int i = 0; i < 22; i++)
-            {
-                Vector3 offset = new Vector3(VisualRange(-.18f, .18f), VisualRange(-.18f, .18f), VisualRange(-.18f, .18f));
-                offset -= normal * Mathf.Min(0f, Vector3.Dot(offset, normal));
-                var emission = new ParticleSystem.EmitParams
-                {
-                    position = point + offset,
-                    velocity = Vector3.up * VisualRange(2.5f, 5f) + offset * 5f + normal,
-                    startLifetime = VisualRange(.24f, .48f),
-                    startSize = VisualRange(1.25f, 2.2f)
-                };
-                entry.flames.Emit(emission, 1);
-            }
-        }
-
         public static void Explosion(Vector3 point, Vector3 normal, ThrowableKind kind)
         {
             var catalog = Catalog;
             if (catalog == null) return;
+            var orientation = Quaternion.FromToRotation(Vector3.forward, normal);
             if (kind == ThrowableKind.Frag)
-                Instance?.Rent(catalog.fragEffect, point, Quaternion.identity, 3f, catalog.explosionClip, .8f, 1.24f);
-            else Ignite(catalog, point, normal);
+                Instance?.Rent(catalog.fragEffect, point, orientation, 3f, catalog.explosionClip, .8f);
+            else
+                Instance?.Rent(catalog.fireBurstEffect, point, orientation, .5f, catalog.fireClip, .32f, fire: FireEffect.Burst);
             if (catalog.scorchEffect != null && Physics.Raycast(point, -normal, out var hit, .5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
                 Instance?.Rent(catalog.scorchEffect, hit.point + hit.normal * .015f, Quaternion.LookRotation(hit.normal), 12f);
             Blast?.Invoke(point);

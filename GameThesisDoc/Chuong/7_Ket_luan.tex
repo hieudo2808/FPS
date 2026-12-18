@@ -1,0 +1,26 @@
+\documentclass[../DoAn.tex]{subfiles}
+\begin{document}
+
+Sau khi hoàn thiện quá trình thiết kế, triển khai kiến trúc chuẩn UML, kiểm thử tự động và phân tích ba giải pháp kỹ thuật nổi bật ở các chương trước, Chương 7 tổng kết các kết quả đạt được của đồ án đối chiếu với mục tiêu ban đầu, nhìn nhận thẳng thắn những hạn chế còn tồn tại và đề xuất hướng phát triển trong tương lai.
+
+\section{Kết luận}
+\label{sec:conclusion-summary}
+
+Đối chiếu với bốn mục tiêu đề ra ở Chương 1 và các yêu cầu phân tích từ thực tiễn ở Chương 2, đồ án đã hoàn thành việc thiết kế và xây dựng sản phẩm trò chơi bắn súng góc nhìn thứ nhất sinh tồn hợp tác \emph{Outbreak Protocol} trên nền Unity 6. Trò chơi bao gồm đầy đủ chiến dịch ba khu vực nối tiếp gồm \emph{Factory}, \emph{Northbridge Asylum} và \emph{Laboratory B2} với 20 mục tiêu nhiệm vụ, bốn đặc vụ điều khiển được gồm \emph{Raven}, \emph{Mason}, \emph{Doc} và \emph{Vega}, sáu loại vũ khí, hệ thống lây nhiễm năm giai đoạn, năm biến thể kẻ địch thường cùng ba lớp kẻ địch đặc biệt là \emph{Screamer}, \emph{Infector} và \emph{Tank}.
+
+So với nhiều nguyên mẫu đồ án chỉ dừng ở chế độ một người chơi hoặc kịch bản sinh kẻ địch theo sóng cố định, sản phẩm tạo được ba đóng góp kỹ thuật rõ ràng. Đóng góp thứ nhất là lõi điều phối nhịp độ năm pha kết hợp ước lượng áp lực thời gian thực, bảo vệ tổ đội, chống kẹt pha nghỉ ở mốc 45 giây và điều chỉnh độ khó động có co giãn theo quân số từ một đến bốn người. Đóng góp thứ hai là quy trình sinh địch công bằng ba chiều trên 21 vùng và 98 điểm neo có lọc tầm nhìn, đường đi NavMesh cùng cao độ tầng và khoảng thoáng hành lang, đi kèm điều phối vòng vây cận chiến 8 khe và thuật toán tìm đường rút lui khuất tầm nhìn cho kẻ địch đặc biệt. Đóng góp thứ ba là kiến trúc mạng FPS co-op chống trễ gồm dự đoán di chuyển và độ ổn định vũ khí tần số 60\,Hz, bù trễ bắn hitscan phía máy chủ 30\,Hz cùng cơ chế lưu checkpoint ghi nguyên tử an toàn sự cố. Toàn bộ mã nguồn vận hành gồm 225 tệp C\# với 44.940 dòng mã, được kiểm chứng bởi 846 ca kiểm thử tự động NUnit phân bố trên 30 gói kiểm thử; lần chạy toàn bộ 803 ca EditMode cho kết quả đạt hết.
+
+Bên cạnh những kết quả đạt được, đồ án vẫn còn ba giới hạn cần nhìn nhận thẳng thắn. Thứ nhất, trong danh mục kẻ địch đặc biệt, ba lớp mở rộng đã khai báo khung gồm \emph{Stalker}, \emph{Spitter} và \emph{Charger} chưa được triển khai đầy đủ hành vi vận hành. Thứ hai, phần đánh giá hiện tập trung vào kiểm thử tự động NUnit và chơi thử nội bộ host--client, chưa tổ chức được đợt thực nghiệm định lượng quy mô lớn với nhiều nhóm người chơi độc lập để đối chiếu cảm nhận chủ quan về độ khó động. Thứ ba, nội dung hồ sơ và thoại radio đã được soạn song song bằng tiếng Anh và tiếng Việt trong dữ liệu, nhưng giao diện hiện chỉ hiển thị tiếng Anh vì chưa có tùy chọn chọn ngôn ngữ.
+
+Qua quá trình phát triển, bài học kỹ thuật giá trị nhất rút ra là lợi ích rõ rệt của việc tách sớm các mô-đun logic miền như bộ điều phối nhịp độ, bộ đánh giá độ khó động, dự đoán độ ổn định vũ khí và quy tắc chiến dịch thành các lớp C\# thuần độc lập khỏi vòng đời engine và mạng. Nhờ đó, mọi thay đổi cân bằng thông số hay xử lý lỗi biên đều có thể kiểm chứng hồi quy tự động trong vài giây thay vì phải chạy thử thủ công lặp đi lặp lại.
+
+\section{Hướng phát triển}
+\label{sec:conclusion-future}
+
+Định hướng phát triển tiếp theo cho \emph{Outbreak Protocol} được chia thành hai chặng gồm hoàn thiện các thành phần đang có và mở rộng sản phẩm ở tầm quy mô lớn hơn.
+
+Về hoàn thiện chức năng hiện tại, công việc ưu tiên trước mắt là triển khai hoàn chỉnh ba lớp kẻ địch đặc biệt còn dự phòng gồm \emph{Stalker}, \emph{Spitter} và \emph{Charger} nhằm tăng độ đa dạng chiến thuật trong pha cao trào. Tiếp theo, cần tổ chức đợt chơi thử có đối chứng với các nhóm người chơi độc lập để tinh chỉnh trọng số ước lượng áp lực và đối chiếu thực tế giữa bộ điều khiển áp lực đang dùng với bộ đánh giá theo hiệu suất cũ hiện chỉ chạy ở chế độ theo dõi. Đồng thời, việc bổ sung công cụ trực quan hóa đường cong áp lực và chuyển pha sau mỗi trận đấu sẽ giúp quá trình cân bằng bản đồ trở nên nhanh chóng và định lượng hơn.
+
+Về hướng mở rộng dài hạn, sản phẩm có thể nâng cấp theo ba nhánh chính. Nhánh thứ nhất là xây dựng tùy chọn máy chủ chuyên dụng kèm hệ thống ghép trận công khai để mở rộng kết nối vượt ra ngoài phạm vi chia sẻ mã mời Relay. Nhánh thứ hai là phát triển thêm các chiến dịch và chế độ thử thách biến thể mới dựa trên nền tảng dữ liệu ScriptableObject cùng hệ thống vùng và điểm neo sẵn có. Nhánh thứ ba là nâng cao chất lượng âm thanh không gian ba chiều và phản hồi chiến đấu nhằm tăng chiều sâu trải nghiệm định vị kẻ địch đặc biệt bằng thính giác trong môi trường thiếu sáng.
+
+\end{document}

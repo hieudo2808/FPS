@@ -143,7 +143,7 @@ namespace FPS
             Vector3 target = supply.transform.position;
             foreach (var player in supplyWatchers)
             {
-                Vector3 eye = player.transform.position + Vector3.up * 1.55f;
+                Vector3 eye = PlayerVisibilityController.Eye(player.transform);
                 if ((target - eye).sqrMagnitude > SupplySightRange * SupplySightRange) continue;
                 if (!Physics.Linecast(eye, target, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
                     || hit.transform == supply.transform || hit.transform.IsChildOf(supply.transform)

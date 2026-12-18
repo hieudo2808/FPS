@@ -52,6 +52,7 @@ namespace FPS.Tests
             networkObject.SpawnWithObservers = false;
             var health = actor.AddComponent<PlayerHealth>();
             health.PrepareInitialSpawn(new SessionPlayerId(1));
+            var movement = actor.AddComponent<PlayerMovement>();
             var inventory = actor.AddComponent<SurvivalInventory>();
             typeof(SurvivalInventory).GetField("projectilePrefab", BindingFlags.Instance | BindingFlags.NonPublic)
                 .SetValue(inventory, projectile.GetComponent<SurvivalProjectile>());
@@ -62,10 +63,26 @@ namespace FPS.Tests
                 .SetValue(inventory, authored);
             networkObject.SpawnAsPlayerObject(host.LocalClientId);
             Assert.That(health.CanUseCombat, Is.True);
+            movement.enabled = false;
+            typeof(PlayerMovement).GetField("serverSprinting", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(movement, true);
+            Assert.That(movement.IsSprinting, Is.True);
+            Assert.That(movement.EstimateActionTick(host.ServerTime.Tick - 13), Is.EqualTo(host.ServerTime.Tick));
+            health.TakeDamage(25f);
+            Assert.That(health.CurrentHealth, Is.LessThan(health.MaxHealth));
+            inventory.RequestUse(ConsumableKind.Medkit);
+            Assert.That(inventory.IsUsingItem, Is.True);
+            yield return new WaitForSeconds(4.2f);
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth));
+            Assert.That(movement.IsSprinting, Is.True);
             int initial = inventory.FragGrenadeCount.Value;
             var equip = typeof(SurvivalInventory).GetMethod("SetGrenadeAim", BindingFlags.Instance | BindingFlags.NonPublic);
             Assert.That(equip, Is.Not.Null);
 
+            int initialFire = inventory.IncendiaryGrenadeCount.Value;
+            inventory.IncendiaryGrenadeCount.Value = 0;
+            inventory.CycleThrowable();
+            Assert.That(inventory.SelectedThrowable.Value, Is.EqualTo(ThrowableKind.Frag));
+            inventory.IncendiaryGrenadeCount.Value = initialFire;
             inventory.RequestThrow(Vector3.forward);
             Assert.That(inventory.IsThrowing, Is.False, "Throw requires a separate confirmed equip.");
             equip.Invoke(inventory, new object[] { true });
@@ -77,6 +94,9 @@ namespace FPS.Tests
             Assert.That(CountProjectiles(), Is.Zero);
 
             equip.Invoke(inventory, new object[] { true });
+            inventory.CycleThrowable();
+            Assert.That(inventory.SelectedThrowable.Value, Is.EqualTo(ThrowableKind.Incendiary));
+            inventory.CycleThrowable();
             inventory.RequestThrow(Vector3.forward);
             inventory.RequestThrow(Vector3.forward);
             Assert.That(inventory.IsThrowing, Is.True);
@@ -101,6 +121,7 @@ namespace FPS.Tests
             testScene = SceneManager.CreateScene("Grenade Fire Test");
             SceneManager.SetActiveScene(testScene);
             geometry = new GameObject("Grenade Test Geometry");
+            geometry.AddComponent<SurvivalEffects>();
             var floor = Box(new Vector3(2.5f, -.1f, 0f), new Vector3(15f, .2f, 12f));
             Box(new Vector3(2.5f, 1.5f, -1.5f), new Vector3(15f, 3f, .1f));
             var fire = AssetDatabase.LoadAssetAtPath<GameObject>(ZonePath);
@@ -109,14 +130,15 @@ namespace FPS.Tests
             StartHost(fire);
 
             var overlap = Enemy(new Vector3(2.5f, .5f, 0f));
-            var secondOnly = Enemy(new Vector3(5f, .5f, 0f));
+            var secondOnly = Enemy(new Vector3(6f, .5f, 0f));
+            var extended = Enemy(new Vector3(-4.8f, .5f, 0f));
             var behindWall = Enemy(new Vector3(2.5f, .5f, -2f));
             Physics.SyncTransforms();
 
             var spawn = typeof(SurvivalFireZone).GetMethod("SpawnAtImpact", BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(spawn, Is.Not.Null);
-            spawn.Invoke(null, new object[] { fire.GetComponent<SurvivalFireZone>(), Origin, Vector3.up, floor, 0UL, host });
-            spawn.Invoke(null, new object[] { fire.GetComponent<SurvivalFireZone>(), Origin + Vector3.right * 5f, Vector3.up, floor, 0UL, host });
+            spawn.Invoke(null, new object[] { fire.GetComponent<SurvivalFireZone>(), Origin, Vector3.up, floor, 0UL, host, 0UL });
+            spawn.Invoke(null, new object[] { fire.GetComponent<SurvivalFireZone>(), Origin + Vector3.right * 5f, Vector3.up, floor, 0UL, host, 0UL });
             var centers = host.SpawnManager.SpawnedObjectsList.Select(obj => obj.GetComponent<SurvivalFireZone>())
                 .Where(zone => zone != null).Select(zone => zone.transform.position.x).OrderBy(x => x).ToArray();
             Assert.That(centers, Is.EqualTo(new[] { Origin.x, Origin.x + 5f }));
@@ -126,6 +148,7 @@ namespace FPS.Tests
 
             Assert.That(secondOnly.CurrentHealth, Is.EqualTo(88f), "The second center damages a victim outside the first radius.");
             Assert.That(overlap.CurrentHealth, Is.EqualTo(secondOnly.CurrentHealth), "Overlapping zones deal one hit per world tick.");
+            Assert.That(extended.CurrentHealth, Is.EqualTo(88f), "Fire reaches the outer metre of the new radius.");
             Assert.That(behindWall.CurrentHealth, Is.EqualTo(100f), "The wall blocks both sources.");
         }
 

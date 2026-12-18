@@ -20,6 +20,7 @@ namespace FPS
     public sealed class CampaignPlayerSave
     {
         public ulong playerId;
+        public List<string> ammoClaims = new();
         public string unityPlayerId;
         public Vector3 position;
         public Quaternion rotation;
@@ -27,9 +28,9 @@ namespace FPS
         public float infection;
         public PlayerLifeState lifeState;
         public byte equipped;
-        public byte medicine;
+        public int medicine;
         public byte survivalInventoryVersion;
-        public byte fragCount, incendiaryCount, medkitCount, antidoteCount;
+        public int fragCount, incendiaryCount, medkitCount, antidoteCount;
         public ThrowableKind selectedThrowable;
         public byte chapter;
         public double lifeStateDeadline;
@@ -61,6 +62,7 @@ namespace FPS
             s.lifeState = lifeState; s.primaryWeaponId = primary; s.equippedWeaponSlot = equipped;
             s.weaponSlot0 = first.Restore(); s.weaponSlot1 = second.Restore(); s.medicineCount = medicine;
             s.campaignChapter = chapter;
+            s.medkitCount = medicine;
             if (survivalInventoryVersion > 0)
             {
                 s.fragCount = fragCount; s.incendiaryCount = incendiaryCount;
@@ -74,13 +76,14 @@ namespace FPS
     [Serializable]
     public sealed class CampaignCheckpoint
     {
-        private const int CurrentVersion = 5;
+        private const int CurrentVersion = 7;
         // Three chapters with up to 64 supply slots each in the reveal mask.
         private const int MaxClaimedSupplies = 3 * 64;
         public int version = CurrentVersion;
         public CampaignState state;
         public List<CampaignPlayerSave> players = new();
         public List<string> claimedSupplies = new();
+        public bool labAmmoChosen;
         public string savedUtc;
         [NonSerialized] internal bool needsLegacyPlayerDefaults;
 
@@ -101,10 +104,23 @@ namespace FPS
         {
             Validate();
             savedUtc = DateTime.UtcNow.ToString("O");
-            path ??= SavePath;
+            WriteFile(path ?? SavePath, JsonUtility.ToJson(this, true));
+        }
+
+        // Snapshot Unity data on the main thread. Only immutable strings cross to the writer.
+        internal System.Threading.Tasks.Task SaveAsync(string path)
+        {
+            Validate();
+            savedUtc = DateTime.UtcNow.ToString("O");
+            string json = JsonUtility.ToJson(this, true);
+            return System.Threading.Tasks.Task.Run(() => WriteFile(path, json));
+        }
+
+        private static void WriteFile(string path, string json)
+        {
             Directory.CreateDirectory(Path.GetDirectoryName(path));
             string temp = path + ".tmp";
-            File.WriteAllText(temp, JsonUtility.ToJson(this, true));
+            File.WriteAllText(temp, json);
             // Replace is atomic on the local filesystem; keep one previous valid checkpoint.
             if (File.Exists(path)) File.Replace(temp, path, path + ".previous");
             else File.Move(temp, path);
@@ -170,6 +186,24 @@ namespace FPS
                 if (players != null)
                     foreach (var player in players)
                         if (player != null) player.unityPlayerId = null;
+                version = 5;
+            }
+            if (version == 5)
+            {
+                // Old JSON numbers widen without changing their field names. Pre-inventory saves
+                // only stored medicine. Keep grenade defaults for those saves.
+                if (players != null)
+                    foreach (var p in players)
+                        if (p != null && p.survivalInventoryVersion == 1) p.survivalInventoryVersion = 2;
+                version = 6;
+            }
+            if (version == 6)
+            {
+                // Legacy claims already consumed the entire crate for this squad.
+                if (players != null)
+                    foreach (var p in players)
+                        if (p != null) p.ammoClaims = new();
+                labAmmoChosen = false;
                 version = CurrentVersion;
             }
         }
@@ -189,15 +223,17 @@ namespace FPS
             var owners = new HashSet<string>(StringComparer.Ordinal);
             foreach (var p in players)
             {
-                if (p == null || !ids.Add(p.playerId) || p.first == null || p.second == null
+                if (p == null || p.ammoClaims == null || p.ammoClaims.Count > MaxClaimedSupplies
+                    || p.ammoClaims.Exists(id => string.IsNullOrWhiteSpace(id) || System.Text.Encoding.UTF8.GetByteCount(id) > 61)
+                    || !ids.Add(p.playerId) || p.first == null || p.second == null
                     || (!string.IsNullOrEmpty(p.unityPlayerId) && (p.unityPlayerId.Length > 64
                         || string.IsNullOrWhiteSpace(p.unityPlayerId) || !owners.Add(p.unityPlayerId)))
                     || !float.IsFinite(p.health) || p.health < 0 || !float.IsFinite(p.infection)
                     || !Finite(p.position) || !Finite(new Vector3(p.rotation.x, p.rotation.y, p.rotation.z)) || !float.IsFinite(p.rotation.w)
                     || !Enum.IsDefined(typeof(PlayerLifeState), p.lifeState) || p.lifeState == PlayerLifeState.Downed
-                    || p.fragCount > 3 || p.incendiaryCount > 3 || p.medkitCount > 2 || p.antidoteCount > 2
-                    || (byte)p.selectedThrowable > 1 || p.survivalInventoryVersion > 1
-                    || p.medicine > 2 || p.equipped > 1 || !ValidWeapon(p.first) || !ValidWeapon(p.second))
+                    || p.fragCount < 0 || p.incendiaryCount < 0 || p.medkitCount < 0 || p.antidoteCount < 0
+                    || (byte)p.selectedThrowable > 1 || p.survivalInventoryVersion > 2
+                    || p.medicine < 0 || p.equipped > 1 || !ValidWeapon(p.first) || !ValidWeapon(p.second))
                     throw new InvalidDataException("Invalid player snapshot.");
             }
             foreach (string id in claimedSupplies)

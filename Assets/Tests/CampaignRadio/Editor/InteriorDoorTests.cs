@@ -52,9 +52,17 @@ namespace FPS.Tests
                 Assert.That(door.leaves, Is.Not.Empty, door.name);
                 foreach (var leaf in door.leaves)
                 {
+                    Assert.IsNotNull(leaf.motion, door.name);
+                    Assert.IsTrue(leaf.motion.legacy, door.name + " needs a Legacy clip for SampleAnimation without an Animator in builds");
+                    Assert.That(leaf.motion.length, Is.GreaterThan(0f), door.name);
+                    Assert.That(leaf.motion.length, Is.EqualTo(door.leaves[0].motion.length), door.name);
+                }
+                door.Apply(1f);
+                foreach (var leaf in door.leaves)
+                {
                     Assert.That(leaf.transform, Is.Not.Null, door.name);
                     Assert.That(leaf.transform.IsChildOf(door.transform), door.name + ": a leaf outside the door does not carry its prompt");
-                    bool moves = Vector3.Distance(leaf.closedPosition, leaf.openPosition) > .5f || Quaternion.Angle(leaf.closedRotation, leaf.openRotation) > 45f;
+                    bool moves = Vector3.Distance(leaf.closedPosition, leaf.transform.localPosition) > .5f || Quaternion.Angle(leaf.closedRotation, leaf.transform.localRotation) > 45f;
                     Assert.That(moves, door.name + ": closed and open poses are the same");
                     foreach (var t in leaf.transform.GetComponentsInChildren<Transform>(true))
                         Assert.That(GameObjectUtility.GetStaticEditorFlags(t.gameObject) & frozen, Is.EqualTo((StaticEditorFlags)0), $"{door.name}/{t.name} is static and will not move");
@@ -70,6 +78,11 @@ namespace FPS.Tests
             foreach (var door in network.doors)
             {
                 door.Apply(0f);
+                foreach (var leaf in door.leaves)
+                {
+                    Assert.That(Vector3.Distance(leaf.transform.localPosition, leaf.closedPosition), Is.LessThan(.002f), door.name);
+                    Assert.That(Quaternion.Angle(leaf.transform.localRotation, leaf.closedRotation), Is.LessThan(.15f), door.name);
+                }
                 Physics.SyncTransforms();
                 door.Doorway(out var center, out var half, out var rotation);
                 var bounds = door.leaves.SelectMany(l => l.transform.GetComponentsInChildren<Renderer>(true)).Select(r => r.bounds).ToArray();

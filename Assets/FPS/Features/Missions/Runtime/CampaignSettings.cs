@@ -12,12 +12,8 @@ namespace FPS
         [Min(1)] public float factoryEncounterSeconds = 60;
         [Min(1)] public float asylumEncounterSeconds = 35;
         [Min(1)] public float labEncounterSeconds = 90;
-        [Min(0), Tooltip("Seconds without an operator in the preparation area before the encounter stalls.")]
-        public float encounterHolderGraceSeconds = 3;
         [Min(0), Tooltip("Seconds into the Laboratory encounter before the evidence is transmitted.")]
         public float labEvidenceTransmitSeconds = 55f;
-        [Min(0)] public float preparationSeconds = 5;
-        [Min(0)] public float boardingSeconds = 5;
         [Min(1)] public float readyTimeoutSeconds = 20;
         [Min(1)] public float boardingTimeoutSeconds = 20;
         [Min(1)] public float tankSpawnTimeoutSeconds = 20;
@@ -32,9 +28,10 @@ namespace FPS
         [Min(0)] public float reviveProtectionSeconds = 2;
         [Min(1)] public float medicineSeconds = 3;
         [Min(1)] public float medicineHealth = 50;
-        [Range(0, 4)] public byte medicineCapacity = 2;
         [Min(0)] public float beatRestSeconds = 25;
         [Min(0)] public float readingGraceSeconds = 25;
+        public float TransferDuration(CampaignChapter chapter) =>
+            chapter == CampaignChapter.Factory ? 0f : transferSeconds;
         public float Duration(CampaignChapter chapter) => chapter == CampaignChapter.Factory ? factoryEncounterSeconds
             : chapter == CampaignChapter.Asylum ? asylumEncounterSeconds : labEncounterSeconds;
 

@@ -10,6 +10,7 @@ namespace FPS
         public GameObject[] pickups = new GameObject[4];
         public GameObject fragEffect;
         public GameObject fireEffect;
+        public GameObject fireBurstEffect;
         public GameObject medicalEffect;
         public GameObject scorchEffect;
         public Sprite progressRing;

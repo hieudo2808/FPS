@@ -10,12 +10,10 @@ namespace FPS
         [Tooltip("Humanoid Avatar of this character, used while a life clip plays even if the weapon profile is Generic.")]
         [SerializeField] private Avatar humanoidAvatar;
         [Header("Downed First-Person View")]
-        [SerializeField, Range(0.2f, 1f)] private float downedEyeHeight = 0.45f;
-        [SerializeField, Range(0f, 1f)] private float downedHeadBack = 0.55f;
+        [SerializeField] private Transform downedView;
         [SerializeField, Range(20f, 120f)] private float downedYawHalfArc = 60f;
         [SerializeField, Range(-80f, 0f)] private float downedPitchUp = -55f;
         [SerializeField, Range(0f, 60f)] private float downedPitchDown = 20f;
-        [SerializeField, Range(0f, 25f)] private float downedRoll = 10f;
 
         private static readonly int AnimDown = Animator.StringToHash("Down");
         private static readonly int AnimDie = Animator.StringToHash("Die");
@@ -188,7 +186,7 @@ namespace FPS
 
         private void UpdateFirstPerson(float dt)
         {
-            if (!IsLocalView) return;
+            if (!IsLocalView || downedView == null) return;
             if (!eyeCached)
             {
                 eye = mouse != null ? mouse.BodyCam : null;
@@ -208,13 +206,13 @@ namespace FPS
 
             Transform parent = eye.transform.parent;
             Vector3 standing = parent != null ? parent.TransformPoint(eyeRest) : eyeRest;
-            Vector3 lyingFacing = Quaternion.Euler(0f, eyeYaw, 0f) * Vector3.forward;
-            Vector3 lying = transform.position + Vector3.up * downedEyeHeight - lyingFacing * downedHeadBack;
+            Vector3 lying = transform.position + Quaternion.Euler(0f, eyeYaw, 0f) * downedView.localPosition;
             eye.transform.localPosition = parent != null
                 ? parent.InverseTransformPoint(Vector3.Lerp(standing, lying, k))
                 : Vector3.Lerp(standing, lying, k);
             eyeDrop = standing.y - eye.transform.position.y;
-            mouse?.SetLookOffset(new Vector3(-6f * k, 0f, downedRoll * k));
+            var tilt = downedView.localEulerAngles;
+            mouse?.SetLookOffset(new Vector3(Mathf.DeltaAngle(0, tilt.x), 0f, Mathf.DeltaAngle(0, tilt.z)) * k);
 
             if (!downed && eyeBlend <= 0f && eyeDowned)
             {

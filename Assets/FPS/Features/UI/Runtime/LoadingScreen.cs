@@ -13,7 +13,6 @@ namespace FPS
         public const string WaitingForSquadStatus = "Waiting for squad...";
 
         [SerializeField] private GameObject content;
-        [SerializeField] private RectTransform spinner;
         [SerializeField] private TMP_Text tipLabel;
         [SerializeField] private TMP_Text statusLabel;
         [SerializeField, TextArea] private string[] tips;
@@ -48,7 +47,6 @@ namespace FPS
 
             tipLabel.text = nextTip;
             SetStatus(LoadingStatus);
-            spinner.localRotation = Quaternion.identity;
             content.SetActive(true);
             enabled = true;
             BlockNavigation();
@@ -77,11 +75,7 @@ namespace FPS
             enabled = false;
         }
 
-        private void Update()
-        {
-            spinner.Rotate(0f, 0f, -360f * Time.unscaledDeltaTime);
-            BlockNavigation();
-        }
+        private void Update() => BlockNavigation();
 
         private void BlockNavigation()
         {

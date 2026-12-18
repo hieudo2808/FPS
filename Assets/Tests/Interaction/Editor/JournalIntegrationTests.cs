@@ -58,7 +58,7 @@ namespace FPS.Tests
 
         private GameObject Root(string name)
         {
-            var root = new GameObject(name) { hideFlags = HideFlags.HideAndDontSave };
+            var root = new GameObject(name, typeof(CanvasGroup)) { hideFlags = HideFlags.HideAndDontSave };
             root.SetActive(false); created.Add(root); return root;
         }
 

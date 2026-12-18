@@ -165,6 +165,9 @@ namespace FPS
 
             float nextHealth = Mathf.Max(0f, CurrentHealth - appliedDamage);
             SetCurrentHealth(nextHealth);
+            var source = PlayerProfiler.Instance?.GetProfileByClientId(damageInfo.attackerClientId);
+            if (source != null && (damageInfo.attackerSessionId == 0 || source.stablePlayerId.Value == damageInfo.attackerSessionId))
+                source.recentCombat.Credit(Time.time, appliedDamage);
             OnDamageApplied?.Invoke(CopyWithAmount(damageInfo, appliedDamage));
             GameLog.Info(() => $"[EnemyHealth] {gameObject.name} took {appliedDamage} damage. HP: {CurrentHealth}/{MaxHealth}");
 
@@ -184,7 +187,7 @@ namespace FPS
                 source.damageType,
                 source.hitZone,
                 source.damageMultiplier,
-                source.sourcePosition);
+                source.sourcePosition, source.attackerSessionId, source.commonMelee);
         }
 
         // ==========================================

@@ -7,6 +7,9 @@ namespace FPS
     [System.Serializable]
     public class PlayerProfile
     {
+        internal readonly RecentCombat recentCombat = new();
+        internal WeaponManager weapons;
+        internal WeaponFireHandler fire;
         public Transform playerTransform;
         public int playerIndex;
         public ulong clientId;
@@ -120,11 +123,13 @@ namespace FPS
 
         private void Update()
         {
-            // Giữ poll fallback interval dài hơn cho trường hợp NetworkManager chưa subscribe được
-            if (!subscribedToNetworkEvents && Time.time - lastPlayerCheck > 10f)
+            // Lobby connections may precede campaign PlayerObject spawns or replacements.
+            if (Time.time - lastPlayerCheck >= .25f)
             {
                 lastPlayerCheck = Time.time;
-                RefreshPlayers();
+                var network = NetworkManager.Singleton;
+                if (network != null && network.IsListening && network.IsServer && RosterChanged(network))
+                    RefreshNetworkPlayers();
             }
 
             if (Time.time - lastPositionUpdate >= positionUpdateInterval)
@@ -144,6 +149,22 @@ namespace FPS
                 UpdateTeamMetrics();
                 lastTeamMetricsUpdate = Time.time;
             }
+        }
+
+        private bool RosterChanged(NetworkManager network)
+        {
+            int count = 0;
+            foreach (var client in network.ConnectedClientsList)
+            {
+                var obj = client.PlayerObject;
+                if (obj == null || !obj.IsSpawned || !obj.gameObject.activeInHierarchy) continue;
+                if (obj.TryGetComponent<PlayerHealth>(out var health) && health.IsDead) continue;
+                if (!profilesByClientId.TryGetValue(client.ClientId, out var profile)
+                    || profile.playerTransform != obj.transform || profile.cachedHealth != health
+                    || health != null && health.StablePlayerId.Value != profile.stablePlayerId.Value) return true;
+                count++;
+            }
+            return count != playerProfiles.Count;
         }
 
         private void RefreshPlayers()
@@ -176,8 +197,9 @@ namespace FPS
                 PlayerProfile profile = null;
                 if (stablePlayerId.IsValid)
                     profilesByStableId.TryGetValue(stablePlayerId.Value, out profile);
-                if (profile == null)
-                    profilesByClientId.TryGetValue(client.ClientId, out profile);
+                if (profile == null && profilesByClientId.TryGetValue(client.ClientId, out var byClient)
+                    && (!stablePlayerId.IsValid || !byClient.stablePlayerId.IsValid || byClient.stablePlayerId.Value == stablePlayerId.Value))
+                    profile = byClient;
                 if (profile == null)
                 {
                     profile = new PlayerProfile();
@@ -190,6 +212,8 @@ namespace FPS
                 profile.stablePlayerId = stablePlayerId;
                 profile.playerTransform = playerObject.transform;
                 profile.cachedHealth = playerHealth;
+                profile.weapons = playerObject.GetComponent<WeaponManager>();
+                profile.fire = playerObject.GetComponent<WeaponFireHandler>();
                 profile.cachedInfection = playerObject.GetComponent<PlayerInfectionController>();
                 profile.playerIndex = index++;
                 profile.cameraTransform = FindCameraTransform(playerObject.gameObject);
@@ -202,6 +226,7 @@ namespace FPS
             playerProfiles.AddRange(nextProfiles);
 
             CleanupStaleProfiles();
+            DirectorTrace.Receiver?.Invoke($"profiles,{NetworkManager.Singleton.ServerTime.Tick},{playerProfiles.Count}");
         }
 
         private void CleanupStaleProfiles()
@@ -307,7 +332,36 @@ namespace FPS
                 profile.lookDirection = profile.cameraTransform != null
                     ? profile.cameraTransform.forward
                     : profile.playerTransform.forward;
+                if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer)
+                    ObserveOpportunity(profile);
             }
+        }
+
+        private static void ObserveOpportunity(PlayerProfile profile)
+        {
+            var actor = profile.cachedHealth;
+            var weapon = profile.weapons != null ? profile.weapons.GetWeapon(profile.weapons.CurrentWeaponIndex) : null;
+            var data = weapon != null ? weapon.Data : null;
+            var campaign = CampaignMissionController.Instance;
+            bool helping = campaign != null && campaign.IsAiding(profile.clientId);
+            bool ready = false;
+            if (!helping && data != null && actor != null && actor.CanUseCombat && campaign?.BlocksInput != true
+                && profile.fire != null && profile.fire.IsSpawned && !profile.fire.IsServerReloading
+                && !profile.fire.IsServerEquipping && profile.fire.ServerMagazineAmmo > 0)
+            {
+                var origin = actor.transform.position + Vector3.up * 1.55f;
+                foreach (var enemy in EnemyAI.PressureRoster)
+                {
+                    if (enemy == null || !enemy.IsAliveForDirector) continue;
+                    var aim = enemy.transform.position + Vector3.up;
+                    Vector3 delta = aim - origin;
+                    if (delta.sqrMagnitude > data.MaximumTravelDistance * data.MaximumTravelDistance
+                        || Vector3.Dot(delta.normalized, profile.lookDirection) < .64f) continue;
+                    if (CombatLineOfSight.IsClear(origin, aim, actor.transform, enemy.transform)) { ready = true; break; }
+                }
+            }
+            profile.recentCombat.Observe(Time.time, ready, data != null ? data.FireInterval : 1, helping, data != null ? data.damage : 0);
+            DirectorTrace.Receiver?.Invoke($"opportunity,{NetworkManager.Singleton.ServerTime.Tick},{profile.clientId},{ready},{helping},{actor != null && actor.CanUseCombat},{profile.isReloading},{profile.currentAmmoPercent:F2}");
         }
 
         private void UpdateTeamMetrics()
@@ -364,7 +418,13 @@ namespace FPS
             if (!damageInfo.HasAttacker) return;
 
             int playerIndex = damageInfo.attackerPlayerIndex;
-            if (playerIndex < 0 && damageInfo.attackerClientId != ulong.MaxValue)
+            if (damageInfo.attackerSessionId != 0)
+            {
+                playerIndex = -1;
+                foreach (var actor in playerProfiles)
+                    if (actor.stablePlayerId.Value == damageInfo.attackerSessionId) { playerIndex = actor.playerIndex; break; }
+            }
+            else if (damageInfo.attackerClientId != ulong.MaxValue)
             {
                 PlayerProfile profile = GetProfileByClientId(damageInfo.attackerClientId);
                 playerIndex = profile != null ? profile.playerIndex : -1;
@@ -389,8 +449,7 @@ namespace FPS
             {
                 if (!IsProfileValid(profile)) continue;
 
-                float threat = profile.totalKills * 0.4f
-                             + profile.headshotRatio * 30f;
+                float threat = profile.recentCombat.Advantage(Time.time);
                 if (threat > highestThreat)
                 {
                     highestThreat = threat;
@@ -440,6 +499,13 @@ namespace FPS
 
         private void UpdateCombatTelemetry(PlayerProfile profile)
         {
+            if (profile.fire != null && profile.fire.IsServer && profile.fire.IsSpawned && profile.weapons != null
+                && profile.weapons.GetWeapon(profile.weapons.CurrentWeaponIndex)?.Data is { } weapon)
+            {
+                profile.isReloading = profile.fire.IsServerReloading;
+                profile.currentAmmoPercent = Mathf.Clamp01(profile.fire.ServerMagazineAmmo / (float)Mathf.Max(1, weapon.magazineSize));
+                return;
+            }
             if (profile.combatTelemetry == null)
             {
                 profile.isReloading = false;

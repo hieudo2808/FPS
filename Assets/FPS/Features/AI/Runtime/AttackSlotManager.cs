@@ -42,6 +42,12 @@ namespace FPS
             public readonly List<Assignment> Zombies = new();
             public float NextSwap;
             public int TurnCount;
+            public int NearbyCount;
+            public float Relief;
+            public bool TankAttacking;
+            public float LastStart = float.NegativeInfinity;
+            public float LastHit = float.NegativeInfinity;
+            public int TurnLimit = int.MaxValue;
 
             public TargetSlots(Transform target) => Target = target;
         }
@@ -51,6 +57,7 @@ namespace FPS
             public EnemyAI Zombie;
             public TargetSlots Group;
             public bool HasTurn;
+            public bool Nearby;
             public int WaitIndex;
             public float QueuedAt;
             public int Point = UnassignedPoint;
@@ -84,7 +91,11 @@ namespace FPS
             if (target == null) return;
             if (assignments.TryGetValue(zombie, out Assignment current))
             {
-                if (current.Group.Target == target) return;
+                if (current.Group.Target == target)
+                {
+                    UpdateProximity(current);
+                    return;
+                }
                 ReleaseSlot(zombie);
             }
 
@@ -99,6 +110,7 @@ namespace FPS
             PutInQueue(assignment, Time.time);
             group.Zombies.Add(assignment);
             assignments.Add(zombie, assignment);
+            UpdateProximity(assignment);
         }
 
         public bool HasAttackSlot(EnemyAI zombie, Transform target)
@@ -110,13 +122,51 @@ namespace FPS
         internal bool CanStartAttack(EnemyAI zombie, Transform target)
         {
             return HasAttackSlot(zombie, target)
-                && assignments[zombie].Group.TurnCount <= GetAttackLimit();
+                && assignments[zombie].Group.TurnCount <= Mathf.Min(GetAttackLimit(), assignments[zombie].Group.TurnLimit);
+        }
+
+        internal bool CanGuard(EnemyAI zombie, Transform target)
+        {
+            if (!targets.TryGetValue(target, out var group)) return true;
+            int closer = 0;
+            float distance = (zombie.transform.position - target.position).sqrMagnitude;
+            foreach (var entry in group.Zombies)
+            {
+                var other = entry.Zombie;
+                if (other == null || other == zombie || !other.IsAliveForDirector) continue;
+                float d = (other.transform.position - target.position).sqrMagnitude;
+                if ((other.HasCommittedMelee || d < distance || d == distance && other.NetworkObjectId < zombie.NetworkObjectId)
+                    && ++closer >= 2) return false;
+            }
+            return true;
+        }
+
+        internal bool CanWindUp(EnemyAI zombie)
+        {
+            var group = assignments[zombie].Group;
+            if (group.TankAttacking || SI_Tank.AnyWindupThreatens(group.Target)) return false;
+            if (group.Target.TryGetComponent<PlayerHealth>(out var victim) && victim.LifeState == PlayerLifeState.Downed)
+                return Time.timeAsDouble - victim.LastDownedSwing >= 2.6 && CanGuard(zombie, group.Target);
+            // Reserve a reaction beat even before the first hit updates pressure.
+            bool crowded = group.NearbyCount >= 2 && AIDirector.Instance != null && AIDirector.Instance.ActorPressure.Count > 1;
+            if (!crowded && group.Relief <= 0f) return true;
+            float interval = Mathf.Lerp(crowded ? 1.05f : .45f, 2.6f, group.Relief);
+            return Time.time - group.LastStart >= interval && Time.time - group.LastHit >= interval - .35f;
+        }
+
+        internal void StartedAttack(EnemyAI zombie)
+        {
+            var group = assignments[zombie].Group;
+            group.LastStart = Time.time;
+            if (group.Target.TryGetComponent<PlayerHealth>(out var victim) && victim.LifeState == PlayerLifeState.Downed)
+                victim.LastDownedSwing = Time.timeAsDouble;
         }
 
         public void ReleaseSlot(EnemyAI zombie)
         {
             if (!assignments.TryGetValue(zombie, out Assignment assignment)) return;
             assignments.Remove(zombie);
+            if (assignment.Nearby) assignment.Group.NearbyCount--;
             if (assignment.HasTurn) assignment.Group.TurnCount--;
             assignment.Group.Zombies.Remove(assignment);
             if (assignment.Group.Zombies.Count == 0) targets.Remove(assignment.Group.Target);
@@ -126,6 +176,82 @@ namespace FPS
         internal int GetZombiesTargeting(Transform target)
         {
             return target != null && targets.TryGetValue(target, out TargetSlots group) ? group.Zombies.Count : 0;
+        }
+
+        // Register runs once per pursuing brain tick. Maintain the count there instead
+        // of scanning the entire horde for every zombie and candidate player.
+        private static void UpdateProximity(Assignment entry)
+        {
+            const float approachRadius = 18f;
+            bool nearby = (entry.Zombie.transform.position - entry.Group.Target.position).sqrMagnitude
+                <= approachRadius * approachRadius;
+            if (nearby == entry.Nearby) return;
+            entry.Nearby = nearby;
+            entry.Group.NearbyCount += nearby ? 1 : -1;
+        }
+
+
+        internal int NearbyPursuers(Transform target, EnemyAI caller)
+        {
+            if (!targets.TryGetValue(target, out var group)) return 0;
+            bool counted = assignments.TryGetValue(caller, out var entry) && entry.Group == group && entry.Nearby;
+            return group.NearbyCount - (counted ? 1 : 0);
+        }
+
+        internal float ApproachRelief(Transform target) =>
+            targets.TryGetValue(target, out var group) ? group.Relief : 0f;
+
+        // Compare active teammates. A health gap matters while under attack, and fades
+        // as the other player catches up. A Tank in reach already supplies pressure.
+        internal static float MeasureRelief(ActorPressureSnapshot actor, float otherHealth, bool tankClose)
+        {
+            float burst = Mathf.Clamp01(actor.Damage3Seconds / .25f);
+            float gap = Mathf.Clamp01((otherHealth - actor.Health01) / .35f);
+            float crowd = Mathf.InverseLerp(2, 5, actor.RawThreatCount);
+            float relief = Mathf.Clamp01(.65f * burst + .55f * gap + .35f * crowd + (tankClose ? .8f : 0f));
+            // A downed teammate still counts in co-op. Keep a rescue window instead of
+            // immediately releasing all queued swings on the remaining player.
+            return otherHealth <= 0f ? Mathf.Max(.55f, relief) : relief;
+        }
+
+        private static float RefreshRelief(TargetSlots group, NetworkObject tank, float now)
+        {
+            group.TankAttacking = false;
+            var director = AIDirector.Instance;
+            var profiler = PlayerProfiler.Instance;
+            if (director == null || director.RunState != DirectorRunState.Active || profiler == null
+                || director.ActorPressure.Count < 2) return 0f;
+            var profile = profiler.GetProfileByTransform(group.Target);
+            if (profile == null || !profile.stablePlayerId.IsValid) return 0f;
+            float otherHealth = 0f;
+            ActorPressureSnapshot actor = default;
+            var samples = director.ActorPressure;
+            for (int i = 0; i < samples.Count; i++)
+            {
+                var sample = samples[i];
+                if (sample.PlayerId == profile.stablePlayerId.Value) actor = sample;
+                else otherHealth = Mathf.Max(otherHealth, sample.Health01);
+            }
+            if (profile.cachedHealth != null && profile.cachedHealth.LifeState == PlayerLifeState.Downed) return 1f;
+            if (actor.Health01 <= 0f) return 0f;
+            if (CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsAiding(profile.clientId))
+            {
+                bool covered = false;
+                foreach (var ally in profiler.AllProfiles)
+                    if (ally != profile && ally.cachedHealth != null && ally.cachedHealth.CanUseCombat && !ally.isReloading
+                        && (ally.playerTransform.position - group.Target.position).sqrMagnitude <= 64f
+                        && !CampaignMissionController.Instance.IsAiding(ally.clientId)) { covered = true; break; }
+                if (!covered) otherHealth = 0;
+            }
+            group.LastHit = now - actor.SecondsSinceHit;
+            if (tank != null && (tank.transform.position - group.Target.position).sqrMagnitude <= 8f * 8f
+                && tank.TryGetComponent<SI_Tank>(out var brain) && brain.TryGetPressureThreat(out var target)
+                && target == group.Target)
+            {
+                group.TankAttacking = brain.ThreatensDuringWindup(group.Target);
+                return MeasureRelief(actor, otherHealth, true);
+            }
+            return MeasureRelief(actor, otherHealth, false);
         }
 
         private void Update()
@@ -148,12 +274,17 @@ namespace FPS
             float elapsed = checkProgress ? timeoutCheckInterval + now - nextProgressCheck : 0f;
             if (checkProgress) nextProgressCheck = now + timeoutCheckInterval;
             int limit = GetAttackLimit();
+            NetworkObject tank = null;
+            if (targets.Count != 0 && CampaignMissionController.Instance != null)
+                CampaignMissionController.Instance.TryGetTankTarget(out tank);
 
             foreach (TargetSlots group in targets.Values)
             {
                 if (group.Target == null) continue;
                 if (checkProgress) CheckProgress(group, now, Mathf.Min(elapsed, 2f * timeoutCheckInterval));
-                AllocateTurns(group, limit, now);
+                group.Relief = RefreshRelief(group, tank, now);
+                group.TurnLimit = Mathf.RoundToInt(Mathf.Lerp(limit, 1, group.Relief));
+                AllocateTurns(group, group.TurnLimit, now);
             }
         }
 

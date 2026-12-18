@@ -187,7 +187,7 @@ namespace FPS
             
             if (CampaignMissionController.Instance != null
                 && (DirectorSpawnService.Instance == null
-                    || !DirectorSpawnService.Instance.ValidateCampaignSpecialPosition(position, data.type == SpecialType.Tank)))
+                    || !DirectorSpawnService.Instance.ValidateCampaignSpecialPosition(position, data.type == SpecialType.Tank, data.type == SpecialType.Infector)))
                 return null;
 
             return SpawnRegisteredSpecial(data, position);

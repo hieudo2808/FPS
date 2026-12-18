@@ -61,20 +61,6 @@ namespace FPS
                 Mathf.Clamp(screenCenter.y + bearing.y * t, bounds.yMin, bounds.yMax));
         }
 
-        public static Vector2 AvoidCornerHud(Vector2 point, Rect bounds, Rect occupied, float clearance)
-        {
-            occupied.xMin -= clearance; occupied.xMax += clearance;
-            occupied.yMin -= clearance; occupied.yMax += clearance;
-            if (!occupied.Contains(point)) return point;
-            if (Mathf.Abs(point.x - bounds.xMin) < 1f || Mathf.Abs(point.x - bounds.xMax) < 1f)
-                point.y = occupied.center.y < bounds.center.y ? occupied.yMax : occupied.yMin;
-            else
-                point.x = occupied.center.x < bounds.center.x ? occupied.xMax : occupied.xMin;
-            point.x = Mathf.Clamp(point.x, bounds.xMin, bounds.xMax);
-            point.y = Mathf.Clamp(point.y, bounds.yMin, bounds.yMax);
-            return point;
-        }
-
         public static bool TryAvoidHud(Vector2 point, Rect bounds, Rect[] occupied, Rect footprint, float maxMove, out Vector2 placement)
         {
             placement = point;

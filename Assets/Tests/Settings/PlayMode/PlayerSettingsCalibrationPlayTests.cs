@@ -170,7 +170,12 @@ namespace FPS.Tests
             PlayerPrefs.DeleteKey("InputBindings");
             var inputObject = new GameObject("Calibration input");
             created.Add(inputObject);
+            inputObject.SetActive(false);
             var input = inputObject.AddComponent<InputManager>();
+            var actions = AssetDatabase.LoadAssetAtPath<InputActionAsset>("Assets/Resources/FPSInputActions.inputactions");
+            Assert.That(actions, Is.Not.Null);
+            typeof(InputManager).GetField("inputActionsAsset", Private).SetValue(input, actions);
+            inputObject.SetActive(true);
             Assert.That(InputManager.Instance, Is.SameAs(input));
             var player = new GameObject("Calibration look");
             created.Add(player);
@@ -196,13 +201,14 @@ namespace FPS.Tests
             }
 
             Assert.That(look.Sensitivity, Is.EqualTo(0.35f));
-            InputState.Change(mouse.delta, new Vector2(100f, 0f));
+            Assert.IsFalse(InputManager.GameplayInputBlocked);
+            InputState.Change(mouse, new MouseState { delta = new Vector2(100f, 0f) }, InputUpdateType.Dynamic);
             Assert.That(ReadTurn(false), Is.EqualTo(2.45f).Within(0.0001f));
             look.SetLookSensitivityMultiplier(0.65f);
             Assert.That(ReadTurn(false), Is.EqualTo(1.5925f).Within(0.0001f));
 
-            InputState.Change(mouse.delta, Vector2.zero);
-            InputState.Change(stick.rightStick, Vector2.right);
+            InputState.Change(mouse, new MouseState(), InputUpdateType.Dynamic);
+            InputState.Change(stick, new GamepadState { rightStick = Vector2.right }, InputUpdateType.Dynamic);
             float expectedStickTurn = 1.3f * Time.deltaTime * 60f;
             Assert.That(ReadTurn(true), Is.EqualTo(expectedStickTurn).Within(0.0001f));
             var settingsObject = new GameObject("Calibration settings");

@@ -4,14 +4,13 @@ using UnityEngine.UI;
 
 namespace FPS
 {
-    /// <summary>Parts of one reader key hint (ReaderHint.prefab); keycaps are added before the action label.</summary>
+    /// <summary>Label and optional progress track for a reader action (ReaderHint.prefab).</summary>
     public sealed class ReaderHintView : MonoBehaviour
     {
         [SerializeField] private TMP_Text action;
-        [SerializeField] private Image holdTrack, holdFill;
+        [SerializeField] private Image holdFill;
 
         public TMP_Text Action => action;
-        public Image HoldTrack => holdTrack;
         public Image HoldFill => holdFill;
     }
 }

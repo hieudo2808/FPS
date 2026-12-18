@@ -4061,6 +4061,8 @@ GameObject:
   - component: {fileID: 7338702308969620772}
   - component: {fileID: 8780796957813579345}
   - component: {fileID: 6649003378333536241}
+  - component: {fileID: 7318075178680564607}
+  - component: {fileID: 4732280207392203650}
   m_Layer: 0
   m_Name: CoreServices
   m_TagString: Untagged
@@ -4120,7 +4122,6 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1e6e8a22161ce04a8e5529d1db416ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.SettingsManager
-  exposureVolume: {fileID: 5882176684506358228}
 --- !u!114 &8780796957813579345
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4201,6 +4202,31 @@ MonoBehaviour:
   - {fileID: 3377932859762828829}
   bed: {fileID: 8885437111859984741}
   wind: {fileID: 2310749575643017283}
+--- !u!114 &7318075178680564607
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4485449756677668109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 901dc5694c102164c9b19751bcc3d81c, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.BrightnessApplier
+  volume: {fileID: 5882176684506358228}
+--- !u!114 &4732280207392203650
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 4485449756677668109}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b231d205756efd2488e908e4e63575d3, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: FPS::FPS.HighContrast
 --- !u!1 &4504297684724034114
 GameObject:
   m_ObjectHideFlags: 0

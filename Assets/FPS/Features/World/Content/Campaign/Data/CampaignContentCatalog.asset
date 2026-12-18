@@ -2011,6 +2011,10 @@ MonoBehaviour:
     hint: Check the west breaker panel and read Factory Utilities Procedure.
     hint2: Isolate the PRODUCTION branch first; do not cut power to Cold Storage.
     hint3: Hold [F] at the West Production Breaker marked by the POWER waypoint.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 1
@@ -2024,6 +2028,10 @@ MonoBehaviour:
     hint2: Follow the POWER waypoint to the east breaker and switch on the backup
       feed.
     hint3: Hold [F] at the East Cold-Store Backup Panel to ready the generator.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 1
@@ -2036,6 +2044,10 @@ MonoBehaviour:
     hint: Backup feed is ready. Find the cold-store generator control.
     hint2: Do not rely on the green lamp. Use the physical generator lever.
     hint3: Hold [F] at the Cold-Store Generator lever following the POWER waypoint.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 1
@@ -2049,6 +2061,10 @@ MonoBehaviour:
     hint2: Look for the paper manifest near the dispatch desk in the factory.
     hint3: Press [F] on the Delivery Manifest sheet to save the details of shipment
       AL-04.
+    section: Logistics
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 2
@@ -2062,6 +2078,10 @@ MonoBehaviour:
     hint: Compare the terminal fields with the Delivery Manifest saved in your Journal.
     hint2: 'Check both groups separately: Shipment/Seal and Destination/Time.'
     hint3: Match shipment AL-04 with seal K6, bound for Northbridge at 02:40.
+    section: Logistics
+    progressVerb: "Verifying release\u2026"
+    question: Which shipment and seal?
+    secondaryQuestion: Where and when is it received?
     choices:
     - Shipment AL-03, seal K9
     - Shipment AL-04, seal K6
@@ -2079,24 +2099,31 @@ MonoBehaviour:
     result: T9-17 Evidence Case secured. Seal intact.
     hint: The case unlocks once the Tank is down. Follow the waypoint to the cold-store
       vault.
-    hint2: The case sits low in the refrigerated vault. Aim at the case itself
-      and hold [F].
+    hint2: The case sits low in the refrigerated vault. Aim at the case itself and
+      hold [F].
     hint3: Approach the refrigerated vault and hold [F] to secure the T9-17 Evidence
       Case.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 3
   - id: 7
     title: Open the service route
     targetLabel: Service route
-    instructions: Activate the service-route interlock cabinet. Once unlocked, gather
-      the squad in the preparation zone and hold until the gate opens.
-    result: Service interlock cycling. Hold the control room.
+    instructions: Press [F] at the service panel and gather nearby. Survive until
+      the route opens.
+    result: Service interlock cycling. Move freely during defense.
     hint: With T9-17 secured, follow the waypoint to the service-route cabinet.
-    hint2: Hold [F] at the service-route panel while standing inside the preparation
-      zone.
-    hint3: Have the squad gather at the service exit, ready up, and defend until
-      the interlock clears.
+    hint2: Press [F] once. The squad joins automatically nearby.
+    hint3: When defense starts, move freely. Reach the hospital road when the gate
+      opens.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 0
@@ -2108,8 +2135,12 @@ MonoBehaviour:
     result: Security desk log recorded.
     hint: Search the ground-floor reception security desk for the intake log.
     hint2: Follow the waypoint to the front desk and inspect the security log.
-    hint3: Hold [F] at the Security Desk Log to reveal the service intake and spare
-      fuse location.
+    hint3: Open the Security Desk Log and click Confirm to reveal the service intake
+      and spare fuse location.
+    section: Security desk
+    progressVerb: "Copying log\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 4
@@ -2122,6 +2153,10 @@ MonoBehaviour:
     hint: The Security Desk Log points to ground-floor maintenance storage.
     hint2: Check the ground-floor maintenance room marked by the waypoint.
     hint3: Hold [F] on the spare Service Fuse inside ground-floor maintenance storage.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 0
@@ -2134,6 +2169,10 @@ MonoBehaviour:
     hint: Bring the spare fuse to the lower service box.
     hint2: Follow the waypoint to the fuse box near the maintenance corridor.
     hint3: Hold [F] at the lower service box to fit the fuse and restore power.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 0
@@ -2147,6 +2186,10 @@ MonoBehaviour:
     hint2: Two patients share Group C12. The desk log's receiving time tells them
       apart.
     hint3: Select the entry matching Patient P046, Group C12, receiving time 02:40.
+    section: Intake
+    progressVerb: "Confirming\u2026"
+    question: Which patient entry matches?
+    secondaryQuestion: Which patient entry matches?
     choices:
     - Patient P041, group C08, admitted 01:20
     - Patient P046, group C12, admitted 02:40
@@ -2164,6 +2207,10 @@ MonoBehaviour:
       recorded times and conditions.
     hint3: Select the 02:40 intake and confirm the contradiction (Death 03:05 vs
       Live Transfer 03:50) to claim the B2 Access Card.
+    section: Mortuary
+    progressVerb: "Confirming\u2026"
+    question: When was P046 admitted?
+    secondaryQuestion: What do the transfer records show?
     choices:
     - 01:20
     - 02:40
@@ -2176,13 +2223,16 @@ MonoBehaviour:
   - id: 14
     title: Call the B2 freight lift
     targetLabel: B2 freight lift
-    instructions: "Scan the B2 Access Card at the freight lift console. Stay in the
-      lift landing zone until the cabin arrives\u2014you do not need to kill the
-      Tank."
+    instructions: Press [F] at the lift panel and gather nearby. Move freely while
+      the lift arrives.
     result: B2 freight lift inbound. Evade the Tank and prepare to board.
     hint: Take the B2 Access Card to the freight lift console.
-    hint2: Hold [F] at the B2 Lift Panel, then gather in the preparation area.
+    hint2: Press [F] once at the B2 lift panel. Gather nearby to start defense.
     hint3: Keep moving to evade the Tank until the lift doors open, then board immediately.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 0
@@ -2194,7 +2244,11 @@ MonoBehaviour:
     result: B2 Archive Index recorded.
     hint: Locate the B2 Archive Index before opening the main archive terminal.
     hint2: Follow the waypoint to the operations desk and inspect the archive directory.
-    hint3: Hold [F] on the B2 Archive Index to record the archive directory.
+    hint3: Open the B2 Archive Index to record the archive directory.
+    section: Archive
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 7
@@ -2209,6 +2263,10 @@ MonoBehaviour:
       the available capacity.
     hint3: Turn TEST RIG off, then switch DATA and FREIGHT LIFT on alongside SAFETY
       (6/6).
+    section: Power
+    progressVerb: "Applying\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 8
@@ -2219,11 +2277,15 @@ MonoBehaviour:
       you traced at Northbridge, using the B2 Archive Index.
     result: Original E-02 archive verified with full patient table and Cole's halt
       order.
-    hint: With DATA powered, open the Archive Terminal and check the B2 Archive
-      Index in your Journal.
+    hint: With DATA powered, open the Archive Terminal and check the B2 Archive Index
+      in your Journal.
     hint2: Reject the earlier lot and the archive without patient identities.
     hint3: Select archive E-02 (lot T9-17, group C12, patient P046) to recover the
       unredacted archive.
+    section: Archive
+    progressVerb: "Verifying archive\u2026"
+    question: Which archive entry matches?
+    secondaryQuestion: Which archive entry matches?
     choices:
     - 'Archive E-01: lot T9-03, group C08'
     - 'Archive E-02: lot T9-17, group C12'
@@ -2239,21 +2301,27 @@ MonoBehaviour:
     hint: Now that E-02 is verified, collect the physical E-02 Evidence Case.
     hint2: Follow the waypoint to the vault beside the archive terminal.
     hint3: Hold [F] to secure the E-02 Evidence Case before transmitting.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 9
   - id: 20
     title: Transmit the complete evidence
     targetLabel: BRT transmitter
-    instructions: "Start the off-site transmission to BRT and ready the squad in
-      the preparation zone. Keep moving once the upload starts\u2014you do not need
-      to kill the Tank."
+    instructions: Start the BRT transmission and gather in the preparation zone.
+      Move freely once the timer starts. The upload continues automatically.
     result: Transmission active. Hold out until BRT confirms receipt.
     hint: Take both cases to the transmission terminal and start the BRT upload.
-    hint2: Hold [F] at the transmission console, then stay inside the preparation
-      zone.
-    hint3: "Do not stop to fight the Tank once upload begins\u2014survive until BRT
-      confirms receipt, then board the lift."
+    hint2: Press [F] once at the console. Gather nearby to start the upload.
+    hint3: Evade the Tank anywhere. Survive until the timer ends, then board the
+      lift.
+    section: Records
+    progressVerb: "Confirming\u2026"
+    question: Select one
+    secondaryQuestion: Select one
     choices: []
     secondaryChoices: []
     file: 9
@@ -2292,8 +2360,6 @@ MonoBehaviour:
     english: Revive downed operators before departure
   - id: 8
     english: Enter the {0}
-  - id: 9
-    english: Ready up in the preparation area
   - id: 10
     english: Remain in the {0} / {1:0}s countdown
   - id: 11
@@ -2302,8 +2368,6 @@ MonoBehaviour:
     english: '
 
       {0}/{1} in zone'
-  - id: 13
-    english: " \xB7 READY {0}/{1}"
   - id: 14
     english: Shipment and seal
   - id: 15

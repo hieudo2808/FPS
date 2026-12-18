@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
+using Unity.Collections;
 using Unity.Netcode;
 using Unity.Netcode.Transports.UTP;
 using Unity.Networking.Transport.Relay;
@@ -19,6 +20,71 @@ namespace FPS
         private RelayProtocol activeRelayProtocol = RelayProtocol.DTLS;
         private bool relayTransportFailed;
         private bool transportFailureCallbackBound;
+        private uint resumeCheckId;
+        private double resumeCheckDeadline;
+        private double nextResumeCheck;
+
+        // Queued packets can keep NGO connected after the host has timed out a frozen client.
+        // Only a reply to a check sent after waking proves this connection is still live.
+        private void CheckConnectionAfterStall(NetworkManager manager)
+        {
+            if (State != SessionState.InMatch || MatchLoading != MatchLoadingStage.Hidden
+                || !customMessageRegistered || intentionalShutdown || suppressDisconnectHandling || IsAppExiting
+                || manager == null || manager.IsServer || !manager.IsConnectedClient || manager.ShutdownInProgress)
+            {
+                resumeCheckDeadline = 0;
+                return;
+            }
+
+            double now = Time.realtimeSinceStartupAsDouble;
+            if (manager.NetworkConfig.NetworkTransport is UnityTransport transport
+                && transport.DisconnectTimeoutMS > 0 && Time.unscaledDeltaTime * 1000 >= transport.DisconnectTimeoutMS)
+            {
+                ++resumeCheckId;
+                resumeCheckDeadline = now + Math.Max(5, settings.ReconnectTransportGraceSeconds);
+                nextResumeCheck = now;
+                Debug.Log($"[Session] {DateTime.UtcNow:O} checking host after {Time.unscaledDeltaTime:F1}s stall");
+            }
+
+            if (resumeCheckDeadline == 0) return;
+            if (now >= resumeCheckDeadline)
+            {
+                Debug.LogWarning($"[Session] {DateTime.UtcNow:O} no host reply after stall");
+                UnregisterCustomMessageHandler();
+                UnregisterNetworkCallbacks();
+                manager.Shutdown(discardMessageQueue: true);
+                HandleLocalDisconnect(manager, SessionDisconnectReason.TransportFailure.ToString());
+                return;
+            }
+
+            if (now < nextResumeCheck) return;
+            nextResumeCheck = now + 1;
+            SendResumeCheck(manager, NetworkManager.ServerClientId, resumeCheckId);
+        }
+
+        private void HandleResumeCheck(ulong sender, FastBufferReader reader)
+        {
+            NetworkManager manager = NetworkManager.Singleton;
+            if (manager == null || manager.ShutdownInProgress || !reader.TryBeginRead(sizeof(uint))) return;
+            reader.ReadValueSafe(out uint id);
+            if (manager.IsServer)
+            {
+                if (sender != NetworkManager.ServerClientId && manager.ConnectedClients.ContainsKey(sender))
+                    SendResumeCheck(manager, sender, id);
+            }
+            else if (sender == NetworkManager.ServerClientId && resumeCheckDeadline > 0 && id == resumeCheckId)
+            {
+                resumeCheckDeadline = 0;
+                Debug.Log($"[Session] {DateTime.UtcNow:O} host confirmed after stall");
+            }
+        }
+
+        private static void SendResumeCheck(NetworkManager manager, ulong target, uint id)
+        {
+            using var writer = new FastBufferWriter(sizeof(uint), Allocator.Temp);
+            writer.WriteValueSafe(id);
+            manager.CustomMessagingManager.SendNamedMessage(ResumeCheckMessage, target, writer, NetworkDelivery.Unreliable);
+        }
 
         private RelayProtocol PreferredRelayProtocol =>
             RelayConnectionPolicy.Preferred(PlayerPrefs.GetString(RelayConnectionPolicy.PreferencePref));
@@ -90,6 +156,7 @@ namespace FPS
         private void LogSessionFailure(string what, Exception exception)
         {
             string code = exception is SessionException session ? session.Error.ToString() : exception.GetType().Name;
+            PlayerDiagnostics.SessionEvent($"relay {what} protocol={activeRelayProtocol} failure={code}");
             GameLog.Warning(() => $"[Relay] {what} failed over {activeRelayProtocol} ({code}): {exception.Message}");
         }
 
@@ -111,7 +178,8 @@ namespace FPS
         private void HandleTransportFailure()
         {
             relayTransportFailed = true;
-            GameLog.Error($"[Relay] Transport failure over {activeRelayProtocol} in state {State}.");
+            PlayerDiagnostics.SessionEvent($"transport-failure protocol={activeRelayProtocol} state={State}");
+            GameLog.Error($"[Relay] {DateTime.UtcNow:O} Transport failure over {activeRelayProtocol} in state {State}.");
             // A start in progress handles it (and may fall back to WSS), and a reconnect in progress retries on its
             // own. NGO shuts down right after this callback, so the rest waits a frame.
             if (State == SessionState.StartingHost || State == SessionState.Joining || State == SessionState.Reconnecting) return;
@@ -121,11 +189,11 @@ namespace FPS
         private IEnumerator HandleTransportFailureNextFrame()
         {
             yield return null;
-            if (intentionalShutdown || suppressDisconnectHandling) yield break;
+            if (intentionalShutdown || suppressDisconnectHandling || IsAppExiting) yield break;
             NetworkManager manager = NetworkManager.Singleton;
             LastDisconnectMessage = SessionDisconnectReason.TransportFailure.ToString();
             if (manager != null && !manager.IsServer && localStablePlayerId.IsValid && !string.IsNullOrEmpty(localReconnectToken)
-                && MatchLoading == MatchLoadingStage.Hidden && State == SessionState.InMatch)
+                && !string.IsNullOrEmpty(CurrentJoinCode) && MatchLoading == MatchLoadingStage.Hidden && State == SessionState.InMatch)
             {
                 // A client in a match keeps its seat: the usual reconnect, over the protocol it was using.
                 OnClientDisconnected?.Invoke();

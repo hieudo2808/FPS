@@ -29,6 +29,7 @@ MonoBehaviour:
   - {fileID: 1859873629679795118, guid: c70cf68ebc92cbd45a538877cc5e37c0, type: 3}
   fragEffect: {fileID: 8233377158314847271, guid: 6cdf37103e8600749abb16e7c5570653, type: 3}
   fireEffect: {fileID: 634448753618132965, guid: dcededce8d850704a8acb46ef2f30d16, type: 3}
+  fireBurstEffect: {fileID: 7856563910912929775, guid: e278c6ef8cdf21e40b5169cff82b0fff, type: 3}
   medicalEffect: {fileID: 7006221101288131205, guid: 3af5bba1b44248844841bcb3397da06e, type: 3}
   scorchEffect: {fileID: 3617858932206248568, guid: 12debeae6a005b043bf80ee5794a5990, type: 3}
   progressRing: {fileID: 21300000, guid: 9a757b8b193831a45914b345f8a00ca5, type: 3}

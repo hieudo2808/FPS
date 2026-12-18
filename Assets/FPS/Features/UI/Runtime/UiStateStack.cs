@@ -135,7 +135,6 @@ namespace FPS
                 var root = entries[i].root;
                 if (root == null) continue;
                 var group = root.GetComponent<CanvasGroup>();
-                if (group == null) group = root.AddComponent<CanvasGroup>();
                 group.interactable = i == entries.Count - 1;
                 group.blocksRaycasts = group.interactable && entries[i].blocksGameplay;
                 // Only the top screen is shown, so stacked menus (Pause > Settings, Pause > confirm)

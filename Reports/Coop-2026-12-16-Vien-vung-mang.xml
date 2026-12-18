@@ -1,0 +1,35 @@
+<?xml version="1.0" encoding="utf-8"?>
+<test-run id="2" testcasecount="1" result="Passed" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0" engine-version="3.5.0.0" clr-version="4.0.30319.42000" start-time="2026-12-15 18:20:08Z" end-time="2026-12-15 18:20:09Z" duration="1.006564">
+  <test-suite type="TestSuite" id="1070" name="Outbreak Protocol" fullname="Outbreak Protocol" runstate="Runnable" testcasecount="40" result="Passed" start-time="2026-12-15 18:20:08Z" end-time="2026-12-15 18:20:09Z" duration="1.006564" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+    <properties>
+      <property name="platform" value="PlayMode" />
+    </properties>
+    <test-suite type="Assembly" id="1045" name="FPS.HitReaction.Tests.PlayMode.dll" fullname="E:/Unity/Project/FPS/.udk-probe/CoopReview16/Library/ScriptAssemblies/FPS.HitReaction.Tests.PlayMode.dll" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-15 18:20:08Z" end-time="2026-12-15 18:20:09Z" duration="0.990378" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+      <properties>
+        <property name="_PID" value="31660" />
+        <property name="_APPDOMAIN" value="Unity Child Domain" />
+        <property name="platform" value="PlayMode" />
+        <property name="EditorOnly" value="False" />
+      </properties>
+      <test-suite type="TestSuite" id="1046" name="FPS" fullname="FPS" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-15 18:20:08Z" end-time="2026-12-15 18:20:09Z" duration="0.988371" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+        <properties />
+        <test-suite type="TestSuite" id="1047" name="Tests" fullname="FPS.Tests" runstate="Runnable" testcasecount="19" result="Passed" start-time="2026-12-15 18:20:08Z" end-time="2026-12-15 18:20:09Z" duration="0.987441" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+          <properties />
+          <test-suite type="TestFixture" id="1023" name="EnemyAttackSlotHostClientTests" fullname="FPS.Tests.EnemyAttackSlotHostClientTests" classname="FPS.Tests.EnemyAttackSlotHostClientTests" runstate="Runnable" testcasecount="7" result="Passed" start-time="2026-12-15 18:20:08Z" end-time="2026-12-15 18:20:09Z" duration="0.984269" total="1" passed="1" failed="0" inconclusive="0" skipped="0" asserts="0">
+            <properties />
+            <test-case id="1025" name="FactoryAutoReadiesBothOwnersAndTransfersPastABlocker" fullname="FPS.Tests.EnemyAttackSlotHostClientTests.FactoryAutoReadiesBothOwnersAndTransfersPastABlocker" methodname="FactoryAutoReadiesBothOwnersAndTransfersPastABlocker" classname="FPS.Tests.EnemyAttackSlotHostClientTests" runstate="Runnable" seed="1980899341" result="Passed" start-time="2026-12-15 18:20:08Z" end-time="2026-12-15 18:20:09Z" duration="0.963677" asserts="0">
+              <properties>
+                <property name="_JOINTYPE" value="UnityCombinatorial" />
+                <property name="Timeout" value="30000" />
+                <property name="retryIteration" value="0" />
+                <property name="repeatIteration" value="0" />
+              </properties>
+              <output><![CDATA[Saving results to: C:/Users/hieud/AppData/LocalLow/HieuDHM/Outbreak Protocol\TestResults.xml
+]]></output>
+            </test-case>
+          </test-suite>
+        </test-suite>
+      </test-suite>
+    </test-suite>
+  </test-suite>
+</test-run>

@@ -8,7 +8,11 @@ namespace FPS
     {
         private EnemyHealth campaignTank;
         private System.Action tankDeathHandler;
-        private double nextTankAttempt;
+        private double nextTankAttempt, tankWarningUntil, quietUntil;
+        internal bool StagingTank => Now < quietUntil;
+
+        [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
+        private void WarnTankArrivalRpc() => CampaignHUD.Instance?.ShowMessage("Tank incoming! Find cover.");
         private readonly CampaignTankAttempt tankAttempt = new();
         private readonly NetworkVariable<NetworkObjectReference> tankTarget = new();
 
@@ -27,7 +31,7 @@ namespace FPS
         {
             if (campaignTank != null && tankDeathHandler != null) campaignTank.OnDeathServer -= tankDeathHandler;
             campaignTank = null; tankDeathHandler = null;
-            nextTankAttempt = 0; tankAttempt.Reset();
+            nextTankAttempt = tankWarningUntil = quietUntil = 0; tankAttempt.Reset();
             if (IsServer && IsSpawned) tankTarget.Value = default;
         }
 
@@ -84,6 +88,17 @@ namespace FPS
                     reason = CampaignTankWaitReason.NoSafePosition;
                 else
                 {
+                    if (relaxed && spawns.VisibleToSquad(position) && tankWarningUntil == 0)
+                    {
+                        tankWarningUntil = Now + 2;
+                        quietUntil = tankWarningUntil + 3;
+                        nextTankAttempt = tankWarningUntil;
+                        WarnTankArrivalRpc();
+                        DirectorTrace.Receiver?.Invoke($"tank-warning,{NetworkManager.ServerTime.Tick},{tier}");
+                        return;
+                    }
+                    if (relaxed) quietUntil = Now + 3;
+                    DirectorTrace.Receiver?.Invoke($"tank-attempt,{NetworkManager.ServerTime.Tick},{tier},{reason},{position}");
                     spawned = registry.TrySpawnCampaignTank(position, relaxed);
                     if (spawned == null) reason = CampaignTankWaitReason.SpawnRejected;
                 }

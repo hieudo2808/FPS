@@ -58,6 +58,12 @@ namespace FPS
         private WeaponManager weaponManager;
 
         public GameObject FirstPersonArms => firstPersonArms;
+        internal Transform Body => thirdPersonBody != null ? thirdPersonBody.transform : null;
+        internal static Vector3 Eye(Transform actor)
+        {
+            var camera = actor.GetComponent<MouseMovement>()?.BodyCam;
+            return camera != null ? camera.transform.position : actor.position + Vector3.up * 1.6f;
+        }
         public GameObject[] FirstPersonWeaponSlots => firstPersonWeaponSlots;
         public GameObject[] ThirdPersonWeaponSlots => thirdPersonWeaponSlots;
         public ThirdPersonWeaponPresentation[] ThirdPersonWeaponPresentations => thirdPersonWeaponPresentations;

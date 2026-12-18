@@ -39,8 +39,8 @@ MonoBehaviour:
   hardMaxMultiplier: 1.1
   pandemoniumMinMultiplier: 0.95
   pandemoniumMaxMultiplier: 1.1
-  activeEvaluator: 0
-  actuation: 0
+  activeEvaluator: 3
+  actuation: 1
   pressureMinimumExposureSeconds: 10
   pressureSaturatingDamageMaxHealth: 0.4
   pressureReferenceWindowSeconds: 30

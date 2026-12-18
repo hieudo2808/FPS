@@ -31,6 +31,20 @@ namespace FPS
             return attacking || agent != null && agent.enabled && agent.isOnNavMesh
                 && agent.hasPath && !agent.pathPending && agent.pathStatus == NavMeshPathStatus.PathComplete;
         }
+        internal bool IsIncoming(Transform actor, float seconds)
+        {
+            if (!IsAliveForDirector || player != actor || currentState != State.Chase || !IsAgentReady()) return false;
+            float distance = Vector3.Distance(transform.position, actor.position);
+            if (distance <= 12f) return false; // already counted as local pressure
+            if (!agent.pathPending && agent.hasPath && agent.pathStatus == NavMeshPathStatus.PathComplete)
+                distance = Mathf.Max(distance, agent.remainingDistance);
+            return distance <= 12f + seconds * agent.speed;
+        }
+
+        private Transform challenger;
+        private float challengeStarted, lastSeen, progressTime, bestRemaining;
+        private Vector3 progressPosition;
+        private float regroupUntil;
         public void ResetForPool() => ResetAI();
 
         [Header("References")]
@@ -90,6 +104,7 @@ namespace FPS
         private float nextDetectionSightCheck;
         private bool cachedDetectionSight;
         private float lastTargetSwitchTime;
+        private float nextProximityCheck;
         private int currentTargetIndex = -1;
         private int brainTickCount;
         private float lastBrainTickTime;
@@ -207,9 +222,26 @@ namespace FPS
                 RubberBandingSystem.Instance.UnregisterZombie(this);
         }
 
+        // Animated damage zones stay queryable. Only the root capsule blocks player movement.
+        private HitboxSegment[] damageZones;
+        private bool UsesBodyContactsOnly => this is not SpecialInfectedBase || this is SI_Infector;
+
+        internal void IgnoreAnimatedContacts(CharacterController controller)
+        {
+            if (!UsesBodyContactsOnly || controller == null) return;
+            damageZones ??= GetComponentsInChildren<HitboxSegment>(true);
+            foreach (var zone in damageZones)
+                if (zone != null && zone.transform != transform && zone.TryGetComponent(out Collider shape))
+                    Physics.IgnoreCollision(controller, shape);
+        }
+
         public override void OnNetworkSpawn()
         {
             pressureRoster.Add(this);
+            if (UsesBodyContactsOnly)
+                foreach (var obj in NetworkManager.SpawnManager.SpawnedObjectsList)
+                    if (obj.IsPlayerObject && obj.TryGetComponent(out CharacterController controller))
+                        IgnoreAnimatedContacts(controller);
             replicatedState.OnValueChanged += OnReplicatedStateChanged;
             if (IsServer)
             {
@@ -222,6 +254,8 @@ namespace FPS
             }
             else
             {
+                // Dynamic network spawns can precede Start on prefabs with an unassigned agent.
+                if (agent == null) agent = GetComponent<NavMeshAgent>();
                 if (agent != null)
                     agent.enabled = false;
 
@@ -232,6 +266,7 @@ namespace FPS
         public override void OnNetworkDespawn()
         {
             pressureRoster.Remove(this);
+            if (RubberBandingSystem.HasInstance) RubberBandingSystem.Instance.UnregisterZombie(this);
             ClearAttackSlot();
             CancelMotionLock();
             replicatedState.OnValueChanged -= OnReplicatedStateChanged;
@@ -281,6 +316,14 @@ namespace FPS
                 return;
             }
 
+            if (UsesAttackSlots && Time.time < regroupUntil && player == null) return;
+            if (UsesAttackSlots && !HasCommittedMelee && player != null && player.TryGetComponent<PlayerHealth>(out var victim)
+                && victim.LifeState == PlayerLifeState.Downed && !CanGuardDowned(victim))
+            {
+                SetCurrentTarget(null, -1);
+                regroupUntil = Time.time + Random.Range(.6f, 1.8f);
+                return;
+            }
             if (!IsValidTarget(player))
             {
                 if (UsesAttackSlots && !ReferenceEquals(player, null)) SetCurrentTarget(null, -1);
@@ -302,6 +345,7 @@ namespace FPS
             }
 
             if (!UsesAttackSlots || !HasCommittedMelee) UpdateTarget();
+            if (player == null) return;
             ProcessPendingAttackDamage();
 
             float distToPlayer = Vector3.Distance(transform.position, player.position);
@@ -463,8 +507,10 @@ namespace FPS
         {
             if (player == null) return;
             if (UsesAttackSlots && IsMotionLocked) return;
-            if (RequiresAttackSlot && !(AttackSlotManager.Instance?.CanStartAttack(this, player) ?? false)) return;
+            var slots = AttackSlotManager.Instance;
+            if (RequiresAttackSlot && (slots == null || !slots.CanStartAttack(this, player) || !slots.CanWindUp(this))) return;
             if (!meleeAttack.TryBegin(transform, player, Time.time)) return;
+            if (RequiresAttackSlot) slots.StartedAttack(this);
 
             genericAttackMotionLock = AcquireMotionLock(attackActionLockDuration);
 
@@ -610,8 +656,94 @@ namespace FPS
             }
         }
 
+        private void UpdateCommonTarget(PlayerProfiler profiler)
+        {
+            if (Time.time < nextProximityCheck || HasCommittedMelee) return;
+            nextProximityCheck = Time.time + .15f;
+            var profiles = profiler.AllProfiles;
+            bool blocked = false;
+            if (player != null && IsAgentReady() && !agent.pathPending)
+            {
+                float remaining = agent.remainingDistance;
+                // A new attack slot can lengthen a valid path while the zombie advances.
+                // Do not abandon a nearby victim for a single partial path or a hit reaction.
+                if (!agent.hasPath || agent.isStopped || IsMotionLocked || remaining <= attackRange
+                    || remaining + .25f < bestRemaining || (transform.position - progressPosition).sqrMagnitude >= .25f)
+                {
+                    bestRemaining = remaining;
+                    progressTime = Time.time;
+                    progressPosition = transform.position;
+                }
+                blocked = agent.hasPath && Time.time - progressTime > 1f;
+            }
+            Transform best = null;
+            int bestIndex = -1;
+            float bestCost = float.PositiveInfinity;
+            bool bestInReach = false;
+            for (int i = 0; i < profiles.Count; i++)
+            {
+                var profile = profiles[i];
+                var target = profile?.playerTransform;
+                if (!IsValidTarget(target)) continue;
+                float distance = Vector3.Distance(transform.position, target.position);
+                if (target != player && distance > maxTargetDistance) continue;
+                bool inReach = distance <= attackRange && HasMeleeApproach(target);
+                if (bestInReach && !inReach) continue;
+                bool visible = inReach || CombatLineOfSight.IsClear(transform.position + Vector3.up * 1.6f,
+                    target.position + Vector3.up, transform, target);
+                if (target == player && visible) lastSeen = Time.time;
+                if (target != player && !visible) continue;
+                if (target == player && !inReach && (blocked || !visible && Time.time - lastSeen > 2f)) continue;
+
+                // At close range only proximity and a small anti-switch margin matter.
+                // Farther out, incoming zombies can peel off a crowded approach.
+                float speed = Mathf.Max(1f, runSpeed);
+                float cost = distance - (target == player && !inReach ? .25f : 0f);
+                if (!inReach && distance > 4f)
+                {
+                    int nearby = AttackSlotManager.Instance?.NearbyPursuers(target, this) ?? 0;
+                    float bias = Mathf.Min(5, nearby) * 2.25f;
+                    bias -= profile.recentCombat.Advantage(Time.time) * speed * .5f;
+                    if (nearby > 0) bias += (AttackSlotManager.Instance?.ApproachRelief(target) ?? 0f) * 4f;
+                    if (target == player && nearby > 0) bias -= .75f;
+                    cost += Mathf.Clamp01((distance - 4f) / 4f) * Mathf.Clamp(bias, -.5f * speed, speed * 2f);
+                }
+                if (inReach == bestInReach && cost >= bestCost) continue;
+
+                best = target;
+                bestIndex = i;
+                bestCost = cost;
+                bestInReach = inReach;
+            }
+            if (best == null || best == player)
+            {
+                challenger = null;
+                if (best == null && blocked && Time.time - lastSeen > 2f && !IsMotionLocked)
+                {
+                    // Invalidate the failed route and let the ordinary chase rebuild it.
+                    ForcePathRefresh();
+                    progressTime = Time.time;
+                    bestRemaining = float.PositiveInfinity;
+                }
+                return;
+            }
+            if (challenger != best) { challenger = best; challengeStarted = Time.time; }
+            bool clearIntercept = player != null && Vector3.Distance(transform.position, player.position)
+                - Vector3.Distance(transform.position, best.position) >= 4f;
+            if (!bestInReach && !clearIntercept && !blocked && Time.time - lastSeen <= 2f && (best.position - transform.position).sqrMagnitude > 16f
+                && (TimeSinceTargetSwitch < .75f || Time.time - challengeStarted < .5f)) return;
+            DirectorTrace.Receiver?.Invoke($"switch,{NetworkManager?.ServerTime.Tick},{NetworkObjectId},{profiles[bestIndex].clientId},{(bestInReach ? "reach" : blocked ? "blocked" : clearIntercept ? "intercept" : "cost")}");
+            SetCurrentTarget(best, bestIndex);
+        }
+
         protected virtual void UpdateTarget()
         {
+            if (UsesAttackSlots)
+            {
+                if (PlayerProfiler.Instance != null && PlayerProfiler.Instance.PlayerCount > 1)
+                    UpdateCommonTarget(PlayerProfiler.Instance);
+                return;
+            }
             if (Time.time - lastTargetSwitchTime < targetSwitchCooldown) return;
             if (PlayerProfiler.Instance == null || PlayerProfiler.Instance.PlayerCount <= 1) return;
 
@@ -749,7 +881,8 @@ namespace FPS
         {
             ClearAttackSlot();
             currentState = State.Idle;
-            lastTargetSwitchTime = 0f;
+            challenger = null; regroupUntil = 0;
+            lastTargetSwitchTime = nextProximityCheck = 0f;
             currentTargetIndex = -1;
             player = null;
             checkedDetectionTarget = null;
@@ -1102,7 +1235,7 @@ namespace FPS
 
             IDamageable damageable = GetDamageable(target);
             if (damageable is IAttributedDamageable attributed)
-                attributed.TakeDamage(new DamageInfo(damage, damageType: DamageType.Melee, sourcePosition: transform.position));
+                attributed.TakeDamage(new DamageInfo(damage, damageType: DamageType.Melee, sourcePosition: transform.position, commonMelee: UsesAttackSlots));
             else damageable?.TakeDamage(damage);
         }
 
@@ -1259,6 +1392,10 @@ namespace FPS
             return IsMotionLocked || currentState == State.Dead ? 0f : speed;
         }
 
+        private bool CanGuardDowned(PlayerHealth health) => HasCommittedMelee && player == health.transform
+            || (health.transform.position - transform.position).sqrMagnitude <= 4.5f * 4.5f
+                && AttackSlotManager.Instance != null && AttackSlotManager.Instance.CanGuard(this, health.transform);
+
         protected bool IsValidTarget(Transform target)
         {
             if (target == null) return false;
@@ -1266,6 +1403,8 @@ namespace FPS
             if (UsesAttackSlots && NetworkManager.Singleton is { IsListening: true }
                 && target.TryGetComponent<NetworkObject>(out var actor) && !actor.IsSpawned) return false;
 
+            if (UsesAttackSlots && target.TryGetComponent<PlayerHealth>(out var downed) && downed.LifeState == PlayerLifeState.Downed)
+                return CanGuardDowned(downed);
             // Dùng cache từ PlayerProfiler thay vì GetComponent mỗi frame
             if (PlayerProfiler.Instance != null)
             {
@@ -1299,6 +1438,10 @@ namespace FPS
                 StopAgentMotion();
             }
 
+            challenger = null;
+            lastSeen = progressTime = Time.time;
+            progressPosition = transform.position;
+            bestRemaining = float.PositiveInfinity;
             player = target;
             currentTargetIndex = targetIndex;
             lastTargetSwitchTime = Time.time;

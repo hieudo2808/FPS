@@ -7,8 +7,8 @@ namespace FPS
         public static bool IsNewer(uint sequence, uint previous) => unchecked((int)(sequence - previous)) > 0;
         public static int Capacity(PickupType kind) => kind switch
         {
-            PickupType.FragGrenade or PickupType.IncendiaryGrenade => 3,
-            PickupType.Medkit or PickupType.Antidote => 2,
+            PickupType.FragGrenade or PickupType.IncendiaryGrenade => int.MaxValue,
+            PickupType.Medkit or PickupType.Antidote => int.MaxValue,
             _ => 0
         };
         public static bool CanAdd(PickupType type, int count, int amount) => count >= 0 && amount > 0 && amount <= Capacity(type) - count;

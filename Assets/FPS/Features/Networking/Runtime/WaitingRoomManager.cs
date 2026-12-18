@@ -54,6 +54,14 @@ namespace FPS
         public NetworkList<PlayerLobbyData> Players { get; private set; }
         public NetworkVariable<DifficultyLevel> LobbyDifficulty { get; private set; } = new NetworkVariable<DifficultyLevel>(DifficultyLevel.Medium);
 
+        public readonly NetworkVariable<CampaignChapter> StartingChapter = new(CampaignChapter.Factory);
+
+        public void SelectStartingChapter(CampaignChapter chapter)
+        {
+            if (IsSpawned && IsHost && IsLobbyOpen() && chapter <= CampaignChapter.Laboratory)
+                StartingChapter.Value = chapter;
+        }
+
         public event Action OnPlayerListChanged;
         public event Action<bool> OnAllReadyChanged;
 

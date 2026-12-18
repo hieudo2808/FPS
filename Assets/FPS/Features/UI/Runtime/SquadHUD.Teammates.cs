@@ -22,6 +22,7 @@ namespace FPS
             public Outline[] outlines = Array.Empty<Outline>();
             public (SkinnedMeshRenderer skin, Mesh original, Mesh copy)[] meshes = Array.Empty<(SkinnedMeshRenderer, Mesh, Mesh)>();
             public bool shown;
+            public float hiddenSince = -1f;
             public Color color;
             public TMP_Text tag;
             public Transform head;
@@ -56,15 +57,17 @@ namespace FPS
             PlayerLifeState state = player.LifeState;
             bool show = HudLayout.GameplayVisible && TeammateCue.OutlineVisible(state, connected);
             Color color = TeammateCue.OutlineColor(state);
-            if (show != marker.shown || color != marker.color)
+            bool outlineVisible = show && BehindCover(marker, Camera.main);
+            if (!show) marker.hiddenSince = -1f;
+            if (outlineVisible != marker.shown || color != marker.color)
             {
-                marker.shown = show;
+                marker.shown = outlineVisible;
                 marker.color = color;
                 foreach (Outline outline in marker.outlines)
                 {
                     if (outline == null) continue;
                     outline.OutlineColor = color;
-                    outline.enabled = show;
+                    outline.enabled = outlineVisible;
                 }
             }
             UpdateTag(row, marker, show);
@@ -83,6 +86,7 @@ namespace FPS
             marker.meshes = Array.Empty<(SkinnedMeshRenderer, Mesh, Mesh)>();
             marker.player = player;
             marker.shown = false;
+            marker.hiddenSince = -1f;
             marker.color = default;
             marker.head = null;
             marker.outlines = Array.Empty<Outline>();
@@ -119,6 +123,23 @@ namespace FPS
             }
             marker.outlines = outlines.ToArray();
             marker.meshes = meshes.ToArray();
+        }
+
+        // A clipped heel, ponytail or weapon must not leave a second silhouette.
+        // Hide immediately on exposure and wait for sustained cover before re-enabling.
+        private static bool BehindCover(TeammateMarker marker, Camera camera)
+        {
+            Transform body = marker.player.transform;
+            Vector3 head = marker.head != null ? marker.head.position : body.position + Vector3.up * 1.6f;
+            Vector3 chest = Vector3.Lerp(body.position, head, .72f);
+            if (camera == null || CombatLineOfSight.IsClear(camera.transform.position, chest, null, body)
+                || CombatLineOfSight.IsClear(camera.transform.position, head, null, body))
+            {
+                marker.hiddenSince = -1f;
+                return false;
+            }
+            if (marker.hiddenSince < 0f) marker.hiddenSince = Time.unscaledTime;
+            return Time.unscaledTime - marker.hiddenSince >= .1f;
         }
 
         private void UpdateTag(Row row, TeammateMarker marker, bool show)

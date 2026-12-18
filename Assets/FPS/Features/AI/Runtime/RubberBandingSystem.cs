@@ -26,6 +26,8 @@ namespace FPS
 
         private class ZombieTrackingData
         {
+            public EnemyHealth health;
+            public System.Action onDeath;
             public float timeOutOfRange;
             public float originalSpeed;
             public bool isSpeedBoosted;
@@ -49,6 +51,14 @@ namespace FPS
         private void OnDisable()
         {
             StopAllCoroutines();
+        }
+
+        protected override void OnDestroy()
+        {
+            base.OnDestroy();
+            foreach (var data in trackedZombies.Values)
+                if (data.health != null) data.health.OnDeathServer -= data.onDeath;
+            trackedZombies.Clear();
         }
 
         private IEnumerator CatchUpSpeedLoop()
@@ -76,7 +86,10 @@ namespace FPS
             var health = zombie.GetComponent<EnemyHealth>();
             if (health != null)
             {
-                health.OnDeathServer += () => UnregisterZombie(zombie);
+                var data = trackedZombies[zombie];
+                data.health = health;
+                data.onDeath = () => UnregisterZombie(zombie);
+                health.OnDeathServer += data.onDeath;
             }
         }
 
@@ -91,15 +104,15 @@ namespace FPS
 
         public void UnregisterZombie(EnemyAI zombie)
         {
-            trackedZombies.Remove(zombie);
+            if (trackedZombies.Remove(zombie, out var data) && data.health != null)
+                data.health.OnDeathServer -= data.onDeath;
         }
 
         private void CheckAndTeleportDistantZombies()
         {
-            if (PlayerProfiler.Instance == null) return;
+            if (PlayerProfiler.Instance == null || AIDirector.Instance?.AdaptiveSpawningBlocked == true) return;
 
-            Transform nearestPlayer = GetNearestPlayerToCenter();
-            if (nearestPlayer == null) return;
+
 
             List<EnemyAI> toRemove = removalBuffer;
             toRemove.Clear();
@@ -115,6 +128,8 @@ namespace FPS
                     continue;
                 }
 
+                var nearestPlayer = GetNearestPlayer(zombie.transform.position);
+                if (nearestPlayer == null) continue;
                 float distance = Vector3.Distance(zombie.transform.position, nearestPlayer.position);
 
                 if (distance > maxDistanceFromPlayer)
@@ -141,34 +156,32 @@ namespace FPS
             }
 
             foreach (var zombie in toRemove)
-                trackedZombies.Remove(zombie);
+                if (trackedZombies.Remove(zombie, out var data) && data.health != null)
+                data.health.OnDeathServer -= data.onDeath;
         }
 
         private void TeleportZombie(EnemyAI zombie)
         {
-            Vector3 newPos = GetTeleportPosition();
-            if (newPos == Vector3.zero) return;
+            var service = DirectorSpawnService.Instance;
+            if (service == null || CampaignMissionController.Instance == null || zombie is SpecialInfectedBase
+                || !service.TryRelocation(out var plan)) return;
+            Vector3 newPos = plan.Position;
 
             var agent = zombie.GetComponent<NavMeshAgent>();
             if (agent != null && agent.isOnNavMesh)
             {
-                agent.Warp(newPos);
+                if (agent.Warp(newPos))
+                {
+                    service.Commit(plan);
+                    zombie.BeginDirectorPursuit(plan.Target.transform);
+                }
             }
-        }
-
-        private Vector3 GetTeleportPosition()
-        {
-            return DirectorSpawnService.Instance != null
-                && DirectorSpawnService.Instance.TryGetCampaignSpawnPosition(special: false, out Vector3 campaignPosition)
-                ? campaignPosition
-                : Vector3.zero;
         }
 
         private void UpdateCatchUpSpeed()
         {
             if (!isEnabled) return;
-            Transform nearestPlayer = GetNearestPlayerToCenter();
-            if (nearestPlayer == null) return;
+
 
             foreach (var kvp in trackedZombies)
             {
@@ -180,10 +193,12 @@ namespace FPS
                 var agent = zombie.GetComponent<NavMeshAgent>();
                 if (agent == null || !agent.enabled) continue;
 
+                var nearestPlayer = GetNearestPlayer(zombie.transform.position);
+                if (nearestPlayer == null) continue;
                 Vector3 toZombie = (zombie.transform.position - nearestPlayer.position).normalized;
                 float dot = Vector3.Dot(nearestPlayer.forward, toZombie);
 
-                if (dot < behindPlayerDotThreshold && !IsInAnyPlayerView(zombie.transform.position))
+                if (AIDirector.Instance?.AdaptiveSpawningBlocked != true && dot < behindPlayerDotThreshold && !IsInAnyPlayerView(zombie.transform.position))
                 {
                     if (!data.isSpeedBoosted)
                     {
@@ -218,22 +233,22 @@ namespace FPS
 
                 if (dot > 0f)
                 {
-                    float dist = Vector3.Distance(position, profile.playerTransform.position);
-                    if (dist < 40f) return true;
+                    if (CombatLineOfSight.IsClear(profile.playerTransform.position + Vector3.up * 1.55f,
+                        position + Vector3.up, profile.playerTransform, null)) return true;
                 }
             }
 
             return false;
         }
 
-        private Transform GetNearestPlayerToCenter()
+        private Transform GetNearestPlayer(Vector3 reference)
         {
             if (PlayerProfiler.Instance == null) return null;
 
             Transform nearest = null;
             float minDist = float.MaxValue;
 
-            Vector3 reference = PlayerProfiler.Instance.GetCentroid();
+
 
             foreach (var profile in PlayerProfiler.Instance.AllProfiles)
             {

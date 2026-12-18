@@ -8,8 +8,8 @@ namespace FPS
 {
     public static class NetworkProtocol
     {
-        public const ushort Version = 19;
-        public const ushort SnapshotSchemaVersion = 12;
+        public const ushort Version = 23;
+        public const ushort SnapshotSchemaVersion = 13;
     }
 
     public enum SessionState : byte

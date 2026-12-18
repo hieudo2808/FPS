@@ -7,15 +7,11 @@ namespace FPS
     public sealed partial class CampaignHUD
     {
         private const float BranchLabelWidth = 260, FactoryDotSize = 20, FactoryArrowExtent = 39;
-        private const float FactoryTrackerWidth = 476;
-        private const float FactoryTextLeft = 20, FactoryTextRight = 24;
-        private const float BranchStepLeft = 12, BranchCountWidth = 50;
         // Non-breaking spaces keep the done mark on the same line as the end of the step.
         private const string DoneSuffix = "  ·  Done";
         private const float DoneTickRoom = 36;
         private const float FactoryShadeAlpha = .94f;
         [SerializeField] private Image trackerSurface;
-        [SerializeField] private RectTransform trackerRail;
         private readonly Rect[] factoryTextObstacles = new Rect[8];
         private readonly Rect[] factoryMarkerObstacles = new Rect[12];
 
@@ -30,19 +26,13 @@ namespace FPS
             [System.NonSerialized] public Vector2 lastBearing;
         }
 
-        // Top-left placement inside the tracker, in unscaled tracker units.
-        private static void PlaceInTracker(RectTransform rect, float left, float top, float width, float height)
-            => HudLayout.Corner(rect, Vector2.up, new Vector2(left, -top), new Vector2(width, height));
-
         private static bool FactoryDestinationsActive(CampaignState state) => state.chapter == CampaignChapter.Factory
             && state.phase == CampaignPhase.Exploring && !(CampaignRules.UtilitiesReady(state) && CampaignRules.LogisticsReady(state));
-
-
 
         // Every chapter and phase uses the same tracker: chapter name, chapter goal, then one row per step line.
         private void UpdateTrackerPanel(CampaignState state, bool branches, bool reduced)
         {
-            tracker.anchoredPosition = Vector2.zero;
+            TMP_Text completedStep = null;
             stepDoneIcon.gameObject.SetActive(false);
             locationLabel.text = "Main quest · " + Campaign.ContentCatalog?.ChapterName(state.chapter);
             // Aiming or firing keeps the chapter name and the title in place; only the route note gives way.
@@ -51,18 +41,6 @@ namespace FPS
             string title = TrackerTitle(state, Campaign.ContentCatalog);
             status.text = state.phase == CampaignPhase.Exploring && !CampaignRules.TankIsNext(state)
                 ? title : CampaignTextHighlight.Format(title, Theme);
-            float titleWidth = FactoryTrackerWidth - FactoryTextLeft - FactoryTextRight;
-            const float chapterTop = 10;
-            float chapterHeight = Mathf.Ceil(locationLabel.GetPreferredValues(locationLabel.text, titleWidth, 0).y) + 2;
-            PlaceInTracker(locationLabel.rectTransform, FactoryTextLeft, chapterTop, titleWidth, chapterHeight);
-            float titleTop = Mathf.Max(38, chapterTop + chapterHeight + 2);
-            float titleHeight = status.GetPreferredValues(status.text, titleWidth, 0).y;
-            float wrapWidth = BalancedWidth(status, titleWidth, titleHeight);
-            float top = titleTop + Mathf.Ceil(titleHeight);
-            PlaceInTracker(status.rectTransform, FactoryTextLeft, titleTop, wrapWidth, titleHeight + 2);
-            if (trackerRail != null)
-                PlaceInTracker(trackerRail, FactoryTextLeft, top + 8, titleWidth, 5);
-            top += 21;
             powerHud.row.gameObject.SetActive(branches);
             logisticsHud.row.gameObject.SetActive(branches);
             routeNote.gameObject.SetActive(false);
@@ -71,8 +49,14 @@ namespace FPS
                 var tracked = CampaignRules.FactoryBranchOf(TrackedObjectiveId);
                 bool focusPower = tracked == CampaignFactoryBranch.Power
                     || tracked == CampaignFactoryBranch.None && !CampaignRules.UtilitiesReady(state);
-                top = UpdateFactoryRow(powerHud, state, CampaignFactoryBranch.Power, 3, top, focusPower);
-                top = UpdateFactoryRow(logisticsHud, state, CampaignFactoryBranch.Logistics, 2, top, !focusPower);
+                UpdateFactoryRow(powerHud, state, CampaignFactoryBranch.Power, 3, focusPower);
+                UpdateFactoryRow(logisticsHud, state, CampaignFactoryBranch.Logistics, 2, !focusPower);
+                if (StepDoneActive) completedStep = CampaignRules.FactoryBranchOf(stepDone) switch
+                {
+                    CampaignFactoryBranch.Power => powerHud.step,
+                    CampaignFactoryBranch.Logistics => logisticsHud.step,
+                    _ => null
+                };
                 nextHud.row.gameObject.SetActive(false);
             }
             else
@@ -82,33 +66,16 @@ namespace FPS
                 if (step.Length != 0)
                 {
                     nextHud.name.text = label == "Next" ? "Next step" : label;
-                    top = PlaceTrackerRow(nextHud, step, count, StepDoneActive, top, true);
-                    if (routeUnavailable && !StepDoneActive && !reduced)
-                    {
-                        routeNote.gameObject.SetActive(true);
-                        HudLayout.Corner(routeNote.rectTransform, Vector2.up, new Vector2(FactoryTextLeft + BranchStepLeft, -(top - 4)),
-                            new Vector2(titleWidth - BranchStepLeft, Theme.Small + 8));
-                        top += Theme.Small + 8;
-                    }
+                    BindTrackerRow(nextHud, step, count, StepDoneActive, true);
+                    if (StepDoneActive) completedStep = nextHud.step;
+                    routeNote.gameObject.SetActive(routeUnavailable && !StepDoneActive && !reduced);
                 }
             }
-            tracker.sizeDelta = new Vector2(FactoryTrackerWidth, top + 21);
             RefreshPinnedClue();
-            PlaceNarrowBands(); // The narrow-view subtitles hang under the tracker, so follow its height.
-        }
-
-        // A goal that wraps is narrowed to the least width that keeps its line count, so the lines come out even
-        // instead of leaving one word alone on the last line.
-        private static float BalancedWidth(TMP_Text text, float width, float height)
-        {
-            if (height <= text.GetPreferredValues("A", width, 0).y + 1) return width;
-            float low = width * .4f, high = width;
-            for (int i = 0; i < 8; i++)
-            {
-                float mid = (low + high) * .5f;
-                if (text.GetPreferredValues(text.text, mid, 0).y <= height + 1) high = mid; else low = mid;
-            }
-            return Mathf.Min(width, Mathf.Ceil(high) + 2);
+            if (completedStep != null || NarrowGameplay)
+                LayoutRebuilder.ForceRebuildLayoutImmediate((RectTransform)tracker.parent);
+            if (completedStep != null) PlaceDoneIcon(completedStep);
+            PlaceNarrowBands();
         }
 
         private static string TrackerTitle(CampaignState s, CampaignContentCatalog catalog)
@@ -118,7 +85,8 @@ namespace FPS
             {
                 CampaignPhase.Exploring => catalog != null ? catalog.ChapterGoal(s) : string.Empty,
                 CampaignPhase.Preparing => s.tankStage == CampaignTankStage.Active ? "Evade the Tank" : "Prepare for extraction",
-                CampaignPhase.Encounter => "Hold the extraction route",
+                CampaignPhase.Encounter => "Defense in progress",
+                CampaignPhase.AwaitingParty when s.chapter == CampaignChapter.Factory => "Reach the hospital road",
                 CampaignPhase.AwaitingParty => "Board with the squad",
                 CampaignPhase.Transitioning => "Hold formation",
                 CampaignPhase.Insertion => "Reach the facility",
@@ -130,18 +98,31 @@ namespace FPS
         // One line under the title: the next step while exploring, otherwise what the phase asks of the squad.
         private (string label, string step, string count) TrackerRow(CampaignState s)
         {
-            if (StepDoneActive) return ("Next", ObjectiveAction(stepDone) + DoneSuffix, ChapterProgress(s));
+            if (StepDoneActive && s.phase == CampaignPhase.Exploring) return ("Next", ObjectiveAction(stepDone) + DoneSuffix, ChapterProgress(s));
             if (CampaignRules.TankIsNext(s)) return ("Tank", CampaignRules.TankStatus(s, Campaign.ContentCatalog), "");
             return s.phase switch
             {
                 CampaignPhase.Exploring => ("Next", ObjectiveAction(TrackedObjectiveId), ChapterProgress(s)),
                 // The count is the gate's own: operators in the zone out of those it waits for (downed included).
-                CampaignPhase.Preparing => ("Squad", CampaignRules.PartyGateText(s.partyGate, true, Campaign.ContentCatalog), $"{s.partyGate.insideCount}/{s.partyGate.eligibleCount}"),
-                CampaignPhase.Encounter => ("Time", "Defend the approach", $"{Mathf.CeilToInt(Campaign.Remaining)}s"),
+                CampaignPhase.Preparing => ("Squad", CampaignRules.PartyGateText(s.partyGate, true, Campaign.ContentCatalog), ""),
+                CampaignPhase.Encounter => ("Time", "Survive anywhere", $"{trackerSecond}s"),
+                CampaignPhase.AwaitingParty when s.chapter == CampaignChapter.Factory => FactoryBoarding(s.partyGate),
                 CampaignPhase.AwaitingParty => ("Squad", CampaignRules.PartyGateText(s.partyGate, false, Campaign.ContentCatalog), ""),
                 CampaignPhase.Transitioning => TransferRow(),
                 _ => ("", "", "")
             };
+        }
+
+        private (string label, string step, string count) FactoryBoarding(CampaignPartyGateStatus gate)
+        {
+            string count = gate.eligibleCount > 0 ? $"{gate.insideCount}/{gate.eligibleCount}" : "";
+            if (gate.reason == CampaignGateWaitReason.TransferBlocked) return ("Gate", "Waiting for a safe landing", count);
+            if (gate.reason == CampaignGateWaitReason.ClearDoor)
+                return ("Gate", gate.countdownRemaining > 0
+                    ? $"Clear doorway · Auto-transfer in {gate.countdownRemaining:0}s" : "Move fully inside", count);
+            if (gate.countdownRemaining > 0)
+                return ("Squad", $"Auto-transfer in {gate.countdownRemaining:0}s", count);
+            return ("Gate", trackerGateOpen ? "Reach the hospital road" : "Opening hospital gate", count);
         }
 
         private (string label, string step, string count) TransferRow()
@@ -149,9 +130,10 @@ namespace FPS
             if (!Campaign.BlocksInput)
                 return Campaign.Current?.entryDoor != null && Campaign.ResolvedDoorOpen(Campaign.Current.entryDoor)
                     ? ("Gate", "Door blocked. Move fully inside.", "")
-                    : ("Gate", "Closing gate", "");
-            int seconds = Mathf.CeilToInt(Campaign.settings.transferSeconds - (float)(Campaign.Now - Campaign.PhaseStarted));
-            return seconds > 0 ? ("Time", "Transferring squad", $"{seconds}s")
+                    : ("Gate", Campaign.State.chapter == CampaignChapter.Asylum ? "Closing elevator doors" : "Closing gate", "");
+            var chapter = Campaign.State.chapter;
+            int seconds = trackerSecond;
+            return seconds > 0 ? ("Time", chapter == CampaignChapter.Asylum ? "Descending to B2" : "Transferring squad", $"{seconds}s")
                 : ("Squad", "Waiting for players", "");
         }
 
@@ -170,7 +152,7 @@ namespace FPS
             return total == 0 ? "" : $"{done}/{total}";
         }
 
-        private float UpdateFactoryRow(FactoryBranchHud hud, CampaignState state, CampaignFactoryBranch branch, int total, float top, bool focused)
+        private void UpdateFactoryRow(FactoryBranchHud hud, CampaignState state, CampaignFactoryBranch branch, int total, bool focused)
         {
             var next = CampaignRules.FactoryNext(state, branch);
             hud.target = next == CampaignObjectiveId.None ? null : Campaign.Objective(next);
@@ -178,12 +160,11 @@ namespace FPS
             bool done = StepDoneActive && CampaignRules.FactoryBranchOf(stepDone) == branch;
             string step = done ? ObjectiveAction(stepDone) + DoneSuffix : progress == total ? "Complete" : ObjectiveAction(next);
             hud.name.text = (focused ? "Next step · " : "") + branch;
-            return PlaceTrackerRow(hud, step, $"{progress}/{total}", done, top, focused);
+            BindTrackerRow(hud, step, $"{progress}/{total}", done, focused);
         }
 
-        private float PlaceTrackerRow(FactoryBranchHud hud, string step, string count, bool done, float top, bool focused)
+        private void BindTrackerRow(FactoryBranchHud hud, string step, string count, bool done, bool focused)
         {
-            const float StepTop = 24;
             hud.step.text = CampaignTextHighlight.Format(step, Theme);
             hud.step.color = done || !focused ? Theme.Muted : Theme.Text;
             hud.step.fontSize = focused ? 23 : 19;
@@ -194,32 +175,21 @@ namespace FPS
             if (hud.highlight != null) hud.highlight.gameObject.SetActive(focused);
             // A finished step keeps room at the right for the tick so it never touches the count.
             hud.step.margin = new Vector4(0, 0, done ? DoneTickRoom : 0, 0);
-            float rowWidth = FactoryTrackerWidth - FactoryTextLeft - FactoryTextRight;
-            float stepWidth = rowWidth - BranchStepLeft - BranchCountWidth - 7;
-            var preferred = hud.step.GetPreferredValues(hud.step.text, stepWidth - (done ? DoneTickRoom : 0), 0);
-            float height = StepTop + Mathf.Max(22, Mathf.Ceil(preferred.y)) + 6;
-            PlaceInTracker(hud.row, FactoryTextLeft, top, rowWidth, height);
-            PlaceInTracker(hud.name.rectTransform, BranchStepLeft, 4, stepWidth, 19);
-            PlaceInTracker(hud.step.rectTransform, BranchStepLeft, StepTop, stepWidth, height - StepTop - 4);
-            PlaceInTracker(hud.count.rectTransform, rowWidth - BranchCountWidth - 6, 0, BranchCountWidth, height);
-            if (done)
+        }
+
+        private void PlaceDoneIcon(TMP_Text step)
+        {
+            step.ForceMeshUpdate();
+            var info = step.textInfo;
+            for (int i = info.characterCount - 1; i >= 0; i--)
             {
-                // The tick sits right after the last character, on whichever line the step ends.
-                hud.step.ForceMeshUpdate();
-                var info = hud.step.textInfo;
-                float x = 0, y = 0;
-                for (int i = info.characterCount - 1; i >= 0; i--)
-                {
-                    var c = info.characterInfo[i];
-                    if (!c.isVisible) continue;
-                    x = c.topRight.x - hud.step.rectTransform.rect.xMin;
-                    y = hud.step.rectTransform.rect.yMax - info.lineInfo[c.lineNumber].ascender;
-                    break;
-                }
-                stepDoneIcon.rectTransform.anchoredPosition = new Vector2(FactoryTextLeft + BranchStepLeft + x + 6, -top - StepTop - y);
+                var c = info.characterInfo[i];
+                if (!c.isVisible) continue;
+                var end = new Vector3(c.topRight.x + 6, info.lineInfo[c.lineNumber].ascender);
+                stepDoneIcon.rectTransform.position = step.transform.TransformPoint(end);
                 stepDoneIcon.gameObject.SetActive(true);
+                break;
             }
-            return top + height + 6;
         }
 
         private void HideFactoryMarkers()

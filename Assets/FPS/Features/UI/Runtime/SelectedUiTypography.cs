@@ -12,11 +12,9 @@ namespace FPS
         private readonly Dictionary<Graphic, float> nominal = new();
         private readonly Dictionary<Graphic, float> applied = new();
         private readonly Dictionary<TMP_Text, (Vector2 Extra, Vector2 Size, Vector2 Position)> adjusted = new();
-        private readonly List<Transform> fixedLayout = new();
         private float lastScale;
         private bool dirty = true;
         public void Refresh() => dirty = true;
-        internal void Exclude(Transform root) => fixedLayout.Add(root);
 
         private void LateUpdate()
         {
@@ -28,7 +26,6 @@ namespace FPS
             var theme = SelectedUiTheme.Current;
             foreach (var graphic in GetComponentsInChildren<Graphic>(true))
             {
-                if (fixedLayout.Exists(root => root != null && graphic.transform.IsChildOf(root))) continue;
                 float size = graphic is TMP_Text tmp ? tmp.fontSize : graphic is Text legacy ? legacy.fontSize : 0;
                 if (size == 0) continue;
                 // A size changed by its owner since our last pass (e.g. document lettering) is the new nominal size.
@@ -46,7 +43,7 @@ namespace FPS
                         label.rectTransform.anchoredPosition += new Vector2(0, previous.Extra.y * (1 - label.rectTransform.pivot.y));
                     }
                     label.fontSize = target;
-                    if (label.GetComponent<ContentSizeFitter>() == null)
+                    if (label.GetComponent<ContentSizeFitter>() == null && label.transform.parent?.GetComponent<LayoutGroup>() == null)
                     {
                         var rect = label.rectTransform;
                         var preferred = label.GetPreferredValues(label.text, label.textWrappingMode == TextWrappingModes.NoWrap ? float.PositiveInfinity : rect.rect.width, float.PositiveInfinity);

@@ -26,7 +26,18 @@ namespace FPS
             || (!doorAnimator.IsInTransition(0) && doorAnimator.GetCurrentAnimatorStateInfo(0).shortNameHash == ClosedState);
 
         public void SetOpen(bool value) => requestedOpen = value;
-        public bool CanInteract => accessObjective != CampaignObjectiveId.None
+        private bool IsFactoryInterlock
+        {
+            get
+            {
+                var chapters = CampaignMissionController.Instance?.chapters;
+                if (chapters == null || chapters.Length == 0) return false;
+                var factory = chapters[(int)CampaignChapter.Factory];
+                return factory != null && (factory.entryDoor == this || factory.exitDoor == this);
+            }
+        }
+
+        public bool CanInteract => accessObjective != CampaignObjectiveId.None && !IsFactoryInterlock
             && CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsSpawned
             && !CampaignMissionController.Instance.BlocksInput;
         public string GetInteractText() => $"[{SurvivalHotbar.Key("Interact", "F")}] INSPECT {displayName?.ToUpperInvariant()}";
@@ -85,7 +96,8 @@ namespace FPS
             {
                 Collider hit = hits[i];
                 if (leaf != null && hit.transform.IsChildOf(leaf)) continue;
-                if (hit.attachedRigidbody != null || hit.GetComponentInParent<PlayerHealth>() != null) return true;
+                if (hit.GetComponentInParent<PlayerHealth>() != null) return true;
+                if (hit.attachedRigidbody != null && hit.GetComponentInParent<EnemyHealth>() == null) return true;
             }
             return false;
         }

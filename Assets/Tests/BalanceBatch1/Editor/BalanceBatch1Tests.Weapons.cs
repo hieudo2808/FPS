@@ -121,45 +121,17 @@ namespace FPS.Tests
             Assert.That(reserve, Is.EqualTo(15));
         }
 
-        // Ammo pass 2026-12-12: a crate refills to full once a third of the reserve is missing (75 -> 25, 24 -> 8).
-        [TestCase(37, 0, 38, 75, 0)]
-        [TestCase(38, 0, 37, 75, 0)]
-        [TestCase(75, 12, 12, 75, 24)]
-        [TestCase(75, 13, 11, 75, 24)]
-        [TestCase(60, 20, 0, 60, 20)]
-        public void CrateWhileHoldingClassic_RefillsPrimaryFirstThenTopsUpClassic(
-            int primaryReserve, int classicReserve, int expectedPack, int expectedPrimary, int expectedClassic)
+        [TestCase(74, 30, 104)]
+        [TestCase(75, 24, 99)]
+        [TestCase(12000, 30, 12030)]
+        [TestCase(int.MaxValue, 30, int.MaxValue)]
+        public void PrimaryCrate_AddsAuthoredPackWithoutRefillThreshold(int before, int pack, int expected)
         {
-            var primary = ScriptableObject.CreateInstance<WeaponData>();
-            var classic = ScriptableObject.CreateInstance<WeaponData>();
-            try
-            {
-                primary.magazineSize = 25;
-                primary.totalAmmo = 100;
-                classic.magazineSize = 12;
-                classic.totalAmmo = 36;
-                var primaryState = new WeaponServerState();
-                primaryState.Restore(new WeaponRuntimeSnapshot { magazineAmmo = 19, reserveAmmo = primaryReserve }, 1);
-                var classicState = new WeaponServerState();
-                classicState.Restore(new WeaponRuntimeSnapshot { magazineAmmo = 8, reserveAmmo = classicReserve }, 2);
-
-                var refill = typeof(WeaponFireHandler).GetMethod("TryAddPrimaryFirstAmmo",
-                    BindingFlags.Static | BindingFlags.NonPublic);
-                Assert.That(refill, Is.Not.Null);
-                object[] args = { primary, primaryState, classic, classicState, 0 };
-
-                Assert.That(refill.Invoke(null, args), Is.EqualTo(expectedPack > 0));
-                Assert.That(args[4], Is.EqualTo(expectedPack));
-                Assert.That(primaryState.ReserveAmmo, Is.EqualTo(expectedPrimary));
-                Assert.That(classicState.ReserveAmmo, Is.EqualTo(expectedClassic));
-                Assert.That(primaryState.MagazineAmmo, Is.EqualTo(19));
-                Assert.That(classicState.MagazineAmmo, Is.EqualTo(8));
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(primary);
-                UnityEngine.Object.DestroyImmediate(classic);
-            }
+            var primary = new WeaponServerState();
+            primary.Restore(new WeaponRuntimeSnapshot { magazineAmmo = 19, reserveAmmo = before }, 1);
+            Assert.That(primary.AddReserveAmmo(pack), Is.EqualTo(expected > before));
+            Assert.That(primary.ReserveAmmo, Is.EqualTo(expected));
+            Assert.That(primary.MagazineAmmo, Is.EqualTo(19));
         }
 
         [Test]

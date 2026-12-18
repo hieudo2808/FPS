@@ -148,7 +148,7 @@ namespace FPS
         {
             if (!CanRunServerLogic() || GameplayClock.IsPaused) return;
             UpdateOperatingContext();
-            if (RunState != DirectorRunState.Active) return;
+            if (RunState != DirectorRunState.Active) { ResetSpawnRequestSnapshot(); idleStart = double.NaN; return; }
             EnsureSpawnEventSubscriptions();
             UpdateAdaptiveDirector();
             UpdateAdaptiveSpawning();
@@ -227,6 +227,43 @@ namespace FPS
             metrics?.RequestBoundary(DirectorServerTick);
         }
 
+        private bool planning, specialRequest, expanded, retried;
+        private float retryAt;
+
+        private void SpawnCampaignWave(SpawnDecision decision)
+        {
+            var service = DirectorSpawnService.Instance;
+            var campaign = CampaignMissionController.Instance;
+            if (service == null || campaign == null || campaign.StagingTank || fighters <= 0 || AdaptiveSpawningBlocked)
+            { spawnTimer = 0; ResetSpawnRequestSnapshot(); return; }
+            if (Time.time < retryAt) return;
+            if (!planning)
+            {
+                planning = true;
+                specialRequest = decision.SpawnSpecial && CurrentPhase == GamePhase.PEAK
+                    && SpecialInfectedRegistry.Instance != null && SpecialInfectedRegistry.Instance.CanSpawnSpecial(CurrentPhase);
+            }
+            var types = DirectorSpawnService.ResolveAnchorTypes(campaign.IsFinale, specialRequest);
+            if (expanded) types |= specialRequest ? CurrentSpawnAnchorTypes : DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale;
+            long began = DirectorTrace.Receiver != null ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
+            SpawnResult result = service.Plan(types, out var plan);
+            DirectorTrace.Receiver?.Invoke($"plan,{DirectorServerTick},{types.ToString().Replace(", ", "+")},{result},{retried},{(System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000000d / System.Diagnostics.Stopwatch.Frequency:F1}");
+            if (result == SpawnResult.Pending) return;
+            if (result == SpawnResult.NoGeometry && !expanded) { expanded = true; return; }
+            if (result == SpawnResult.NoGeometry && specialRequest) { specialRequest = expanded = false; return; }
+            if (result == SpawnResult.DeferredOverload && !specialRequest && !retried)
+            { retried = true; retryAt = Time.time + .5f; return; }
+            if (result == SpawnResult.Selected)
+            {
+                float stat = AdaptiveEnemyStatMultiplier;
+                bool spawned = specialRequest ? SpawnSpecialAt(plan.Position)
+                    : ZombieFactory.Instance.SpawnAt(plan.Position, Quaternion.identity, stat, 1f, stat, plan.Target) != null;
+                if (spawned) service.Commit(plan);
+            }
+            spawnTimer = 0;
+            ResetSpawnRequestSnapshot();
+        }
+
         private void UpdateAdaptiveSpawning()
         {
             if (RunState != DirectorRunState.Active || CampaignMissionController.Instance != null && CampaignMissionController.Instance.SuppressSpawns
@@ -260,8 +297,10 @@ namespace FPS
 
 
             spawnTimer += Time.deltaTime;
-            if (spawnTimer < decision.IntervalSeconds)
-                return;
+            float capacity = pressureInput.ParticipantCount > 0 ? Mathf.Max(1, playerCount) / (float)Mathf.Max(1, fighters) : 1;
+            if (spawnTimer < decision.IntervalSeconds * Mathf.Max(1, capacity)) return;
+            if (CampaignMissionController.Instance != null)
+            { SpawnCampaignWave(decision); return; }
 
             spawnTimer = 0f;
             ResetSpawnRequestSnapshot();
@@ -302,6 +341,9 @@ namespace FPS
 
         private void ResetSpawnRequestSnapshot()
         {
+            if (planning) DirectorSpawnService.Instance?.CancelPlan();
+            planning = specialRequest = expanded = retried = false;
+            retryAt = 0;
             hasSpawnRequestPlayerCount = false;
         }
 
@@ -361,6 +403,12 @@ namespace FPS
             if (!TryGetSpecialSpawnPosition(out Vector3 pos))
                 return false;
 
+            return SpawnSpecialAt(pos);
+        }
+
+        private bool SpawnSpecialAt(Vector3 pos)
+        {
+            if (SpecialInfectedRegistry.Instance == null) return false;
             GameObject special = SpecialInfectedRegistry.Instance.SpawnSpecial(pos, CurrentPhase);
 
             if (special != null)

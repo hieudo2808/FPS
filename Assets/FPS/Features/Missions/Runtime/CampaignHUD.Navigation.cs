@@ -4,6 +4,7 @@ using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine.SceneManagement;
 using UnityEngine.UI;
 using TMPro;
 
@@ -34,9 +35,10 @@ namespace FPS
         private Vector3 routeAnchor, routeDestination;
         private Vector2 lastBearing;
         private bool markerAtEdge, routeUnavailable;
-        private double objectiveWaypointsUntil;
+        private bool waypointsRequested;
         private (CampaignMissionController campaign, CampaignChapter chapter, CampaignPhase phase) waypointContext;
         private readonly Rect[] markerObstacles = new Rect[11];
+        private LineRenderer zoneOutline;
         private readonly Vector3[] hudCorners = new Vector3[4];
         // A finished step stays on the tracker for a moment (tick, muted, "Done") before the next one takes its place.
         private const float StepDoneSeconds = 2f;
@@ -44,13 +46,19 @@ namespace FPS
         private float stepDoneUntil;
         [SerializeField] private Image stepDoneIcon;
         private bool StepDoneActive => stepDone != CampaignObjectiveId.None && Time.unscaledTime < stepDoneUntil;
-        public bool ObjectiveWaypointsVisible => Time.timeAsDouble < objectiveWaypointsUntil;
+        public bool ObjectiveWaypointsVisible => waypointsRequested;
+        public void ToggleObjectiveWaypoints()
+        {
+            if (waypointsRequested) ResetNavigation();
+            else ShowObjectiveWaypoints();
+        }
+
         public void ShowObjectiveWaypoints()
         {
             var campaign = Campaign;
             waypointContext = (campaign, campaign != null ? campaign.State.chapter : default,
                 campaign != null ? campaign.State.phase : default);
-            objectiveWaypointsUntil = Time.timeAsDouble + 8d;
+            waypointsRequested = true;
             nextNavigationUpdate = 0;
             ResetMarkerBearing();
             if (tracker != null) RefreshTracker();
@@ -83,7 +91,7 @@ namespace FPS
             if (TrackedObjectiveId == id) return;
             TrackedObjectiveId = id;
             nextThreatCheck = 0;
-            ResetNavigation();
+            ResetNavigation(false);
             RefreshHintTarget();
             TrackingChanged?.Invoke();
             RefreshTracker();
@@ -133,6 +141,8 @@ namespace FPS
 
         private string NavigationAction() => CampaignRules.TankIsNext(Campaign.State) ? CampaignRules.TankStatus(Campaign.State, Campaign.ContentCatalog)
             : Campaign.State.phase == CampaignPhase.Preparing ? CampaignRules.PartyGateText(Campaign.State.partyGate, true, Campaign.ContentCatalog)
+            : Campaign.State.phase == CampaignPhase.AwaitingParty && Campaign.State.chapter == CampaignChapter.Factory
+                ? FactoryBoarding(Campaign.State.partyGate).step
             : Campaign.State.phase == CampaignPhase.AwaitingParty ? CampaignRules.PartyGateText(Campaign.State.partyGate, false, Campaign.ContentCatalog)
             : UsesBoardingDestination(Campaign.State) ? "B2 freight lift" : ObjectiveAction(TrackedObjectiveId);
 
@@ -156,7 +166,7 @@ namespace FPS
 
         private void ResetNavigation(bool clearWaypoints = true)
         {
-            if (clearWaypoints) objectiveWaypointsUntil = 0;
+            if (clearWaypoints) waypointsRequested = false;
             navigationKey = default;
             routeCorners = Array.Empty<Vector3>();
             nextNavigationUpdate = 0;
@@ -164,6 +174,26 @@ namespace FPS
             if (marker != null) marker.gameObject.SetActive(false);
             HideFactoryMarkers();
             SetRouteUnavailable(false);
+        }
+
+        // Host and clients receive the same phase change. Read the server's authored
+        // volume directly, including the rotated Lab cabin and the road's offset centre.
+        private void RefreshZoneOutline()
+        {
+            var campaign = Campaign;
+            var chapter = campaign != null && campaign.IsSpawned ? campaign.Current : null;
+            var outline = chapter != null && Owner != null && Owner.CanUseCombat
+                ? campaign.State.phase switch
+                {
+                    CampaignPhase.Preparing when chapter.preparationArea != null && chapter.preparationArea.enabled && chapter.preparationArea.gameObject.activeInHierarchy => chapter.preparationOutline,
+                    CampaignPhase.AwaitingParty when chapter.boardingArea != null && chapter.boardingArea.enabled && chapter.boardingArea.gameObject.activeInHierarchy => chapter.boardingOutline,
+                    _ => null
+                } : null;
+            if (zoneOutline != outline && zoneOutline != null) zoneOutline.enabled = false;
+            zoneOutline = outline;
+            if (zoneOutline == null || zoneOutline.enabled) return;
+            zoneOutline.startColor = zoneOutline.endColor = Theme.Accent;
+            zoneOutline.enabled = true;
         }
 
         private void ResetMarkerBearing()
@@ -177,23 +207,25 @@ namespace FPS
         private void UpdateNavigation(PlayerHealth owner)
         {
             var campaign = Campaign;
-            if (campaign == null || !campaign.IsSpawned || owner == null || !owner.CanUseCombat)
+            if (campaign == null || !campaign.IsSpawned || owner == null)
             { ResetNavigation(); return; }
+            if (!owner.CanUseCombat)
+            { ResetNavigation(owner.LifeState != PlayerLifeState.Alive); return; }
             var state = campaign.State;
             var context = (campaign, state.chapter, state.phase);
             if (!waypointContext.Equals(context))
             {
-                objectiveWaypointsUntil = 0;
+                ResetNavigation(waypointContext.campaign != campaign);
                 waypointContext = context;
             }
             if (!HudLayout.GameplayVisible)
             { ResetNavigation(false); return; }
             var phase = state.phase;
             if (phase is not (CampaignPhase.Exploring or CampaignPhase.Preparing) && !UsesBoardingDestination(state))
-            { ResetNavigation(); return; }
+            { ResetNavigation(phase is CampaignPhase.Completed or CampaignPhase.Failed); return; }
             var camera = owner.GetComponent<MouseMovement>()?.BodyCam;
             if (camera == null || !camera.isActiveAndEnabled)
-            { ResetNavigation(); return; }
+            { ResetNavigation(false); return; }
 
             if (FactoryDestinationsActive(state))
             {
@@ -406,7 +438,7 @@ namespace FPS
                 markerObstacles[3] = Rect.MinMaxRect(Mathf.Min(toast.xMin, hudCorners[0].x), Mathf.Min(toast.yMin, hudCorners[0].y),
                     Mathf.Max(toast.xMax, hudCorners[2].x), Mathf.Max(toast.yMax, hudCorners[2].y));
             }
-            else markerObstacles[3] = Rect.MinMaxRect(hudCorners[0].x, safe.yMin + HudLayout.SubtitleBottom * scale, hudCorners[2].x, hudCorners[2].y);
+            else markerObstacles[3] = Rect.MinMaxRect(hudCorners[0].x, ScreenBounds(subtitleBand).yMin, hudCorners[2].x, hudCorners[2].y);
             markerObstacles[4] = new Rect(center - Vector2.one * (20 * scale), Vector2.one * (40 * scale));
             markerObstacles[5] = ScreenBounds(PinnedClueRect);
             markerObstacles[6] = VisibleTextBounds(progress);

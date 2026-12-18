@@ -10,6 +10,34 @@ namespace FPS.Tests
     {
         private const string CatalogPath = "Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset";
 
+        [TestCase(CampaignChapter.Factory, 0, 0, CampaignObjectiveId.FactoryIsolate)]
+        [TestCase(CampaignChapter.Asylum, 2, 3, CampaignObjectiveId.AsylumAccess)]
+        [TestCase(CampaignChapter.Laboratory, 4, 6, CampaignObjectiveId.LabIndex)]
+        public void StartingChapterCarriesOnlyPreviousMandatoryProgress(CampaignChapter chapter,
+            int checkpoint, int files, CampaignObjectiveId firstStep)
+        {
+            var catalog = AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(CatalogPath);
+            var state = CampaignRules.CreateStartState(chapter, catalog);
+            Assert.That(state.chapter, Is.EqualTo(chapter));
+            Assert.That(state.checkpoint, Is.EqualTo(checkpoint));
+            Assert.That(state.phase, Is.EqualTo(CampaignPhase.Insertion));
+            Assert.That(state.tankStage, Is.EqualTo(CampaignTankStage.Dormant));
+            Assert.That(state.factoryTankDefeated, Is.EqualTo(chapter != CampaignChapter.Factory));
+            Assert.That(state.evidenceTransmitted, Is.False);
+            Assert.That(catalog.files.Count(f => state.HasFile(f.id)), Is.EqualTo(files));
+            foreach (var file in catalog.files)
+                Assert.That(state.HasFile(file.id), Is.EqualTo(file.required && file.chapter < chapter), file.title);
+            foreach (var item in catalog.keyItems)
+                Assert.That(item.IsOwned(state), Is.EqualTo(chapter != CampaignChapter.Factory
+                    && item.id == CampaignKeyItemId.FactoryEvidenceCase), item.title);
+            Assert.That(state.Has(CampaignObjectiveId.FactoryRoute), Is.EqualTo(chapter != CampaignChapter.Factory));
+            Assert.That(state.Has(CampaignObjectiveId.AsylumInstall), Is.EqualTo(chapter == CampaignChapter.Laboratory));
+            Assert.That(state.Has(CampaignObjectiveId.AsylumLift), Is.EqualTo(chapter == CampaignChapter.Laboratory));
+            state.phase = CampaignPhase.Exploring;
+            Assert.That(CampaignRules.CanUse(state, firstStep), Is.EqualTo(CampaignResult.Accepted));
+            Assert.That(CampaignRules.ShouldArmTank(state), Is.False);
+        }
+
         [Test]
         public void Format_UsesSpeakingVoiceVariant()
         {
@@ -193,15 +221,14 @@ namespace FPS.Tests
             Assert.That(CampaignRules.RestoreCheckpoint(restored, restored.revision).HasFile(file.id), Is.True);
         }
 
-        [TestCase(CampaignChapter.Factory, false, true)]
-        [TestCase(CampaignChapter.Factory, true, true)]
-        [TestCase(CampaignChapter.Laboratory, false, true)]
-        [TestCase(CampaignChapter.Laboratory, true, false)]
-        [TestCase(CampaignChapter.Asylum, false, false)]
-        [TestCase(CampaignChapter.Asylum, true, false)]
-        public void EncounterNeedsHolder_FactoryAlways_LabUntilReceipt_AsylumNever(CampaignChapter chapter, bool receipt, bool expected)
+        [TestCase(CampaignObjectiveId.FactoryRoute)]
+        [TestCase(CampaignObjectiveId.AsylumLift)]
+        [TestCase(CampaignObjectiveId.LabTransmit)]
+        public void EncounterInstructionsDescribeSinglePress(CampaignObjectiveId id)
         {
-            Assert.That(CampaignRules.EncounterNeedsHolder(chapter, receipt), Is.EqualTo(expected));
+            var objective = LoadCatalog().FindObjective(id);
+            StringAssert.Contains("Press [F] once", objective.hint2);
+            StringAssert.DoesNotContain("stay inside", objective.instructions);
         }
 
         [Test]
@@ -269,16 +296,16 @@ namespace FPS.Tests
 
         [TestCase(true, "preparation area")]
         [TestCase(false, "boarding area")]
-        public void PartyGateCountdown_PreservesActionCountsAndSoloReadyVisibility(bool preparation, string area)
+        public void PartyGateCountdown_ShowsOnlyPhysicalPresenceForTeamAndSolo(bool preparation, string area)
         {
             var gate = new CampaignPartyGateStatus
             {
                 reason = CampaignGateWaitReason.Countdown, countdownRemaining = 3,
-                insideCount = 2, eligibleCount = 3, readyCount = 1
+                insideCount = 2, eligibleCount = 3
             };
             Assert.That(CampaignRules.PartyGateText(gate, preparation, LoadCatalog()),
-                Is.EqualTo($"Remain in the {area} / 3s countdown\n2/3 in zone" + (preparation ? " · READY 1/3" : "")));
-            gate.insideCount = gate.eligibleCount = gate.readyCount = 1;
+                Is.EqualTo($"Remain in the {area} / 3s countdown\n2/3 in zone"));
+            gate.insideCount = gate.eligibleCount = 1;
             Assert.That(CampaignRules.PartyGateText(gate, preparation, LoadCatalog()),
                 Is.EqualTo($"Remain in the {area} / 3s countdown\n1/1 in zone"));
         }

@@ -18,6 +18,12 @@ namespace FPS
         public GameObject SpawnZombie(Vector3 position, Quaternion rotation,
             float hpModifier = 1f, float speedModifier = 1f, float damageModifier = 1f)
         {
+            return SpawnAt(position, rotation, hpModifier, speedModifier, damageModifier, null);
+        }
+
+        internal GameObject SpawnAt(Vector3 position, Quaternion rotation, float hpModifier, float speedModifier,
+            float damageModifier, PlayerHealth planned)
+        {
             if (AIDirector.Instance != null && AIDirector.Instance.AdaptiveSpawningBlocked) return null;
             if (IsClientOnly())
             {
@@ -34,7 +40,8 @@ namespace FPS
 
             bool canUsePooling = usePooling && ZombiePoolManager.Instance != null;
 
-            if (!TryGetNavMeshSpawnPosition(position, out Vector3 navMeshPosition))
+            Vector3 navMeshPosition = position;
+            if (planned == null && !TryGetNavMeshSpawnPosition(position, out navMeshPosition))
             {
 #if UNITY_EDITOR
                 // EditMode tests and prefab validation intentionally run
@@ -82,7 +89,10 @@ namespace FPS
 
             int spawnPlayerCount = GetPlayerCountSnapshot();
             ApplyStats(zombie, data, finalHpMod, finalSpeedMod, finalDamageMod, spawnPlayerCount);
-            BeginCampaignEncounterPursuit(zombie, navMeshPosition);
+            if (planned != null && planned.CanUseCombat && (CampaignMissionController.Instance?.IsFinale == true
+                || AIDirector.Instance?.CurrentPhase == GamePhase.PEAK))
+                zombie.GetComponent<EnemyAI>()?.BeginDirectorPursuit(planned.transform);
+            else BeginCampaignEncounterPursuit(zombie, navMeshPosition);
             OnZombieSpawned?.Invoke(zombie);
 
             if (showDebugLogs)
@@ -130,12 +140,7 @@ namespace FPS
         {
             if (CampaignMissionController.Instance != null)
             {
-                var service = DirectorSpawnService.Instance;
-                if (service != null && (service.TryGetCampaignSpawnPosition(special: false, out var campaignPosition)
-                    || service.TryGetSpawnPosition(
-                        DirectorSpawnAnchorType.Common | DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale, out campaignPosition)))
-                    return SpawnZombie(campaignPosition, Quaternion.identity, hpMod, speedMod, damageMod);
-                return null;
+                return SpawnCampaign(hpMod, speedMod, damageMod, -1);
             }
             if (DirectorSpawnService.Instance != null)
             {
@@ -173,7 +178,18 @@ namespace FPS
 
         public GameObject SpawnZombieAtFairPressurePosition(int playerIndex, float hpMod = 1f, float speedMod = 1f, float damageMod = 1f)
         {
-            return SpawnZombieAtSmartPosition(hpMod, speedMod, damageMod);
+            return CampaignMissionController.Instance != null ? SpawnCampaign(hpMod, speedMod, damageMod, playerIndex)
+                : SpawnZombieAtSmartPosition(hpMod, speedMod, damageMod);
+        }
+
+        private GameObject SpawnCampaign(float hp, float speed, float damage, int preferred)
+        {
+            var service = DirectorSpawnService.Instance;
+            if (service == null || service.Plan(DirectorSpawnService.ResolveAnchorTypes(CampaignMissionController.Instance.IsFinale, false),
+                    out var plan, preferred) != SpawnResult.Selected) return null;
+            var spawned = SpawnAt(plan.Position, Quaternion.identity, hp, speed, damage, plan.Target);
+            if (spawned != null) service.Commit(plan);
+            return spawned;
         }
 
         private bool TryGetFairRegistrySpawnPosition(out Vector3 position)

@@ -153,11 +153,6 @@ namespace FPS
             }
         }
 
-        public void PrepareFirstPersonAnimation()
-        {
-            PrepareFirstPersonPresentation(false);
-        }
-
         public void BindFirstPersonPresentation(Camera aimCamera, Animator armsAnimator)
         {
             if (aimCamera != null)
@@ -248,6 +243,8 @@ namespace FPS
                 || InputManager.Instance.GetFireInputDown() || isReloading || IsEquipping())
                 continuousAutoFire = false;
 
+            if (DirectorTrace.Receiver != null && InputManager.Instance?.GetFireInputDown() == true)
+                DirectorTrace.Receiver($"trigger,{cachedFireHandler?.NetworkManager?.ServerTime.Tick},{cachedFireHandler?.OwnerClientId},{canShoot},{IsEquipping()},{isReloading},{HasCombatPermission()},{currentAmmo},{pendingServerShots}");
             if (!HasCombatPermission())
             {
                 SetCombatAvailability(false);
@@ -323,7 +320,7 @@ namespace FPS
             if (weaponData == null || weaponData.restartFireAnimationPerShot)
                 return;
 
-            bool shouldPlay = !isReloading
+            bool shouldPlay = continuousFirePresentationActive && !isReloading
                 && !combatInputBlocked
                 && HasCombatPermission()
                 && !IsEquipping()
@@ -485,9 +482,7 @@ namespace FPS
                     {
                         try
                         {
-                            ushort before = fireSequence;
-                            FireBullet();
-                            if (fireSequence != before) continuousAutoFire = true;
+                            continuousAutoFire = FireBullet();
                         }
                         catch (System.Exception ex)
                         {
@@ -506,26 +501,27 @@ namespace FPS
                 yield break;
             }
 
+            bool fired = false;
             canShoot = false;
             try
             {
-                FireBullet();
+                fired = FireBullet();
             }
             catch (System.Exception ex)
             {
                 GameLog.Error($"[Weapon] Exception during FireBullet: {ex.Message}\n{ex.StackTrace}");
             }
 
-            yield return new WaitForSeconds(weaponData.FireInterval);
-            canShoot = true;
+            if (fired) yield return new WaitForSeconds(weaponData.FireInterval);
+            canShoot = !isReloading && !combatInputBlocked;
         }
 
-        private void FireBullet()
+        private bool FireBullet()
         {
-            if (weaponData == null) return;
-            if (combatInputBlocked || !HasCombatPermission()) return;
-            if (IsEquipping() || isReloading) return;
-            if (currentAmmo - pendingServerShots <= 0) return;
+            if (weaponData == null) return false;
+            if (combatInputBlocked || !HasCombatPermission()) return false;
+            if (IsEquipping() || isReloading) return false;
+            if (currentAmmo - pendingServerShots <= 0) return false;
 
             PlayerMovement movement = cachedFireHandler != null
                 ? cachedFireHandler.GetComponent<PlayerMovement>()
@@ -533,11 +529,11 @@ namespace FPS
             if (movement == null || !movement.TryGetLatestFireReference(
                     out uint inputSequence, out int inputTick))
             {
-                return;
+                return false;
             }
 
             Camera cam = ResolveAimCamera();
-            if (cam == null) return;
+            if (cam == null) return false;
 
             // The shot keeps the scoped accuracy of the input sample that fired it,
             // then starts lowering the physical scope so the owner can see the
@@ -554,6 +550,56 @@ namespace FPS
             }
             aimed &= weaponData.supportsAim;
             stabilityContext.aimed = aimed;
+            Ray centerRay = new Ray(cam.transform.position, shotDirection);
+            ushort sequence = unchecked(++fireSequence);
+            ulong ownerClientId = cachedFireHandler != null ? cachedFireHandler.OwnerClientId : 0;
+            byte weaponSlot = (byte)Mathf.Clamp(
+                cachedWeaponManager != null ? cachedWeaponManager.CurrentWeaponIndex : 0,
+                0,
+                byte.MaxValue);
+            bool networkRequest = cachedFireHandler != null
+                && cachedFireHandler.IsSpawned
+                && cachedFireHandler.NetworkManager != null
+                && cachedFireHandler.NetworkManager.IsListening;
+            var profile = weaponData.recoilPattern;
+            uint shotSeed = WeaponBallistics.BuildShotSeed(ownerClientId, sequence, weaponSlot);
+            double now = StabilityTime;
+            bool continuousAuto = weaponData.fireMode == FireMode.Auto && continuousAutoFire;
+            bool host = networkRequest && cachedFireHandler.IsHost;
+            float spread = 0f;
+            if (networkRequest)
+            {
+                DirectorTrace.Receiver?.Invoke($"command,{cachedFireHandler.NetworkManager.ServerTime.Tick},{ownerClientId},{sequence},{inputTick},{inputSequence}");
+                var command = new FireCommand
+                {
+                    sequence = sequence,
+                    inputTick = inputTick,
+                    estimatedServerTick = movement.EstimateActionTick(inputTick),
+                    inputSequence = inputSequence,
+                    weaponSlot = weaponSlot,
+                    continuousAuto = continuousAuto,
+                };
+                // Host already receives authoritative ammo and stability synchronously.
+                // Never predict the same shot twice or animate a rejected request.
+                if (host && !cachedFireHandler.TryFireHost(command, out spread, out autoNextFireTime))
+                    return false;
+                if (!host)
+                {
+                    pendingServerShots++;
+                    cachedFireHandler.RequestFireServerRpc(command);
+                }
+            }
+            if (!host)
+            {
+                spread = profile != null && profile.useStabilityCurves
+                    ? stabilityPrediction.Fire(profile, weaponData.FireInterval, sequence, now,
+                        stabilityContext, shotSeed, networkRequest, continuousAuto)
+                    : weaponData.GetSpreadAngle(aimed);
+                if (weaponData.fireMode == FireMode.Auto)
+                    autoNextFireTime = WeaponFireClock.ShotTime(now, autoNextFireTime,
+                        weaponData.FireInterval, continuousAuto) + weaponData.FireInterval;
+            }
+            spread *= cachedInfection != null ? cachedInfection.WeaponSwayMultiplier : 1f;
             if (aimed)
                 GameLog.Info(() => $"[ADS] {name} shot {Vector3.Angle(cam.transform.forward, shotDirection):0.00} deg off the sight frame={Time.frameCount}");
             if (aimed && weaponData.exitAimAfterShot)
@@ -575,50 +621,12 @@ namespace FPS
                 cachedWeaponManager?.TriggerAnimation("Fire");
             ResolveAudio()?.Fire(weaponData);
 
-            Ray centerRay = new Ray(cam.transform.position, shotDirection);
-            ushort sequence = unchecked(++fireSequence);
-            ulong ownerClientId = cachedFireHandler != null ? cachedFireHandler.OwnerClientId : 0;
-            byte weaponSlot = (byte)Mathf.Clamp(
-                cachedWeaponManager != null ? cachedWeaponManager.CurrentWeaponIndex : 0,
-                0,
-                byte.MaxValue);
-            bool networkRequest = cachedFireHandler != null
-                && cachedFireHandler.IsSpawned
-                && cachedFireHandler.NetworkManager != null
-                && cachedFireHandler.NetworkManager.IsListening;
-            var profile = weaponData.recoilPattern;
-            uint shotSeed = WeaponBallistics.BuildShotSeed(ownerClientId, sequence, weaponSlot);
-            double now = StabilityTime;
-            bool continuousAuto = weaponData.fireMode == FireMode.Auto && continuousAutoFire;
-            float spread = profile != null && profile.useStabilityCurves
-                ? stabilityPrediction.Fire(profile, weaponData.FireInterval, sequence, now,
-                    stabilityContext, shotSeed, networkRequest, continuousAuto)
-                : weaponData.GetSpreadAngle(aimed);
-            if (weaponData.fireMode == FireMode.Auto)
-                autoNextFireTime = WeaponFireClock.ShotTime(now, autoNextFireTime,
-                    weaponData.FireInterval, continuousAuto) + weaponData.FireInterval;
-            spread *= cachedInfection != null ? cachedInfection.WeaponSwayMultiplier : 1f;
             if (recoilController != null && profile != null && profile.useStabilityCurves)
                 recoilController.Bind(this, aimed, shotSeed);
-            SpawnVisualProjectiles(
-                centerRay.origin,
-                centerRay.direction,
-                shotSeed,
-                aimed, spread);
-            if (networkRequest)
-            {
-                pendingServerShots++;
-                cachedFireHandler.RequestFireServerRpc(new FireCommand
-                {
-                    sequence = sequence,
-                    inputTick = inputTick,
-                    estimatedServerTick = movement.EstimateActionTick(inputTick),
-                    inputSequence = inputSequence,
-                    weaponSlot = weaponSlot,
-                    continuousAuto = continuousAuto,
-                });
-            }
-            else
+            // Predict the trigger locally. Only confirmed rounds leave tracers and impacts.
+            if (!networkRequest || host)
+                SpawnVisualProjectiles(centerRay.origin, centerRay.direction, shotSeed, aimed, spread);
+            if (!networkRequest)
             {
                 // Offline/editor fallback has no server to acknowledge the shot.
                 currentAmmo = Mathf.Max(0, currentAmmo - 1);
@@ -626,6 +634,7 @@ namespace FPS
                 if (HUDManager.HasInstance)
                     HUDManager.Instance.UpdateAmmoInfo();
             }
+            return true;
         }
 
         // The viewmodel is drawn by the weapon camera (its own FOV) but tracers are drawn by the
@@ -1228,10 +1237,12 @@ namespace FPS
             float easedBlend = Mathf.SmoothStep(0f, 1f, aimBlend);
 
             float worldFov = CurrentWorldFov;
-            cachedCamera.fieldOfView = Mathf.Lerp(
-                worldFov,
-                weaponData.aimedWorldFov * (worldFov / SettingsManager.DefaultFieldOfView),
-                easedBlend);
+            // Cinemachine owns the display framing through both the focus and return blends.
+            if (!CampaignHUD.OwnsTerminalLens(cachedCamera))
+                cachedCamera.fieldOfView = Mathf.Lerp(
+                    worldFov,
+                    weaponData.aimedWorldFov * (worldFov / SettingsManager.DefaultFieldOfView),
+                    easedBlend);
             if (cachedMouseMovement != null)
             {
                 cachedMouseMovement.SetLookSensitivityMultiplier(Mathf.Lerp(
@@ -1284,7 +1295,7 @@ namespace FPS
                 && InputManager.Instance.GetAimInput();
             aimRequested = false;
             aimBlend = 0f;
-            if (cachedCamera != null && aimPresentationInitialized)
+            if (cachedCamera != null && aimPresentationInitialized && !CampaignHUD.OwnsTerminalLens(cachedCamera))
                 cachedCamera.fieldOfView = CurrentWorldFov;
             if (cachedMouseMovement != null)
                 cachedMouseMovement.SetLookSensitivityMultiplier(1f);

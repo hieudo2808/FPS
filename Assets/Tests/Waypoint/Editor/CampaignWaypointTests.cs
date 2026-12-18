@@ -11,24 +11,24 @@ namespace FPS.Tests
         private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
 
         [Test]
-        public void PulseRefreshesToEightGameplaySecondsAndSurvivesAnOverlayReset()
+        public void WaypointToggleSurvivesOverlayUntilDamageOrManualDismissal()
         {
             var root = new GameObject("Inactive waypoint HUD test");
             root.SetActive(false);
             try
             {
                 var hud = root.AddComponent<CampaignHUD>();
-                var deadline = typeof(CampaignHUD).GetField("objectiveWaypointsUntil", PrivateInstance);
-                double before = Time.timeAsDouble;
-                hud.ShowObjectiveWaypoints();
-                Assert.That((double)deadline.GetValue(hud), Is.InRange(before + 8d, Time.timeAsDouble + 8d));
+                hud.ToggleObjectiveWaypoints();
                 Assert.That(hud.ObjectiveWaypointsVisible, Is.True);
-
-                deadline.SetValue(hud, Time.timeAsDouble + 2d);
+                hud.ToggleObjectiveWaypoints();
+                Assert.That(hud.ObjectiveWaypointsVisible, Is.False);
+                hud.ToggleObjectiveWaypoints();
+                typeof(CampaignHUD).GetMethod("OnDamageReceived", PrivateInstance).Invoke(hud,
+                    new object[] { 1f, Vector3.zero, false, DamageType.Melee });
+                Assert.That(hud.ObjectiveWaypointsVisible, Is.False);
                 hud.ShowObjectiveWaypoints();
-                Assert.That((double)deadline.GetValue(hud), Is.EqualTo(Time.timeAsDouble + 8d).Within(.05d));
                 typeof(CampaignHUD).GetMethod("ResetNavigation", PrivateInstance).Invoke(hud, new object[] { false });
-                Assert.That(hud.ObjectiveWaypointsVisible, Is.True, "Opening an overlay must preserve the paused pulse.");
+                Assert.That(hud.ObjectiveWaypointsVisible, Is.True, "Opening an overlay must preserve the active marker.");
                 typeof(CampaignHUD).GetMethod("ResetNavigation", PrivateInstance).Invoke(hud, new object[] { true });
                 Assert.That(hud.ObjectiveWaypointsVisible, Is.False, "Leaving the campaign must clear old markers.");
             }

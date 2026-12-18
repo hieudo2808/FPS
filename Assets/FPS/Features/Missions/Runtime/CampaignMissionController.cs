@@ -18,6 +18,7 @@ namespace FPS
         public CampaignSupply[] supplies;
         public CampaignDoor[] doors;
         [SerializeField] private PlayableDirector endingDirector;
+        [SerializeField] private HelicopterInsertionRappel insertionPresentation;
         [SerializeField] private WorldRecoveryService worldRecoveryService;
         [SerializeField] private PlayerPrefabCatalog playerPrefabCatalog;
         public CampaignInteractable[] fileSources = Array.Empty<CampaignInteractable>();
@@ -25,9 +26,24 @@ namespace FPS
         private readonly NetworkVariable<FixedString4096Bytes> replicatedState = new();
         private readonly NetworkVariable<FixedString4096Bytes> replicatedSummary = new();
         private readonly NetworkVariable<double> phaseStarted = new();
-        private readonly NetworkVariable<int> readyCount = new();
         private readonly NetworkVariable<bool> transferLocked = new();
         private NetworkList<FixedString64Bytes> claimedSupplies;
+        private struct AmmoClaim : INetworkSerializable, IEquatable<AmmoClaim>
+        {
+            public ulong owner;
+            public FixedString64Bytes supply;
+            public bool Equals(AmmoClaim other) => owner == other.owner && supply.Equals(other.supply);
+            public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+            {
+                serializer.SerializeValue(ref owner);
+                serializer.SerializeValue(ref supply);
+            }
+        }
+        private NetworkList<AmmoClaim> ammoClaims;
+        private readonly NetworkVariable<bool> labAmmoChosen = new();
+        public bool LabAmmoChosen => labAmmoChosen.Value;
+        public bool HasAmmoClaim(PlayerHealth player, string id) => player != null && ammoClaims != null
+            && ammoClaims.Contains(new AmmoClaim { owner = player.StablePlayerId.Value, supply = new FixedString64Bytes(id) });
         private CampaignState state = new();
         private CampaignCheckpoint checkpoint, failedSaveCheckpoint;
         private bool diskResumePending;
@@ -35,7 +51,6 @@ namespace FPS
         private readonly List<ulong> holdClients = new();
         private readonly List<PlayerHealth> slowTransferPlayers = new();
         private readonly HashSet<ulong> releaseRequired = new();
-        private readonly HashSet<ulong> ready = new();
         private readonly HashSet<ulong> knownPlayers = new();
         // Players who were in the fight at some point this session, late joiners included (R1-1).
         private readonly HashSet<ulong> tookPart = new();
@@ -46,10 +61,8 @@ namespace FPS
         private readonly Dictionary<ulong, ulong> clientPlayers = new();
         private readonly Dictionary<ulong, double> disconnected = new();
         private readonly Dictionary<ulong, PlayerRuntimeSnapshot> rosterSnapshots = new();
-        private double boardingSince = -1, closingSince = -1, countdownSince = -1, readingUntil, nextBeatAt;
+        private double closingSince = -1, readingUntil, nextBeatAt;
         private double insertionDurationSeconds;
-        private double holderMissingSince, encounterUpdatedAt;
-        private bool encounterStalled;
         private float updateBudget;
         private bool initialized;
         private bool transferred;
@@ -71,10 +84,15 @@ namespace FPS
         private double InteractionNow => IsSpawned && NetworkManager != null ? NetworkManager.ServerTime.Time : Time.unscaledTimeAsDouble;
         public double PhaseStarted => phaseStarted.Value;
         public float Remaining => Mathf.Max(0, settings.Duration(state.chapter) - (float)(Now - phaseStarted.Value));
-        public int ReadyCount => readyCount.Value;
-        // Reading the manifest completes its objective through the file alone, so it counts as starting the run.
-        public bool CanResumeSavedCampaign => IsServer && (state.phase == CampaignPhase.Failed || state.chapter == CampaignChapter.Factory && state.checkpoint == 0
-            && state.completed == 0 && !state.HasFile(CampaignFileId.FactoryManifest));
+        private ulong openingObjectives;
+        // The manifest and lab index can complete a step through the file alone.
+        public bool CanResumeSavedCampaign => IsServer && (state.phase == CampaignPhase.Failed
+            || state.completed == openingObjectives && state.checkpoint == (int)state.chapter * 2
+            && (state.chapter != CampaignChapter.Factory || !state.HasFile(CampaignFileId.FactoryManifest))
+            && (state.chapter != CampaignChapter.Laboratory || !state.HasFile(CampaignFileId.LabIndex)));
+        internal float Descent => state != null && state.chapter == CampaignChapter.Asylum
+            && state.phase == CampaignPhase.Transitioning && transferLocked.Value && settings != null
+            ? Mathf.Clamp01((float)(Now - phaseStarted.Value) / Mathf.Max(settings.transferSeconds, .01f)) : 0f;
         public bool IsFinale => state.phase == CampaignPhase.Encounter;
         public bool SuppressSpawns => !initialized || state.phase is CampaignPhase.Insertion or CampaignPhase.Preparing or CampaignPhase.AwaitingParty or CampaignPhase.Transitioning or CampaignPhase.Completed or CampaignPhase.Failed || Now < readingUntil;
         public bool BlocksInput => state.phase is CampaignPhase.Insertion or CampaignPhase.Completed or CampaignPhase.Failed || transferLocked.Value;
@@ -101,6 +119,7 @@ namespace FPS
             if (Instance != null && Instance != this) { enabled = false; return; }
             Instance = this;
             claimedSupplies = new NetworkList<FixedString64Bytes>();
+            ammoClaims = new NetworkList<AmmoClaim>();
             insertionRoster = new NetworkList<CampaignInsertionParticipant>();
             HudSignals.NotifySourcesChanged();
         }
@@ -108,14 +127,17 @@ namespace FPS
         {
             feedbackBuffer.Reset();
             CampaignHUD.Instance?.ResetDialogue(newSession: true);
-            readyCount.OnValueChanged += OnReadyCount;
             transferLocked.OnValueChanged += OnTransferLock;
             replicatedState.OnValueChanged += OnState;
             replicatedSummary.OnValueChanged += OnSummary;
             if (IsServer)
             {
                 initialized = false; insertionReady.Value = false; insertionRoster.Clear();
-                state = new CampaignState(); publishedFiles = 0; BeginAttempt(); phaseStarted.Value = Now; Publish();
+                var start = NetworkGameManager.Instance?.StartingChapter ?? CampaignChapter.Factory;
+                state = CampaignRules.CreateStartState(start, ContentCatalog);
+                openingObjectives = state.completed;
+                publishedFiles = state.discoveredFiles;
+                BeginAttempt(); phaseStarted.Value = Now; Publish();
                 NetworkManager.OnClientDisconnectCallback += OnDisconnected;
             }
             else
@@ -128,14 +150,14 @@ namespace FPS
         }
         public override void OnNetworkDespawn()
         {
+            FinishCheckpointWrite();
             InputManager.CinematicInputBlocked = false;
-            if (endingDirector != null && endingDirector.playableGraph.IsValid()) endingDirector.Stop();
+            StopEnding();
             feedbackBuffer.Reset();
             ReleaseTankTracking();
             CampaignHUD.Instance?.ResetDialogue();
             if (dialogueSpecialRegistry != null) dialogueSpecialRegistry.OnSpecialSpawned -= OnSpecialSpawned;
             dialogueSpecialRegistry = null;
-            readyCount.OnValueChanged -= OnReadyCount;
             transferLocked.OnValueChanged -= OnTransferLock;
             replicatedState.OnValueChanged -= OnState;
             replicatedSummary.OnValueChanged -= OnSummary;
@@ -144,20 +166,31 @@ namespace FPS
         private void OnDisable()
         {
             InputManager.CinematicInputBlocked = false;
-            if (endingDirector != null && endingDirector.playableGraph.IsValid()) endingDirector.Stop();
+            StopEnding();
         }
         private void SyncCinematicInputBlock() =>
-            InputManager.CinematicInputBlocked = IsSpawned && state != null && state.phase == CampaignPhase.Insertion;
+            InputManager.CinematicInputBlocked = IsSpawned && state != null
+                && (state.phase == CampaignPhase.Insertion || (state.phase == CampaignPhase.Completed && !endingFinished));
         public override void OnDestroy()
         {
             if (Instance == this) { Instance = null; HudSignals.NotifySourcesChanged(); }
             claimedSupplies?.Dispose();
+            ammoClaims?.Dispose();
             insertionRoster?.Dispose();
             base.OnDestroy();
         }
-        private void OnReadyCount(int before, int after) => Changed?.Invoke();
-        private void OnTransferLock(bool before, bool after) => Changed?.Invoke();
-        private void OnState(FixedString4096Bytes before, FixedString4096Bytes after) => Decode(after);
+        private void OnTransferLock(bool before, bool after)
+        {
+            // On the host, releasing the lock during SetPhase is published with the new chapter.
+            if (!IsServer || after || state.phase == CampaignPhase.Transitioning) Changed?.Invoke();
+        }
+        private void OnState(FixedString4096Bytes before, FixedString4096Bytes after)
+        {
+            // Publish already refreshes the host. Decoding its own JSON would repeat all
+            // chapter, pickup and HUD work and replace the authoritative state mid-update.
+            if (!IsServer) Decode(after);
+            else feedbackBuffer.Apply(state, DeliverObjectiveFeedback);
+        }
         private void OnSummary(FixedString4096Bytes before, FixedString4096Bytes after)
         {
             runSummary = after.Length > 0 ? JsonUtility.FromJson<CampaignRunSummary>(after.ToString()) : null;
@@ -302,13 +335,14 @@ namespace FPS
         private void SetPhase(CampaignPhase phase)
         {
             CampaignPhase previous = state.phase;
-            state.phase = phase; phaseStarted.Value = Now; boardingSince = closingSince = countdownSince = -1;
-            if (phase == CampaignPhase.Encounter)
+            if (phase != CampaignPhase.Transitioning && !(phase == CampaignPhase.AwaitingParty && previous == CampaignPhase.Transitioning))
+            { factoryDeadline = -1; nextArrivalCheck = 0; }
+            if (phase == CampaignPhase.Transitioning)
             {
-                holderMissingSince = -1;
-                encounterUpdatedAt = phaseStarted.Value;
-                encounterStalled = false;
+                populationCleared = false;
+                labSeats.Clear();
             }
+            state.phase = phase; phaseStarted.Value = Now; closingSince = -1;
             state.partyGate = default;
             if (phase != CampaignPhase.Transitioning) { transferLocked.Value = false; boardingOverrideUsed = false; }
             if (phase is CampaignPhase.Preparing or CampaignPhase.AwaitingParty or CampaignPhase.Completed or CampaignPhase.Failed)
@@ -317,12 +351,18 @@ namespace FPS
             if (phase == CampaignPhase.Failed) { ReleaseTankTracking(); ResetDialogueRpc(); }
             if (phase == CampaignPhase.Completed && IsServer)
             {
+                FinishCheckpointWrite();
                 failedSaveCheckpoint = null;
                 try { CampaignCheckpoint.Retire(); }
                 catch (Exception ex) when (ex is System.IO.IOException or UnauthorizedAccessException)
                 { Debug.LogWarning($"Campaign checkpoint could not be retired: {ex.Message}"); }
             }
             if (phase is CampaignPhase.Completed or CampaignPhase.Failed) PublishRunSummary();
+            if (phase == CampaignPhase.Exploring && previous is CampaignPhase.Insertion or CampaignPhase.Transitioning)
+            {
+                DiscoverAutomaticFiles();
+                SaveCheckpoint((int)state.chapter * 2, preserveContinue: previous == CampaignPhase.Insertion);
+            }
             Publish();
             EmitPhaseDialogue(phase, previous);
         }
@@ -389,17 +429,9 @@ namespace FPS
 
         private void Update()
         {
+            if (checkpointWrite != null && checkpointWrite.IsCompleted) FinishCheckpointWrite();
             if (!IsSpawned || settings == null) return;
-            if (endingDirector != null)
-            {
-                if (state.phase == CampaignPhase.Completed)
-                {
-                    if (!endingDirector.playableGraph.IsValid()) endingDirector.Play();
-                    endingDirector.time = Math.Clamp(Now - phaseStarted.Value, 0d, endingDirector.duration);
-                    endingDirector.Evaluate();
-                }
-                else if (endingDirector.playableGraph.IsValid()) endingDirector.Stop();
-            }
+            TickEnding();
             ApplyDoorTargets();
             if(IsServer && doors!=null)
             {
@@ -421,9 +453,8 @@ namespace FPS
                 if (state.phase == CampaignPhase.Insertion)
                 {
                     if (!PrepareInsertionParty()) return;
-                    var presentation = FindAnyObjectByType<HelicopterInsertionRappel>();
-                    insertionDurationSeconds = presentation != null
-                        ? presentation.Duration
+                    insertionDurationSeconds = insertionPresentation != null
+                        ? insertionPresentation.Duration
                         : settings.insertionSeconds;
                 }
                 else if (!Players.Any(p => p.IsInputReady)) return;
@@ -433,7 +464,15 @@ namespace FPS
                     if (state.phase == CampaignPhase.Insertion && !IsInsertionParticipant(p.StablePlayerId.Value)) p.SetCampaignSpectating();
                 }
                 initialized = true; phaseStarted.Value = Now; ConfigureChapterServices();
-                if (state.phase == CampaignPhase.Insertion) EmitDialogue(CampaignDialogueId.InsertionBriefing);
+                if (state.phase == CampaignPhase.Insertion)
+                {
+                    if (state.chapter == CampaignChapter.Factory) EmitDialogue(CampaignDialogueId.InsertionBriefing);
+                    else
+                    {
+                        SetPhase(CampaignPhase.Exploring);
+                        readingUntil = Now + settings.readingGraceSeconds;
+                    }
+                }
             }
             updateBudget += Time.deltaTime;
             if (updateBudget < .1f) return;
@@ -448,7 +487,7 @@ namespace FPS
             {
                 case CampaignPhase.Insertion:
                     if (Now - phaseStarted.Value >= insertionDurationSeconds)
-                    { SetPhase(CampaignPhase.Exploring); SaveCheckpoint(0); }
+                        SetPhase(CampaignPhase.Exploring);
                     break;
                 case CampaignPhase.Preparing: UpdatePreparation(); break;
                 case CampaignPhase.Encounter: UpdateEncounter(); break;
@@ -483,7 +522,7 @@ namespace FPS
         private void OnDisconnected(ulong client)
         {
             DisconnectInsertionParticipant(client);
-            holds.Remove(client); releaseRequired.Remove(client); ready.Remove(client); readyCount.Value = ready.Count;
+            holds.Remove(client); releaseRequired.Remove(client);
             // A grace timer prevents a transient disconnect from immediately closing a gate.
             if (clientPlayers.TryGetValue(client, out ulong id)) disconnected[id] = Now + settings.disconnectGraceSeconds;
             clientPlayers.Remove(client);
@@ -503,7 +542,7 @@ namespace FPS
 
         private void UpdatePreparation()
         {
-            int eligible = 0, inside = 0, readyPlayers = 0, readyInside = 0, downed = 0;
+            int eligible = 0, inside = 0, downed = 0;
             var clients = NetworkManager.ConnectedClientsList;
             for (int i = 0; i < clients.Count; i++)
             {
@@ -511,74 +550,116 @@ namespace FPS
                 if (p == null || p.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating) continue;
                 eligible++;
                 if (p.LifeState == PlayerLifeState.Downed) downed++;
-                bool isReady = ready.Contains(p.OwnerClientId);
-                if (isReady) readyPlayers++;
-                if (!p.CanUseCombat || !Current.Contains(Current.preparationArea, p.transform.position)) continue;
-                inside++;
-                if (isReady) readyInside++;
+                if (p.CanUseCombat && InPreparationArea(p)) inside++;
             }
 
-            bool evadeTank = state.chapter == CampaignChapter.Asylum && state.tankStage == CampaignTankStage.Active;
-            int qualified = evadeTank || eligible == 1 ? inside : readyInside;
-            var gate = CampaignRules.EvaluatePartyGate(true, eligible, inside, readyPlayers, qualified,
-                downed, HasDisconnectGrace(), CampaignRules.TankAllowsExit(state),
+            var gate = CampaignRules.EvaluatePartyGate(eligible, inside, downed, HasDisconnectGrace(),
+                state.chapter != CampaignChapter.Factory || CampaignRules.TankAllowsExit(state),
                 settings.readyTimeoutSeconds - (float)(Now - phaseStarted.Value));
-            if (!gate.canCountdown) { countdownSince = -1; PublishPartyGate(gate); return; }
-            if (countdownSince < 0) countdownSince = Now;
-            gate.countdownRemaining = Mathf.Max(0, Mathf.CeilToInt(settings.preparationSeconds - (float)(Now - countdownSince)));
-            PublishPartyGate(gate);
-            if (Now - countdownSince < settings.preparationSeconds) return;
+            if (!gate.canCountdown) { PublishPartyGate(gate); return; }
             SaveCheckpoint((int)state.chapter * 2 + 1, preparing: true);
-            ready.Clear(); readyCount.Value = 0;
             SetPhase(CampaignPhase.Encounter);
             AIDirector.Instance?.RequestCrescendo("campaign finale", settings.Duration(state.chapter), sustainUntilExpiry: true);
         }
         private void UpdateEncounter()
         {
             double now = Now;
-            if (CampaignRules.EncounterNeedsHolder(state.chapter, state.evidenceTransmitted) && UpdateEncounterStall(now)) return;
             double elapsed = now - phaseStarted.Value;
             if (state.chapter == CampaignChapter.Laboratory && !state.evidenceTransmitted
                 && elapsed >= CampaignSettings.LabTransmitThreshold(settings.labEvidenceTransmitSeconds, settings.labEncounterSeconds))
             { state.evidenceTransmitted = true; Publish(); EmitDialogue(CampaignDialogueId.EvidenceTransmitted); }
             if (elapsed >= settings.Duration(state.chapter)) SetPhase(CampaignPhase.AwaitingParty);
         }
-        private bool UpdateEncounterStall(double now)
+        // The co-op deadline starts once, when the first player reaches the road. Leaving the zone
+        // cannot reset the deadline or hold the rest of the squad hostage.
+        private double factoryDeadline = -1;
+        private double nextArrivalCheck;
+        private readonly Vector3[] reservedArrivals = new Vector3[4];
+
+        // The two sealed interiors in GameScene face different directions. Preserve
+        // offsets relative to the doors, and reserve a safe fallback for each rider.
+        private readonly Dictionary<ulong, Pose> labSeats = new(4);
+        internal static Pose CabinArrival(Pose rider, Vector3 source, Vector3 destination, Quaternion turn)
         {
-            double previousUpdate = encounterUpdatedAt;
-            encounterUpdatedAt = now;
-            if (HasEncounterHolder())
+            Vector3 offset = rider.position - source;
+            offset.y = 0;
+            return new Pose(destination + turn * offset, turn * rider.rotation);
+        }
+
+        private bool PrepareLabArrival()
+        {
+            var lab = chapters[(int)CampaignChapter.Laboratory];
+            var area = Current.boardingArea;
+            if (lab == null || lab.arrivals == null || lab.arrivals.Length == 0 || area == null) return false;
+            var origin = area.transform.TransformPoint(area.center);
+            var centre = Vector3.zero;
+            foreach (var marker in lab.arrivals) centre += marker.position;
+            centre /= lab.arrivals.Length;
+            var exit = Current.entryDoor == null ? -area.transform.forward
+                : Vector3.ProjectOnPlane(Current.entryDoor.transform.position - origin, Vector3.up);
+            var turn = lab.arrivals[0].rotation * Quaternion.Inverse(Quaternion.LookRotation(
+                exit.sqrMagnitude > .01f ? exit : -area.transform.forward));
+            foreach (var p in Players)
             {
-                holderMissingSince = -1;
-                if (!encounterStalled) return false;
-
-                phaseStarted.Value += now - previousUpdate;
-                encounterStalled = false;
-                AIDirector.Instance?.RequestCrescendo("campaign finale", Remaining, sustainUntilExpiry: true);
-                return false;
+                ulong id = p.StablePlayerId.Value;
+                if (labSeats.ContainsKey(id)) continue;
+                var rider = new Pose(p.transform.position, p.transform.rotation);
+                Pose landing = CabinArrival(rider, origin, centre, turn);
+                bool inside = !p.IsDead && Current.Contains(area, rider.position);
+                bool Available(Vector3 position)
+                {
+                    foreach (var seat in labSeats.Values)
+                        if ((position - seat.position).sqrMagnitude < 1f) return false;
+                    return CampaignPlacement.TryFloor(lab, position, out _) && CampaignPlacement.Clear(position);
+                }
+                if (!inside || !Available(landing.position))
+                {
+                    bool found = false;
+                    foreach (var marker in lab.arrivals)
+                    {
+                        if (!Available(marker.position)) continue;
+                        landing.position = marker.position;
+                        if (!inside) landing.rotation = marker.rotation;
+                        found = true;
+                        break;
+                    }
+                    if (!found) return false;
+                }
+                labSeats.Add(id, landing);
+                return false; // spread physics checks over the six-second trip
             }
-
-            if (holderMissingSince < 0) holderMissingSince = now;
-            double stallStartsAt = holderMissingSince + settings.encounterHolderGraceSeconds;
-            if (now <= stallStartsAt) return false;
-
-            // Replicate the same clock correction used to freeze the server's encounter thresholds.
-            phaseStarted.Value += now - Math.Max(previousUpdate, stallStartsAt);
-            encounterStalled = true;
-            EmitDialogue(state.chapter == CampaignChapter.Factory
-                ? CampaignDialogueId.FactoryEncounterStalled : CampaignDialogueId.LabEncounterStalled);
             return true;
         }
-        private bool HasEncounterHolder()
+
+        private bool ReserveHospitalArrivals()
         {
-            var clients = NetworkManager.ConnectedClientsList;
-            for (int i = 0; i < clients.Count; i++)
+            if (Now < nextArrivalCheck) return false;
+            nextArrivalCheck = Now + .5;
+            var hospital = chapters[(int)CampaignChapter.Asylum];
+            if (hospital == null || hospital.arrivals == null || hospital.arrivals.Length == 0) return false;
+            int count = 0;
+            foreach (var p in Players)
             {
-                var player = GetConnectedPlayer(clients[i]);
-                if (player != null && player.CanUseCombat && InPreparationArea(player)) return true;
+                if (count == reservedArrivals.Length) return false;
+                bool found = false;
+                for (int i = 0; i < hospital.arrivals.Length; i++)
+                {
+                    var start = hospital.arrivals[(count + i) % hospital.arrivals.Length];
+                    if (start == null || !CampaignPlacement.TryReconnectPosition(hospital, start.position,
+                        p.StablePlayerId.Value, out var position)) continue;
+                    bool overlap = false;
+                    for (int k = 0; k < count; k++)
+                        if ((position - reservedArrivals[k]).sqrMagnitude < 1.21f) { overlap = true; break; }
+                    if (overlap) continue;
+                    reservedArrivals[count++] = position;
+                    found = true;
+                    break;
+                }
+                if (!found) return false;
             }
-            return false;
+            return count > 0;
         }
+
         private void UpdateBoarding()
         {
             int eligible = 0, inside = 0, downed = 0;
@@ -589,26 +670,84 @@ namespace FPS
                 if (p == null || p.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating) continue;
                 eligible++;
                 if (p.LifeState == PlayerLifeState.Downed) downed++;
-                if (p.CanUseCombat && Current.Contains(Current.boardingArea, p.transform.position)) inside++;
+                if (p.CanUseCombat && IsBoarded(p)) inside++;
             }
 
-            var gate = CampaignRules.EvaluatePartyGate(false, eligible, inside, 0, inside,
-                downed, HasDisconnectGrace(), CampaignRules.TankAllowsExit(state),
-                settings.boardingTimeoutSeconds - (float)(Now - phaseStarted.Value));
-            if (!gate.canCountdown) { boardingSince = -1; PublishPartyGate(gate); return; }
-            if (boardingSince < 0) boardingSince = Now;
-            gate.countdownRemaining = Mathf.Max(0, Mathf.CeilToInt(settings.boardingSeconds - (float)(Now - boardingSince)));
-            // Feet can be inside the boarding area while the character still overlaps the gate.
-            // Warn during the countdown and keep elapsed time while the squad steps clear.
+            bool factory = state.chapter == CampaignChapter.Factory;
+            double now = Now;
+            if (factory && factoryDeadline < 0 && inside > 0)
+                factoryDeadline = now + settings.boardingTimeoutSeconds;
+            float remaining = factory
+                ? factoryDeadline < 0 ? settings.boardingTimeoutSeconds : (float)(factoryDeadline - now)
+                : settings.boardingTimeoutSeconds - (float)(now - phaseStarted.Value);
+            bool allowed = CampaignRules.TankAllowsExit(state);
+            var gate = CampaignRules.EvaluatePartyGate(eligible, inside, downed, HasDisconnectGrace(), allowed, remaining,
+                allowTimeoutOverride: state.chapter != CampaignChapter.Laboratory);
             bool blocked = Current.entryDoor != null && !Current.entryDoor.IsClosed && Current.entryDoor.DoorwayOccupied();
-            if (blocked) gate.reason = CampaignGateWaitReason.ClearDoor;
-            PublishPartyGate(gate);
-            if (!blocked && Now - boardingSince >= settings.boardingSeconds)
+            if (factory)
             {
-                boardingOverrideUsed = gate.overrideActive;
-                transferred = false; SetPhase(CampaignPhase.Transitioning);
+                bool timedOut = factoryDeadline >= 0 && now >= factoryDeadline;
+                gate.countdownRemaining = factoryDeadline < 0 ? -1 : gate.timeoutRemaining;
+                if (timedOut && allowed && ActivePlayerCount > 0)
+                {
+                    // Move first, then close. Never close a leaf through a blocked player.
+                    if (!ReserveHospitalArrivals())
+                    {
+                        gate.reason = CampaignGateWaitReason.TransferBlocked;
+                        PublishPartyGate(gate);
+                        return;
+                    }
+                    boardingOverrideUsed = true;
+                    transferred = false;
+                    SetPhase(CampaignPhase.Transitioning);
+                    closingSince = now;
+                    transferLocked.Value = true;
+                    TransferPlayers(true);
+                    return;
+                }
+            }
+            if (!gate.canCountdown || (!factory && blocked))
+            {
+                if (!factory && blocked) gate.reason = CampaignGateWaitReason.ClearDoor;
+                PublishPartyGate(gate);
+                return;
+            }
+            roadOpen = factory;
+            boardingOverrideUsed = gate.overrideActive;
+            transferred = false;
+            SetPhase(CampaignPhase.Transitioning);
+        }
+
+        private bool IsBoarded(PlayerHealth player) => state.chapter == CampaignChapter.Laboratory
+            ? Current.FullyBoarded(player)
+            : Current.Contains(Current.boardingArea, player.transform.position);
+
+        private void TransferPlayers(bool forceFactory)
+        {
+            using var sample = TransferSample.Auto();
+            if (!populationCleared) ClearEnemies();
+            var next = chapters[(int)state.chapter + 1];
+            transferred = true;
+            int slot = 0;
+            foreach (var p in Players)
+            {
+                Transform target = next.arrivals[slot % next.arrivals.Length];
+                bool relocate = forceFactory || CampaignSessionRules.RelocateOnTransfer(state.chapter == CampaignChapter.Asylum,
+                    p.IsDead, Current.Contains(Current.boardingArea, p.transform.position));
+                if (state.chapter == CampaignChapter.Asylum && labSeats.TryGetValue(p.StablePlayerId.Value, out var seat))
+                    p.RelocateCampaign(seat.position, seat.rotation);
+                else
+                    p.RelocateCampaign(forceFactory ? reservedArrivals[slot] : relocate ? target.position : p.transform.position,
+                        relocate ? target.rotation : p.transform.rotation);
+                if (p.IsDead) p.ReviveCampaign(settings.reviveHealth);
+                slot++;
             }
         }
+
+        private static readonly Unity.Profiling.ProfilerMarker TransferSample = new("FPS.Campaign.TransferPlayers");
+        private static readonly Unity.Profiling.ProfilerMarker ClearSample = new("FPS.Campaign.ClearEnemies");
+        private static readonly Unity.Profiling.ProfilerMarker SaveSample = new("FPS.Campaign.Checkpoint");
+        private bool populationCleared;
         private void PublishPartyGate(CampaignPartyGateStatus gate)
         {
             if (state.partyGate.Equals(gate)) return;
@@ -618,23 +757,28 @@ namespace FPS
         private void UpdateTransition()
         {
             var clients = NetworkManager.ConnectedClientsList;
-            if (!transferLocked.Value)
+            if (!transferLocked.Value || state.chapter == CampaignChapter.Laboratory)
             {
                 int eligible = 0, boarded = 0;
                 for (int i = 0; i < clients.Count; i++)
                 {
                     var p = GetConnectedPlayer(clients[i]);
-                    if (p == null || p.IsDead) continue;
+                    if (p == null || p.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating) continue;
                     eligible++;
-                    if (p.CanUseCombat && Current.Contains(Current.boardingArea, p.transform.position)) boarded++;
+                    if (p.CanUseCombat && IsBoarded(p)) boarded++;
                 }
 
                 if (eligible == 0 || (boardingOverrideUsed ? boarded == 0
                     : HasDisconnectGrace() || boarded != eligible))
                 { SetPhase(CampaignPhase.AwaitingParty); return; }
             }
-            if (!transferred && Current.entryDoor != null && !Current.entryDoor.IsClosed)
+            if (!transferred && state.chapter != CampaignChapter.Factory && Current.entryDoor != null && !Current.entryDoor.IsClosed)
             {
+                if (Current.entryDoor.DoorwayOccupied())
+                {
+                    SetPhase(CampaignPhase.AwaitingParty);
+                    return;
+                }
                 // If safety reopens the gate, operators must still be able to step clear.
                 closingSince = -1;
                 transferLocked.Value = false;
@@ -647,24 +791,30 @@ namespace FPS
                 transferLocked.Value = true;
                 if (state.chapter == CampaignChapter.Asylum) EmitDialogue(CampaignDialogueId.AsylumTransition);
             }
-            if (Now - closingSince < settings.transferSeconds) return;
-            if (state.chapter == CampaignChapter.Laboratory) { ClearEnemies(); SetPhase(CampaignPhase.Completed); return; }
-            if (!transferred)
+            float travel = settings.TransferDuration(state.chapter);
+            // Retire the old population while the cabin is closed, not on the arrival frame.
+            if (state.chapter == CampaignChapter.Asylum && !populationCleared)
             {
                 ClearEnemies();
-                var next = chapters[(int)state.chapter + 1];
-                transferred = true;
-                int slot = 0;
-                foreach (var p in Players)
+                populationCleared = true;
+            }
+            if (Now - closingSince < travel)
+            {
+                if (state.chapter == CampaignChapter.Asylum) PrepareLabArrival();
+                return;
+            }
+            if (state.chapter == CampaignChapter.Laboratory)
+            {
+                ClearEnemies(); SetPhase(CampaignPhase.Completed); return;
+            }
+            if (!transferred)
+            {
+                if (state.chapter == CampaignChapter.Asylum && !PrepareLabArrival())
                 {
-                    Transform target = next.arrivals[slot++ % next.arrivals.Length];
-                    // The factory connection is traversed on foot. The B2 cabin relocates the same network objects.
-                    // Players left outside the boarding area would be shut out behind the closed door (R1-5).
-                    bool relocate = CampaignSessionRules.RelocateOnTransfer(state.chapter == CampaignChapter.Asylum, p.IsDead,
-                        Current.Contains(Current.boardingArea, p.transform.position));
-                    p.RelocateCampaign(relocate ? target.position : p.transform.position, relocate ? target.rotation : p.transform.rotation);
-                    if (p.IsDead) p.ReviveCampaign(settings.reviveHealth);
+                    if (Now - closingSince >= travel + 20) SetPhase(CampaignPhase.Failed);
+                    return;
                 }
+                TransferPlayers(false);
                 return;
             }
             if (HasDisconnectGrace()) return;
@@ -678,7 +828,7 @@ namespace FPS
                     slowTransferPlayers.Add(p);
             }
 
-            switch (CampaignSessionRules.EvaluateTransferWait(slowTransferPlayers.Count, totalPlayers, Now - closingSince > settings.transferSeconds + 20))
+            switch (CampaignSessionRules.EvaluateTransferWait(slowTransferPlayers.Count, totalPlayers, Now - closingSince > travel + 20))
             {
                 case CampaignTransferWait.Wait: slowTransferPlayers.Clear(); return;
                 case CampaignTransferWait.Fail: slowTransferPlayers.Clear(); SetPhase(CampaignPhase.Failed); return;
@@ -699,7 +849,6 @@ namespace FPS
             state.tankWaitReason = CampaignTankWaitReason.None; state.tankSpawnRemaining = 0; state.tankFallback = false;
             SetPhase(CampaignPhase.Exploring);
             readingUntil = Now + settings.readingGraceSeconds;
-            SaveCheckpoint((int)state.chapter * 2);
         }
 
         public PlayerRuntimeSnapshot PrepareReconnect(PlayerRuntimeSnapshot saved, ulong client)
@@ -732,6 +881,18 @@ namespace FPS
             { saved.lifeState = PlayerLifeState.Alive; saved.health = settings.reviveHealth; saved.lifeStateDeadline = 0; }
             return saved;
         }
+        private bool roadOpen;
+        private bool AnyoneApproaching(CampaignChapterRoot factory)
+        {
+            if (factory.entryDoor == null || factory.exitDoor == null) return false;
+            Vector3 gate = factory.entryDoor.transform.position;
+            Vector3 forward = (factory.exitDoor.transform.position - gate).normalized;
+            foreach (var p in Players)
+                if (!p.IsDead && p.LifeState != PlayerLifeState.Spectating
+                    && Vector3.Dot(p.transform.position - gate, forward) < 1f) return true;
+            return false;
+        }
+
         private void ApplyDoorTargets()
         {
             if (chapters == null) return;
@@ -740,7 +901,14 @@ namespace FPS
                 if (chapter == null) continue;
                 bool active = chapter.chapter == state.chapter;
                 bool before = chapter.chapter < state.chapter;
-                chapter.entryDoor?.SetOpen(active && state.phase == CampaignPhase.AwaitingParty);
+                bool openEntry = active && state.phase == CampaignPhase.AwaitingParty;
+                if (IsServer && chapter.chapter == CampaignChapter.Factory && roadOpen)
+                {
+                    // Keep the walk continuous. The rear gate can close only after the last crossing.
+                    if (before && !AnyoneApproaching(chapter)) roadOpen = false;
+                    openEntry |= roadOpen;
+                }
+                chapter.entryDoor?.SetOpen(openEntry);
                 chapter.exitDoor?.SetOpen(before || (active && state.phase == CampaignPhase.Completed));
             }
         }
@@ -885,19 +1053,26 @@ namespace FPS
             if (CampaignRules.NeedsAnswerSelection(id, first, second))
             { ObjectiveFeedback(client, id, CampaignResult.MissingSelection, first, second); return; }
             if (!item.InReach(actor, settings.interactionRange)) { Feedback(client, CampaignResult.OutOfRange); return; }
-            // Refused on the first heartbeat, not after the whole hold, so the player learns why at once.
-            if (CampaignRules.CheckPreparationPosition(id, InPreparationArea(actor)) != CampaignResult.Accepted) { RefusePreparation(client, id); return; }
+            if (CampaignRules.IsEncounter(id))
+            {
+                // A tap is complete on receipt. Releasing the key before the next server tick is harmless.
+                holds.Remove(client);
+                CompleteObjective(client, id, first, second);
+                return;
+            }
             if (holds.TryGetValue(client, out var existing) && existing.action == 0 && existing.objective == id && existing.first == first && existing.second == second)
             { existing.lease = InteractionNow + .7; return; }
             if (holds.Any(h => h.Key != client && h.Value.action == 0 && h.Value.objective == id)) { Feedback(client, CampaignResult.Busy); return; }
             holds[client] = NewHold(actor, id, first, second);
         }
-        private bool InPreparationArea(PlayerHealth actor) => Current != null && Current.Contains(Current.preparationArea, actor.transform.position);
-        // The key must be let go before the next hold, so a refused hold cannot silently start over.
-        private void RefusePreparation(ulong client, CampaignObjectiveId id)
+        private bool InPreparationArea(PlayerHealth actor)
         {
-            holds.Remove(client); releaseRequired.Add(client);
-            ObjectiveFeedback(client, id, CampaignResult.OutsidePreparation, 0, 0);
+            if (Current == null) return false;
+            if (Current.Contains(Current.preparationArea, actor.transform.position)) return true;
+            // At the edge of a room, anyone who can actually reach its panel also counts.
+            var id = state.chapter == CampaignChapter.Factory ? CampaignObjectiveId.FactoryRoute
+                : state.chapter == CampaignChapter.Asylum ? CampaignObjectiveId.AsylumLift : CampaignObjectiveId.LabTransmit;
+            return Objective(id)?.InReach(actor, settings.interactionRange) == true;
         }
         private Hold NewHold(PlayerHealth p, CampaignObjectiveId id = CampaignObjectiveId.None, int first = 0, int second = 0)
         {
@@ -922,24 +1097,31 @@ namespace FPS
                 var item = Objective(h.objective);
                 if (item == null || !item.InReach(actor, settings.interactionRange)) { holds.Remove(client); releaseRequired.Add(client); Feedback(client, CampaignResult.Interrupted); continue; }
                 if (holdNow - h.started < item.holdSeconds) continue;
-                bool preparation = CampaignRules.IsEncounter(h.objective);
-                if (CampaignRules.CheckPreparationPosition(h.objective, InPreparationArea(actor)) != CampaignResult.Accepted) { RefusePreparation(client, h.objective); continue; }
-                var result = CampaignRules.TryComplete(state, h.objective, h.first, h.second);
                 holds.Remove(client);
-                releaseRequired.Add(client); // the answer is in: heartbeats still arriving from this press are stale
-                if (result != CampaignResult.Accepted) { ObjectiveFeedback(client, h.objective, result, h.first, h.second); continue; }
-                if (preparation) { ready.Clear(); readyCount.Value = 0; phaseStarted.Value = Now; }
-                else if (h.objective is CampaignObjectiveId.FactoryGenerator or CampaignObjectiveId.FactoryShipping or CampaignObjectiveId.FactoryCase or CampaignObjectiveId.LabPower)
-                {
-                    if (Now >= nextBeatAt) { AIDirector.Instance?.RequestCrescendo("campaign objective", 15); nextBeatAt = Now + settings.beatRestSeconds + 15; }
-                }
-                else readingUntil = Math.Max(readingUntil, Now + settings.readingGraceSeconds);
-                Publish();
-                ObjectiveFeedbackRpc(client, h.objective, result, state.revision);
-                EmitDialogue(CampaignDialogue.ForObjective(h.objective));
-                if (h.objective == CampaignObjectiveId.LabCase)
-                    EmitDialogue(CampaignDialogueId.ClientSuppressionOrder);
+                releaseRequired.Add(client);
+                CompleteObjective(client, h.objective, h.first, h.second);
             }
+        }
+
+        private void CompleteObjective(ulong client, CampaignObjectiveId id, int first, int second)
+        {
+            var result = CampaignRules.TryComplete(state, id, first, second);
+            if (result != CampaignResult.Accepted) { ObjectiveFeedback(client, id, result, first, second); return; }
+            if (CampaignRules.IsEncounter(id))
+            {
+                phaseStarted.Value = Now;
+                readingUntil = Now;
+                holds.Clear();
+            }
+            else if (id is CampaignObjectiveId.FactoryGenerator or CampaignObjectiveId.FactoryShipping or CampaignObjectiveId.FactoryCase or CampaignObjectiveId.LabPower)
+            {
+                if (Now >= nextBeatAt) { AIDirector.Instance?.RequestCrescendo("campaign objective", 15); nextBeatAt = Now + settings.beatRestSeconds + 15; }
+            }
+            else readingUntil = Math.Max(readingUntil, Now + settings.readingGraceSeconds);
+            Publish();
+            ObjectiveFeedbackRpc(client, id, result, state.revision);
+            EmitDialogue(CampaignDialogue.ForObjective(id));
+            if (id == CampaignObjectiveId.LabCase) EmitDialogue(CampaignDialogueId.ClientSuppressionOrder);
         }
         public void RequestAid(ulong target, bool medicine, bool held) => AidRpc(target, medicine, held);
         [Rpc(SendTo.Server, RequireOwnership = false)]
@@ -953,6 +1135,9 @@ namespace FPS
             if (holds.TryGetValue(client, out var old) && old.action == action && old.target == target) { old.lease = Now + .7; return; }
             var h = NewHold(actor); h.action = action; h.target = target; h.started = Now; h.lease = Now + .7; holds[client] = h;
         }
+        internal bool IsAiding(ulong client) => holds.TryGetValue(client, out var hold)
+            && hold.action == 1 && hold.lease >= Now;
+
         private bool CanReachForRevive(PlayerHealth actor, PlayerHealth target) =>
             Vector3.Distance(actor.transform.position, target.transform.position) <= settings.interactionRange
             && (!Physics.Linecast(actor.transform.position + Vector3.up * 1.4f, target.transform.position + Vector3.up * .8f,
@@ -969,15 +1154,6 @@ namespace FPS
                 holds.Remove(client); Feedback(client, CampaignResult.Accepted);
                 EmitDialogue(CampaignDialogueId.Revived, target);
             }
-        }
-        public void RequestReady(bool value) => ReadyRpc(value);
-        [Rpc(SendTo.Server, RequireOwnership = false)]
-        private void ReadyRpc(bool value, RpcParams rpc = default)
-        {
-            if (state.tankStage is CampaignTankStage.Active or CampaignTankStage.Pending) return;
-            if (state.phase != CampaignPhase.Preparing || !TryPlayer(rpc.Receive.SenderClientId, out var actor) || !actor.CanUseCombat) return;
-            if (value) ready.Add(rpc.Receive.SenderClientId); else ready.Remove(rpc.Receive.SenderClientId);
-            readyCount.Value = ready.Count;
         }
         private bool TryPlayer(ulong client, out PlayerHealth player)
         {
@@ -1009,22 +1185,41 @@ namespace FPS
         private void SupplyRpc(FixedString64Bytes id, bool medicine, RpcParams rpc = default)
         {
             var item = supplies?.FirstOrDefault(s => s != null && s.supplyId == id.ToString());
-            if (item == null || !item.IsAvailable || item.chapter != state.chapter || BlocksInput || IsSupplyClaimed(item.supplyId) || !TryPlayer(rpc.Receive.SenderClientId, out var p) || !p.CanUseCombat || !item.InReach(p, settings.interactionRange)) return;
-            if (medicine && !item.medicineOnly && !item.chooseReward) return;
-            var inventory = p.GetComponent<SurvivalInventory>();
-            if (inventory != null && inventory.IsUsingItem) return;
-            PickupType reward = medicine || item.medicineOnly ? PickupType.Medkit : item.survivalReward;
-            bool granted = SurvivalRules.Capacity(reward) > 0
-                ? inventory != null && inventory.TryAdd(reward, 1)
-                : reward == PickupType.Ammo && item.TryGiveAmmoServer(p.GetComponent<WeaponFireHandler>());
-            if (granted)
+            ulong sender = rpc.Receive.SenderClientId;
+            if (item == null || item.chapter != state.chapter || BlocksInput || !TryPlayer(sender, out var p) || !p.CanUseCombat) return;
+            var result = TryClaimSupply(item, p, medicine);
+            if (result == CampaignResult.Accepted)
             {
-                claimedSupplies.Add(id);
+                var reward = medicine || item.medicineOnly ? PickupType.Medkit : item.survivalReward;
                 SupplyFeedbackRpc(item.transform.position, (int)reward - (int)PickupType.FragGrenade);
-                Feedback(rpc.Receive.SenderClientId, CampaignResult.Accepted);
             }
-            else if (reward == PickupType.Ammo)
-                Feedback(rpc.Receive.SenderClientId, CampaignResult.AmmoUnavailable);
+            Feedback(sender, result);
+        }
+
+        private CampaignResult TryClaimSupply(CampaignSupply item, PlayerHealth p, bool medicine)
+        {
+            if (!IsServer || p == null || !p.CanUseCombat || !p.StablePlayerId.IsValid) return CampaignResult.InvalidActor;
+            if (!item.IsAvailable || IsSupplyClaimed(item.supplyId) || HasAmmoClaim(p, item.supplyId)
+                || (medicine && item.chooseReward && LabAmmoChosen)) return CampaignResult.AlreadyDone;
+            if (medicine && !item.medicineOnly && !item.chooseReward) return CampaignResult.WrongAnswer;
+            if (!item.InReach(p, InteractionManager.PickupRange, medicine)) return CampaignResult.OutOfRange;
+            var inventory = p.GetComponent<SurvivalInventory>();
+            if (inventory != null && inventory.IsUsingItem) return CampaignResult.Busy;
+
+            var id = new FixedString64Bytes(item.supplyId);
+            var reward = medicine || item.medicineOnly ? PickupType.Medkit : item.survivalReward;
+            if (reward == PickupType.Ammo)
+            {
+                if (!item.TryGiveAmmoServer(p.GetComponent<WeaponFireHandler>())) return CampaignResult.AmmoUnavailable;
+                ammoClaims.Add(new AmmoClaim { owner = p.StablePlayerId.Value, supply = id });
+                if (item.chooseReward) labAmmoChosen.Value = true;
+            }
+            else
+            {
+                if (inventory == null || !inventory.TryAdd(reward, 1)) return CampaignResult.Interrupted;
+                claimedSupplies.Add(id);
+            }
+            return CampaignResult.Accepted;
         }
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         private void SupplyFeedbackRpc(Vector3 point, int index)
@@ -1033,8 +1228,9 @@ namespace FPS
             if (catalog != null && index >= 0 && index < catalog.pickupClips.Length)
                 SurvivalEffects.PlayOneShot(catalog.pickupClips[index], point, .4f);
         }
-        private void SaveCheckpoint(int index, bool preparing = false)
+        private void SaveCheckpoint(int index, bool preparing = false, bool preserveContinue = false)
         {
+            using var sample = SaveSample.Auto();
             state.checkpoint = index;
             if(index % 2 == 0) state.supplyPartySize = Mathf.Clamp(Players.Count(p=>p.LifeState!=PlayerLifeState.Spectating),1,4);
             var saved = state.Copy(); saved.phase = CampaignPhase.Exploring; saved.partyGate = default;
@@ -1063,37 +1259,62 @@ namespace FPS
                 var absent = CampaignPlayerSave.Capture(retained, SaveOwner(network, retained.sessionPlayerId, previousCheckpoint));
                 checkpoint.players.Add(absent);
             }
+            checkpoint.labAmmoChosen = LabAmmoChosen;
+            foreach (var claim in ammoClaims)
+                checkpoint.players.Find(p => p.playerId == claim.owner)?.ammoClaims.Add(claim.supply.ToString());
             foreach (var id in claimedSupplies) checkpoint.claimedSupplies.Add(id.ToString());
-            WriteCheckpoint(checkpoint, preserveContinue: index == 0);
-            Publish();
+            WriteCheckpoint(checkpoint, preserveContinue);
         }
+
+        private System.Threading.Tasks.Task checkpointWrite;
+        private CampaignCheckpoint writingCheckpoint;
 
         private void WriteCheckpoint(CampaignCheckpoint toSave, bool preserveContinue = false)
         {
-            int index = toSave.state.checkpoint;
+            // Serialize writes to the same .tmp and .previous files. Normally the earlier
+            // checkpoint has already completed many seconds before the next one is reached.
+            FinishCheckpointWrite();
             try
             {
                 string path = CampaignCheckpoint.SavePath;
                 // A new session must leave the existing continue slot available for the host to load.
                 if (preserveContinue && (System.IO.File.Exists(path) || System.IO.File.Exists(path + ".previous"))) return;
-                toSave.Save(path);
+                checkpointWrite = toSave.SaveAsync(path);
+                writingCheckpoint = toSave;
             }
-            // A failed write must not skip the phase change that follows the save (D6-01).
             catch (Exception e) when (e is System.IO.IOException or UnauthorizedAccessException or System.IO.InvalidDataException)
             {
-                failedSaveCheckpoint = toSave;
-                Debug.LogError("Campaign save failed: " + e.Message);
-                CampaignSaveNotice.ReportSaveFailed(index, RetrySaveCheckpoint);
+                ReportWriteFailure(toSave, e);
+            }
+        }
+
+        private void FinishCheckpointWrite()
+        {
+            if (checkpointWrite == null) return;
+            var task = checkpointWrite;
+            var saved = writingCheckpoint;
+            checkpointWrite = null;
+            writingCheckpoint = null;
+            try { task.GetAwaiter().GetResult(); }
+            catch (Exception e)
+            {
+                ReportWriteFailure(saved, e);
                 return;
             }
-
             failedSaveCheckpoint = null;
-            CampaignSaveNotice.ReportSaved(index);
+            CampaignSaveNotice.ReportSaved(saved.state.checkpoint);
+        }
+
+        private void ReportWriteFailure(CampaignCheckpoint save, Exception error)
+        {
+            failedSaveCheckpoint = save;
+            Debug.LogError("Campaign save failed: " + error.Message);
+            CampaignSaveNotice.ReportSaveFailed(save.state.checkpoint, RetrySaveCheckpoint);
         }
 
         private void RetrySaveCheckpoint()
         {
-            if (!IsSpawned || !IsServer || failedSaveCheckpoint == null) return;
+            if (!IsSpawned || !IsServer || failedSaveCheckpoint == null || checkpointWrite != null) return;
             WriteCheckpoint(failedSaveCheckpoint);
         }
         public void RequestRetry(bool fromDisk = false) => RetryRpc(fromDisk);
@@ -1104,6 +1325,7 @@ namespace FPS
             if (fromDisk)
             {
                 if (!CanResumeSavedCampaign || diskResumePending) return;
+                FinishCheckpointWrite();
                 if (!CampaignCheckpoint.TryLoad(out var loaded, out var error))
                 {
                     ReportResumeFailure(error);
@@ -1171,7 +1393,7 @@ namespace FPS
             }
 
             var prepared = new Dictionary<ulong, PlayerRuntimeSnapshot>();
-            var rebased = new CampaignCheckpoint { state = loaded.state, claimedSupplies = loaded.claimedSupplies };
+            var rebased = new CampaignCheckpoint { state = loaded.state, claimedSupplies = loaded.claimedSupplies, labAmmoChosen = loaded.labAmmoChosen };
             foreach (var player in Players)
             {
                 var id = player.StablePlayerId;
@@ -1190,7 +1412,9 @@ namespace FPS
                     restored = PlaceRestoredSnapshot(saved.Restore(id), player.OwnerClientId, loaded.state.chapter, destination);
                 }
                 prepared.Add(id.Value, restored);
-                rebased.players.Add(CampaignPlayerSave.Capture(restored, owner));
+                var slot = CampaignPlayerSave.Capture(restored, owner);
+                if (!loaded.needsLegacyPlayerDefaults) slot.ammoClaims.AddRange(loaded.FindPlayerByOwner(owner).ammoClaims);
+                rebased.players.Add(slot);
             }
             if (!loaded.needsLegacyPlayerDefaults)
             {
@@ -1219,13 +1443,19 @@ namespace FPS
 
         private void ApplyCheckpoint(Dictionary<ulong, PlayerRuntimeSnapshot> prepared)
         {
-            ClearEnemies(); holds.Clear(); releaseRequired.Clear(); ready.Clear(); readyCount.Value = 0;
+            ClearEnemies(); holds.Clear(); releaseRequired.Clear();
             state = CampaignRules.RestoreCheckpoint(checkpoint.state, state.revision); claimedSupplies.Clear();
             if (state.tankStage == CampaignTankStage.Active) state.tankStage = CampaignTankStage.Pending;
-            transferLocked.Value = false; transferred = false;
+            roadOpen = false; transferLocked.Value = false; transferred = false;
             rosterSnapshots.Clear();
+            ammoClaims.Clear();
+            labAmmoChosen.Value = checkpoint.labAmmoChosen;
             foreach (var savedPlayer in checkpoint.players)
+            {
                 rosterSnapshots[savedPlayer.playerId] = savedPlayer.Restore(new SessionPlayerId(savedPlayer.playerId));
+                foreach (var id in savedPlayer.ammoClaims)
+                    ammoClaims.Add(new AmmoClaim { owner = savedPlayer.playerId, supply = new FixedString64Bytes(id) });
+            }
             foreach (string id in checkpoint.claimedSupplies) claimedSupplies.Add(new FixedString64Bytes(id));
             foreach (var p in Players)
             {
@@ -1238,7 +1468,7 @@ namespace FPS
                     p.RestoreCampaignSnapshot(PrepareReconnect(saved, p.OwnerClientId));
                 else p.SetCampaignSpectating();
             }
-            transferLocked.Value = false; transferred = false; disconnected.Clear();
+            roadOpen = false; transferLocked.Value = false; transferred = false; factoryDeadline = -1; disconnected.Clear();
             BeginAttempt();
             phaseStarted.Value = Now; readingUntil = Now + settings.readingGraceSeconds; Publish();
             CheckpointRestoredRpc(state.revision);
@@ -1252,6 +1482,7 @@ namespace FPS
         }
         private void ClearEnemies()
         {
+            using var sample = ClearSample.Auto();
             ReleaseTankTracking();
             AIDirector.Instance?.EndCampaignEncounter();
             foreach (var enemy in EnemyAI.PressureRoster.ToArray())

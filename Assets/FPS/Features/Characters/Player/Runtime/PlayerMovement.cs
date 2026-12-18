@@ -70,7 +70,6 @@ namespace FPS
         private bool jumpQueued;
         private bool sprintHeld;
         private bool serverSprinting;
-        private SurvivalInventory survivalInventory;
         private bool aimHeld;
         private float cachedYaw;
         private float cachedPitch;
@@ -121,10 +120,15 @@ namespace FPS
         private LayerMask groundMask;
 
         // ==========================================
-        // VISUAL INTERPOLATION (owner only)
+        // VISUAL INTERPOLATION (owner and host-side teammates)
         // ==========================================
         private Vector3 previousTickPosition;
         private Vector3 currentTickPosition;
+        private Quaternion previousTickRotation;
+        internal Vector3 PresentationPosition => IsServer && !IsOwner && hasTickedOnce
+            ? Vector3.Lerp(previousTickPosition, currentTickPosition, networkTimer.Alpha) : transform.position;
+        internal Quaternion PresentationRotation => IsServer && !IsOwner && hasTickedOnce
+            ? Quaternion.Slerp(previousTickRotation, transform.rotation, networkTimer.Alpha) : transform.rotation;
         private Vector3 visualRootAuthoredLocalPosition;
         private Quaternion visualRootAuthoredLocalRotation = Quaternion.identity;
         private bool hasCachedVisualRootPose;
@@ -159,6 +163,7 @@ namespace FPS
         {
             CacheVisualRootPose();
             serverReplicationStopped = false;
+            hasTickedOnce = false;
             networkTimer = new NetworkTimer(TICK_DT)
             {
                 CurrentTick = NetworkManager != null && NetworkManager.IsListening
@@ -257,13 +262,12 @@ namespace FPS
             {
                 networkTimer.ConsumeTick();
 
-                if (IsServer && !IsOwner)
-                    ServerTick();
-
-                if (IsOwner)
+                if (IsOwner || IsServer)
                 {
                     previousTickPosition = transform.position;
-                    ClientOwnerTick();
+                    previousTickRotation = transform.rotation;
+                    if (IsOwner) ClientOwnerTick();
+                    else ServerTick();
                     currentTickPosition = transform.position;
                     hasTickedOnce = true;
                 }
@@ -279,7 +283,11 @@ namespace FPS
 
         private void LateUpdate()
         {
-            SmoothOwnerVisual();
+            // Keep the authoritative controller and aim history at the simulation pose.
+            if (IsServer && !IsOwner && hasTickedOnce)
+                ApplyVisualPose(PresentationPosition, PresentationRotation, Vector3.zero);
+            else
+                SmoothOwnerVisual();
         }
 
         // ==========================================
@@ -545,9 +553,18 @@ namespace FPS
         // Estimate the action time separately from the input history lookup key.
         public int EstimateActionTick(int sampleTick)
         {
-            if (IsServer || NetworkManager == null || !NetworkManager.IsListening) return sampleTick;
+            if (NetworkManager == null || !NetworkManager.IsListening) return sampleTick;
+            // The host's capped movement clock can lag during insertion. Keep sampleTick
+            // for the aim lookup only. Host actions happen on the server's current tick.
+            if (IsServer) return NetworkManager.ServerTime.Tick;
             int behind = NetworkManager.ServerTime.Tick;
-            return behind + (NetworkManager.LocalTime.Tick - behind) / 2;
+            var config = NetworkManager.NetworkConfig;
+            ulong rtt = config.NetworkTransport?.GetCurrentRtt(Unity.Netcode.NetworkManager.ServerClientId) ?? 0;
+            var clock = NetworkManager.NetworkTimeSystem;
+            int rate = (int)config.TickRate;
+            int confirmed = TryGetComponent(out WeaponFireHandler handler) ? handler.RecentServerTick(rate) : 0;
+            return WeaponFireClock.EstimateRemoteTick(behind, NetworkManager.LocalTime.Tick, rtt, rate,
+                clock.ServerBufferSec, clock.LocalBufferSec, confirmed);
         }
 
         public bool TryGetConfirmedFireReference(out uint inputSequence, out int inputTick)
@@ -1026,8 +1043,6 @@ namespace FPS
             if (infectionController != null)
                 currentSpeed *= infectionController.MovementSpeedMultiplier;
 
-            if (survivalInventory == null) survivalInventory = GetComponent<SurvivalInventory>();
-            if (survivalInventory != null && survivalInventory.IsUsingItem) currentSpeed *= .55f;
             planarSpeed = input.move.magnitude * currentSpeed;
 
             Vector3 totalMove = move * currentSpeed;

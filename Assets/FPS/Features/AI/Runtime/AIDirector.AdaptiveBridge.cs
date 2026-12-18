@@ -22,6 +22,22 @@ namespace FPS
         public bool HasEvaluationTrace { get; private set; }
         private double nextPressureSample;
         private bool pressureDirty, needsFreshWindow;
+        private double idleStart = double.NaN;
+        private int fighters;
+        internal bool HasActiveRescuer { get; private set; }
+        internal int LocalThreats(PlayerHealth actor)
+        {
+            foreach (var sample in actorPressure)
+                if (sample.PlayerId == actor.StablePlayerId.Value) return sample.RawThreatCount;
+            return 0;
+        }
+        internal bool Overloaded(PlayerHealth actor, int incoming, int approaching = 0, int assigned = 0)
+        {
+            foreach (var sample in actorPressure)
+                if (sample.PlayerId == actor.StablePlayerId.Value)
+                    return DirectorLoad.Saturated(sample.RawThreatCount, incoming, approaching, assigned, sample.Damage3Seconds);
+            return DirectorLoad.Saturated(0, incoming, approaching, assigned, 0);
+        }
         private DirectorInput pressureInput = new DirectorInput(0, 0, 0, -1, 0, 0, participantCount: 0);
         public DirectorRunState RunState { get; private set; } = DirectorRunState.Suspended;
         public DirectorDecisionReason DecisionReason { get; private set; } = DirectorDecisionReason.NoActors;
@@ -106,6 +122,10 @@ namespace FPS
             ulong rosterSignature = 0;
             float weakest = 1, team = 0;
             bool protect = false, recoverySafe = true;
+            float recentDown = -1f;
+            fighters = 0;
+            HasActiveRescuer = false;
+            bool busy = false;
             float threatRadius = resolvedDirectorPolicy.PressureThreatRadiusMetres;
             float threatRadiusSquared = threatRadius * threatRadius;
             var network = NetworkManager.Singleton;
@@ -126,10 +146,17 @@ namespace FPS
                     if (health == null || !sessions.TryGetRegisteredActor(health.StablePlayerId, out var registered)
                         || registered != health) continue;
                     bool participating = CombatRoster.IsParticipating(health);
+                    if (!participating) continue;
+                    bool aiding = CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsAiding(client.ClientId);
+                    HasActiveRescuer |= aiding;
+                    if (health.CanUseCombat && !aiding) fighters++;
+                    float age = pressure.SecondsSinceDown(health.StablePlayerId.Value, now);
+                    if (age >= 0 && (recentDown < 0 || age < recentDown)) recentDown = age;
                     int threats = 0;
                     foreach (EnemyAI enemy in EnemyAI.PressureRoster)
                     {
-                        if (threats >= resolvedDirectorPolicy.PressureMaxThreats) break;
+                        if (enemy is SI_Tank tank && tank.ThreatensDuringWindup(health.transform))
+                        { threats++; continue; }
                         if (enemy != null && enemy.TryGetPressureThreat(out Transform target)
                             && (target == health.transform || target.IsChildOf(health.transform))
                             && (enemy.transform.position - health.transform.position).sqrMagnitude <= threatRadiusSquared)
@@ -138,19 +165,20 @@ namespace FPS
                     var sample = pressure.Sample(health.StablePlayerId.Value, now,
                         health.CurrentHealth / Mathf.Max(1, health.MaxHealth), threats,
                         health.LifeState == PlayerLifeState.Downed, participating, countExposure);
-                    if (!participating) continue;
+                    busy |= sample.ExposureSeconds > 0 || threats > 0 || aiding || !health.CanUseCombat;
                     actorPressure.Add(sample);
                     actorPositions.Add(health.transform.position);
                     rosterSignature += (sample.PlayerId + 1) * 0x9E3779B97F4A7C15UL;
                     weakest = Mathf.Min(weakest, sample.Health01);
                     team = Mathf.Max(team, sample.Intensity);
                     protect |= sample.Protect;
-                    recoverySafe &= sample.RecoverySafe;
+                    recoverySafe &= sample.RecoverySafe && threats == 0 && DirectorLoad.Incoming(health.transform, 3f) == 0;
                     sessions.AdaptiveMetrics?.RecordExposure(sample.PlayerId, DirectorServerTick, sample.ExposureSeconds);
                 }
             }
+            if (!countExposure || busy || actorPressure.Count == 0 || double.IsNaN(idleStart)) idleStart = now;
             pressureInput = new DirectorInput(actorPressure.Count > 0 ? weakest : 0,
-                TeamSeparation01(actorPositions, TeamSeparationReferenceMetres), 0, -1,
+                TeamSeparation01(actorPositions, TeamSeparationReferenceMetres), (float)(now - idleStart), recentDown,
                 ZombiesAlive, team, protect, recoverySafe, actorPressure.Count);
             intensity = team;
             TrackWindowRoster(rosterSignature, actorPressure.Count);
@@ -194,6 +222,7 @@ namespace FPS
 
         private void CancelAdaptiveWindow()
         {
+            DirectorTrace.Receiver?.Invoke($"cancel,{DirectorServerTick},{evaluatorMode},{actuationProfile},{adaptiveDifficultyMultiplier:F3}");
             ResetWindowRoster();
             NetworkGameManager.Instance?.AdaptiveMetrics?.ResetEncounter(DirectorServerTick);
             pressure.Reset();
@@ -238,6 +267,7 @@ namespace FPS
 
             var trace = new AdaptiveEvaluationTrace(++evaluationSequence, sealedThroughTick, evaluatorMode,
                 relaxEntryReason, samples.Count, rosterChanged, allowIncrease, before, legacy, pressureProposal, committed);
+            DirectorTrace.Receiver?.Invoke($"evaluation,{sealedThroughTick},{evaluatorMode},{actuationProfile},{trace}");
             LastEvaluationTrace = trace;
             HasEvaluationTrace = true;
             GameLog.Info(() => trace.ToString());

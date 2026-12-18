@@ -14,13 +14,11 @@ namespace FPS
     public sealed partial class CampaignHUD
     {
         private enum ReaderSkin { None, Paper, Terminal }
-        private const float PaperWidth = 640, PaperHeight = 820;
-        // The page is drawn on the monitor itself (world space), sized to the glass and slightly larger so the bezel
-        // covers its edge; CRT glass sits behind a bezel lip, the flat panels have none.
-        private const float CrtOverscan = .03f, PanelOverscan = .0f;
+        [SerializeField] private RectTransform paperFrame, deviceFrame;
         [SerializeField] private Canvas terminalCanvas;
         private ReaderSkin readerSkin;
-        [SerializeField] private RectTransform readerRoot, readerPage, readerContent, readerViewport, readerChoices, readerHints;
+        [SerializeField] private RectTransform readerRoot, readerPage, readerViewport, readerChoices;
+        private RectTransform readerHints => readerSkin == ReaderSkin.Paper ? paperHints : deviceHints;
         [SerializeField] private Image readerBackdrop, readerSheet, readerDivider, readerSignTrack, readerSignFill;
         private Image readerHoldFill;
         private TMP_Text readerPinHint;
@@ -29,39 +27,40 @@ namespace FPS
         [SerializeField] private TMP_Text readerKicker, readerTitle, readerBody, readerScrollHint, readerStatus, readerSignLabel, readerSignature;
         [Header("Pre-baked document fonts")]
         [SerializeField] private TMP_FontAsset printedFont, printedBoldFont, handwrittenFont, terminalFont;
-        [SerializeField] private Sprite paperOptionFill;
         private DocumentLettering readerLettering;
         [SerializeField] private VerticalLayoutGroup readerLayout;
         private CampaignFileId readerFile;
         private ScrollRect readerScroll;
+        private RectMask2D readerMask;
         private (CampaignChapter chapter, CampaignObjectiveId objective, CampaignFileId file,
             CampaignInteractable device, float position)? rememberedReaderScroll;
-        private bool readerReleaseFirst;
         [SerializeField] private CinemachineCamera terminalReturnShot, terminalFocusShot;
         private CinemachineBrain terminalBrain;
         private bool terminalReturning;
+        internal static bool OwnsTerminalLens(Camera camera) =>
+            Instance != null && Instance.terminalBrain != null && Instance.terminalBrain.gameObject == camera.gameObject;
         private readonly List<Renderer> hiddenTerminalRenderers = new();
         private readonly List<Button> readerRows = new();
-        [SerializeField] private Sprite paperSprite;
-        [SerializeField] private ReaderOptionView optionPrefab;
+        [SerializeField] private ReaderOptionView optionPrefab, paperOptionPrefab;
+        [SerializeField] private Image deviceSheet;
+        [SerializeField] private RectTransform paperHints, deviceHints;
+        [SerializeField] private VerticalLayoutGroup deviceLayout;
         [SerializeField] private ReaderHintView hintPrefab;
         [SerializeField] private ReaderKeycapView keycapPrefab;
+        [SerializeField] private Image scrollGlyph;
+        [SerializeField] private CanvasGroup scrollCue;
+        private Button readerConfirm;
+        private bool readerKeyHeld;
         [SerializeField] private ReaderLineView linePrefab;
-        private UnityEngine.InputSystem.UI.InputSystemUIInputModule readerInputModule;
-        private bool readerModuleDeselected;
-
         public bool IsReaderOpen => readerRoot != null && readerRoot.gameObject.activeSelf;
         private CampaignFileId CurrentReaderFile => readerFile != CampaignFileId.None ? readerFile
             : focused?.objectiveId == CampaignObjectiveId.FactoryManifest ? CampaignFileId.FactoryManifest
             : focused?.LinkedFile?.id ?? CampaignFileId.None;
-        internal bool CapturesReadKey => IsReaderOpen && (readerRows.Count > 0 || CanPinReaderFile());
         /// <summary>"Paper", "Terminal" or "None"; read by the host + client acceptance fixture.</summary>
         public string ReaderSkinName => readerSkin.ToString();
         private bool AnyPanelOpen => IsReaderOpen;
         private Color Ink => Theme.Background;
         private Color InkMuted => Color.Lerp(Theme.Background, Theme.Muted, .45f);
-
-
 
         // ---------- opening ----------
 
@@ -84,47 +83,34 @@ namespace FPS
 
         private void OpenReader(ReaderSkin skin, CampaignInteractable item)
         {
+            if (message == "New file added") ClearMessage();
             readerSkin = skin;
-            readerReleaseFirst = true; releaseBeforeHold = item != null;
+            releaseBeforeHold = false;
             readerBody.rectTransform.anchoredPosition = Vector2.zero;
             readerScroll ??= readerViewport.GetComponent<ScrollRect>();
-            // The active reader handles the wheel itself so paper can scroll with a locked cursor,
-            // and terminal pages do not count both direct input and a UI scroll event.
-            readerScroll.scrollSensitivity = 0f;
+            readerMask ??= readerViewport.GetComponent<RectMask2D>();
+            readerScroll.onValueChanged.AddListener(OnReaderScrolled);
             readerScroll.StopMovement();
             readerScroll.verticalNormalizedPosition = 1f;
             ApplySkin(skin, item);
-            UiStateStack.Push(UiScreen.Document, readerRoot.gameObject, Close, blocksGameplay: skin != ReaderSkin.Paper);
-            KeepSelectionOnBackgroundClick(true);
-        }
-
-        // A click that misses the rows (page, bezel, world) must not drop the focused row, or W/S and Space stop working.
-        private void KeepSelectionOnBackgroundClick(bool reading)
-        {
-            if (reading)
-            {
-                if (readerInputModule != null || EventSystem.current == null) return;
-                readerInputModule = EventSystem.current.GetComponent<UnityEngine.InputSystem.UI.InputSystemUIInputModule>();
-                if (readerInputModule == null) return;
-                readerModuleDeselected = readerInputModule.deselectOnBackgroundClick;
-                readerInputModule.deselectOnBackgroundClick = false;
-            }
-            else if (readerInputModule != null)
-            {
-                readerInputModule.deselectOnBackgroundClick = readerModuleDeselected;
-                readerInputModule = null;
-            }
+            UiStateStack.Push(UiScreen.Document, readerRoot.gameObject, Close, blocksGameplay: true);
+            EventSystem.current?.SetSelectedGameObject(null);
         }
 
         private void ApplySkin(ReaderSkin skin, CampaignInteractable item)
         {
             bool paper = skin == ReaderSkin.Paper;
-            // Paper: the sheet texture. Screen: the device surface, so the glass glare never shows through the text.
-            readerSheet.sprite = paper ? paperSprite : Theme.Screen;
-            readerSheet.type = paper ? Image.Type.Simple : Image.Type.Sliced;
-            readerSheet.color = paper ? Color.white : SelectedUiTheme.WithAlpha(Theme.DeviceSurface, .97f);
-            readerSheet.enabled = readerSheet.sprite != null;
-            readerLayout.spacing = paper ? 16 : 10;
+            paperHints.gameObject.SetActive(paper);
+            deviceHints.gameObject.SetActive(!paper);
+            readerSheet.gameObject.SetActive(paper);
+            deviceSheet.gameObject.SetActive(!paper);
+            deviceSheet.color = SelectedUiTheme.WithAlpha(Theme.DeviceSurface, .97f);
+            var source = paper ? deviceLayout : readerLayout;
+            var target = paper ? readerLayout : deviceLayout;
+            while (source.transform.childCount > 0)
+                source.transform.GetChild(0).SetParent(target.transform, false);
+            source.gameObject.SetActive(false);
+            target.gameObject.SetActive(true);
             readerDivider.gameObject.SetActive(!paper);
             readerDivider.color = SelectedUiTheme.WithAlpha(Theme.Muted, .35f);
             readerBackdrop.color = paper ? Theme.DeviceBackdrop : Color.clear;
@@ -132,21 +118,15 @@ namespace FPS
             readerTitle.color = paper ? Ink : Theme.Text;
             readerBody.color = paper ? Ink : Color.Lerp(Theme.Muted, Theme.Text, .7f);
             readerScrollHint.color = paper ? InkMuted : Theme.Muted;
+            scrollGlyph.color = readerScrollHint.color;
             readerStatus.color = paper ? InkMuted : Theme.Muted;
             readerSignLabel.color = InkMuted;
             readerSignTrack.color = InkMuted;
-            ReturnPageToOverlay();
-            readerPage.localRotation = Quaternion.Euler(0, 0, paper ? -.6f : 0);
-            if (paper || !TryFocusTerminal(item))
+            if (!paper && !TryFocusTerminal(item))
             {
-                readerPage.anchorMin = readerPage.anchorMax = new Vector2(.5f, .5f);
-                readerPage.pivot = new Vector2(.5f, .5f);
-                readerPage.anchoredPosition = new Vector2(0, 40);
-                readerPage.sizeDelta = paper ? new Vector2(PaperWidth, PaperHeight) : new Vector2(1060, 760);
-                if (!paper) readerBackdrop.color = Theme.DeviceBackdrop; // no monitor to lean into: plain screen
+                readerPage.SetParent(deviceFrame, false);
+                readerBackdrop.color = Theme.DeviceBackdrop;
             }
-            float pad = paper ? 64 : Mathf.Clamp(readerPage.sizeDelta.x * .04f, 24, 44);
-            readerLayout.padding = new RectOffset((int)pad, (int)pad, (int)(paper ? 60 : pad), (int)(paper ? 48 : pad));
         }
 
         // The camera leans in level, as a person would, and the page is drawn on the monitor's glass in world space:
@@ -155,58 +135,52 @@ namespace FPS
         {
             var surface = item != null ? item.screenSurface : null;
             var cam = Owner != null ? Owner.GetComponent<MouseMovement>()?.BodyCam : null;
-            if (surface == null || cam == null || terminalCanvas == null || terminalFocusShot == null
+            if (surface == null || item.screenShot == null || cam == null || terminalCanvas == null || terminalFocusShot == null
                 || terminalReturnShot == null || !cam.TryGetComponent(out CinemachineBrain brain)) return false;
             Vector2 size = new(Mathf.Abs(surface.lossyScale.x), Mathf.Abs(surface.lossyScale.y));
             var lens = terminalFocusShot.Lens;
             float tanV = Mathf.Tan(lens.FieldOfView * .5f * Mathf.Deg2Rad), tanH = tanV * cam.aspect;
-            // Leave the top band for messages and the bottom band for key hints and subtitles. A CRT carries a deep
-            // lower lip with knobs under its glass, so it is framed smaller and higher to keep that lip above the hints.
-            bool crt = Mathf.Abs(size.x - size.y) < .01f;
-            float Reach(float glassShare) => Mathf.Max(size.y * .5f / (tanV * glassShare), size.x * .5f / (tanH * .62f), lens.NearClipPlane + .12f);
-            float distance = Reach(crt ? .62f : .70f), lift = crt ? .20f : .14f;
-            Vector3 level = Vector3.ProjectOnPlane(surface.forward, Vector3.up);
-            if (level.sqrMagnitude < 1e-4f) level = surface.forward;
-            level.Normalize();
-            // Below the screen centre, so the monitor sits above the key hints at the bottom of the view.
-            Vector3 position = surface.position + level * distance - Vector3.up * (distance * tanV * lift);
-            Quaternion rotation = Quaternion.LookRotation(-level, Vector3.up);
-            BeginTerminalFocus(cam, brain, position, rotation);
+            var shot = item.screenShot;
+            Vector3 level = -shot.forward;
+            float depth = Vector3.Dot(shot.position - surface.position, level);
+            if (depth <= 0 || size.x < .01f || size.y < .01f) return false;
+            float minimum = Mathf.Max(size.x * .5f / (tanH * .78f), lens.NearClipPlane + .12f);
+            Vector3 position = shot.position + level * Mathf.Max(0, minimum - depth);
+            float distance = Vector3.Distance(position, surface.position);
+            // A wall between the shot and the display would make the controls unusable.
+            if (Physics.Linecast(position, surface.position + level * .025f, out var obstruction,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+                && !obstruction.transform.IsChildOf(Owner.transform) && !item.OwnsCollider(obstruction.collider)
+                && obstruction.distance < distance - .12f) return false;
+            BeginTerminalFocus(cam, brain, position, shot.rotation);
 
             terminalCanvas.worldCamera = cam;
             terminalCanvas.gameObject.SetActive(true);
             // Canvas units per metre chosen so text keeps the size it had as a full-screen page at the panel framing;
             // the CRT's wider framing keeps the same page layout and only draws it a little smaller.
-            float unitsPerMetre = ((RectTransform)canvas.transform).rect.height / (2f * Reach(.70f) * tanV);
-            Vector2 glass = size * (1f + 2f * (crt ? CrtOverscan : PanelOverscan));
+            float unitsPerMetre = ((RectTransform)canvas.transform).rect.height / (2f * Mathf.Max(minimum, size.y * .5f / (tanV * .70f)) * tanV);
+            Vector2 glass = size * (1f + 2f * item.screenOverscan);
             var screen = (RectTransform)terminalCanvas.transform;
             screen.sizeDelta = glass * unitsPerMetre;
             screen.localScale = Vector3.one / unitsPerMetre;
             // A canvas is read along its +Z, so it faces away from the glass normal; 1 mm in front of the marker.
             screen.SetPositionAndRotation(surface.position + surface.forward * .001f, Quaternion.LookRotation(-surface.forward, surface.up));
             readerPage.SetParent(screen, false);
-            readerPage.anchorMin = readerPage.anchorMax = readerPage.pivot = new Vector2(.5f, .5f);
-            readerPage.anchoredPosition = Vector2.zero; readerPage.localRotation = Quaternion.identity; readerPage.localScale = Vector3.one;
-            readerPage.sizeDelta = screen.sizeDelta;
             return true;
         }
 
         private void ReturnPageToOverlay()
         {
-            if (readerPage != null && readerPage.parent != readerRoot)
-            {
-                readerPage.SetParent(readerRoot, false);
-                readerPage.SetSiblingIndex(1); // above the backdrop, below the key hints
-                readerPage.localScale = Vector3.one;
-            }
+            if (readerPage != null && readerPage.parent != paperFrame) readerPage.SetParent(paperFrame, false);
             if (terminalCanvas != null) terminalCanvas.gameObject.SetActive(false);
         }
 
         private void CloseReader()
         {
+            if (readerScroll != null) readerScroll.onValueChanged.RemoveListener(OnReaderScrolled);
             TeamInventoryUI.Instance?.CancelPendingJournalFile();
             EndTerminalFocus();
-            KeepSelectionOnBackgroundClick(false);
+            if (readerSkin != ReaderSkin.None) InputManager.Instance?.SuppressReaderClick();
             ReturnPageToOverlay();
             readerSkin = ReaderSkin.None; readerFile = CampaignFileId.None;
             if (readerRoot != null && readerRoot.gameObject.activeSelf) readerRoot.gameObject.SetActive(false);
@@ -283,10 +257,9 @@ namespace FPS
             rememberedReaderScroll = null;
         }
 
-        private int readerSelectedRow = -1;
         private void ClearReaderRows()
         {
-            readerRows.Clear(); readerSelectedRow = -1;
+            readerRows.Clear();
             if (readerChoices == null) return;
             foreach (Transform child in readerChoices) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
         }
@@ -312,7 +285,7 @@ namespace FPS
             bool done = state.Has(objective) || result == CampaignResult.AlreadyDone;
             deviceFiles = state.discoveredFiles; deviceCompleted = state.completed; devicePhase = state.phase; deviceCampaignChapter = state.chapter;
 
-            readerKicker.text = (Campaign.ContentCatalog?.ChapterName(CampaignRules.ChapterOf(objective)) + " · " + Section(objective)).ToUpperInvariant();
+            readerKicker.text = (Campaign.ContentCatalog?.ChapterName(CampaignRules.ChapterOf(objective)) + " · " + focused.Definition?.section).ToUpperInvariant();
             readerTitle.text = file != null ? file.title : InteractionPromptView.Sentence(focused.Title);
             string page = file != null && (recorded || ownDocument) && !string.IsNullOrWhiteSpace(file.body)
                 ? CampaignTextHighlight.FormatFileRecord(file, Theme, onPaper: paper)
@@ -330,7 +303,7 @@ namespace FPS
                 page += "\n\nCross-reference: " + reference.title + "\n" + CampaignTextHighlight.FormatFileRecord(reference, Theme, onPaper: paper);
             readerBody.text = page;
 
-            int previous = SelectedRowIndex();
+
             ClearReaderRows();
             bool power = objective == CampaignObjectiveId.LabPower;
             bool sourceReady = source == CampaignFileId.None || state.HasFile(source);
@@ -361,14 +334,29 @@ namespace FPS
             readerStatus.gameObject.SetActive(!string.IsNullOrEmpty(readerStatus.text));
 
             ClearHints();
-            if (hasChoices) AddHint(power ? "Choose load" : paper ? "Choose line" : "Choose entry", "W", "S");
-            if (hasChoices) AddHint(power ? "Switch" : paper ? "Mark" : "Select", ReaderActionKey);
-            else if (CanPinReaderFile()) AddPinHint();
-            if (canConfirm) readerHoldFill = AddHint(paper ? "Hold to " + ConfirmVerb(objective) : "Hold to confirm",
-                SurvivalHotbar.Key("Interact", "F"), withFill: true).HoldFill;
-            // Only Esc leaves an objective page; F is kept for confirming, so it never closes the puzzle by surprise.
-            AddHint(paper ? "Put down" : "Step back", "Esc");
-            RestoreRowFocus(previous);
+            if (!hasChoices && CanPinReaderFile()) AddPinHint();
+            if (!done && sourceReady && result == CampaignResult.Accepted)
+            {
+                var confirm = ReaderButton("Confirm", () =>
+                {
+                    if (holding || first < 0 || second < 0 || UiStateStack.Top != UiScreen.Document) return;
+                    mouseHeld = true;
+                    releaseBeforeHold = false;
+                });
+                readerConfirm = confirm.GetComponent<Button>();
+                readerConfirm.interactable = canConfirm;
+                confirm.Action.color = canConfirm ? Theme.Text : Theme.Muted;
+                string key = InputManager.Instance?.GetBindingDisplayName("ReadKeyData");
+                if (!string.IsNullOrWhiteSpace(key) && key != "--")
+                {
+                    confirm.Action.richText = true;
+                    confirm.Action.text = $"Confirm  <color=#{ColorUtility.ToHtmlStringRGB(Theme.Muted)}>or hold</color>";
+                    AddReaderKey(confirm, key, false, canConfirm);
+                }
+                readerHoldFill = confirm.HoldFill;
+                readerHoldFill.color = Theme.Accent;
+            }
+            AddReaderKey(ReaderButton("Close", Close), "Esc", true, true);
             Canvas.ForceUpdateCanvases();
             RestoreReaderScroll();
             RefreshReaderScrollHint();
@@ -388,8 +376,8 @@ namespace FPS
             ClearHints();
             if (Campaign.State.HasFile(readerFile)) AddNote("Saved to journal");
             if (CanPinReaderFile()) AddPinHint();
-            AddHint("Put down", SurvivalHotbar.Key("Interact", "F"));
-            AddHint("Open in journal", SurvivalHotbar.Key("Journal", "J"));
+            ReaderButton("Journal", () => TeamInventoryUI.Instance?.OpenFileWhenDiscovered(CurrentReaderFile));
+            AddReaderKey(ReaderButton("Close", Close), "Esc", true, true);
             Canvas.ForceUpdateCanvases();
             RestoreReaderScroll();
             RefreshReaderScrollHint();
@@ -454,52 +442,11 @@ namespace FPS
             return "Operator";
         }
 
-        private static string Section(CampaignObjectiveId id) => id switch
-        {
-            CampaignObjectiveId.FactoryManifest or CampaignObjectiveId.FactoryShipping => "Logistics",
-            CampaignObjectiveId.AsylumAccess => "Security desk",
-            CampaignObjectiveId.AsylumPatient => "Intake",
-            CampaignObjectiveId.AsylumTransfer => "Mortuary",
-            CampaignObjectiveId.LabTrace => "Transfer trace",
-            CampaignObjectiveId.LabIndex or CampaignObjectiveId.LabArchive => "Archive",
-            CampaignObjectiveId.LabPower => "Power",
-            _ => "Records"
-        };
-
-        private static string ConfirmVerb(CampaignObjectiveId id) => id switch
-        {
-            CampaignObjectiveId.FactoryShipping => "verify release",
-            CampaignObjectiveId.AsylumAccess => "copy log",
-            CampaignObjectiveId.LabTrace => "run trace",
-            CampaignObjectiveId.LabPower => "apply",
-            CampaignObjectiveId.LabArchive => "verify archive",
-            _ => "sign"
-        };
-
-        private static string ProgressVerb(CampaignObjectiveId id) => id switch
-        {
-            CampaignObjectiveId.FactoryShipping => "Verifying release…",
-            CampaignObjectiveId.AsylumAccess => "Copying log…",
-            CampaignObjectiveId.LabTrace => "Running trace…",
-            CampaignObjectiveId.LabPower => "Applying…",
-            CampaignObjectiveId.LabArchive => "Verifying archive…",
-            _ => "Confirming…"
-        };
-
         private static string MissingReaderSelection(CampaignObjectiveId objective, bool paper)
         {
             if (objective == CampaignObjectiveId.AsylumTransfer) return "Mark an intake time and a transfer finding to continue";
             return paper ? "Mark one line to continue" : "Select an entry to continue";
         }
-
-        private static string ChoiceQuestion(CampaignObjectiveId id, bool secondary) => id switch
-        {
-            CampaignObjectiveId.FactoryShipping => secondary ? "Where and when is it received?" : "Which shipment and seal?",
-            CampaignObjectiveId.AsylumPatient => "Which patient entry matches?",
-            CampaignObjectiveId.AsylumTransfer => secondary ? "What do the transfer records show?" : "When was P046 admitted?",
-            CampaignObjectiveId.LabArchive => "Which archive entry matches?",
-            _ => "Select one"
-        };
 
         private void AddReaderChoices(string[] choices, bool secondary)
         {
@@ -509,7 +456,7 @@ namespace FPS
                 && (shippingErrors & (secondary ? CampaignShippingGroup.DestinationReceivingTime : CampaignShippingGroup.ShipmentSeal)) != 0;
             var heading = ReaderLine(readerChoices, "Question", Theme.Small).Text;
             ApplyDocumentFont(heading, ChoiceLettering, Theme.Small);
-            heading.text = ChoiceQuestion(id, secondary) + (error ? "  ·  check this entry" : "");
+            heading.text = (secondary ? focused.Definition?.secondaryQuestion : focused.Definition?.question) + (error ? "  ·  check this entry" : "");
             heading.color = error ? Theme.Danger : readerSkin == ReaderSkin.Paper ? InkMuted : Theme.Muted;
             for (int i = 0; i < choices.Length; i++)
             {
@@ -517,8 +464,13 @@ namespace FPS
                 bool selected = (secondary ? second : first) == i;
                 AddRow(InteractionPromptView.Sentence(choices[i]), selected, null, () =>
                 {
+                    RememberReaderScroll();
+                    CancelHold();
                     if (secondary) second = index; else first = index;
-                    ClearShippingErrors(); CancelHold(); RenderDocument();
+                    var corrected = secondary ? CampaignShippingGroup.DestinationReceivingTime : CampaignShippingGroup.ShipmentSeal;
+                    if ((shippingErrors & ~corrected) == CampaignShippingGroup.None) ClearShippingErrors();
+                    else shippingErrors &= ~corrected;
+                    RenderDocument();
                 });
             }
         }
@@ -539,7 +491,7 @@ namespace FPS
                 AddRow($"{names[i]}  ·  {loads[i]}", on, on ? "On" : "Off", () =>
                 {
                     int mask = first ^ (1 << bit);
-                    if (CampaignRules.CanSelectPower(mask)) { first = mask; Campaign.RequestPowerSelection(mask); RenderDocument(); }
+                    if (CampaignRules.CanSelectPower(mask)) { RememberReaderScroll(); CancelHold(); first = mask; Campaign.RequestPowerSelection(mask); RenderDocument(); }
                     else ShowMessage("Keep safety online; total load cannot exceed 6.");
                 });
             }
@@ -555,88 +507,43 @@ namespace FPS
         private void AddRow(string label, bool selected, string state, Action clicked)
         {
             bool paper = readerSkin == ReaderSkin.Paper;
-            var view = Instantiate(optionPrefab, readerChoices, false);
+            var view = Instantiate(paper ? paperOptionPrefab : optionPrefab, readerChoices, false);
             view.name = "Option";
             var background = view.Background;
             var button = view.Button;
             button.onClick.AddListener(() => clicked());
-            var colors = ColorBlock.defaultColorBlock; colors.fadeDuration = .06f;
             var text = view.Label;
             ApplyDocumentFont(text, ChoiceLettering, Theme.Body);
             text.text = label;
-            view.Box.gameObject.SetActive(paper);
-            bool showState = !paper && (state != null || selected);
-            view.State.gameObject.SetActive(showState);
             if (paper)
             {
-                background.sprite = paperOptionFill; background.type = Image.Type.Simple;
                 background.color = SelectedUiTheme.WithAlpha(Theme.Accent, .18f);
-                colors.normalColor = new Color(1, 1, 1, selected ? .7f : 0); colors.highlightedColor = colors.selectedColor = Color.white;
-                colors.pressedColor = Color.white;
+                var colors = button.colors;
+                colors.normalColor = SelectedUiTheme.WithAlpha(Color.white, selected ? .7f : 0);
+                button.colors = colors;
                 ApplyDocumentFont(view.PenMark, DocumentLettering.Handwritten, Theme.Title);
                 view.PenMark.text = selected ? "X" : "";
-                text.rectTransform.offsetMin = new Vector2(52, 0); text.rectTransform.offsetMax = Vector2.zero;
                 text.color = Ink;
-                FitRowHeight(view.Layout, text, 52);
             }
             else
             {
-                background.sprite = Theme.Keycap; background.type = Image.Type.Sliced;
-                view.BindTerminal(selected);
-                text.rectTransform.offsetMin = new Vector2(18, 0); text.rectTransform.offsetMax = new Vector2(-18, 0);
-                if (showState) text.rectTransform.offsetMax = new Vector2(-114, 0);
-                FitRowHeight(view.Layout, text, 36 + 96);
+                bool showState = state != null || selected;
+                view.State.gameObject.SetActive(showState);
                 if (showState)
                 {
                     ApplyDocumentFont(view.State, ChoiceLettering, Theme.Body);
-                    view.State.color = selected ? Theme.Text : Theme.Muted;
                     view.State.text = state ?? "Selected";
                 }
+                view.BindTerminal(selected);
             }
-            button.colors = colors;
-            if (selected && readerSelectedRow < 0) readerSelectedRow = readerRows.Count;
             readerRows.Add(button);
         }
-
-        // Full-sentence options may take two lines: the row grows instead of cutting the text.
-        private void FitRowHeight(LayoutElement row, TMP_Text text, float reserved)
-        {
-            float width = Mathf.Max(80, readerPage.rect.width - readerLayout.padding.horizontal - reserved);
-            float height = text.GetPreferredValues(text.text, width, 0).y;
-            row.preferredHeight = Mathf.Max(40, Mathf.Ceil(height) + 12);
-        }
-
-
-        private int SelectedRowIndex()
-        {
-            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            for (int i = 0; i < readerRows.Count; i++) if (readerRows[i] != null && readerRows[i].gameObject == selected) return i;
-            return -1;
-        }
-
-        private void RestoreRowFocus(int index)
-        {
-            if (EventSystem.current == null) return;
-            if (readerRows.Count == 0) { EventSystem.current.SetSelectedGameObject(null); return; }
-            // Rows are separate from the scrolling document. Keep navigation inside the choices.
-            for (int i = 0; i < readerRows.Count; i++)
-                readerRows[i].navigation = new Navigation
-                {
-                    mode = Navigation.Mode.Explicit,
-                    selectOnUp = i > 0 ? readerRows[i - 1] : null,
-                    selectOnDown = i + 1 < readerRows.Count ? readerRows[i + 1] : null
-                };
-            int pick = index >= 0 ? Mathf.Min(index, readerRows.Count - 1) : Mathf.Max(0, readerSelectedRow);
-            EventSystem.current.SetSelectedGameObject(readerRows[pick].gameObject);
-        }
-
-        // ---------- key hints under the page ----------
 
         private void ClearHints()
         {
             readerPinHint = null;
             readerHoldFill = null;
-            // No plate behind the hints: like the gameplay HUD, keycaps and shadowed text sit straight on the scene.
+            readerConfirm = null;
             foreach (Transform child in readerHints) { child.gameObject.SetActive(false); Destroy(child.gameObject); }
         }
 
@@ -657,26 +564,41 @@ namespace FPS
             if (line.OutlineMaterial != null) { note.fontSharedMaterial = line.OutlineMaterial; note.UpdateMeshPadding(); }
         }
 
-        private ReaderHintView AddHint(string action, string key, string secondKey = null, bool withFill = false)
-        {
-            var hint = Instantiate(hintPrefab, readerHints, false);
-            hint.name = "Hint";
-            AddKeycap(hint, key);
-            if (secondKey != null) AddKeycap(hint, secondKey);
-            hint.Action.text = action;
-            hint.HoldTrack.gameObject.SetActive(withFill);
-            if (withFill) hint.HoldFill.fillAmount = 0;
-            return hint;
-        }
-
-        // Keycaps go before the action label, in the order given.
-        private ReaderKeycapView AddKeycap(ReaderHintView hint, string key)
+        private void AddReaderKey(ReaderHintView hint, string key, bool before, bool enabled)
         {
             var cap = Instantiate(keycapPrefab, hint.transform, false);
-            cap.name = "Keycap";
-            cap.transform.SetSiblingIndex(hint.Action.transform.GetSiblingIndex());
-            cap.Key.text = key;
-            return cap;
+            if (before) cap.transform.SetSiblingIndex(hint.Action.transform.GetSiblingIndex());
+            cap.Key.text = key.ToUpperInvariant();
+            cap.Key.fontSize = Theme.Body;
+            cap.Key.color = enabled ? Theme.Text : Theme.Muted;
+            cap.GetComponent<Image>().color = enabled ? Theme.Text : Theme.Border;
+        }
+
+        private bool ReaderConfirmHeld()
+        {
+            if (UiStateStack.Top != UiScreen.Document || readerConfirm == null || !readerConfirm.IsInteractable()) return false;
+            if (mouseHeld) return true;
+            var action = InputManager.Instance?.ActionsAsset?.FindAction("ReadKeyData");
+            // A held jump on entry or a key held across an answer change must not submit.
+            if (action?.WasPressedThisFrame() == true) readerKeyHeld = true;
+            return readerKeyHeld && action?.IsPressed() == true;
+        }
+
+        private ReaderHintView ReaderButton(string title, Action click)
+        {
+            var hint = Instantiate(hintPrefab, readerHints, false);
+            hint.name = title;
+            hint.Action.text = title;
+            hint.Action.color = Theme.Text;
+            var button = hint.GetComponent<Button>();
+            var colors = button.colors;
+            colors.normalColor = Theme.Plate;
+            colors.highlightedColor = Color.Lerp(Theme.Background, Theme.Accent, .35f);
+            colors.pressedColor = Theme.Border;
+            colors.disabledColor = SelectedUiTheme.WithAlpha(Theme.Background, .55f);
+            button.colors = colors;
+            button.onClick.AddListener(() => click());
+            return hint;
         }
 
         // ---------- per-frame ----------
@@ -697,25 +619,50 @@ namespace FPS
             readerScroll.StopMovement();
             readerScroll.verticalNormalizedPosition = Mathf.Clamp01(
                 readerScroll.verticalNormalizedPosition + wheel * readerUnitsPerDetent / overflow);
-            RefreshReaderScrollHint();
+        }
+
+        private void OnReaderScrolled(Vector2 _) => RefreshReaderScrollHint();
+
+        // Clip only the partial lines at the edges. Leave the ScrollRect geometry
+        // unchanged so a new answer or a wheel event cannot shift the scroll range.
+        private Vector4 FullLinePadding()
+        {
+            var info = readerBody.textInfo;
+            var bounds = readerViewport.rect;
+            float origin = readerBody.rectTransform.localPosition.y;
+            float bottom = 0, top = 0;
+            for (int i = 0; i < info.lineCount; i++)
+            {
+                var line = info.lineInfo[i];
+                float high = origin + line.ascender, low = origin + line.descender;
+                if (high > bounds.yMax + .5f && low < bounds.yMax) top = bounds.yMax - low;
+                if (low < bounds.yMin - .5f && high > bounds.yMin) bottom = high - bounds.yMin;
+            }
+            return new Vector4(0, bottom, 0, top);
         }
 
         private void RefreshReaderScrollHint()
         {
             bool overflow = readerScroll.content.rect.height > readerViewport.rect.height + 1f;
-            readerScrollHint.gameObject.SetActive(overflow);
-            if (overflow)
-                readerScrollHint.text = readerScroll.verticalNormalizedPosition <= .001f ? "End of document" : "Scroll for more";
+            var padding = overflow ? FullLinePadding() : Vector4.zero;
+            if (readerMask.padding != padding) readerMask.padding = padding;
+            scrollCue.gameObject.SetActive(overflow);
+            // Reserve the line at the end so hiding the prompt cannot resize the viewport.
+            scrollCue.alpha = overflow && readerScroll.verticalNormalizedPosition > .001f ? 1f : 0f;
         }
 
         /// <summary>Hold progress shown on the page (signature line) and in the key hint.</summary>
         private void ShowReaderHold(float held)
         {
-            if (readerHoldFill != null) readerHoldFill.fillAmount = held;
+            if (readerHoldFill != null)
+            {
+                if (!readerHoldFill.transform.parent.gameObject.activeSelf) readerHoldFill.transform.parent.gameObject.SetActive(true);
+                readerHoldFill.fillAmount = held;
+            }
             // A terminal says the check is running until the server answers; paper shows the pen signature instead.
             if (readerSkin == ReaderSkin.Terminal && focused != null && readerStatus != null)
             {
-                string running = ProgressVerb(focused.objectiveId);
+                string running = focused.Definition?.progressVerb;
                 if (readerStatus.text != running)
                 {
                     readerStatus.text = running; readerStatus.color = Theme.Muted;
@@ -726,20 +673,9 @@ namespace FPS
             if (readerSignature != null) readerSignature.maxVisibleCharacters = Mathf.CeilToInt(held * readerSignature.text.Length);
         }
 
-        /// <summary>Loose paper and finished pages put down with the interact key once the opening press is released.</summary>
-        private bool ReaderPutDownPressed(InputActionAsset actions)
-        {
-            var interact = actions?.FindAction("Interact");
-            if (interact == null) return false;
-            if (readerReleaseFirst) { if (!interact.IsPressed()) readerReleaseFirst = false; return false; }
-            return interact.WasPressedThisFrame();
-        }
-
-        private static string ReaderActionKey => InputManager.Instance?.GetBindingDisplayName("ReadKeyData") ?? "Space";
-
         private void AddPinHint()
         {
-            readerPinHint = AddHint("", ReaderActionKey).Action;
+            readerPinHint = ReaderButton("Pin", ToggleReaderPin).Action;
             RefreshPinHint();
         }
 
@@ -747,7 +683,7 @@ namespace FPS
         {
             if (readerPinHint == null || !IsReaderOpen) return;
             bool pinned = TeamInventoryUI.Instance?.PinnedFileId == CurrentReaderFile;
-            readerPinHint.text = pinned ? "Unpin KEY DATA  ·  Pinned to HUD" : "Pin KEY DATA to HUD";
+            readerPinHint.text = pinned ? "Unpin key data" : "Pin key data";
             readerPinHint.color = pinned ? Theme.Accent : Theme.Text;
         }
 
@@ -760,21 +696,13 @@ namespace FPS
                 !string.IsNullOrWhiteSpace(campaign.ContentCatalog?.FindFile(id)?.summary);
         }
 
-        private void UpdateReaderSelectKey()
+        private void ToggleReaderPin()
         {
-            if (InputManager.Instance?.GetReadKeyDataInputDown() != true) return;
-            if (readerRows.Count == 0)
-            {
-                var inventory = TeamInventoryUI.Instance;
-                if (!CanPinReaderFile() || inventory == null) return;
-                if (inventory.PinnedFileId == CurrentReaderFile) inventory.UnpinFile();
-                else inventory.PinFile(CurrentReaderFile);
-                RefreshPinHint();
-                return;
-            }
-            var selected = EventSystem.current?.currentSelectedGameObject;
-            var button = selected != null ? selected.GetComponent<Button>() : null;
-            if (button != null && readerRows.Contains(button) && button.IsInteractable()) button.onClick.Invoke();
+            var inventory = TeamInventoryUI.Instance;
+            if (!CanPinReaderFile() || inventory == null) return;
+            if (inventory.PinnedFileId == CurrentReaderFile) inventory.UnpinFile();
+            else inventory.PinFile(CurrentReaderFile);
+            RefreshPinHint();
         }
     }
 }

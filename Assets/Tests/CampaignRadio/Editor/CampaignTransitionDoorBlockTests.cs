@@ -60,6 +60,22 @@ namespace FPS.Tests
             Assert.That(controller.Objective(CampaignObjectiveId.FactoryShipping).screenSurface, Is.Not.Null);
         }
 
+        [Test]
+        public void MiddleLandingHasAVisibleSolidDoorClearOfTheWorkingCabin()
+        {
+            var seal = preview.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<MeshCollider>(true))
+                .Single(c => c.name == "Elevator_Door_Middle_Sealed");
+            Assert.That(seal.enabled && !seal.isTrigger && seal.gameObject.activeInHierarchy, Is.True);
+            Assert.That(seal.GetComponent<MeshRenderer>().enabled, Is.True);
+            var entrance = controller.chapters.Single(c => c.chapter == CampaignChapter.Asylum).entryDoor.safetyVolume.bounds;
+            Assert.That(seal.bounds.Intersects(entrance), Is.False);
+            foreach (float offset in new[] { -.55f, 0, .55f })
+            {
+                var origin = new Vector3(entrance.center.x + offset, 1f, entrance.center.z - 1f);
+                Assert.That(seal.Raycast(new Ray(origin, Vector3.forward), out _, 2f), Is.True, origin.ToString());
+            }
+        }
+
         [TestCaseSource(nameof(TransitionDoors))]
         public void ClosedTransitionDoorBlocksAPlayerAcrossItsWholeOpening(CampaignChapter chapter, bool entry)
         {

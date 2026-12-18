@@ -59,11 +59,9 @@ namespace FPS
                 if (!canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
                 foreach (Image image in canvas.GetComponentsInChildren<Image>(true))
                 {
-                    if (IsWaypointDot(image) && !image.TryGetComponent<Outline>(out _))
+                    if (IsWaypointDot(image) && image.TryGetComponent<Outline>(out var ring) && !ring.enabled)
                     {
-                        var ring = image.gameObject.AddComponent<Outline>();
-                        ring.effectColor = theme.Background;
-                        ring.effectDistance = new Vector2(2.5f, -2.5f);
+                        ring.enabled = true;
                         rings.Add(ring);
                     }
                     if (!IsPlate(image, theme) || !plates.TryAdd(image, image.color)) continue;
@@ -130,7 +128,6 @@ namespace FPS
             {
                 if (ring == null) continue;
                 ring.enabled = false;
-                Destroy(ring);
             }
             rings.Clear();
             plates.Clear();

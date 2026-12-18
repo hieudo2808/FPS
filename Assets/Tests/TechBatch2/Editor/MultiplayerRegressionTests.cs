@@ -120,7 +120,7 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void FullPickupCanShowFeedbackWithoutBecomingAnAimAssistTarget()
+        public void ThreeGrenadesStillAllowDirectAndAssistedPickup()
         {
             var manager = root.AddComponent<InteractionManager>();
             var inventory = root.AddComponent<SurvivalInventory>();
@@ -129,12 +129,48 @@ namespace FPS.Tests
             var item = root.AddComponent<PickupItem>();
             Field(item, "pickupType").SetValue(item, PickupType.FragGrenade);
             var collider = root.AddComponent<BoxCollider>();
+            root.SetActive(true);
+            Physics.SyncTransforms();
 
             var eligible = typeof(InteractionManager).GetMethod("EligibleTarget", Hidden);
             var blocked = typeof(InteractionManager).GetMethod("PickupDoesNotFit", Hidden);
-            Assert.That(blocked.Invoke(manager, new object[] { item }), Is.True);
+            Assert.That(blocked.Invoke(manager, new object[] { item }), Is.False);
             Assert.That(eligible.Invoke(manager, new object[] { collider, Vector3.zero, false }), Is.SameAs(item));
-            Assert.That(eligible.Invoke(manager, new object[] { collider, Vector3.zero, true }), Is.Null);
+            Assert.That(eligible.Invoke(manager, new object[] { collider, Vector3.zero, true }), Is.SameAs(item));
+        }
+
+        [TestCase(PickupType.Medkit)]
+        [TestCase(PickupType.Antidote)]
+        [TestCase(PickupType.FragGrenade)]
+        [TestCase(PickupType.IncendiaryGrenade)]
+        public void ConsumableCountsDoNotWrap(PickupType type)
+        {
+            Assert.That(SurvivalRules.CanAdd(type, 1000, 1000), Is.True);
+            Assert.That(SurvivalRules.CanAdd(type, int.MaxValue - 1, 1), Is.True);
+            Assert.That(SurvivalRules.CanAdd(type, int.MaxValue - 1, 2), Is.False);
+            Assert.That(SurvivalRules.CanAdd(type, -1, 1), Is.False);
+            Assert.That(SurvivalRules.CanAdd(type, 1, 0), Is.False);
+        }
+
+        [TestCase(3.5f, true)]
+        [TestCase(4f, true)]
+        [TestCase(4.1f, false)]
+        public void PickupReachUsesNearestFaceAndRejectsWalls(float distance, bool visible)
+        {
+            var reach = typeof(InteractionManager).GetMethod("PickupReachable", BindingFlags.NonPublic | BindingFlags.Static);
+            var eye = new Vector3(450, 2, 450);
+            var item = new GameObject("Item");
+            item.transform.SetParent(root.transform);
+            item.transform.position = eye + Vector3.forward * (distance + .5f);
+            var box = item.AddComponent<BoxCollider>();
+            root.SetActive(true);
+            Physics.SyncTransforms();
+            object[] args = { eye, box, item.transform, 4f, true };
+            Assert.That(reach.Invoke(null, args), Is.EqualTo(visible));
+            var wall = root.AddComponent<BoxCollider>();
+            wall.center = eye + Vector3.forward;
+            Physics.SyncTransforms();
+            Assert.That(reach.Invoke(null, args), Is.False);
         }
 
         [Test]

@@ -16,9 +16,13 @@ namespace FPS
         private Camera localWeaponCamera;
         [Tooltip("Authored child camera (disabled, FOV 70) with a disabled AudioListener.")]
         [SerializeField] private Camera spectatorCamera;
+        [SerializeField] private Transform headPivot, shoulderView;
+        [SerializeField] private Transform[] fallbackViews;
         private AudioListener spectatorListener;
         private int targetIndex;
         private float nextTargetRefresh;
+        private PlayerHealth followed;
+        private bool avoidingWall;
 
         private void Awake()
         {
@@ -32,7 +36,7 @@ namespace FPS
             spectatorCamera.cullingMask &= ~LayerMask.GetMask("FirstPerson", "Weapon");
         }
 
-        private void Update()
+        private void LateUpdate()
         {
             campaign ??= CampaignMissionController.Instance;
             owner ??= Unity.Netcode.NetworkManager.Singleton?.LocalClient?.PlayerObject?.GetComponent<PlayerHealth>();
@@ -64,20 +68,45 @@ namespace FPS
             if (!IsValidTarget(target)) return;
 
             Transform targetTransform = target.transform;
-            Vector3 head = targetTransform.position + Vector3.up * 1.3f;
-            Vector3 followPosition = targetTransform.position + targetTransform.right * 2.2f + Vector3.up * 1.8f - targetTransform.forward * .8f;
-            Transform cameraTransform = spectatorCamera.transform;
-            float blend = 8f * Time.unscaledDeltaTime;
-            // Sweep to the smoothed position so the final camera pose stays on the near side of an obstacle.
-            Vector3 desired = Vector3.Lerp(cameraTransform.position, followPosition, blend);
-            Vector3 offset = desired - head;
-            float distance = offset.magnitude;
-            if (distance <= .0001f) return;
+            var movement = target.GetComponent<PlayerMovement>();
+            Vector3 head = (movement != null ? movement.PresentationPosition : targetTransform.position) + headPivot.localPosition;
+            Quaternion yaw = movement != null ? movement.PresentationRotation : targetTransform.rotation;
+            Transform rig = spectatorCamera.transform;
+            bool changed = followed != target;
+            followed = target;
+            Vector3 shoulder = yaw * shoulderView.localPosition;
+            float clearance = Clearance(head, shoulder, targetTransform);
+            // Keep the rear view until the shoulder is well clear of the corner.
+            avoidingWall = clearance < (!changed && avoidingWall ? 2.05f : 1.55f);
+            Vector3 offset = shoulder.normalized * clearance;
+            if (avoidingWall)
+            {
+                foreach (var view in fallbackViews)
+                {
+                    if (clearance >= 1.8f) break;
+                    Vector3 alternative = yaw * view.localPosition;
+                    float available = Clearance(head, alternative, targetTransform);
+                    if (available <= clearance) continue;
+                    clearance = available;
+                    offset = alternative.normalized * available;
+                }
+            }
 
-            Vector3 direction = offset / distance;
-            bool hit = TryGetCameraObstacle(head, direction, distance, targetTransform, out float hitDistance);
-            cameraTransform.position = head + direction * ClampCameraDistance(distance, hit, hitDistance);
-            cameraTransform.rotation = Quaternion.Slerp(cameraTransform.rotation, Quaternion.LookRotation(-direction, Vector3.up), blend);
+            // Blend in target space, then sweep the actual path from the head again.
+            float blend = changed ? 1f : 1f - Mathf.Exp(-9f * Time.unscaledDeltaTime);
+            Vector3 desired = Vector3.Slerp(rig.position - head, offset, blend);
+            if (desired.sqrMagnitude < .0001f) return;
+            Vector3 direction = desired.normalized;
+            rig.position = head + direction * Clearance(head, desired, targetTransform);
+            rig.rotation = Quaternion.LookRotation(-direction, Vector3.up);
+        }
+
+        private float Clearance(Vector3 head, Vector3 offset, Transform target)
+        {
+            float distance = offset.magnitude;
+            if (distance < .0001f) return 0;
+            bool hit = TryGetCameraObstacle(head, offset / distance, distance, target, out float obstacle);
+            return ClampCameraDistance(distance, hit, obstacle);
         }
 
         public static float ClampCameraDistance(float desired, bool hit, float hitDistance) =>
@@ -89,7 +118,7 @@ namespace FPS
             if (!Physics.SphereCast(origin, CameraCollisionRadius, direction, out RaycastHit hit,
                     distance, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
 
-            if (!hit.collider.transform.IsChildOf(target))
+            if (BlocksCamera(hit.collider, target))
             {
                 hitDistance = hit.distance;
                 return true;
@@ -109,11 +138,16 @@ namespace FPS
             for (int i = 0; i < count; i++)
             {
                 RaycastHit candidate = hits[i];
-                if (candidate.collider == null || candidate.collider.transform.IsChildOf(target)) continue;
+                if (!BlocksCamera(candidate.collider, target)) continue;
                 hitDistance = Mathf.Min(hitDistance, candidate.distance);
             }
             return hitDistance < float.PositiveInfinity;
         }
+
+        private static bool BlocksCamera(Collider obstacle, Transform target) =>
+            obstacle != null && !obstacle.transform.IsChildOf(target)
+            && obstacle.GetComponentInParent<EnemyAI>() == null
+            && obstacle.GetComponentInParent<PlayerHealth>() == null;
 
         private bool IsValidTarget(PlayerHealth player) =>
             player != null && player != owner && player.IsInputReady
@@ -149,6 +183,7 @@ namespace FPS
 
         private void StopSpectating()
         {
+            followed = null;
             spectatorCamera.enabled = false;
             if (spectatorListener != null) spectatorListener.enabled = false;
             if (localWeaponCamera != null && owner != null && owner.IsInputReady) localWeaponCamera.enabled = true;

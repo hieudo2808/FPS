@@ -74,12 +74,5 @@ namespace FPS
             image.pixelsPerUnitMultiplier = 1; image.color = SurfaceTint(alpha);
             image.raycastTarget = false;
         }
-
-        public static void Place(RectTransform rect, float x, float y, float width, float height, float parentWidth, float parentHeight)
-        {
-            rect.anchorMin = new Vector2(x / parentWidth, 1 - (y + height) / parentHeight);
-            rect.anchorMax = new Vector2((x + width) / parentWidth, 1 - y / parentHeight);
-            rect.offsetMin = rect.offsetMax = Vector2.zero;
-        }
     }
 }

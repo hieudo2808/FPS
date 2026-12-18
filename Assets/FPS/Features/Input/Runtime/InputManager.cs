@@ -223,9 +223,16 @@ namespace FPS
             if (WasReleasedThisFrame("Aim") || !IsPressed("Aim")) aimBlockedUntilRelease = false;
         }
 
+        private int readerClosedFrame = -1;
+        internal void SuppressReaderClick()
+        {
+            readerClosedFrame = Time.frameCount;
+            fireBlockedUntilRelease |= IsPressed("Fire");
+        }
+
         private bool GrenadeBlocksWeapon => grenadeOwnsCombatInput || grenadeInputReleasedFrame == Time.frameCount;
-        public bool GetFireInput() => !GameplayInputBlocked && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && IsPressed("Fire");
-        public bool GetFireInputDown() => !GameplayInputBlocked && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && WasPressedThisFrame("Fire");
+        public bool GetFireInput() => !GameplayInputBlocked && readerClosedFrame != Time.frameCount && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && IsPressed("Fire");
+        public bool GetFireInputDown() => !GameplayInputBlocked && readerClosedFrame != Time.frameCount && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && WasPressedThisFrame("Fire");
         public bool GetReloadInputDown() => !GameplayInputBlocked && !GrenadeBlocksWeapon && WasPressedThisFrame("Reload");
         public bool GetReloadInput() => !GameplayInputBlocked && !GrenadeBlocksWeapon && IsPressed("Reload");
         public bool GetInspectInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Inspect");
@@ -242,8 +249,7 @@ namespace FPS
         public bool GetInteractInputUp() => WasReleasedThisFrame("Interact");
         public bool GetTrackInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Track");
         public bool GetTrackInput() => !GameplayInputBlocked && IsPressed("Track");
-        public bool GetJumpInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Jump") &&
-            !(UiStateStack.Top == UiScreen.Document && CampaignHUD.Instance?.CapturesReadKey == true && GetReadKeyDataInputDown());
+        public bool GetJumpInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Jump");
         public bool GetGrenadeInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Grenade");
         public bool GetCycleGrenadeInputDown() => !GameplayInputBlocked && WasPressedThisFrame("CycleGrenade");
         public bool GetMedkitInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Medkit");
@@ -309,6 +315,7 @@ namespace FPS
             // Mouse jitter and analog noise must not switch the prompt scheme.
             if (action.name == "Look" && control.device is Mouse && action.ReadValue<Vector2>().sqrMagnitude < 4f) return;
             if ((action.name == "Move" || action.name == "Look") && action.ReadValue<Vector2>().sqrMagnitude < .04f) return;
+            PlayerDiagnostics.InputPerformed();
             bool gamepad = control.device is Gamepad || control.device is Joystick;
             if (gamepad == promptUsesGamepad) return;
             promptUsesGamepad = gamepad;

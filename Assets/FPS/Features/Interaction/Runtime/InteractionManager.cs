@@ -126,9 +126,16 @@ namespace FPS
                 : Physics.DefaultRaycastLayers;
             IInteractable target = null;
             Collider focus = null;
-            if (Physics.Raycast(ray, out RaycastHit hit, interactRange, mask))
+            // A longer pickup ray must not extend doors, terminals or revive reach.
+            ray.origin = playerCamera.transform.position;
+            if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Max(interactRange, PickupRange), mask))
             {
-                target = EligibleTarget(hit.collider, ray.origin, false);
+                // A preparation volume must not mask a physical lift panel behind its boundary.
+                if (hit.collider.isTrigger && hit.collider.GetComponentInParent<IInteractable>() == null)
+                    Physics.Raycast(ray, out hit, Mathf.Max(interactRange, PickupRange), mask, QueryTriggerInteraction.Ignore);
+                target = hit.collider != null ? EligibleTarget(hit.collider, ray.origin, false) : null;
+                if (hit.distance > interactRange && target is not (PickupItem or CampaignSupply or CampaignSupplyOption))
+                    target = null;
                 if (target != null) focus = hit.collider;
             }
 
@@ -146,8 +153,9 @@ namespace FPS
                 UpdateTargetPrompt(target);
         }
 
-        private const float PickupAssistRadius = .18f;
-        private const float PickupAssistSlope = .0875f; // tan(5 degrees)
+        internal const float PickupRange = 4f;
+        private const float PickupAssistRadius = .35f;
+        private const float PickupAssistSlope = .158384f; // tan(9 degrees)
         private readonly Collider[] nearby = new Collider[32];
         private readonly System.Collections.Generic.List<Collider> pickupColliders = new();
 
@@ -156,7 +164,7 @@ namespace FPS
             focus = null;
             IInteractable best = null;
             float bestScore = float.PositiveInfinity;
-            int count = Physics.OverlapCapsuleNonAlloc(ray.origin, ray.GetPoint(interactRange), PickupAssistRadius, nearby, mask);
+            int count = Physics.OverlapCapsuleNonAlloc(ray.origin, ray.GetPoint(PickupRange), PickupAssistRadius, nearby, mask);
             for (int i = 0; i < count; i++)
             {
                 var candidate = nearby[i];
@@ -167,12 +175,13 @@ namespace FPS
                 Vector3 point = candidate.ClosestPointOnBounds(ray.GetPoint(depth));
                 delta = point - ray.origin;
                 depth = Vector3.Dot(delta, ray.direction);
-                if (depth <= 0 || delta.sqrMagnitude > interactRange * interactRange) continue;
+                if (depth <= 0 || delta.sqrMagnitude > PickupRange * PickupRange) continue;
                 float offsetSquared = (delta - depth * ray.direction).sqrMagnitude;
                 float radius = Mathf.Min(PickupAssistRadius, PickupAssistSlope * depth);
                 if (offsetSquared > radius * radius) continue;
                 float score = offsetSquared / (depth * depth) + depth * .0001f;
-                if (focus != null && (score > bestScore || (score == bestScore && candidate.GetInstanceID() >= focus.GetInstanceID()))) continue;
+                if (focus != null && (score > bestScore || (score == bestScore &&
+                    candidate.GetEntityId().GetHashCode() >= focus.GetEntityId().GetHashCode()))) continue;
                 var target = EligibleTarget(candidate, ray.origin, true);
                 if (target == null) continue;
                 focus = candidate;
@@ -190,9 +199,7 @@ namespace FPS
             if (!target.CanInteract && !(target is ILockedInteractable locked && locked.CanInspect)) return null;
             // Nearby aim assistance still skips items that cannot be taken.
             if (pickupsOnly && PickupDoesNotFit(target)) return null;
-            if (target is PickupItem { Type: PickupType.Weapon } weapon
-                && WeaponManager.LocalInstance?.ActivePrimaryWeaponId == weapon.PrimaryWeapon) return null;
-            if (pickup && requireLineOfSight && !VisiblePickupPoint(origin, hit.bounds.center, ((Component)target).transform))
+            if (pickup && !PickupReachable(origin, hit, ((Component)target).transform, PickupRange, requireLineOfSight))
                 return null;
             return target;
         }
@@ -320,14 +327,14 @@ namespace FPS
                 return PickupResultCode.AlreadyClaimed;
 
             // Validate the actual item from standing eye height, independently of the client's aim.
-            Vector3 eye = transform.position + Vector3.up * 1.55f;
-            float allowedRange = Mathf.Max(.1f, interactRange * 1.5f);
+            Vector3 eye = PlayerVisibilityController.Eye(transform);
+            const float allowedRange = PickupRange;
             bool inRange = false;
             pickup.GetComponentsInChildren(false, pickupColliders);
             foreach (var collider in pickupColliders)
             {
                 if (!collider.enabled) continue;
-                var point = collider.bounds.center;
+                var point = PickupPoint(eye, collider);
                 if ((point - eye).sqrMagnitude > allowedRange * allowedRange) continue;
                 inRange = true;
                 if (requireLineOfSight && !VisiblePickupPoint(eye, point, pickup.transform)) continue;
@@ -335,6 +342,19 @@ namespace FPS
                 return pickup.TryClaimServer(GetComponent<NetworkObject>());
             }
             return inRange ? PickupResultCode.LineOfSightBlocked : PickupResultCode.OutOfRange;
+        }
+
+        // Use the nearest physical face, including the end of a long rack. Concave meshes
+        // do not support Collider.ClosestPoint, so keep their authored centre.
+        private static Vector3 PickupPoint(Vector3 eye, Collider hit) =>
+            hit is BoxCollider or SphereCollider or CapsuleCollider or MeshCollider { convex: true }
+                ? hit.ClosestPoint(eye) : hit.bounds.center;
+
+        internal static bool PickupReachable(Vector3 eye, Collider hit, Transform item, float range, bool checkSight)
+        {
+            var point = PickupPoint(eye, hit);
+            return (point - eye).sqrMagnitude <= range * range
+                && (!checkSight || VisiblePickupPoint(eye, point, item));
         }
 
         private static bool VisiblePickupPoint(Vector3 origin, Vector3 point, Transform item)

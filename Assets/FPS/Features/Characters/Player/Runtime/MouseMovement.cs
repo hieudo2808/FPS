@@ -48,6 +48,7 @@ namespace FPS
         public float MinSensitivity => SettingsManager.MinMouseSensitivity;
         public float MaxSensitivity => SettingsManager.MaxMouseSensitivity;
         public float YRotation => yRotation;
+        internal void SetCampaignYaw(float yaw) => yRotation = yaw;
         public float XRotation => xRotation;
         public float LookSensitivityMultiplier => lookSensitivityMultiplier;
 
@@ -335,6 +336,12 @@ namespace FPS
                 float elapsed = Time.unscaledTime - damageTiltStart;
                 Vector2 tilt = damageTiltPeak * (DamageTilt.Envelope(elapsed) * motionScale);
                 Vector2 visualKick = cosmeticRecoil + new Vector2(tilt.x, DamageShakeYaw(elapsed) * motionScale);
+                float travel = CampaignMissionController.Instance?.Descent ?? 0f;
+                // A short start/stop pitch and subtle motor vibration. Never feed these back into input.
+                if (travel > 0 && travel < 1)
+                    visualKick.x += motionScale * (.08f * Mathf.Sin(travel * 150f) * Mathf.Sin(travel * Mathf.PI)
+                        + .6f * (Mathf.Sin(Mathf.PI * Mathf.Clamp01(travel * 6f))
+                            - Mathf.Sin(Mathf.PI * Mathf.Clamp01((1 - travel) * 6f))));
                 bodyCam.transform.localRotation = Quaternion.Euler(
                     Mathf.Clamp(xRotation - visualKick.x, minRotationX, maxRotationX) + lookOffset.x,
                     visualKick.y + lookOffset.y,

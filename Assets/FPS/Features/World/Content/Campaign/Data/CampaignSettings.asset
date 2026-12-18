@@ -18,8 +18,6 @@ MonoBehaviour:
   asylumEncounterSeconds: 35
   labEncounterSeconds: 90
   labEvidenceTransmitSeconds: 55
-  preparationSeconds: 5
-  boardingSeconds: 5
   transferSeconds: 6
   endingSeconds: 10
   disconnectGraceSeconds: 30
@@ -31,6 +29,5 @@ MonoBehaviour:
   reviveProtectionSeconds: 2
   medicineSeconds: 3
   medicineHealth: 50
-  medicineCapacity: 2
   beatRestSeconds: 25
   readingGraceSeconds: 25

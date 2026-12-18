@@ -9,12 +9,12 @@ namespace FPS
     public enum CampaignTankStage : byte { Dormant, Pending, Active, Resolved, SpawnFailed }
     public enum CampaignTankWaitReason : byte { None, NoActor, Reading, Protection, SpecialBusy, NoSpawnService, NoSafePosition, SpawnRejected }
     public enum CampaignFactoryBranch : byte { None, Power, Logistics }
-    public enum CampaignGateWaitReason : byte { None, Tank, NoLivingOperator, DisconnectGrace, Revive, EnterVolume, Ready, Countdown, ClearDoor }
+    public enum CampaignGateWaitReason : byte { None, Tank, NoLivingOperator, DisconnectGrace, Revive, EnterVolume, Countdown = 7, ClearDoor, TransferBlocked }
     [Serializable]
     public struct CampaignPartyGateStatus
     {
         public CampaignGateWaitReason reason;
-        public int eligibleCount, insideCount, readyCount;
+        public int eligibleCount, insideCount;
         public bool overrideActive, canCountdown;
         public float timeoutRemaining, countdownRemaining;
     }
@@ -226,14 +226,20 @@ namespace FPS
     /// <summary>Deterministic chapter and puzzle rules. No scene, timer or networking dependencies.</summary>
     public static class CampaignRules
     {
-        /// <summary>Rounds one ammo crate adds: it refills the reserve to full, but only when at least a third of the
-        /// reserve is missing, so a crate is never spent on a few rounds (ammo pass 2026-12-12; Vandal refills from
-        /// 250 or less). Returns 0 when the crate should be refused.</summary>
-        public static int SupplyRefill(int reserve, int reserveCapacity)
+        // A chapter start carries the squad's mandatory progress, never optional finds or personal loot.
+        public static CampaignState CreateStartState(CampaignChapter chapter, CampaignContentCatalog catalog)
         {
-            if (reserveCapacity <= 0) return 0;
-            int missing = reserveCapacity - Math.Max(0, Math.Min(reserve, reserveCapacity));
-            return missing * 3 >= reserveCapacity ? missing : 0;
+            if (chapter > CampaignChapter.Laboratory) throw new ArgumentOutOfRangeException(nameof(chapter));
+            var state = new CampaignState { chapter = chapter, checkpoint = (int)chapter * 2 };
+            if (chapter == CampaignChapter.Factory) return state;
+
+            state.factoryTankDefeated = true;
+            // Includes AsylumInstall, the consumed fuse flag set by AsylumPower.
+            foreach (CampaignObjectiveId id in Enum.GetValues(typeof(CampaignObjectiveId)))
+                if (ChapterOf(id) < chapter) state.completed |= CampaignState.Bit(id);
+            foreach (var file in catalog.files)
+                if (file != null && file.required && file.chapter < chapter) RecordFile(state, file.id);
+            return state;
         }
 
         /// <summary>Station index encoded in a supply id: "Factory_1_2" and "survival-Factory_1_3-0" are both station 1.</summary>
@@ -286,12 +292,7 @@ namespace FPS
         }
 
         public static bool IsEncounter(CampaignObjectiveId id) => id is CampaignObjectiveId.FactoryRoute or CampaignObjectiveId.AsylumLift or CampaignObjectiveId.LabTransmit;
-        public static bool EncounterNeedsHolder(CampaignChapter chapter, bool evidenceTransmitted) =>
-            chapter == CampaignChapter.Factory || chapter == CampaignChapter.Laboratory && !evidenceTransmitted;
         public static bool IsRetired(CampaignObjectiveId id) => id is CampaignObjectiveId.LabTrace or CampaignObjectiveId.AsylumInstall;
-        // An encounter starts the squad gate, so its trigger is only accepted from inside the preparation area (QA round 1 #6).
-        public static CampaignResult CheckPreparationPosition(CampaignObjectiveId id, bool insidePreparation) =>
-            IsEncounter(id) && !insidePreparation ? CampaignResult.OutsidePreparation : CampaignResult.Accepted;
         public static CampaignChapter ChapterOf(CampaignObjectiveId id) => id <= CampaignObjectiveId.FactoryRoute ? CampaignChapter.Factory
             : id <= CampaignObjectiveId.AsylumLift ? CampaignChapter.Asylum : CampaignChapter.Laboratory;
         public static bool UtilitiesReady(CampaignState s) => s.Has(CampaignObjectiveId.FactoryGenerator);
@@ -334,21 +335,19 @@ namespace FPS
                 restored.discoveredFiles &= ~CampaignState.FileBit(CampaignFileId.LabOriginalArchive);
             return restored;
         }
-        public static CampaignPartyGateStatus EvaluatePartyGate(bool preparation, int eligible, int inside, int ready, int qualified,
-            int downed, bool grace, bool tankAllows, float timeoutRemaining)
+        public static CampaignPartyGateStatus EvaluatePartyGate(int eligible, int inside, int downed, bool grace, bool tankAllows, float timeoutRemaining, bool allowTimeoutOverride = true)
         {
-            bool timedOut = timeoutRemaining <= 0;
-            bool all = eligible > 0 && (!grace || timedOut) && qualified == eligible;
-            bool canCountdown = tankAllows && (all || timedOut && qualified > 0);
+            bool timedOut = allowTimeoutOverride && timeoutRemaining <= 0;
+            bool all = eligible > 0 && (!grace || timedOut) && inside == eligible;
+            bool canCountdown = tankAllows && (all || timedOut && inside > 0);
             return new CampaignPartyGateStatus
             {
-                eligibleCount = eligible, insideCount = inside, readyCount = ready, overrideActive = timedOut,
+                eligibleCount = eligible, insideCount = inside, overrideActive = timedOut,
                 canCountdown = canCountdown, timeoutRemaining = Math.Max(0, (float)Math.Ceiling(timeoutRemaining)),
                 reason = !tankAllows ? CampaignGateWaitReason.Tank : eligible == 0 ? CampaignGateWaitReason.NoLivingOperator
                     : canCountdown ? CampaignGateWaitReason.Countdown : grace && !timedOut ? CampaignGateWaitReason.DisconnectGrace
                     : downed > 0 && !timedOut ? CampaignGateWaitReason.Revive
-                    : preparation && inside > 0 && qualified == 0 ? CampaignGateWaitReason.Ready : inside < eligible ? CampaignGateWaitReason.EnterVolume
-                    : preparation ? CampaignGateWaitReason.Ready : CampaignGateWaitReason.EnterVolume
+                    : CampaignGateWaitReason.EnterVolume
             };
         }
         public static string PartyGateText(CampaignPartyGateStatus gate, bool preparation, CampaignContentCatalog catalog)
@@ -361,14 +360,11 @@ namespace FPS
                 CampaignGateWaitReason.DisconnectGrace => catalog.RuleText(CampaignRuleTextId.GateDisconnectGrace),
                 CampaignGateWaitReason.Revive => catalog.RuleText(CampaignRuleTextId.GateRevive),
                 CampaignGateWaitReason.EnterVolume => catalog.RuleText(CampaignRuleTextId.GateEnterVolume, volume),
-                CampaignGateWaitReason.Ready => catalog.RuleText(CampaignRuleTextId.GateReady),
                 CampaignGateWaitReason.ClearDoor => "Door blocked. Move fully inside.",
                 CampaignGateWaitReason.Countdown => catalog.RuleText(CampaignRuleTextId.GateCountdown, volume, gate.countdownRemaining),
                 _ => catalog.RuleText(CampaignRuleTextId.GateUnknown)
             };
-            // One action line and one count line; a solo operator has nobody to ready up for.
-            return reason + catalog.RuleText(CampaignRuleTextId.GateCount, gate.insideCount, gate.eligibleCount)
-                + (preparation && gate.eligibleCount > 1 ? catalog.RuleText(CampaignRuleTextId.GateReadyCount, gate.readyCount, gate.eligibleCount) : "");
+            return reason + catalog.RuleText(CampaignRuleTextId.GateCount, gate.insideCount, gate.eligibleCount);
         }
         public static bool CanOpenShipping(CampaignState s) => s != null && s.HasFile(CampaignFileId.FactoryManifest)
             && s.chapter == CampaignChapter.Factory && s.phase == CampaignPhase.Exploring;

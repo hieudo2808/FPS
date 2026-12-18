@@ -19,6 +19,8 @@ namespace FPS
         public readonly float amount;
         public readonly ulong attackerClientId;
         public readonly int attackerPlayerIndex;
+        public readonly ulong attackerSessionId;
+        public readonly bool commonMelee;
         public readonly Vector3 hitPoint;
         public readonly Vector3? sourcePosition;
         public readonly bool isHeadshot;
@@ -27,7 +29,7 @@ namespace FPS
         public readonly HitboxZone hitZone;
         public readonly float damageMultiplier;
 
-        public bool HasAttacker => amount > 0f && (attackerPlayerIndex >= 0 || attackerClientId != ulong.MaxValue);
+        public bool HasAttacker => amount > 0f && (attackerSessionId != 0 || attackerPlayerIndex >= 0 || attackerClientId != ulong.MaxValue);
         public DamageType DamageType => damageType;
         public HitboxZone HitZone => hitZone;
         public float DamageMultiplier => damageMultiplier;
@@ -42,10 +44,13 @@ namespace FPS
             DamageType damageType = DamageType.Unspecified,
             HitboxZone hitZone = HitboxZone.Body,
             float damageMultiplier = 1f,
-            Vector3? sourcePosition = null)
+            Vector3? sourcePosition = null,
+            ulong attackerSessionId = 0, bool commonMelee = false)
         {
             bool resolvedHeadshot = isHeadshot || hitZone == HitboxZone.Head;
             this.amount = amount;
+            this.attackerSessionId = attackerSessionId;
+            this.commonMelee = commonMelee;
             this.attackerClientId = attackerClientId;
             this.attackerPlayerIndex = attackerPlayerIndex;
             this.hitPoint = hitPoint;

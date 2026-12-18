@@ -36,6 +36,51 @@ namespace FPS.Tests.Weapons.Editor
         };
 
         [Test]
+        public void RemoteShotClockLimitsLeadAfterRttDrops()
+        {
+            Assert.That(WeaponFireClock.EstimateRemoteTick(2451, 2468, 16, 60, .05, 1d / 60, 0), Is.EqualTo(2454));
+            Assert.That(WeaponFireClock.EstimateRemoteTick(3000, 2998, 16, 60, .05, 1d / 60, 0), Is.EqualTo(3000));
+        }
+
+        [Test]
+        public void RemoteFireAccountsForAsymmetricBuffersAndRecentReplies()
+        {
+            // 183 ms RTT capture, command 59. Midpoint was ten ticks old on arrival.
+            int estimate = WeaponFireClock.EstimateRemoteTick(3754, 3763, 183, 60, .05, 1d / 60, 0);
+            Assert.That(3768 - estimate, Is.EqualTo(6));
+            Assert.That(WeaponFireClock.EstimateRemoteTick(3443, 3450, 17, 60, .05, 1d / 60, 3459), Is.EqualTo(3459));
+            Assert.That(WeaponFireClock.EstimateRemoteTick(3000, 3010, 150, 60, 0, 0, 0), Is.EqualTo(3004));
+        }
+
+        [TestCase(-3, 0, false)]
+        [TestCase(-2, 0, true)]
+        [TestCase(9, 0, true)]
+        [TestCase(10, 0, false)]
+        [TestCase(15, 0.5, true)]
+        [TestCase(16, 0.5, false)]
+        public void RemoteFireTimeBoundaries(int age, double rtt, bool expected)
+        {
+            Assert.That(LagCompensationManager.TryResolveRewindTime(20, 1200, 1200 - age, 60, rtt, out _),
+                Is.EqualTo(expected));
+        }
+
+        [Test]
+        public void EarlyRoundMustWaitForDeadlineAndCannotBeConsumedTwice()
+        {
+            var data = LoadVandal();
+            var server = new WeaponServerState();
+            server.EnsureInitialized(1, data);
+            Assert.True(server.TryConsumeFire(data, 1, 1, true));
+            double due = server.NextAllowedFireTime;
+            Assert.False(WeaponFireClock.CanWait(1, due, data.FireInterval));
+            Assert.True(WeaponFireClock.CanWait(due - .002893, due, data.FireInterval));
+            Assert.False(server.TryConsumeFire(data, due - .002893, 2, true));
+            Assert.True(server.TryConsumeFire(data, due, 2, true));
+            Assert.False(server.TryConsumeFire(data, due + 1, 2, true));
+            Assert.That(server.MagazineAmmo, Is.EqualTo(data.magazineSize - 2));
+        }
+
+        [Test]
         public void SameShotsProduceEqualStateAndSerializedChance()
         {
             var profile = LoadVandal().recoilPattern;

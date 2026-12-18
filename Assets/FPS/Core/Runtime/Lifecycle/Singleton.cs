@@ -8,12 +8,14 @@ namespace FPS
         private static bool applicationIsQuitting;
 
         public static T Instance => applicationIsQuitting ? null : instance;
-        public static bool HasInstance => instance != null;
+        public static bool HasInstance => Instance != null;
 
         protected virtual void Awake()
         {
             if (instance == null)
             {
+                // Static fields survive a new Play Mode session when domain reload is disabled.
+                applicationIsQuitting = false;
                 instance = this as T;
                 if (transform.parent != null)
                     transform.SetParent(null);

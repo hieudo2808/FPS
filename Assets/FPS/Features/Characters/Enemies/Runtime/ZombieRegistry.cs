@@ -50,6 +50,16 @@ namespace FPS
             }
         }
 
+        internal float ExpectedSpeed
+        {
+            get
+            {
+                float sum = 0;
+                foreach (var type in zombieTypes) sum += type.baseSpeed * type.spawnWeight;
+                return totalWeight > 0 ? sum / totalWeight : 5f;
+            }
+        }
+
         public ZombieData GetRandomZombie()
         {
             if (zombieTypes.Count == 0) return null;

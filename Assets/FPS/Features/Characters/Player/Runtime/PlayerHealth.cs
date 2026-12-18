@@ -129,8 +129,17 @@ namespace FPS
             campaignTransferPosition = position;
             campaignTransferRotation = rotation;
             networkInputReady.Value = false;
-            ApplyRespawnPose(position, rotation);
+            ApplyCampaignPose(position, rotation);
             SendCampaignTransfer();
+        }
+        private void ApplyCampaignPose(Vector3 position, Quaternion rotation)
+        {
+            if (IsOwner && TryGetComponent<MouseMovement>(out var look))
+            {
+                CampaignHUD.Instance?.CaptureCabin(look.BodyCam);
+                look.SetCampaignYaw(rotation.eulerAngles.y);
+            }
+            ApplyRespawnPose(position, rotation);
         }
         private void SendCampaignTransfer()
         {
@@ -140,10 +149,7 @@ namespace FPS
         [ClientRpc]
         private void CampaignTransferClientRpc(Vector3 position, Quaternion rotation, uint serial)
         {
-            if (AcceptTransfer(serial))
-            {
-                ApplyRespawnPose(position, rotation);
-            }
+            if (AcceptTransfer(serial)) ApplyCampaignPose(position, rotation);
             if (IsOwner && serial == campaignTransferSerial) AcknowledgeCampaignTransferServerRpc(serial);
         }
         [ServerRpc]
@@ -201,13 +207,17 @@ namespace FPS
         public event OnPlayerDeath PlayerDeathEvent;
         public event System.Action<bool> CombatAvailabilityChanged;
         public event System.Action<PlayerLifeState, PlayerLifeState> LifeStateChanged;
-        public event System.Action<Vector3> DirectionalDamageReceived;
         public event System.Action<float, Vector3, bool, DamageType> DamageFeedbackReceived;
         internal event System.Action<float, DamageType> DamageAudioReceived;
         public event System.Action CombatFeedbackReset;
 
         public override void OnNetworkSpawn()
         {
+            // Late join and reconnect can spawn a controller after enemies are already active.
+            if (TryGetComponent(out CharacterController controller))
+                foreach (var enemy in EnemyAI.PressureRoster)
+                    if (enemy != null && enemy.IsSpawned && enemy.NetworkManager == NetworkManager)
+                        enemy.IgnoreAnimatedContacts(controller);
             if (IsServer)
             {
                 testerGodMode.Value = false;
@@ -317,15 +327,17 @@ namespace FPS
         public void TakeDamage(DamageInfo damageInfo)
         {
             if (!PlayerDamageRules.AllowsAttributedDamage(in damageInfo)) return;
-            ApplyDamage(damageInfo.amount, true, damageInfo.sourcePosition, damageInfo.hitZone, damageInfo.damageType);
+            ApplyDamage(damageInfo.amount, true, damageInfo.sourcePosition, damageInfo.hitZone, damageInfo.damageType, damageInfo.commonMelee);
         }
 
         // Sepsis drains health but must not make the five-second antidote impossible to finish.
         public void TakeInfectionDamage(float damage) =>
             ApplyDamage(damage, interruptTreatment: false, damageType: DamageType.Infection);
 
+        private readonly BleedoutWindow commonBleedout = new();
+        internal double LastDownedSwing = double.NegativeInfinity;
         private void ApplyDamage(float damage, bool interruptTreatment, Vector3? sourcePosition = null,
-            HitboxZone zone = HitboxZone.Body, DamageType damageType = DamageType.Unspecified)
+            HitboxZone zone = HitboxZone.Body, DamageType damageType = DamageType.Unspecified, bool commonMelee = false)
         {
             if (!IsServer || GameplayClock.IsPaused) return;
             if (TesterGodMode) return;
@@ -336,7 +348,8 @@ namespace FPS
             if (interruptTreatment) damageRevision.Value++;
             if (campaign != null && LifeState == PlayerLifeState.Downed)
             {
-                networkLifeStateDeadline.Value -= damage * campaign.settings.bleedoutDamageSeconds;
+                float loss = damage * campaign.settings.bleedoutDamageSeconds;
+                networkLifeStateDeadline.Value -= commonMelee ? commonBleedout.Consume(CampaignNow, loss) : loss;
                 if (CampaignNow >= LifeStateDeadline) Die();
                 return;
             }
@@ -346,6 +359,7 @@ namespace FPS
             float actualDamage = previousHealth - networkHealth.Value;
             if (actualDamage <= 0f) return;
 
+            DirectorTrace.Receiver?.Invoke($"damage,{NetworkManager?.ServerTime.Tick},{OwnerClientId},{actualDamage:F2},{networkHealth.Value:F2},{damageType},{commonMelee}");
             Vector3 source = sourcePosition ?? Vector3.zero;
             bool hasSource = sourcePosition.HasValue
                 && float.IsFinite(source.x) && float.IsFinite(source.y) && float.IsFinite(source.z);
@@ -371,6 +385,8 @@ namespace FPS
                     damage, damageType, ++lifeHitSeed).Pack();
                 if (campaign != null && campaign.ActivePlayerCount > 1)
                 {
+                    commonBleedout.Reset();
+                    LastDownedSwing = double.NegativeInfinity;
                     networkLifeState.Value = PlayerLifeState.Downed;
                     networkLifeStateDeadline.Value = CampaignNow + campaign.settings.bleedoutSeconds;
                 }
@@ -386,7 +402,6 @@ namespace FPS
             if (!depletedHealth) DamageAudioReceived?.Invoke(amount, damageType);
             if (!IsOwner) return;
             DamageFeedbackReceived?.Invoke(amount, source, hasSource, damageType);
-            if (hasSource) DirectionalDamageReceived?.Invoke(source);
         }
 
         private void Die()
@@ -507,7 +522,7 @@ namespace FPS
                 infection = GetComponent<PlayerInfectionController>()?.CurrentInfection ?? 0f,
                 lifeState = networkLifeState.Value,
                 lifeStateDeadline = networkLifeStateDeadline.Value,
-                inventorySchemaVersion = 5,
+                inventorySchemaVersion = 6,
                 medicineCount = GetComponent<SurvivalInventory>()?.MedkitCount.Value ?? 0,
                 campaignChapter = CampaignMissionController.Instance != null ? (byte)((int)CampaignMissionController.Instance.SnapshotChapter + 1) : (byte)0
             };

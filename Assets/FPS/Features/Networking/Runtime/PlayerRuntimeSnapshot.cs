@@ -86,9 +86,9 @@ namespace FPS
         public WeaponRuntimeSnapshot weaponSlot0;
         public WeaponRuntimeSnapshot weaponSlot1;
         public ushort inventorySchemaVersion;
-        public byte medicineCount;
+        public int medicineCount;
         public byte survivalInventoryVersion;
-        public byte fragCount, incendiaryCount, medkitCount, antidoteCount;
+        public int fragCount, incendiaryCount, medkitCount, antidoteCount;
         public ThrowableKind selectedThrowable;
         // 0 outside campaign; 1..3 identify the chapter containing the saved pose.
         public byte campaignChapter;
@@ -104,8 +104,8 @@ namespace FPS
                 health = 100f,
                 infection = 0f,
                 lifeState = PlayerLifeState.Alive,
-                inventorySchemaVersion = 5,
-                survivalInventoryVersion = 1,
+                inventorySchemaVersion = 6,
+                survivalInventoryVersion = 2,
                 fragCount = 3, incendiaryCount = 3, medkitCount = 2, antidoteCount = 1,
                 medicineCount = 0
             };

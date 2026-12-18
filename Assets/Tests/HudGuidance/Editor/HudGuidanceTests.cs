@@ -10,8 +10,8 @@ namespace FPS.Tests.HudGuidance
         [Test]
         public void PaperReader_AllowsGameplayUntilCoveredByAModalMenu()
         {
-            var paper = new GameObject("Paper reader");
-            var pause = new GameObject("Pause");
+            var paper = new GameObject("Paper reader", typeof(CanvasGroup));
+            var pause = new GameObject("Pause", typeof(CanvasGroup));
             try
             {
                 UiStateStack.Push(UiScreen.Document, paper, null, blocksGameplay: false);

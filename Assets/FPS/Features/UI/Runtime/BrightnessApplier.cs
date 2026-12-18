@@ -11,12 +11,10 @@ namespace FPS
 
         private SettingsManager settings;
         private PostProcessLayer layer;
-        private PostProcessVolume volume;
-        private PostProcessProfile profile;
+        [SerializeField] private PostProcessVolume volume;
         private ColorGrading grading;
         private Camera activeCamera;
         private int originalMask;
-        private bool ownsLayer;
         private float exposure;
 
         internal void Initialize(SettingsManager source)
@@ -51,32 +49,12 @@ namespace FPS
 
             if (layer == null)
             {
-                if (!activeCamera.TryGetComponent(out layer))
-                {
-                    var resources = Resources.Load<BrightnessResources>("BrightnessResources");
-                    if (resources == null || resources.PostProcessing == null) return;
-                    layer = activeCamera.gameObject.AddComponent<PostProcessLayer>();
-                    layer.Init(resources.PostProcessing);
-                    ownsLayer = true;
-                }
+                if (!activeCamera.TryGetComponent(out layer)) return;
                 originalMask = layer.volumeLayer;
                 layer.volumeLayer = originalMask | (1 << ExposureLayer);
-                if (ownsLayer) layer.enabled = true;
             }
 
-            if (volume == null)
-            {
-                var node = new GameObject("Player Exposure") { layer = ExposureLayer };
-                node.transform.SetParent(transform, false);
-                volume = node.AddComponent<PostProcessVolume>();
-                volume.isGlobal = true;
-                volume.priority = 100f;
-                profile = ScriptableObject.CreateInstance<PostProcessProfile>();
-                grading = profile.AddSettings<ColorGrading>();
-                grading.gradingMode.Override(GradingMode.HighDefinitionRange);
-                grading.postExposure.overrideState = true;
-                volume.sharedProfile = profile;
-            }
+            if (grading == null && !volume.profile.TryGetSettings(out grading)) return;
 
             grading.postExposure.value = exposure;
             volume.enabled = true;
@@ -85,25 +63,14 @@ namespace FPS
         private void ReleaseLayer()
         {
             if (volume != null) volume.enabled = false;
-            if (layer != null)
-            {
-                layer.volumeLayer = originalMask;
-                if (ownsLayer)
-                {
-                    layer.enabled = false;
-                    Destroy(layer);
-                }
-            }
+            if (layer != null) layer.volumeLayer = originalMask;
             layer = null;
-            ownsLayer = false;
         }
 
         private void OnDestroy()
         {
             if (settings != null) settings.BrightnessChanged -= SetExposure;
             ReleaseLayer();
-            if (grading != null) Destroy(grading);
-            if (profile != null) Destroy(profile);
         }
     }
 }

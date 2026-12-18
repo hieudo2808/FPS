@@ -81,7 +81,7 @@ namespace FPS.Tests.CampaignRadio.Editor
                 File.WriteAllText(path, original);
 
                 Assert.That(CampaignCheckpoint.TryLoad(path, out var loaded, out string error), Is.True, error);
-                Assert.That(loaded.version, Is.EqualTo(5));
+                Assert.That(loaded.version, Is.EqualTo(7));
                 Assert.That(typeof(CampaignCheckpoint).GetField("needsLegacyPlayerDefaults", NonPublicInstance).GetValue(loaded), Is.True);
                 Assert.That(loaded.state.Has(CampaignObjectiveId.FactoryCase), Is.True);
                 Assert.That(loaded.claimedSupplies, Does.Contain("factory-supply"));
@@ -119,14 +119,88 @@ namespace FPS.Tests.CampaignRadio.Editor
                 var restoredA = FindPlayer(loaded, VerifiedOwner(a)).Restore(a.PlayerId);
                 var restoredB = FindPlayer(loaded, VerifiedOwner(b)).Restore(b.PlayerId);
                 Assert.That((restoredA.sessionPlayerId.Value, restoredA.health, restoredA.weaponSlot0.magazineAmmo, restoredA.medkitCount),
-                    Is.EqualTo((3ul, 27f, 5, (byte)1)));
+                    Is.EqualTo((3ul, 27f, 5, 1)));
                 Assert.That((restoredB.sessionPlayerId.Value, restoredB.health, restoredB.weaponSlot0.magazineAmmo, restoredB.medkitCount),
-                    Is.EqualTo((2ul, 82f, 19, (byte)2)));
+                    Is.EqualTo((2ul, 82f, 19, 2)));
             }
             finally
             {
                 Directory.Delete(folder, recursive: true);
             }
+        }
+
+        [Test]
+        public void BackgroundWriteCapturesBeforeMutationAndPreservesPreviousCheckpoint()
+        {
+            string folder = CreateTemporaryFolder();
+            try
+            {
+                string path = Path.Combine(folder, "checkpoint.json");
+                CreateCheckpoint(Player(1, "owner", 70, 12, 2)).Save(path);
+                var next = CreateCheckpoint(Player(1, "owner", 30, 5, 1));
+                var write = typeof(CampaignCheckpoint).GetMethod("SaveAsync", NonPublicInstance);
+                var task = (System.Threading.Tasks.Task)write.Invoke(next, new object[] { path });
+                next.players.Clear();
+                task.GetAwaiter().GetResult();
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var saved, out var error), Is.True, error);
+                Assert.That(saved.players[0].health, Is.EqualTo(30));
+                Assert.That(CampaignCheckpoint.TryLoad(path + ".previous", out var previous, out error), Is.True, error);
+                Assert.That(previous.players[0].health, Is.EqualTo(70));
+                Assert.That(File.Exists(path + ".tmp"), Is.False);
+            }
+            finally { Directory.Delete(folder, recursive: true); }
+        }
+
+        [TestCase(5, 1, 255)]
+        [TestCase(6, 2, 10000)]
+        public void ConsumablesSurviveDiskRoundTrip(int version, int inventoryVersion, int amount)
+        {
+            string folder = CreateTemporaryFolder();
+            try
+            {
+                var player = Player(2, "a", 27, 5, 1);
+                player.survivalInventoryVersion = (byte)inventoryVersion;
+                player.medkitCount = player.fragCount = player.antidoteCount = player.incendiaryCount = amount;
+                var checkpoint = CreateCheckpoint(player);
+                checkpoint.version = version;
+                string path = Path.Combine(folder, "checkpoint.json");
+                File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var loaded, out var error), Is.True, error);
+                Assert.That(loaded.version, Is.EqualTo(7));
+                Assert.That(loaded.players[0].survivalInventoryVersion, Is.EqualTo(2));
+                var snapshot = loaded.players[0].Restore(new SessionPlayerId(2));
+                Assert.That((snapshot.medkitCount, snapshot.fragCount, snapshot.antidoteCount, snapshot.incendiaryCount),
+                    Is.EqualTo((amount, amount, amount, amount)));
+                loaded.players[0].fragCount = -1;
+                Assert.Throws<InvalidDataException>(() => loaded.Validate());
+            }
+            finally { Directory.Delete(folder, recursive: true); }
+        }
+
+        [TestCase(6)]
+        [TestCase(7)]
+        public void AmmoEntitlementsFollowTheSavedOwner(int version)
+        {
+            string folder = CreateTemporaryFolder();
+            try
+            {
+                var a = Player(1, "alpha", 70, 12, 1);
+                a.first.reserve = 10000;
+                a.ammoClaims.Add("Laboratory_1_0");
+                var checkpoint = CreateCheckpoint(a, Player(2, "bravo", 90, 10, 1));
+                checkpoint.version = version;
+                checkpoint.claimedSupplies.Add("Factory_0_2");
+                checkpoint.labAmmoChosen = true;
+                string path = Path.Combine(folder, "checkpoint.json");
+                File.WriteAllText(path, JsonUtility.ToJson(checkpoint));
+                Assert.That(CampaignCheckpoint.TryLoad(path, out var loaded, out var error), Is.True, error);
+                Assert.That(loaded.claimedSupplies, Does.Contain("Factory_0_2"));
+                Assert.That(loaded.labAmmoChosen, Is.EqualTo(version == 7));
+                Assert.That(FindPlayer(loaded, "alpha").ammoClaims.Count, Is.EqualTo(version == 7 ? 1 : 0));
+                Assert.That(FindPlayer(loaded, "bravo").ammoClaims, Is.Empty);
+                Assert.That(FindPlayer(loaded, "alpha").Restore(new SessionPlayerId(3)).weaponSlot0.reserveAmmo, Is.EqualTo(10000));
+            }
+            finally { Directory.Delete(folder, recursive: true); }
         }
 
         [Test]

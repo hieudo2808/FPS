@@ -6,11 +6,6 @@ using UnityEngine.SceneManagement;
 
 namespace FPS.Tests
 {
-    /// <summary>
-    /// An encounter objective is accepted only while the holder is in reach of it and stands inside the chapter's
-    /// preparation area (CampaignMissionController.UpdateHolds). Both volumes are authored separately in GameScene,
-    /// so moving one without the other silently makes the chapter unfinishable (QA audit D3-01).
-    /// </summary>
     public sealed class CampaignEncounterReachTests
     {
         private const string GameScenePath = "Assets/FPS/Scenes/GameScene.unity";
@@ -34,6 +29,17 @@ namespace FPS.Tests
             if (preview.IsValid()) EditorSceneManager.ClosePreviewScene(preview);
         }
 
+        [Test]
+        public void HospitalRoadStartsAtFirstTileAndIncludesInterlock()
+        {
+            var root = controller.chapters.Single(c => c.chapter == CampaignChapter.Factory);
+            Assert.That(root.Contains(root.boardingArea, new Vector3(121, .1f, 175.1f)), Is.True);
+            Assert.That(root.Contains(root.boardingArea, new Vector3(125, .1f, 194)), Is.True);
+            Assert.That(root.Contains(root.boardingArea, new Vector3(125, .1f, 170)), Is.False);
+            Assert.That(root.Contains(root.boardingArea, new Vector3(131, .1f, 180)), Is.False);
+            Assert.That(root.exitDoor.transform.position.z, Is.GreaterThan(root.entryDoor.transform.position.z));
+        }
+
         [TestCase(CampaignObjectiveId.FactoryRoute)]
         [TestCase(CampaignObjectiveId.AsylumLift)]
         [TestCase(CampaignObjectiveId.LabTransmit)]
@@ -48,6 +54,8 @@ namespace FPS.Tests
             Assert.That(owners, Has.Length.EqualTo(1), $"{id} must belong to exactly one chapter root");
             var chapter = owners[0];
             var item = chapter.objectives.Single(o => o != null && o.objectiveId == id);
+            Assert.That(item.holdSeconds, Is.Zero);
+            StringAssert.DoesNotContain("Hold", item.GetInteractText());
             var area = chapter.preparationArea;
             Assert.That(area, Is.Not.Null, $"{chapter.chapter} has no preparation area");
 

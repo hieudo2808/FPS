@@ -400,7 +400,10 @@ namespace FPS
                         Reason = protect ? DirectorDecisionReason.Protection : DirectorDecisionReason.Recovery;
                         recoveryElapsed = !protect && input.RecoverySafe && input.Intensity <= policy.RelaxRecoveryIntensityMax
                             ? recoveryElapsed + elapsed : 0;
-                        if (policy.MaxRelaxSeconds > 0f && phaseElapsed >= policy.MaxRelaxSeconds)
+                        // A new down at the cap takes priority over suppression. A stale down
+                        // expires normally, so an incapacitated party cannot stall forever.
+                        bool recentDown = input.RecentDownedSeconds >= 0f && input.RecentDownedSeconds <= policy.RecentDownedGraceSeconds;
+                        if (!recentDown && policy.MaxRelaxSeconds > 0f && phaseElapsed >= policy.MaxRelaxSeconds)
                         {
                             // One player held at low health must not freeze spawning forever (QA D1-06).
                             phaseChanged = true;

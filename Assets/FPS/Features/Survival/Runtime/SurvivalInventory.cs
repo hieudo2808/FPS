@@ -14,15 +14,15 @@ namespace FPS
         [SerializeField] private GrenadeThrowDefinition throwDefinition;
         private readonly NetworkVariable<GrenadeThrowState> throwState = new();
         private readonly NetworkVariable<bool> grenadeAiming = new();
-        private bool ownerAiming, waitingForAim, waitingForThrow, waitingForSelection;
-        private uint ownerAimRequest, ownerThrowRequest, ownerSelectionRequest;
+        private bool ownerAiming, waitingForAim, waitingForThrow;
+        private uint ownerAimRequest, ownerThrowRequest;
         private readonly RaycastHit[] grenadeCastHits = new RaycastHit[16];
         private Vector3 pendingThrowDirection;
         private bool throwReleased;
-        public readonly NetworkVariable<byte> FragGrenadeCount = new(3);
-        public readonly NetworkVariable<byte> IncendiaryGrenadeCount = new(3);
-        public readonly NetworkVariable<byte> MedkitCount = new(2);
-        public readonly NetworkVariable<byte> AntidoteCount = new(1);
+        public readonly NetworkVariable<int> FragGrenadeCount = new(3);
+        public readonly NetworkVariable<int> IncendiaryGrenadeCount = new(3);
+        public readonly NetworkVariable<int> MedkitCount = new(2);
+        public readonly NetworkVariable<int> AntidoteCount = new(1);
         public readonly NetworkVariable<ThrowableKind> SelectedThrowable = new(ThrowableKind.Frag);
         private readonly NetworkVariable<byte> activeUse = new();
         private readonly NetworkVariable<double> useStarted = new();
@@ -30,7 +30,6 @@ namespace FPS
         private readonly NetworkVariable<ulong> useTargetId = new(ulong.MaxValue);
         private readonly NetworkVariable<uint> lastRequest = new();
         private PlayerHealth health;
-        private PlayerMovement movement;
         private PlayerInfectionController infection;
         private WeaponFireHandler weaponFire;
         private SurvivalInventory useTarget;
@@ -57,7 +56,6 @@ namespace FPS
         private void Awake()
         {
             health = GetComponent<PlayerHealth>();
-            movement = GetComponent<PlayerMovement>();
             infection = GetComponent<PlayerInfectionController>();
             weaponFire = GetComponent<WeaponFireHandler>();
         }
@@ -73,7 +71,7 @@ namespace FPS
         }
         public override void OnNetworkDespawn()
         {
-            ownerAiming = waitingForAim = waitingForThrow = waitingForSelection = false;
+            ownerAiming = waitingForAim = waitingForThrow = false;
             FragGrenadeCount.OnValueChanged -= OnCountChanged;
             IncendiaryGrenadeCount.OnValueChanged -= OnCountChanged;
             MedkitCount.OnValueChanged -= OnCountChanged;
@@ -81,7 +79,7 @@ namespace FPS
             SelectedThrowable.OnValueChanged -= OnThrowableChanged;
             useTarget = null;
         }
-        private void OnCountChanged(byte oldValue, byte newValue) => InventoryChanged?.Invoke();
+        private void OnCountChanged(int oldValue, int newValue) => InventoryChanged?.Invoke();
         private void OnThrowableChanged(ThrowableKind oldValue, ThrowableKind newValue) => InventoryChanged?.Invoke();
         public int Count(PickupType type) => type switch
         {
@@ -92,7 +90,7 @@ namespace FPS
             _ => 0
         };
         public bool CanAdd(PickupType type, int amount) => SurvivalRules.CanAdd(type, Count(type), amount);
-        public bool TryAdd(PickupType type, byte amount)
+        public bool TryAdd(PickupType type, int amount)
         {
             if (!IsServer || !CanAdd(type, amount)) return false;
             switch (type)
@@ -108,15 +106,14 @@ namespace FPS
         public void CycleThrowable()
         {
             if (!IsOwner || !IsSpawned || OwnsGrenadeCombatInput && !ownerAiming) return;
-            waitingForSelection = true;
-            ownerSelectionRequest = NextRequest();
-            SelectNextThrowableServerRpc(ownerSelectionRequest);
+            // Both RPCs are reliable and ordered on this object, even when throw follows cycle in the same frame.
+            SelectNextThrowableServerRpc(NextRequest());
         }
         [ServerRpc] private void SelectNextThrowableServerRpc(uint sequence)
         {
             if (!AcceptRequest(sequence) || IsThrowing) return;
             var next = SelectedThrowable.Value == ThrowableKind.Frag ? ThrowableKind.Incendiary : ThrowableKind.Frag;
-            if (grenadeAiming.Value && GrenadeCount(next) == 0) return;
+            if (GrenadeCount(next) == 0) return;
             SelectedThrowable.Value = next;
         }
         private uint NextRequest()
@@ -153,7 +150,6 @@ namespace FPS
 
         internal void UpdateGrenadeAimOwner()
         {
-            if (waitingForSelection && !SurvivalRules.IsNewer(ownerSelectionRequest, lastRequest.Value)) waitingForSelection = false;
             if (waitingForThrow && !SurvivalRules.IsNewer(ownerThrowRequest, lastRequest.Value)) waitingForThrow = false;
             if (waitingForAim && !SurvivalRules.IsNewer(ownerAimRequest, lastRequest.Value)) waitingForAim = false;
             if (!ownerAiming) return;
@@ -167,7 +163,7 @@ namespace FPS
 
         public void RequestThrow(Vector3 direction)
         {
-            if (!IsOwner || !IsSpawned || !ownerAiming || waitingForSelection || ThrowableCount == 0) return;
+            if (!IsOwner || !IsSpawned || !ownerAiming || ThrowableCount == 0) return;
             ownerAiming = waitingForAim = false;
             waitingForThrow = true;
             pendingThrowDirection = direction.normalized;
@@ -271,7 +267,7 @@ namespace FPS
             useTargetId.Value = ulong.MaxValue;
             useTarget = null;
         }
-        private bool CanAct() => health != null && health.CanUseCombat && !(movement != null && movement.IsSprinting)
+        private bool CanAct() => health != null && health.CanUseCombat
             && !(weaponFire != null && weaponFire.IsServerReloading)
             && !NetworkMatchStateManager.IsGameplayBlocked && CampaignMissionController.Instance?.BlocksInput != true;
         private void Update()
@@ -281,7 +277,7 @@ namespace FPS
             UpdateThrowServer();
             if (!IsUsingItem) return;
             if (!CanAct() || !CanTreat(useTarget, ActiveConsumable) || health.DamageRevision != actorDamageRevision
-                || useTarget.health.DamageRevision != targetDamageRevision || (useTarget.movement != null && useTarget.movement.IsSprinting))
+                || useTarget.health.DamageRevision != targetDamageRevision)
             { CancelUseServer(); return; }
             if (ServerNow < useDeadline.Value) return;
             ConsumableKind kind = ActiveConsumable;
@@ -318,7 +314,7 @@ namespace FPS
         [ClientRpc] private void CompleteUseClientRpc(Vector3 point, ConsumableKind kind) => SurvivalEffects.Medical(point, kind);
         public void Capture(ref PlayerRuntimeSnapshot snapshot)
         {
-            snapshot.survivalInventoryVersion = 1;
+            snapshot.survivalInventoryVersion = 2;
             snapshot.fragCount = FragGrenadeCount.Value;
             snapshot.incendiaryCount = IncendiaryGrenadeCount.Value;
             snapshot.medkitCount = MedkitCount.Value;
@@ -331,10 +327,10 @@ namespace FPS
             CancelUseServer();
             CancelThrowServer();
             if (snapshot.survivalInventoryVersion == 0) return;
-            FragGrenadeCount.Value = (byte)Mathf.Clamp((int)snapshot.fragCount, 0, 3);
-            IncendiaryGrenadeCount.Value = (byte)Mathf.Clamp((int)snapshot.incendiaryCount, 0, 3);
-            MedkitCount.Value = (byte)Mathf.Clamp((int)snapshot.medkitCount, 0, 2);
-            AntidoteCount.Value = (byte)Mathf.Clamp((int)snapshot.antidoteCount, 0, 2);
+            FragGrenadeCount.Value = Mathf.Max(0, snapshot.fragCount);
+            IncendiaryGrenadeCount.Value = Mathf.Max(0, snapshot.incendiaryCount);
+            MedkitCount.Value = Mathf.Max(0, snapshot.medkitCount);
+            AntidoteCount.Value = Mathf.Max(0, snapshot.antidoteCount);
             SelectedThrowable.Value = snapshot.selectedThrowable == ThrowableKind.Incendiary ? ThrowableKind.Incendiary : ThrowableKind.Frag;
         }
     }

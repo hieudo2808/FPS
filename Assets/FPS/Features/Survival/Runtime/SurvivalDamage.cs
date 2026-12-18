@@ -20,7 +20,7 @@ namespace FPS
         public static float FragDamage(float distance, float partyHealthScale) =>
             SurvivalRules.FragDamage(distance) * partyHealthScale;
 
-        public static void Apply(Vector3 center, float radius, ulong attacker, bool fire, HashSet<Component> damaged = null)
+        public static void Apply(Vector3 center, float radius, ulong attacker, bool fire, HashSet<Component> damaged = null, ulong attackerSessionId = 0)
         {
             var seen = damaged ?? new HashSet<Component>();
             var nearestVisiblePoints = new Dictionary<Component, Vector3>();
@@ -56,7 +56,7 @@ namespace FPS
                     damage = FragDamage(Vector3.Distance(center, point), partyHealthScale);
                 }
                 ((IAttributedDamageable)target).TakeDamage(new DamageInfo(damage, attacker, -1, point,
-                    damageType: fire ? DamageType.Environment : DamageType.Explosion, sourcePosition: center));
+                    damageType: fire ? DamageType.Environment : DamageType.Explosion, sourcePosition: center, attackerSessionId: attackerSessionId));
             }
         }
     }

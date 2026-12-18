@@ -12,9 +12,7 @@ namespace FPS
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         public static CampaignHUD Instance { get; private set; }
-        public static event Action InteractionMessageChanged;
         public static bool IsDocumentOpen => UiStateStack.Contains(UiScreen.Document);
-        public bool HasInteractionMessage => progress != null && progress.isActiveAndEnabled && !string.IsNullOrWhiteSpace(progress.text);
         [SerializeField] private Canvas canvas;
         // The canvas safe area (HudSafeArea); the pinned key data reads its width.
         [SerializeField] private RectTransform safeArea;
@@ -23,6 +21,10 @@ namespace FPS
         [SerializeField] private Image holdRing;
         [SerializeField] private RectTransform subtitleBand;
         [SerializeField] private Image subtitlePlate;
+        [Header("Authored HUD band slots")]
+        [SerializeField] private RectTransform wideBandStack, narrowTopStack;
+        [SerializeField] private RectTransform overlaySubtitleSlot, documentSubtitleSlot, terminalSubtitleSlot;
+        [SerializeField] private RectTransform readerFeedbackSlot, narrowInteractionSlot;
         // Campaign state the open page was drawn from; a change redraws it.
         private ulong deviceFiles, deviceCompleted;
         private byte devicePowerSelection;
@@ -31,7 +33,7 @@ namespace FPS
         private readonly CampaignRadioPlayback radio = new();
         private readonly CampaignRadioAudio radioAudio = new();
         private CampaignInteractable focused;
-        private bool journal, aidHeld, holding, mouseHeld;
+        private bool aidHeld, holding, mouseHeld;
         private bool releaseBeforeHold;
         // A hand action is held in the world (crosshair ring + prompt); the device screen stays closed.
         private bool handHold;
@@ -44,7 +46,7 @@ namespace FPS
         private CampaignInteractable hintDestination;
         private CampaignObjectiveDefinition hintDefinition;
         private readonly string[] hintText = new string[2];
-        private bool hintPaused, interactionMessageVisible;
+        private bool hintPaused;
         private float nextThreatCheck, combatUntil;
         private bool nearbyThreat;
         private string message = "";
@@ -56,7 +58,6 @@ namespace FPS
         private TeamInventoryUI boundInventory;
         private Vector2 layoutSize;
         private bool trackerReduced;
-        public float InteractionBandBottom { get; private set; } = HudLayout.InteractionBottom;
         public bool HasEndingDialogue => radio.HasEnding;
 #if DEVELOPMENT_BUILD || UNITY_EDITOR
         internal string RadioCaption => CampaignTextHighlight.StripRichText(subtitle != null ? subtitle.text : string.Empty);
@@ -73,7 +74,9 @@ namespace FPS
         }
         private void OnDisable()
         {
+            ClearCabinBlend();
             ClearObjectiveOutlines();
+            if (zoneOutline != null) zoneOutline.enabled = false;
             radioAudio.Stop();
             HudSkin.PanelOpacityChanged -= ApplyTrackerOpacity;
             HudSignals.SourcesChanged -= BindSources;
@@ -84,13 +87,67 @@ namespace FPS
             ResetNavigation();
             SetInteractionText("");
         }
-        private void OnDestroy() { if (Instance == this) { Instance = null; InteractionMessageChanged?.Invoke(); } }
+        private void OnDestroy()
+        {
+            ClearCabinBlend();
+            if (Instance == this) Instance = null;
+        }
         private void ApplyTrackerOpacity(float opacity)
         {
             HudSkin.SetPanelAlpha(trackerSurface, FactoryShadeAlpha, opacity);
         }
+        // The upper lift is part of the baked hospital and the B2 car is a different
+        // size and orientation. Blend the two closed interiors only when docking.
+        [SerializeField] private RawImage cabinBlend;
+        [SerializeField] private Animator cabinBlendAnimator;
+        private RenderTexture cabinFrame;
+
+        internal void CaptureCabin(Camera view)
+        {
+            if (!isActiveAndEnabled || view == null || !view.isActiveAndEnabled || canvas == null
+                || Campaign == null || Campaign.Descent <= 0 || cabinFrame != null) return;
+            var target = view.targetTexture;
+            var previous = RenderTexture.active;
+            try
+            {
+                cabinFrame = RenderTexture.GetTemporary(Mathf.Max(1, view.pixelWidth), Mathf.Max(1, view.pixelHeight), 24);
+                view.targetTexture = cabinFrame;
+                view.Render();
+                cabinBlend.color = Color.white;
+                cabinBlend.enabled = true;
+                cabinBlend.texture = cabinFrame;
+                if (cabinBlendAnimator != null) cabinBlendAnimator.Play("Fade", 0, 0f);
+            }
+            catch (Exception e)
+            {
+                ClearCabinBlend();
+                Debug.LogWarning("Skipped B2 camera blend: " + e.Message);
+            }
+            finally { view.targetTexture = target; RenderTexture.active = previous; }
+        }
+
+        private void ClearCabinBlend()
+        {
+            if (cabinBlendAnimator != null && cabinBlendAnimator.isActiveAndEnabled)
+                cabinBlendAnimator.Play("Idle", 0, 0f);
+            if (cabinBlend != null)
+            {
+                cabinBlend.texture = null;
+                cabinBlend.enabled = false;
+            }
+            if (cabinFrame != null) RenderTexture.ReleaseTemporary(cabinFrame);
+            cabinFrame = null;
+        }
+
         private void LateUpdate()
         {
+            if (cabinFrame != null && cabinBlend != null)
+            {
+                bool finished = cabinBlendAnimator == null || !cabinBlendAnimator.isActiveAndEnabled
+                    || (cabinBlendAnimator.GetCurrentAnimatorStateInfo(0).IsName("Fade")
+                        && cabinBlendAnimator.GetCurrentAnimatorStateInfo(0).normalizedTime >= 1f);
+                if (finished) ClearCabinBlend();
+            }
             UpdateNavigation(Owner);
             UpdateObjectiveOutlines(Owner);
             UpdateTerminalFocusReturn();
@@ -123,6 +180,7 @@ namespace FPS
         }
         private void OnDamageReceived(float amount, Vector3 source, bool hasSource, DamageType damageType)
         {
+            if (amount > 0f) ResetNavigation();
             combatUntil = Time.unscaledTime + 10;
             if (!IsReaderOpen) return;
             RememberReaderScroll();
@@ -162,7 +220,6 @@ namespace FPS
             hintDefinition?.id == objective && !CampaignInteractable.IsHandAction(objective) ? hintPacer.Answer(hintDefinition) : string.Empty;
         private void RefreshCampaign()
         {
-            CancelInvoke(nameof(RefreshTracker));
             InputManager.CampaignInputBlocked = Campaign != null && Campaign.BlocksInput;
             if (Campaign != null)
             {
@@ -174,61 +231,128 @@ namespace FPS
                     if (focused?.objectiveId == CampaignObjectiveId.FactoryShipping && AnyPanelOpen) { CancelHold(); RenderDocument(); }
                 }
                 ResolveTracking(Owner);
-                ShowResumeNotice();
                 if (Owner != null) RenderPhaseControls();
                 if (focused != null && AnyPanelOpen && (PowerSelectionChanged() || !holding && DeviceStateChanged()))
                     RenderDocument();
                 if (focused == null && readerFile != CampaignFileId.None && Campaign.State.HasFile(readerFile) != recordedLooseFile)
                     RenderReader();
-                if (Campaign.State.phase is CampaignPhase.Encounter or CampaignPhase.Preparing or CampaignPhase.Transitioning)
-                    InvokeRepeating(nameof(RefreshTracker), 1f, 1f);
             }
+            RefreshZoneOutline();
             hintPaused = Owner == null || !Owner.CanUseCombat;
             RefreshHintTarget();
             RefreshPresentation();
         }
-        private void RefreshTracker() { if (Campaign != null) UpdateTracker(Owner); }
+        // Sample the authoritative clock each frame. Refreshing the UI for an unrelated
+        // event must never postpone the next displayed second.
+        private int trackerSecond = -1;
+        private bool trackerGateOpen;
+        private int ClockSecond()
+        {
+            var state = Campaign.State;
+            if (state.phase == CampaignPhase.Encounter)
+                return Mathf.Max(1, Mathf.CeilToInt(Campaign.Remaining));
+            if (state.phase == CampaignPhase.Transitioning && Campaign.BlocksInput)
+                return Mathf.Max(0, Mathf.CeilToInt(Campaign.settings.TransferDuration(state.chapter)
+                    - (float)(Campaign.Now - Campaign.PhaseStarted)));
+            return -1;
+        }
+
+        private bool GateOpen() => Campaign.State.phase == CampaignPhase.AwaitingParty
+            && Campaign.Current?.entryDoor != null && Campaign.Current.entryDoor.IsOpen;
+
+        private void RefreshTracker()
+        {
+            if (Campaign == null) return;
+            trackerSecond = ClockSecond();
+            trackerGateOpen = GateOpen();
+            UpdateTracker(Owner);
+        }
 
         private bool NarrowGameplay => canvas != null && !(TeamInventoryUI.IsOpen || IsDocumentOpen || InputManager.CinematicInputBlocked
             || CampaignStatusUI.IsDebriefOpen) && HudLayout.IsNarrow(canvas);
 
-        // Narrow views (approved 2026-11-26): subtitles hang under the tracker, the toast under the subtitles,
-        // both above the crosshair, so the prompt under the crosshair and the hotbar keep the lower half.
+        private static void DockInSlot(RectTransform item, RectTransform slot, bool stretchToSlot)
+        {
+            if (item == null || slot == null) return;
+            if (item.parent != slot) item.SetParent(slot, false);
+            if (!stretchToSlot) return;
+            item.anchorMin = Vector2.zero;
+            item.anchorMax = Vector2.one;
+            item.pivot = new Vector2(.5f, .5f);
+            item.offsetMin = item.offsetMax = Vector2.zero;
+        }
+
+        // Narrow views (approved 2026-11-26): subtitles and toasts stack under the Mission column.
         private void PlaceNarrowBands()
         {
-            if (!NarrowGameplay || subtitleBand == null) return;
+            if (!NarrowGameplay || narrowTopStack == null) return;
             float top = (tracker != null && tracker.gameObject.activeInHierarchy ? tracker.rect.height : 0) + 12;
-            if (PinnedClueRect != null) top += PinnedClueRect.rect.height * PinnedClueScale + 12;
-            float height = subtitleBand.rect.height;
-            HudLayout.TopBand(subtitleBand, canvas, top, height);
-            bool speaking = subtitle != null && subtitle.text.Length > 0;
-            float feedbackHeight = feedback.rectTransform.rect.height;
-            HudLayout.TopBand(feedback.rectTransform, canvas, top + (speaking ? height + 12 : 0), feedbackHeight);
+            if (PinnedClueRect != null) top += PinnedClueRect.rect.height * PinnedClueRect.localScale.y + 12;
+            narrowTopStack.anchoredPosition = new Vector2(0, -top);
+            float width = Mathf.Min(820f, HudLayout.PeripheralRoot(canvas).rect.width - 2 * HudLayout.CombatInset);
+            narrowTopStack.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            if (narrowInteractionSlot != null)
+                narrowInteractionSlot.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
         }
+
         private void RefreshPresentation()
         {
             if (canvas == null) return;
             canvas.enabled = !InGameMenuUI.IsMenuOpen;
             bool overlay = TeamInventoryUI.IsOpen || IsDocumentOpen || InputManager.CinematicInputBlocked || CampaignStatusUI.IsDebriefOpen;
+            bool terminal = IsDocumentOpen && readerSkin == ReaderSkin.Terminal;
+            if (wideBandStack != null)
+            {
+                float width = HudLayout.CentralBandWidth(HudLayout.PeripheralRoot(canvas).rect.width);
+                wideBandStack.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, width);
+            }
             if (overlay)
             {
-                subtitleBand.anchorMin = new Vector2(.06f, 0); subtitleBand.anchorMax = new Vector2(.94f, 0);
-                subtitleBand.pivot = new Vector2(.5f, 0); subtitleBand.anchoredPosition = new Vector2(0, 16);
-                subtitleBand.sizeDelta = new Vector2(0, 110);
+                var subSlot = terminal ? terminalSubtitleSlot : IsDocumentOpen ? documentSubtitleSlot : overlaySubtitleSlot;
+                DockInSlot(subtitleBand, subSlot, stretchToSlot: true);
+                if (subSlot != null)
+                {
+                    float minH = terminal ? 82 : 110;
+                    subSlot.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                        Mathf.Max(minH, subtitle.preferredHeight + (terminal ? 8 : 32)));
+                }
             }
-            else if (!NarrowGameplay) HudLayout.CentralBand(subtitleBand, canvas, HudLayout.SubtitleBottom, HudLayout.SubtitleHeight);
-            subtitleBand.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
-                Mathf.Max(overlay ? 110 : HudLayout.SubtitleHeight, subtitle.preferredHeight + 32));
-            // On narrow views the subtitles leave the bottom centre (hotbar below, prompt under the crosshair).
-            InteractionBandBottom = NarrowGameplay ? HudLayout.InteractionBottom : Mathf.Max(HudLayout.InteractionBottom,
-                HudLayout.SubtitleBottom + subtitleBand.rect.height + 16);
-            HudLayout.CentralBand(progress.rectTransform, canvas, InteractionBandBottom, HudLayout.InteractionHeight);
-            // While a page is up, messages use the top band; the bottom holds key hints and subtitles.
-            // Hung from the top edge directly: the narrow-view band would add the corner HUD height and push it off screen.
-            if (IsReaderOpen) HudLayout.TopBand(feedback.rectTransform, canvas, 8, HudLayout.FeedbackHeight);
-            else if (!NarrowGameplay) HudLayout.CentralBand(feedback.rectTransform, canvas,
-                Mathf.Max(HudLayout.FeedbackBottom, InteractionBandBottom + progress.rectTransform.rect.height + 12), HudLayout.FeedbackHeight);
-            feedback.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(HudLayout.FeedbackHeight, feedback.preferredHeight));
+            else if (NarrowGameplay)
+            {
+                DockInSlot(subtitleBand, narrowTopStack, stretchToSlot: false);
+                subtitleBand.SetSiblingIndex(0);
+                subtitleBand.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                    Mathf.Max(128, subtitle.preferredHeight + 32));
+            }
+            else
+            {
+                DockInSlot(subtitleBand, wideBandStack, stretchToSlot: false);
+                subtitleBand.SetSiblingIndex(0);
+                subtitleBand.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical,
+                    Mathf.Max(128, subtitle.preferredHeight + 32));
+            }
+
+            if (NarrowGameplay)
+                DockInSlot(progress.rectTransform, narrowInteractionSlot, stretchToSlot: true);
+            else
+            {
+                DockInSlot(progress.rectTransform, wideBandStack, stretchToSlot: false);
+                progress.rectTransform.SetSiblingIndex(1);
+            }
+
+            if (IsReaderOpen)
+                DockInSlot(feedback.rectTransform, readerFeedbackSlot, stretchToSlot: true);
+            else if (NarrowGameplay)
+            {
+                DockInSlot(feedback.rectTransform, narrowTopStack, stretchToSlot: false);
+                feedback.rectTransform.SetSiblingIndex(1);
+            }
+            else
+            {
+                DockInSlot(feedback.rectTransform, wideBandStack, stretchToSlot: false);
+                feedback.rectTransform.SetSiblingIndex(2);
+            }
+            feedback.rectTransform.SetSizeWithCurrentAnchors(RectTransform.Axis.Vertical, Mathf.Max(40, feedback.preferredHeight));
             RefreshPinnedClue();
             RefreshPinHint();
             PlaceNarrowBands();
@@ -236,21 +360,12 @@ namespace FPS
             feedback.enabled = HudLayout.GameplayVisible || (IsDocumentOpen && !TeamInventoryUI.IsOpen
                 && !InputManager.CinematicInputBlocked && !CampaignStatusUI.IsDebriefOpen);
             if (!HudLayout.GameplayVisible) marker.gameObject.SetActive(false);
-            NotifyInteractionMessage();
             RefreshTracker();
         }
         private void SetInteractionText(string text)
         {
             if (progress == null) return;
             if (progress.text != text) progress.text = text;
-            NotifyInteractionMessage();
-        }
-        private void NotifyInteractionMessage()
-        {
-            bool visible = HasInteractionMessage;
-            if (interactionMessageVisible == visible) return;
-            interactionMessageVisible = visible;
-            InteractionMessageChanged?.Invoke();
         }
         public void Open(CampaignInteractable item)
         {
@@ -268,14 +383,19 @@ namespace FPS
                 return;
             }
             CancelAid();
+            if (!item.documentOnly && CampaignRules.IsEncounter(item.objectiveId))
+            {
+                Campaign.RequestHold(item.objectiveId, 0, 0, true);
+                return;
+            }
             if (item.HandAction)
             {
                 // No screen: the press that opened it keeps holding, and the ring under the crosshair shows progress.
-                focused = item; journal = false; handHold = true; first = 0; second = 0;
+                focused = item; handHold = true; first = 0; second = 0;
                 RefreshHintTarget();
                 return;
             }
-            focused=item;journal=false;
+            focused=item;
             first = item.Choices?.Length > 0 ? -1 : 0;
             second = item.SecondaryChoices?.Length > 0 ? -1 : 0;
             if (item.objectiveId == CampaignObjectiveId.LabPower) first = devicePowerSelection = Campaign.State.powerSelection;
@@ -316,13 +436,13 @@ namespace FPS
         public event System.Action JournalRecordChanged;
         public string JournalRecordText() => CampaignDialogue.Journal(Campaign.State, radio.Transcript).TrimStart();
         public void Close()
-        {ClearShippingErrors();CancelHold();CancelAid();focused=null;handHold=false;journal=false;mouseHeld=false;SetInteractionText("");UiStateStack.Remove(UiScreen.Document);CloseReader();RefreshHintTarget();}
+        {ClearShippingErrors();CancelHold();CancelAid();focused=null;handHold=false;mouseHeld=false;SetInteractionText("");UiStateStack.Remove(UiScreen.Document);CloseReader();RefreshHintTarget();}
         public void CloseDocument() => Close();
         public void RetryCheckpoint() { Campaign.RequestRetry(); Close(); }
         private void CancelHold()
         {
             if (holding && focused != null) Campaign?.RequestHold(focused.objectiveId, first, second, false);
-            holding=false;mouseHeld=false;if(holdRing!=null){holdRing.fillAmount=0;holdRing.gameObject.SetActive(false);}
+            holding=false;mouseHeld=false;readerKeyHeld=false;if(holdRing!=null){holdRing.fillAmount=0;holdRing.gameObject.SetActive(false);}
         }
         private void CancelAid()
         {
@@ -358,9 +478,10 @@ namespace FPS
         public void ShowResult(CampaignResult result)
         {
             GameLog.Info(() => $"[Interact] server result {result} t={Time.unscaledTime:0.00}");
-            if(result==CampaignResult.AmmoUnavailable){ShowMessage("Ammo not taken. A crate refills you once a third of your reserve is spent.");return;}
+            if(result==CampaignResult.AmmoUnavailable){ShowMessage("Ammo unavailable. Check the pickup and try again.");return;}
             if(result==CampaignResult.Accepted){ResolveTracking(Owner);Close();return;}
-            if(result==CampaignResult.Interrupted){releaseBeforeHold=true;holding=false;mouseHeld=false;}
+            if(IsReaderOpen && mouseHeld){CancelHold();RenderDocument();}
+            else if(result==CampaignResult.Interrupted){releaseBeforeHold=true;holding=false;mouseHeld=false;}
             // A hold that got its answer ends there; the key must be let go before the next hold, so it does not start over.
             else if(result is CampaignResult.WrongAnswer or CampaignResult.OutsidePreparation){releaseBeforeHold=true;CancelHold();if(IsReaderOpen)RenderDocument();}
             string wrong = "The evidence does not match. Check the fields again.";
@@ -368,19 +489,10 @@ namespace FPS
         }
         /// <summary>The reason for a refused encounter hold; the action sentence takes the theme accent.</summary>
         public static string OutsidePreparationMessage(Color accent) =>
-            "Not in the preparation area. <color=#" + ColorUtility.ToHtmlStringRGB(accent) + ">Step in, then hold again.</color>";
+            "Not in the preparation area. <color=#" + ColorUtility.ToHtmlStringRGB(accent) + ">Step closer and try again.</color>";
         /// <summary>The message currently shown (acceptance fixtures read this).</summary>
         public string MessageText => feedback != null ? feedback.text : null;
         public void ShowMessage(string text) => ShowMessage(text, 4f);
-        private bool resumeNoticeShown;
-        // The resume control lives in the Journal and only before the first step, so the host is told where it is once.
-        private void ShowResumeNotice()
-        {
-            if (resumeNoticeShown || !Campaign.CanResumeSavedCampaign || Campaign.State.phase != CampaignPhase.Exploring
-                || !System.IO.File.Exists(CampaignCheckpoint.SavePath)) return;
-            resumeNoticeShown = true;
-            ShowMessage($"Saved checkpoint found. Journal [{SurvivalHotbar.Key("Journal", "J")}] › Missions › Resume checkpoint.", 10f);
-        }
         private float nextSourceRetry;
         // The server records a page's source only within reach; while the page waits on it, ask again so stepping closer finishes it.
         private void RetrySourceRecording()
@@ -443,23 +555,28 @@ namespace FPS
             var size = ((RectTransform)canvas.transform).rect.size;
             if (layoutSize != size) { layoutSize = size; RefreshPresentation(); }
             // Aiming or firing reduces the tracker; nothing else redraws it while exploring.
-            if (trackerReduced != HudLayout.SecondaryReduced) { trackerReduced = HudLayout.SecondaryReduced; RefreshTracker(); }
+            bool reduced = HudLayout.SecondaryReduced;
+            if (trackerReduced != reduced
+                || trackerSecond != ClockSecond() || trackerGateOpen != GateOpen())
+            {
+                trackerReduced = reduced;
+                RefreshTracker();
+            }
             var input = InputManager.Instance; var actions = input?.ActionsAsset;
-            bool fire = actions?.FindAction("Fire")?.WasPressedThisFrame() == true;
+            bool fire = !IsReaderOpen && actions?.FindAction("Fire")?.WasPressedThisFrame() == true;
             if (owner != null) ObserveThreat(owner, fire && !mouseHeld && HudLayout.GameplayVisible);
-            if(!UiStateStack.BackConsumed && !InputManager.MenuBackPressed && owner != null && owner.CanUseCombat)
+            if(!IsReaderOpen && !UiStateStack.BackConsumed && !InputManager.MenuBackPressed && owner != null && owner.CanUseCombat)
             {
                 if (actions?.FindAction("Inventory")?.WasPressedThisFrame() == true) TeamInventoryUI.Instance?.Toggle();
                 else if (actions?.FindAction("Journal")?.WasPressedThisFrame() == true)
                 {
                     if (TeamInventoryUI.IsJournalOpen) TeamInventoryUI.Instance?.Close();
-                    else if (IsReaderOpen && CurrentReaderFile != CampaignFileId.None) TeamInventoryUI.Instance?.OpenFileWhenDiscovered(CurrentReaderFile);
                     else if (!string.IsNullOrWhiteSpace(JournalHintAnswer(TrackedObjectiveId)))
                         TeamInventoryUI.Instance?.OpenJournalAnswer(TrackedObjectiveId);
                     else TeamInventoryUI.Instance?.OpenJournal();
                 }
                 else if (actions?.FindAction("ObjectiveScan")?.WasPressedThisFrame() == true && UiStateStack.Top == UiScreen.Gameplay
-                    && !Campaign.BlocksInput && !InputManager.CinematicInputBlocked) ShowObjectiveWaypoints();
+                    && !Campaign.BlocksInput && !InputManager.CinematicInputBlocked) ToggleObjectiveWaypoints();
             }
             if (TeamInventoryUI.IsOpen)
             {
@@ -469,7 +586,12 @@ namespace FPS
             if(owner==null){SetInteractionText("");return;}
             string interactionText="";
             if (holdRing != null) { holdRing.fillAmount = 0; holdRing.gameObject.SetActive(false); }
-            bool anyHold=mouseHeld||actions?.FindAction("Interact")?.IsPressed()==true;
+            if (UiStateStack.Top == UiScreen.Document && InputManager.MenuBackPressed)
+            {
+                UiStateStack.TryBack();
+                return;
+            }
+            bool anyHold = IsReaderOpen ? ReaderConfirmHeld() : actions?.FindAction("Interact")?.IsPressed() == true;
             if(releaseBeforeHold&&!anyHold){releaseBeforeHold=false;Campaign.RequestAid(0,false,false);}
             if(fire&&!mouseHeld){releaseBeforeHold=true;CancelHold();CancelAid();}
             float? distanceSquared = hintDestination != null
@@ -479,11 +601,9 @@ namespace FPS
             if (readerSkin != ReaderSkin.None)
             {
                 UpdateReaderScroll();
-                UpdateReaderSelectKey();
                 if (focused == null)
                 {
-                    // A loose sheet: nothing to confirm, the interact key puts it down.
-                    if (!owner.CanUseCombat || Campaign.BlocksInput || ReaderPutDownPressed(actions)) Close();
+                    if (!owner.CanUseCombat || Campaign.BlocksInput) Close();
                     SetInteractionText("");
                     return;
                 }
@@ -491,11 +611,18 @@ namespace FPS
             if(focused!=null)
             {
                 if(!owner.CanUseCombat || Campaign.BlocksInput) { Close(); return; }
-                bool pressed=!releaseBeforeHold&&(mouseHeld||actions?.FindAction("Interact")?.IsPressed()==true);
+                bool pressed = !releaseBeforeHold && anyHold;
                 if(fire&&!mouseHeld)pressed=false;
                 if (actions?.FindAction("Interact")?.WasPressedThisFrame() == true)
                     GameLog.Info(() => $"[Interact] hold {focused.objectiveId} hand={handHold} pressed={pressed} releaseBeforeHold={releaseBeforeHold} choices={first}/{second} done={Campaign.State.Has(focused.objectiveId)} canUse={CampaignRules.CanUse(Campaign.State, focused.objectiveId)} inReach={focused.InReach(owner, Campaign.settings.interactionRange)} frame={Time.frameCount}");
-                if(!focused.InReach(owner,Campaign.settings.interactionRange)){CancelHold();SetInteractionText("");if(handHold)Close();return;}
+                if (!focused.InReach(owner, Campaign.settings.interactionRange))
+                {
+                    if (IsReaderOpen && anyHold) ShowResult(CampaignResult.OutOfRange);
+                    else CancelHold();
+                    SetInteractionText("");
+                    if (handHold) Close();
+                    return;
+                }
                 if(pressed&&first>=0&&second>=0&&!Campaign.State.Has(focused.objectiveId)
                     && CampaignRules.CanUse(Campaign.State, focused.objectiveId) == CampaignResult.Accepted)
                 {
@@ -515,7 +642,7 @@ namespace FPS
                     CancelHold();
                     if (wasHolding && IsReaderOpen) RenderDocument();
                     if (wasHolding && !ringFull && !pressed && !anyHold)
-                        ShowMessage("Hold cancelled. Nothing was recorded; hold again to confirm.");
+                        ShowMessage("Hold cancelled. Nothing was recorded.");
                     // Released or no longer usable: a hand action simply ends; pressing again starts a new hold.
                     if (handHold && (!pressed || CampaignRules.CanUse(Campaign.State, focused.objectiveId) != CampaignResult.Accepted)) { var hf = focused; GameLog.Info(() => $"[Interact] hand hold closed {hf.objectiveId} pressed={pressed} anyHold={anyHold} wasHolding={wasHolding} heldFor={Time.unscaledTime - holdStart:0.00}s releaseBeforeHold={releaseBeforeHold} canUse={CampaignRules.CanUse(Campaign.State, hf.objectiveId)} frame={Time.frameCount}"); Close(); SetInteractionText(""); return; }
                 }
@@ -531,9 +658,6 @@ namespace FPS
             bool aid=!releaseBeforeHold&&owner.GetComponent<SurvivalInventory>()?.IsUsingItem!=true&&revive&&actions?.FindAction("Interact")?.IsPressed()==true&&!fire;
             if(revive)interactionText=$"[{input?.GetPromptDisplayName("Interact")}] Hold to revive";
             if((aid&&heartbeat)||aidHeld!=aid){Campaign.RequestAid(downed!=null?downed.NetworkObjectId:0,false,aid);aidHeld=aid;nextAidHeartbeat=Time.unscaledTime+.2f;}
-            if (!revive)
-                interactionText = UpdateReadyPrompt(owner, !releaseBeforeHold && !fire && actions?.FindAction("Interact")?.IsPressed() == true,
-                    input?.GetPromptDisplayName("Interact")) ?? interactionText;
             PresentHint(interactionText);
         }
         private bool HintCombat => nearbyThreat || Time.unscaledTime < combatUntil;
@@ -584,37 +708,13 @@ namespace FPS
             radioAudio.Present(text, clip);
             if (radio.Transcript.Count != previousCueCount) JournalRecordChanged?.Invoke();
         }
-        private bool readySent;
-        private float readyHoldStart = -1;
-        private const float ReadyHoldSeconds = 1f;
 
-        // Squad only; a solo operator starts the countdown by standing in the zone. Returns the prompt line, or null.
-        private string UpdateReadyPrompt(PlayerHealth owner, bool interactHeld, string key)
-        {
-            var s = Campaign.State;
-            bool offered = s.phase == CampaignPhase.Preparing && !readySent && s.partyGate.eligibleCount > 1
-                && s.tankStage is not (CampaignTankStage.Pending or CampaignTankStage.Active)
-                && Campaign.Current != null && Campaign.Current.Contains(Campaign.Current.preparationArea, owner.transform.position)
-                && !(HUDManager.HasInstance && HUDManager.Instance.HasInteractionPrompt);
-            if (!offered) { readyHoldStart = -1; return null; }
-            // Same wording before and during the hold, so a single tap is never expected to work; the ring shows progress.
-            if (!interactHeld) { readyHoldStart = -1; return $"[{key}] Hold to ready up"; }
-            if (readyHoldStart < 0) readyHoldStart = Time.unscaledTime;
-            float held = Mathf.Clamp01((Time.unscaledTime - readyHoldStart) / ReadyHoldSeconds);
-            if (holdRing != null) { holdRing.fillAmount = held; holdRing.gameObject.SetActive(true); }
-            if (held < 1) return $"[{key}] Hold to ready up";
-            Campaign.RequestReady(true);
-            readySent = true; readyHoldStart = -1; releaseBeforeHold = true;
-            ShowMessage("Ready");
-            return null;
-        }
         private CampaignPhase renderedPhase = (CampaignPhase)255;
         private void RenderPhaseControls()
         {
             var phase = Campaign.State.phase;
             if (phase is CampaignPhase.Failed or CampaignPhase.Completed && AnyPanelOpen) Close();
             if (renderedPhase == phase) return;
-            readySent = false; readyHoldStart = -1;
             renderedPhase = phase;
             if (phase is CampaignPhase.Preparing or CampaignPhase.AwaitingParty or CampaignPhase.Transitioning
                 or CampaignPhase.Failed or CampaignPhase.Completed)

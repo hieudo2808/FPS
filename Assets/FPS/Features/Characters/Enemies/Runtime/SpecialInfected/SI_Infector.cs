@@ -419,6 +419,8 @@ namespace FPS
                 && CanImpactTarget(transform, currentTargetTransform, implantRange, ImplantArcDegrees);
         }
 
+        private static readonly RaycastHit[] impactHits = new RaycastHit[24];
+
         public static bool CanImpactTarget(Transform attacker, Transform target, float range, float arcDegrees)
         {
             if (attacker == null || target == null || range <= 0f)
@@ -438,13 +440,27 @@ namespace FPS
                 return false;
             }
 
-            if (Physics.Raycast(origin, toTarget.normalized, out RaycastHit hit, toTarget.magnitude,
-                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            // The attacking arms can cross this ray at the impact frame. Ignore only
+            // the attacker's own hierarchy, preserving walls and intervening actors.
+            int count = Physics.RaycastNonAlloc(origin, toTarget.normalized, impactHits, toTarget.magnitude,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+            var hits = impactHits;
+            if (count == hits.Length)
             {
-                return hit.transform == target || hit.transform.IsChildOf(target);
+                hits = Physics.RaycastAll(origin, toTarget.normalized, toTarget.magnitude,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                count = hits.Length;
             }
-
-            return true;
+            float closest = float.PositiveInfinity;
+            bool visible = true;
+            for (int i = 0; i < count; i++)
+            {
+                var hit = hits[i];
+                if (hit.distance >= closest || hit.collider.transform.IsChildOf(attacker)) continue;
+                closest = hit.distance;
+                visible = hit.collider.transform.IsChildOf(target);
+            }
+            return visible;
         }
 
         private void SelectBestTarget()
@@ -484,7 +500,7 @@ namespace FPS
             float healthScore = Mathf.Clamp01(1f - profile.currentHealth / 100f) * 0.8f;
             float reloadScore = profile.isReloading ? 0.6f : 0f;
             float ammoScore = Mathf.Clamp01(1f - profile.currentAmmoPercent) * 0.3f;
-            float campingScore = profile.isCamping ? 0.4f : 0f;
+            float campingScore = profile.isCamping && CampaignMissionController.Instance?.IsFinale != true ? 0.4f : 0f;
             float infectedPenalty = 0f;
 
             PlayerInfectionController infection = profile.cachedInfection;
@@ -494,6 +510,8 @@ namespace FPS
                 infectedPenalty = 3f * infection.CurrentInfection / 100f;
 
             float teammateClosenessPenalty = profile.distanceToNearestAlly < 4f ? 0.8f : 0f;
+            if (profile.cachedHealth != null && AIDirector.Instance != null && AIDirector.Instance.Overloaded(profile.cachedHealth, 0))
+                return distanceScore - infectedPenalty - teammateClosenessPenalty;
             return distanceScore + isolationScore + healthScore + reloadScore + ammoScore
                 + campingScore - infectedPenalty - teammateClosenessPenalty;
         }

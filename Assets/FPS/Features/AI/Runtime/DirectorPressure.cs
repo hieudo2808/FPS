@@ -7,7 +7,8 @@ namespace FPS
     {
         public readonly ulong PlayerId;
         public readonly float Health01, Damage3Seconds, Intensity, ExposureSeconds;
-        public readonly int ThreatCount;
+        public readonly int ThreatCount, RawThreatCount;
+        public readonly float SecondsSinceHit;
         public readonly bool Protect, RecoverySafe;
         public ActorPressureSnapshot(ulong playerId, float health01, float damage3Seconds, int threatCount,
             float intensity, float exposureSeconds, bool protect)
@@ -17,11 +18,13 @@ namespace FPS
         }
 
         internal ActorPressureSnapshot(ulong playerId, float health01, float damage3Seconds, int threatCount,
-            float intensity, float exposureSeconds, bool protect, DirectorPolicy policy)
+            float intensity, float exposureSeconds, bool protect, DirectorPolicy policy,
+            float secondsSinceHit = float.PositiveInfinity, int rawThreatCount = -1)
         {
             PlayerId = playerId; Health01 = health01; Damage3Seconds = damage3Seconds;
-            ThreatCount = threatCount; Intensity = intensity; ExposureSeconds = exposureSeconds;
+            ThreatCount = threatCount; RawThreatCount = Math.Max(threatCount, rawThreatCount); Intensity = intensity; ExposureSeconds = exposureSeconds;
             Protect = protect;
+            SecondsSinceHit = secondsSinceHit;
             RecoverySafe = !protect && intensity <= policy.RelaxRecoveryIntensityMax
                 && damage3Seconds <= policy.RelaxRecoveryDamageMax01;
         }
@@ -70,6 +73,10 @@ namespace FPS
         public void RecordShot(ulong id, double time) => Get(id).LastShot = time;
         public void RecordDown(ulong id, double time) => Get(id).LastDown = time;
 
+        public float SecondsSinceDown(ulong id, double time) =>
+            actors.TryGetValue(id, out var actor) && double.IsFinite(actor.LastDown)
+                ? (float)Math.Max(0, time - actor.LastDown) : -1f;
+
         public ActorPressureSnapshot Sample(ulong id, double time, float health01, int threats,
             bool downed, bool participating, bool countExposure = true)
         {
@@ -79,7 +86,12 @@ namespace FPS
             while (actor.RecentDamage.Count > 0 && time - actor.RecentDamage.Peek().Time > policy.PressureDamageWindowSeconds)
                 actor.RecentDamage.Dequeue();
             float d3 = 0;
-            foreach (Damage damage in actor.RecentDamage) d3 += damage.Normalized;
+            double lastHit = double.NegativeInfinity;
+            foreach (Damage damage in actor.RecentDamage)
+            {
+                d3 += damage.Normalized;
+                lastHit = damage.Time;
+            }
             float h = float.IsFinite(health01) ? Math.Clamp(health01, 0, 1) : 0;
             int n = Math.Clamp(threats, 0, policy.PressureMaxThreats);
             bool combat = n > 0 || d3 > 0 || time - actor.LastShot <= policy.PressureShotWindowSeconds;
@@ -94,7 +106,8 @@ namespace FPS
             bool protect = participating && ((h <= policy.WeakestHealthFloor01 && (n > 0 || d3 > 0))
                 || (h <= policy.PressureBurstHealthCeiling01 && d3 >= policy.PressureBurstDamageMin01) || downed
                 || time - actor.LastDown <= policy.RecentDownedGraceSeconds || actor.Intensity >= policy.PeakIntensityThreshold);
-            return new ActorPressureSnapshot(id, h, d3, n, actor.Intensity, exposureDelta, protect, policy);
+            return new ActorPressureSnapshot(id, h, d3, n, actor.Intensity, exposureDelta, protect, policy,
+                (float)Math.Max(0, time - lastHit), threats);
         }
         public void Reset() => actors.Clear();
     }

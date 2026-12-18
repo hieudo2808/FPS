@@ -14,6 +14,8 @@ namespace FPS
         private const float TargetCommitmentSeconds = 4f;
         private const float TargetSwitchMultiplier = 1.2f;
         private const float TargetEvaluationInterval = 0.2f;
+        private const float HeavyRecoverySeconds = 4f;
+        private const float ReliefPathLimit = 12f;
         private const float SwingDuration = 2.7f;
         private const float SlamDuration = 2.233f;
         private const float FullStaggerDuration = 5.167f;
@@ -64,6 +66,8 @@ namespace FPS
         private float lastSlamTime = -999f;
         private float staggerImmunityUntil;
         private float nextTargetEvaluationTime;
+        private PlayerHealth lastHeavyVictim;
+        private float heavyRecoveryUntil;
         private EnemyMotionLockHandle abilityMotionLock;
         private EnemyMotionLockHandle staggerMotionLock;
         private Coroutine activeAbilityRoutine;
@@ -75,6 +79,7 @@ namespace FPS
             public float amount;
             public ulong attackerClientId;
             public int attackerPlayerIndex;
+            public ulong sessionId;
         }
 
         public float HealthPerPlayer => healthPerPlayer;
@@ -177,6 +182,8 @@ namespace FPS
             recentDamageList.Clear();
             lastSlamTime = -999f;
             nextTargetEvaluationTime = 0f;
+            lastHeavyVictim = null;
+            heavyRecoveryUntil = 0f;
             SubscribeToHealth();
         }
 
@@ -273,7 +280,19 @@ namespace FPS
 
         protected override bool CanUseAbility()
         {
-            return !isDead && !isStaggered && !isPerformingAbility && abilityReady;
+            return !isDead && !isStaggered && !isPerformingAbility && abilityReady && !GivingRecovery(CurrentTarget);
+        }
+
+        // After a confirmed hit, let a nearby teammate draw the Tank during recovery.
+        // A solo survivor always faces the authored cadence.
+        private bool GivingRecovery(Transform target)
+        {
+            if (Time.time >= heavyRecoveryUntil || lastHeavyVictim == null || lastHeavyVictim.transform != target
+                || PlayerProfiler.Instance == null) return false;
+            foreach (var profile in PlayerProfiler.Instance.AllProfiles)
+                if (profile?.cachedHealth != null && profile.cachedHealth != lastHeavyVictim
+                    && profile.cachedHealth.CanUseCombat) return true;
+            return false;
         }
 
         public override void UseAbility()
@@ -296,8 +315,11 @@ namespace FPS
                 heavySwingWindup,
                 SwingDuration,
                 SwingDuration);
+            slamPending = false;
+            impactPending = true;
             BeginAbility(EnemySpecialActionKind.Primary, timing, AnimAttack, heavySwingSound);
             yield return new WaitForSeconds(timing.ImpactSeconds);
+            impactPending = false;
             if (!isStaggered && !isDead)
                 ExecuteHeavySwingHit();
             yield return new WaitForSeconds(timing.MotionLockSeconds - timing.ImpactSeconds);
@@ -312,8 +334,11 @@ namespace FPS
                 slamWindup,
                 SlamDuration,
                 SlamDuration);
+            slamPending = true;
+            impactPending = true;
             BeginAbility(EnemySpecialActionKind.Secondary, timing, AnimSlam, slamSound);
             yield return new WaitForSeconds(timing.ImpactSeconds);
+            impactPending = false;
             if (!isStaggered && !isDead)
             {
                 PlaySlamImpact();
@@ -351,7 +376,7 @@ namespace FPS
                 }
 
                 float distanceSqr = offset.sqrMagnitude;
-                if (distanceSqr >= closestDistanceSqr
+                if (distanceSqr > heavySwingRange * heavySwingRange || distanceSqr >= closestDistanceSqr
                     || !CombatLineOfSight.IsClear(swingOrigin, target.position + Vector3.up, transform, target))
                 {
                     continue;
@@ -363,8 +388,42 @@ namespace FPS
 
             if (closest == null)
                 return;
+            float before = closest.CurrentHealth;
             closest.TakeDamage(new DamageInfo(ScaleDamage(heavySwingDamage), damageType: DamageType.Melee, sourcePosition: transform.position));
+            if (closest.CurrentHealth < before)
+            {
+                lastHeavyVictim = closest;
+                heavyRecoveryUntil = Time.time + HeavyRecoverySeconds;
+            }
             ApplyKnockback(closest, heavySwingKnockbackForce, 0.25f);
+        }
+
+        private bool slamPending, impactPending;
+        internal static bool AnyWindupThreatens(Transform actor)
+        {
+            foreach (var enemy in PressureRoster)
+                if (enemy is SI_Tank tank && tank != null && tank.ThreatensDuringWindup(actor)) return true;
+            return false;
+        }
+
+        internal bool ThreatensDuringWindup(Transform actor)
+        {
+            if (!impactPending || !isPerformingAbility || isStaggered || isDead || actor == null) return false;
+            if (slamPending) return SlamReaches(actor);
+            Vector3 offset = actor.position - transform.position;
+            return offset.sqrMagnitude <= heavySwingRange * heavySwingRange
+                && Vector3.Angle(transform.forward, Vector3.ProjectOnPlane(offset, Vector3.up)) <= heavySwingArcDegrees * .5f
+                && CombatLineOfSight.IsClear(transform.position + Vector3.up * 1.2f, actor.position + Vector3.up, transform, actor);
+        }
+
+        public bool SlamReaches(Transform actor)
+        {
+            if (actor == null) return false;
+            Vector3 from = transform.position, to = actor.position;
+            // Measure at chest height over low cover. A floor or closed wall interrupts the shock.
+            return (to - from).sqrMagnitude <= slamRadius * slamRadius && Mathf.Abs(to.y - from.y) <= 1.5f
+                && CombatLineOfSight.IsClear(from + Vector3.up * 1.55f, to + Vector3.up * 1.55f, transform, actor, Physics.DefaultRaycastLayers)
+                && CombatLineOfSight.IsClear(from + Vector3.up * .1f, from + Vector3.up * 1.55f, transform, actor);
         }
 
         private void ExecuteSlamAoE()
@@ -379,7 +438,7 @@ namespace FPS
             {
                 PlayerHealth player = hits[i].GetComponentInParent<PlayerHealth>();
                 if (player == null || player.IsDead || player.LifeState != PlayerLifeState.Alive
-                    || !damagedPlayers.Add(player))
+                    || !damagedPlayers.Add(player) || !SlamReaches(player.transform))
                 {
                     continue;
                 }
@@ -494,7 +553,7 @@ namespace FPS
                 damageInfo.amount,
                 Time.time,
                 damageInfo.attackerClientId,
-                damageInfo.attackerPlayerIndex);
+                damageInfo.attackerPlayerIndex, damageInfo.attackerSessionId);
             CheckAndTriggerStagger(Time.time);
         }
 
@@ -507,7 +566,7 @@ namespace FPS
             float damage,
             float currentTime,
             ulong attackerClientId,
-            int attackerPlayerIndex)
+            int attackerPlayerIndex, ulong sessionId = 0)
         {
             if (damage <= 0f || isStaggered || currentTime < staggerImmunityUntil)
                 return;
@@ -518,6 +577,7 @@ namespace FPS
                 amount = damage,
                 time = currentTime,
                 attackerClientId = attackerClientId,
+                sessionId = sessionId != 0 ? sessionId : PlayerProfiler.Instance?.GetProfileByClientId(attackerClientId)?.stablePlayerId.Value ?? 0,
                 attackerPlayerIndex = attackerPlayerIndex
             });
         }
@@ -627,15 +687,25 @@ namespace FPS
                     maxThreat = Mathf.Max(maxThreat, GetDecayedThreat(profiles[i], Time.time));
             }
 
+            bool recovering = currentValid && TimeSinceTargetSwitch >= TargetCommitmentSeconds
+                && GivingRecovery(CurrentTarget) && lastHeavyVictim.CurrentHealth <= EffectiveHeavySwingDamage;
+            PlayerProfile reliefTarget = null;
+            float reliefScore = float.MinValue;
             PlayerProfile best = null;
             float bestScore = float.MinValue;
             for (int i = 0; i < profiles.Count; i++)
             {
                 PlayerProfile profile = profiles[i];
-                if (!IsEligibleTarget(profile))
-                    continue;
-
                 float score = CalculateTankTargetScore(profile, Time.time, maxThreat);
+                if (score == float.MinValue) continue;
+                // A victim firing back should not guarantee a second lethal swing. Scoring
+                // just validated this route. Follow it around corners, never strike through them.
+                if (recovering && profile != currentProfile && score > reliefScore
+                    && CanTakeOver(profile.cachedHealth, reusableTargetPath))
+                {
+                    reliefTarget = profile;
+                    reliefScore = score;
+                }
                 if (score > bestScore)
                 {
                     bestScore = score;
@@ -646,6 +716,12 @@ namespace FPS
             if (!currentValid)
             {
                 SetCurrentTarget(best?.playerTransform, best?.playerIndex ?? -1);
+                return;
+            }
+
+            if (reliefTarget != null)
+            {
+                SetCurrentTarget(reliefTarget.playerTransform, reliefTarget.playerIndex);
                 return;
             }
 
@@ -663,7 +739,7 @@ namespace FPS
                 return float.MinValue;
 
             float normalizedThreat = maxRecentThreat > 0.001f
-                ? Mathf.Clamp01(GetDecayedThreat(profile, currentTime) / maxRecentThreat)
+                ? Mathf.Clamp01(GetDecayedThreat(profile, currentTime) / Mathf.Max(maxRecentThreat, EffectiveMaxHealth * .05f))
                 : 0f;
             float distance = Vector3.Distance(transform.position, profile.playerTransform.position);
             float normalizedDistance = Mathf.Clamp01(1f - distance / Mathf.Max(1f, MaxTargetDistance));
@@ -671,6 +747,8 @@ namespace FPS
             float maxHealth = profile.cachedHealth != null
                 ? Mathf.Max(1f, profile.cachedHealth.MaxHealth)
                 : 100f;
+            if (profile.cachedHealth != null && AIDirector.Instance != null && AIDirector.Instance.Overloaded(profile.cachedHealth, 0))
+                return ComposeTargetScore(normalizedThreat, normalizedDistance, 0, false, false, 0);
             return ComposeTargetScore(
                 normalizedThreat,
                 normalizedDistance,
@@ -714,9 +792,9 @@ namespace FPS
             for (int i = 0; i < recentDamageList.Count; i++)
             {
                 DamageEntry entry = recentDamageList[i];
-                bool matches = entry.attackerPlayerIndex >= 0
-                    ? entry.attackerPlayerIndex == profile.playerIndex
-                    : entry.attackerClientId != ulong.MaxValue && entry.attackerClientId == profile.clientId;
+                bool matches = entry.sessionId != 0 ? profile.stablePlayerId.Value == entry.sessionId
+                    : entry.attackerClientId != ulong.MaxValue ? entry.attackerClientId == profile.clientId
+                    : entry.attackerPlayerIndex >= 0 && entry.attackerPlayerIndex == profile.playerIndex;
                 if (!matches)
                     continue;
 
@@ -739,6 +817,23 @@ namespace FPS
             return HasCompletePath(profile.playerTransform.position);
         }
 
+        private bool CanTakeOver(PlayerHealth teammate, NavMeshPath route)
+        {
+            if (teammate == null || !teammate.CanUseCombat || teammate.CurrentHealth <= EffectiveHeavySwingDamage
+                || CampaignMissionController.Instance?.IsAiding(teammate.OwnerClientId) == true
+                || AIDirector.Instance?.Overloaded(teammate, DirectorLoad.Incoming(teammate.transform, 3)) == true
+                || teammate.CurrentHealth / Mathf.Max(1f, teammate.MaxHealth)
+                    <= lastHeavyVictim.CurrentHealth / Mathf.Max(1f, lastHeavyVictim.MaxHealth) + .2f
+                || (teammate.transform.position - transform.position).sqrMagnitude > ReliefPathLimit * ReliefPathLimit)
+                return false;
+
+            var corners = route.corners;
+            float length = 0f;
+            for (int i = 1; i < corners.Length; i++)
+                length += Vector3.Distance(corners[i - 1], corners[i]);
+            return length <= ReliefPathLimit;
+        }
+
         private bool HasCompletePath(Vector3 destination)
         {
             reusableTargetPath ??= new NavMeshPath();
@@ -755,7 +850,7 @@ namespace FPS
             for (int i = 0; i < hits.Length; i++)
             {
                 PlayerHealth player = hits[i].GetComponentInParent<PlayerHealth>();
-                if (player != null && !player.IsDead && player.LifeState == PlayerLifeState.Alive)
+                if (player != null && !player.IsDead && player.LifeState == PlayerLifeState.Alive && SlamReaches(player.transform))
                     seen.Add(player);
             }
             return seen.Count;

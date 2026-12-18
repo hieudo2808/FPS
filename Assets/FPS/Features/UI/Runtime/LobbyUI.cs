@@ -31,7 +31,7 @@ namespace FPS
         [SerializeField] private Button saveNameBtn;
         [SerializeField] private TMP_InputField playerNameInput;
 
-        private GameObject buildIdentityLabel;
+        [SerializeField] private GameObject buildIdentityLabel;
         private bool initialized;
         private bool connectionPending;
 
@@ -49,16 +49,12 @@ namespace FPS
                 if (button != null && button.TryGetComponent<SurvivalMenuItem>(out var item))
                     item.SelectOnHover = true;
 
-            AddBuildIdentityLabel();
+            buildIdentityLabel.GetComponent<TMP_Text>().text = BuildIdentity.MenuLabel;
             // Initial Window State
             OpenMainMenu();
 
-            // Main Menu Buttons
+            // Input field callbacks
             RegisterUiListeners();
-
-            // Play Popup Buttons
-
-            // Settings Popup Buttons
 
             // Load Player Name from Prefs
             if (playerNameInput != null)
@@ -81,27 +77,6 @@ namespace FPS
             initialized = true;
         }
 
-        private void AddBuildIdentityLabel()
-        {
-            if (mainPanel == null || mainContent == null) return;
-            var label = new GameObject("Build identity", typeof(RectTransform), typeof(TextMeshProUGUI));
-            label.transform.SetParent(mainPanel.transform, false);
-            var text = label.GetComponent<TextMeshProUGUI>();
-            text.font = statusText != null ? statusText.font : text.font;
-            text.fontSize = MenuTheme.Small;
-            text.color = MenuTheme.Muted;
-            text.alignment = TextAlignmentOptions.BottomRight;
-            text.textWrappingMode = TextWrappingModes.NoWrap;
-            text.raycastTarget = false;
-            text.text = BuildIdentity.MenuLabel;
-            var rect = text.rectTransform;
-            rect.anchorMin = new Vector2(0, 0);
-            rect.anchorMax = rect.pivot = new Vector2(1, 0);
-            rect.offsetMin = new Vector2(40, 26);
-            rect.offsetMax = new Vector2(-40, 68);
-            buildIdentityLabel = label;
-        }
-
         private void OnEnable()
         {
             if (initialized)
@@ -119,28 +94,12 @@ namespace FPS
 
         private void RegisterUiListeners()
         {
-            openPlayBtn?.onClick.AddListener(OpenPlayPopup);
-            openSettingsBtn?.onClick.AddListener(OpenSettingsPopup);
-            quitBtn?.onClick.AddListener(QuitApplication);
-            closePlayPopupBtn?.onClick.AddListener(OpenMainMenu);
-            hostButton?.onClick.AddListener(OnHostClicked);
-            joinButton?.onClick.AddListener(OnJoinClicked);
-            closeSettingsPopupBtn?.onClick.AddListener(OpenMainMenu);
-            saveNameBtn?.onClick.AddListener(SavePlayerName);
             playerNameInput?.onEndEdit.AddListener(OnPlayerNameEndEdit);
             playerNameInput?.onValueChanged.AddListener(OnPlayerNameValueChanged);
         }
 
         private void UnregisterUiListeners()
         {
-            openPlayBtn?.onClick.RemoveListener(OpenPlayPopup);
-            openSettingsBtn?.onClick.RemoveListener(OpenSettingsPopup);
-            quitBtn?.onClick.RemoveListener(QuitApplication);
-            closePlayPopupBtn?.onClick.RemoveListener(OpenMainMenu);
-            hostButton?.onClick.RemoveListener(OnHostClicked);
-            joinButton?.onClick.RemoveListener(OnJoinClicked);
-            closeSettingsPopupBtn?.onClick.RemoveListener(OpenMainMenu);
-            saveNameBtn?.onClick.RemoveListener(SavePlayerName);
             playerNameInput?.onEndEdit.RemoveListener(OnPlayerNameEndEdit);
             playerNameInput?.onValueChanged.RemoveListener(OnPlayerNameValueChanged);
         }
@@ -197,7 +156,7 @@ namespace FPS
 
         private readonly FocusMemory popupFocus = new();
 
-        private void OpenMainMenu()
+        public void OpenMainMenu()
         {
             if (mainPanel) mainPanel.SetActive(true);
             if (playPopup) playPopup.SetActive(false);
@@ -207,7 +166,7 @@ namespace FPS
             popupFocus.Restore(openPlayBtn);
         }
 
-        private void OpenPlayPopup()
+        public void OpenPlayPopup()
         {
             popupFocus.Push(openPlayBtn);
             if (mainPanel) mainPanel.SetActive(true); // Keep background
@@ -219,7 +178,7 @@ namespace FPS
             Select(hostButton);
         }
 
-        private void OpenSettingsPopup()
+        public void OpenSettingsPopup()
         {
             popupFocus.Push(openSettingsBtn);
             if (mainPanel) mainPanel.SetActive(true);
@@ -251,7 +210,7 @@ namespace FPS
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
-        private void SavePlayerName()
+        public void SavePlayerName()
         {
             PersistPlayerName(showStatus: true);
         }
@@ -266,7 +225,7 @@ namespace FPS
             PersistPlayerName(showStatus: false);
         }
 
-        private static void QuitApplication()
+        public void QuitApplication()
         {
             Application.Quit();
         }
@@ -296,7 +255,7 @@ namespace FPS
             return name.Length > 24 ? name.Substring(0, 24) : name;
         }
 
-        private void OnHostClicked()
+        public void OnHostClicked()
         {
             EventSystem.current?.SetSelectedGameObject(null);
             PersistPlayerName(showStatus: false);
@@ -312,7 +271,7 @@ namespace FPS
             NetworkGameManager.Instance.StartHostGame();
         }
 
-        private void OnJoinClicked()
+        public void OnJoinClicked()
         {
             EventSystem.current?.SetSelectedGameObject(null);
             PersistPlayerName(showStatus: false);

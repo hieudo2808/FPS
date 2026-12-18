@@ -15,15 +15,15 @@ namespace FPS
         public struct Leaf
         {
             public Transform transform;
-            public Vector3 closedPosition, openPosition;
-            public Quaternion closedRotation, openRotation;
+            public AnimationClip motion;
+            [HideInInspector] public Vector3 closedPosition;
+            [HideInInspector] public Quaternion closedRotation;
         }
 
-        [Tooltip("Moving parts with their closed and open local poses.")]
+        [Tooltip("Each clip animates its own leaf from closed to open.")]
         public Leaf[] leaves;
         [Tooltip("Local box the closed leaves fill. Closing waits while a player or zombie stands in it; a zombie at it pushes the door open.")]
         public Vector3 doorwayCenter, doorwaySize = new(1.1f, 2.1f, 0.5f);
-        public float moveSeconds = 0.55f;
         public AudioClip openClip, closeClip;
         [Range(0f, 1f)] public float volume = .55f;
 
@@ -84,21 +84,15 @@ namespace FPS
             }
             float target = open ? 1f : 0f;
             if (Mathf.Approximately(openAmount, target)) return;
-            openAmount = Mathf.MoveTowards(openAmount, target, Time.deltaTime / Mathf.Max(.01f, moveSeconds));
-            Apply(Mathf.SmoothStep(0f, 1f, openAmount));
+            openAmount = Mathf.MoveTowards(openAmount, target, Time.deltaTime / leaves[0].motion.length);
+            Apply(openAmount);
         }
 
         /// <summary>Poses every leaf between closed (0) and open (1).</summary>
         public void Apply(float amount)
         {
-            if (leaves == null) return;
             foreach (var leaf in leaves)
-            {
-                if (leaf.transform == null) continue;
-                leaf.transform.SetLocalPositionAndRotation(
-                    Vector3.LerpUnclamped(leaf.closedPosition, leaf.openPosition, amount),
-                    Quaternion.SlerpUnclamped(leaf.closedRotation, leaf.openRotation, amount));
-            }
+                leaf.motion.SampleAnimation(leaf.transform.gameObject, Mathf.Clamp01(amount) * leaf.motion.length);
         }
 
         private void OnDrawGizmosSelected()

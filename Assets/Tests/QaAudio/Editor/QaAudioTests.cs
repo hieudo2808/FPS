@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
@@ -51,21 +52,25 @@ namespace FPS.Tests.QaAudio
         }
 
         [Test]
-        public void InsertionDoorClock_UsesExactBoundariesOnceAndSkipsOldCues()
+        public void InsertionAudioTracks_MatchCabinDoorOpenAndCloseBoundaries()
         {
-            var clock = new InsertionDoorAudioClock();
-            Assert.That(clock.Advance(0f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.None));
-            Assert.That(clock.Advance(5.5f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.Open));
-            Assert.That(clock.Advance(4f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.None));
-            Assert.That(clock.Advance(6f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.None));
-            Assert.That(clock.Advance(20f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.Close));
-            Assert.That(clock.Advance(21f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.None));
+            var timeline = UnityEditor.AssetDatabase.LoadAssetAtPath<UnityEngine.Timeline.TimelineAsset>(
+                "Assets/FPS/Features/World/Content/Campaign/FactoryInsertion.playable");
+            Assert.That(timeline, Is.Not.Null);
 
-            clock = default;
-            Assert.That(clock.Advance(6f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.None));
-            Assert.That(clock.Advance(19f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.Close));
-            clock = default;
-            Assert.That(clock.Advance(5.5f, 5.5f, 19f), Is.EqualTo(InsertionDoorCue.Open));
+            var tracks = timeline.GetOutputTracks().ToArray();
+            var doorTrack = tracks.OfType<UnityEngine.Timeline.AnimationTrack>().Single(t => t.name == "Cabin Door");
+            var doorClips = doorTrack.GetClips().OrderBy(c => c.start).ToArray();
+            Assert.That(doorClips.Length, Is.GreaterThanOrEqualTo(2));
+
+            var rotor = tracks.OfType<UnityEngine.Timeline.ActivationTrack>().Single(t => t.name == "Rotor Audio").GetClips().Single();
+            var open = tracks.OfType<UnityEngine.Timeline.ActivationTrack>().Single(t => t.name == "Door Open Audio").GetClips().Single();
+            var close = tracks.OfType<UnityEngine.Timeline.ActivationTrack>().Single(t => t.name == "Door Close Audio").GetClips().Single();
+
+            Assert.That(rotor.start, Is.EqualTo(0d).Within(.001d));
+            Assert.That(rotor.end, Is.EqualTo(timeline.duration).Within(.001d));
+            Assert.That(open.start, Is.EqualTo(doorClips.First().start).Within(.001d));
+            Assert.That(close.start, Is.EqualTo(doorClips.Last().start).Within(.001d));
         }
 
         [Test]

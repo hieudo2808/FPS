@@ -5,14 +5,13 @@ using UnityEngine.AI;
 namespace FPS
 {
     [DisallowMultipleComponent]
-    public sealed class DirectorSpawnService : MonoBehaviour
+    public sealed partial class DirectorSpawnService : MonoBehaviour
     {
         public static DirectorSpawnService Instance { get; private set; }
 
         [Header("Distance and visibility")]
         [SerializeField, Min(1f)] private float minimumPlayerDistance = 28f;
         [SerializeField, Min(1f)] private float maximumPlayerDistance = 95f;
-        [SerializeField, Range(20f, 160f)] private float fallbackHorizontalFov = 100f;
         [SerializeField] private LayerMask visibilityMask = Physics.DefaultRaycastLayers;
 
         [Header("Navigation")]
@@ -60,6 +59,8 @@ namespace FPS
 
         public void SetCampaignAnchors(DirectorSpawnAnchor[] values, float minimum, float maximum)
         {
+            CancelPlan();
+            recentCount = 0;
             anchors.Clear();
             if (values != null) anchors.AddRange(values);
             minimumPlayerDistance = minimum;
@@ -143,7 +144,9 @@ namespace FPS
             if (anchor == null || anchor.Zone == null || !anchor.Zone.AllowsSpawning)
                 return false;
 
-            Vector3 candidate = anchor.SpawnPosition;
+            if (!NavMesh.SamplePosition(anchor.SpawnPosition, out var snapped, navMeshSampleRadius, NavMesh.AllAreas)
+                || Mathf.Abs(snapped.position.y - anchor.SpawnPosition.y) > .75f) return false;
+            Vector3 candidate = snapped.position;
             if (!anchor.Zone.Contains(candidate))
                 return false;
             if (!HasGround(candidate))
@@ -180,7 +183,7 @@ namespace FPS
         {
             Vector3 origin = playerPosition + Vector3.up * 1.55f;
             Vector3 destination = candidate + Vector3.up * 0.9f;
-            return !Physics.Linecast(origin, destination, visibilityMask, QueryTriggerInteraction.Ignore);
+            return CombatLineOfSight.IsClear(origin, destination, null, null, visibilityMask);
         }
 
         private bool HasCompletePath(Vector3 candidate, Vector3 playerPosition)
@@ -200,7 +203,7 @@ namespace FPS
         }
 
         /// <summary>Validate the chosen special's body on a complete route before taking it from the pool.</summary>
-        public bool ValidateCampaignSpecialPosition(Vector3 position, bool tank)
+        public bool ValidateCampaignSpecialPosition(Vector3 position, bool tank, bool infector = false)
         {
             var campaign = CampaignMissionController.Instance;
             if (campaign == null) return true;
@@ -209,20 +212,20 @@ namespace FPS
                 if (anchor != null && (anchor.SpawnPosition - position).sqrMagnitude < 1f && IsAnchorValid(anchor))
                 { validAnchor = true; break; }
             if (!validAnchor) return false;
-            float radius = tank ? .9f : .5f, height = tank ? 2.8f : 2f;
+            float radius = tank ? .9f : infector ? .75f : .5f, height = tank ? 2.8f : infector ? 2.5f : 2f;
             if (!CapsuleClear(position, radius, height)) return false;
             foreach (var player in campaign.Players)
             {
                 if (player.LifeState == PlayerLifeState.Alive && player.IsInputReady
-                    && HasCampaignSpecialRoute(position, player.transform.position, tank)) return true;
+                    && HasCampaignSpecialRoute(position, player.transform.position, tank, infector)) return true;
             }
             return false;
         }
 
-        public bool HasCampaignSpecialRoute(Vector3 position, Vector3 target, bool tank)
+        public bool HasCampaignSpecialRoute(Vector3 position, Vector3 target, bool tank, bool infector = false)
         {
             if (!HasCompletePath(position, target)) return false;
-            float radius = tank ? .9f : .5f, height = tank ? 2.8f : 2f;
+            float radius = tank ? .9f : infector ? .75f : .5f, height = tank ? 2.8f : infector ? 2.5f : 2f;
             // The path runs on a NavMesh baked for a narrower agent, so it legitimately hugs walls at that agent's
             // radius. Sweeping the full Tank width along it rejects every route with a corner or gateway; the Tank
             // itself follows these paths. Keep its full height for headroom, and its full body at the spawn spot.
@@ -230,7 +233,7 @@ namespace FPS
             float corridor = tank ? Mathf.Min(radius, navigation.agentRadius - .05f) : radius;
             // Stairs: corners sit at the foot and head of a flight, so a straight line between them cuts through
             // the treads. Follow the walkable surface and ignore anything the agent is allowed to step over.
-            float clearance = tank ? navigation.agentClimb : .08f;
+            float clearance = tank || infector ? navigation.agentClimb : .08f;
             var corners = reusablePath.corners;
             for (int segment = 1; segment < corners.Length; segment++)
             {
@@ -241,7 +244,7 @@ namespace FPS
                     Vector3 point = Vector3.Lerp(a, b, (float)step / steps);
                     // Stop outside the target's own body; the attack closes this gap.
                     if (Vector3.Distance(point, target) < radius + 1.5f) continue;
-                    if (tank && NavMesh.SamplePosition(point, out var surface, 1f, NavMesh.AllAreas)) point = surface.position;
+                    if ((tank || infector) && NavMesh.SamplePosition(point, out var surface, 1f, NavMesh.AllAreas)) point = surface.position;
                     if (Physics.CheckCapsule(point + Vector3.up * (corridor + clearance), point + Vector3.up * (height - corridor + .08f),
                             corridor, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return false;
                 }
@@ -325,6 +328,13 @@ namespace FPS
             return true;
         }
 
+        internal bool VisibleToSquad(Vector3 position)
+        {
+            foreach (var actor in CampaignMissionController.Instance.Players)
+                if (actor.CanUseCombat && HasPhysicalLineOfSight(actor.transform.position, position)) return true;
+            return false;
+        }
+
         public bool TryGetCampaignTankPosition(out Vector3 position, bool fallback = false, bool relaxed = false)
         {
             position = default;
@@ -383,6 +393,7 @@ namespace FPS
 
         private bool Reject(DirectorSpawnAnchor anchor, string reason)
         {
+            DirectorTrace.Receiver?.Invoke($"reject,{AIDirector.Instance?.DirectorServerTick},{anchor.name},{reason}");
             if (showRejectedAnchors && Debug.isDebugBuild)
                 GameLog.Info(() => $"[DirectorSpawn] Rejected {anchor.name}: {reason}");
             return false;

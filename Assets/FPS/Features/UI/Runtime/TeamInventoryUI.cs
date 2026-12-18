@@ -18,7 +18,6 @@ namespace FPS
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         private enum Tab : byte { KeyItems, Files, Missions, Controls }
         private static readonly Tab[] JournalTabs = { Tab.Missions, Tab.Files, Tab.Controls };
-        private const float W = 1920, H = 1080;
 
         [SerializeField] private Sprite campaignPanel;
         public Sprite CampaignPanel => campaignPanel;
@@ -33,8 +32,16 @@ namespace FPS
         [SerializeField] private TMP_Text title, pauseStatus;
         [SerializeField] private Button closeButton;
         [SerializeField] private TMP_Text closeKey;
+        [Serializable]
+        private struct TabVisuals
+        {
+            public TMP_Text label;
+            public GameObject activeLine;
+        }
+
         [SerializeField] private Button keyItemsTab, missionsTab, filesTab;
-        private Button controlsTab;
+        [SerializeField] private Button controlsTab;
+        [SerializeField] private TabVisuals keyItemsTabVisuals, missionsTabVisuals, filesTabVisuals, controlsTabVisuals;
         [SerializeField] private GameObject previousTabKey, nextTabKey;
         [SerializeField] private Button pinButton;
         [SerializeField] private TMP_Text pinLabel;
@@ -87,19 +94,6 @@ namespace FPS
         {
             if (Instance != null && Instance != this) { Destroy(this); return; }
             Instance = this;
-            // Each tab button passes its own tab, so these stay code listeners.
-            AddTabListener(keyItemsTab, Tab.KeyItems);
-            AddTabListener(missionsTab, Tab.Missions);
-            AddTabListener(filesTab, Tab.Files);
-            if (filesTab != null)
-            {
-                controlsTab = Instantiate(filesTab, filesTab.transform.parent, false);
-                controlsTab.name = "ControlsTab";
-                controlsTab.transform.SetSiblingIndex(filesTab.transform.GetSiblingIndex() + 1);
-                controlsTab.GetComponentInChildren<TMP_Text>().text = "CONTROLS";
-                controlsTab.gameObject.SetActive(false);
-                AddTabListener(controlsTab, Tab.Controls);
-            }
             UpdateClosePrompt();
             HudSignals.NotifySourcesChanged();
         }
@@ -358,10 +352,10 @@ namespace FPS
             displayedState = state.Copy(); displayedResume = canResume;
             ClearRows();
             bool keyTab = tab == Tab.KeyItems;
-            SetTabState(keyItemsTab, keyTab);
-            SetTabState(filesTab, tab == Tab.Files);
-            SetTabState(missionsTab, tab == Tab.Missions);
-            SetTabState(controlsTab, tab == Tab.Controls);
+            SetTabState(keyItemsTabVisuals, keyTab);
+            SetTabState(filesTabVisuals, tab == Tab.Files);
+            SetTabState(missionsTabVisuals, tab == Tab.Missions);
+            SetTabState(controlsTabVisuals, tab == Tab.Controls);
             typography.Refresh();
             resumeButton.gameObject.SetActive(canResume);
 
@@ -562,10 +556,12 @@ namespace FPS
 
         // ---------- layout ----------
 
-        private void AddTabListener(Button button, Tab target)
+        public void SelectTab(int index)
         {
-            if (button == null) return;
-            button.onClick.AddListener(() => { tab = target; if (journalMode) journalTab = tab; focusOnRefresh = true; ForceRefresh(); });
+            tab = (Tab)index;
+            if (journalMode) journalTab = tab;
+            focusOnRefresh = true;
+            ForceRefresh();
         }
 
         /// <summary>Pin button (persistent listener on PinKeyData): pins or unpins the selected file.</summary>
@@ -634,14 +630,8 @@ namespace FPS
             bool withIcon = icon != null && tab == Tab.KeyItems;
             detailFrame.gameObject.SetActive(withIcon);
             detailIcon.sprite = icon;
-            float x = withIcon ? 252 : 0, w = 920 - x;
-            Place(detailTitle.rectTransform, x, 0, w, 96, 920, 620);
             detailTitle.text = heading;
-            float titleHeight = Mathf.Min(96, Mathf.Ceil(detailTitle.GetPreferredValues(heading, w, 200).y));
-            Place(detailStatus.rectTransform, x, titleHeight + 10, w, 24, 920, 620);
             detailStatus.text = status.ToUpperInvariant();
-            float bodyTop = titleHeight + 54;
-            Place((RectTransform)bodyScroll.transform, x, bodyTop, w, 620 - bodyTop, 920, 620);
             detailBody.text = body ?? "";
             detailBody.rectTransform.anchoredPosition = Vector2.zero;
         }
@@ -654,11 +644,10 @@ namespace FPS
             UpdatePinButton();
         }
 
-        private static void SetTabState(Button button, bool selected)
+        private static void SetTabState(TabVisuals tab, bool selected)
         {
-            if (button == null) return;
-            button.GetComponentInChildren<TMP_Text>().color = selected ? Theme.Text : Theme.Muted;
-            button.transform.Find("ActiveLine").gameObject.SetActive(selected);
+            if (tab.label != null) tab.label.color = selected ? Theme.Text : Theme.Muted;
+            if (tab.activeLine != null) tab.activeLine.SetActive(selected);
         }
 
         private static void StyleRow(Button button, bool selected)
@@ -674,9 +663,5 @@ namespace FPS
             if (row != null) row.SelectionFrame.SetActive(selected);
         }
 
-        // ---------- primitives ----------
-
-        private static void Place(RectTransform rect, float x, float y, float width, float height, float parentWidth = W, float parentHeight = H)
-            => SelectedUiTheme.Place(rect, x, y, width, height, parentWidth, parentHeight);
     }
 }

@@ -8,7 +8,6 @@ namespace FPS
     public sealed class SurvivalHotbar : MonoBehaviour
     {
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
-        private static readonly string[] Labels = { "Frag", "Fire", "Medkit", "Antidote" };
         [SerializeField] private RectTransform content;
         [SerializeField] private Image[] icons = new Image[4], rings = new Image[4];
         [SerializeField] private TMP_Text[] counts = new TMP_Text[4], names = new TMP_Text[4];
@@ -30,36 +29,10 @@ namespace FPS
         private sealed class Hint
         {
             [SerializeField] private RectTransform root;
-            [SerializeField] private Image cap;
-            [SerializeField] private Image leftLine, rightLine;
-            [SerializeField] private TMP_Text key, verb;
-            [SerializeField] private float width;
-            [SerializeField] private bool centered;
-            [Tooltip("Ends the key and verb on the right edge of the hint (ignored when centered).")]
-            [SerializeField] private bool alignEnd;
+            [SerializeField] private TMP_Text key;
 
             public void Show(bool value) => root.gameObject.SetActive(value);
-
-            public void SetKey(string value)
-            {
-                key.text = value;
-                float height = root.rect.height;
-                float keyWidth = Mathf.Clamp(Mathf.Ceil(key.GetPreferredValues().x) + 10, 19, width * .5f);
-                float verbWidth = verb.enabled ? Mathf.Min(Mathf.Ceil(verb.GetPreferredValues().x) + 3, width - keyWidth - 8) : 0;
-                float spare = width - verbWidth - keyWidth - 8;
-                float left = centered ? spare * .5f : alignEnd ? spare : 0;
-                CombatHudArt.Place(cap.rectTransform, left, .5f, keyWidth, height - 1);
-                CombatHudArt.Place(key.rectTransform, left + 2, 0, keyWidth - 4, height);
-                float verbLeft = left + keyWidth + 8;
-                CombatHudArt.Place(verb.rectTransform, verbLeft, 0, verbWidth, height);
-                if (leftLine != null)
-                {
-                    float lineWidth = Mathf.Max(0, left - 12);
-                    leftLine.enabled = rightLine.enabled = lineWidth >= 16;
-                    CombatHudArt.Place(leftLine.rectTransform, 0, height * .5f, lineWidth, 1);
-                    CombatHudArt.Place(rightLine.rectTransform, width - lineWidth, height * .5f, lineWidth, 1);
-                }
-            }
+            public void SetKey(string value) => key.text = value;
         }
 
         public void Bind(SurvivalInventory value)
@@ -119,16 +92,14 @@ namespace FPS
             bool usingItem = inventory.IsUsingItem;
             int active = inventory.ActiveConsumable == ConsumableKind.Medkit ? 2 : 3;
             int throwable = HoldsGrenade ? (int)inventory.SelectedThrowable.Value : -1;
-            for (int i = 0; i < Labels.Length; i++)
+            for (int i = 0; i < counts.Length; i++)
             {
                 int count = inventory.Count((PickupType)((int)PickupType.FragGrenade + i));
                 counts[i].SetText("\u00d7{0}", count);
                 counts[i].color = icons[i].color = count > 0 ? Theme.Text : Theme.Muted;
                 bool selected = i < 2 ? throwable == i : usingItem && active == i;
-                names[i].text = Labels[i];
                 names[i].color = selected ? Theme.Accent : count > 0 ? Theme.Text : Theme.Muted;
                 if (i < selection.Length && selection[i] != null) selection[i].gameObject.SetActive(selected);
-                PlaceColumn(i);
             }
             throwHint.SetKey(Key("Grenade", "G"));
             bool aiming = inventory.IsGrenadeAiming;
@@ -141,22 +112,7 @@ namespace FPS
             switchHint.SetKey(Key("CycleGrenade", "3"));
             medkitHint.SetKey(Key("Medkit", "4"));
             antidoteHint.SetKey(Key("Antidote", "5"));
-            prompt.text = usingItem ? (inventory.IsSelfUse ? "Self: " : "Assist: ") + Labels[active] : "";
-        }
-
-        private void PlaceColumn(int i)
-        {
-            var icon = icons[i].rectTransform;
-            float columnWidth = ((RectTransform)icon.parent).rect.width;
-            const float IconMiddle = 36;
-            CombatHudArt.Place(icon, (columnWidth - 58) * .5f, IconMiddle - 24, 58, 48);
-            float countWidth = Mathf.Ceil(counts[i].GetPreferredValues().x) + 2;
-            CombatHudArt.Place(counts[i].rectTransform, columnWidth - countWidth - 7, 62, countWidth, 24);
-            CombatHudArt.Place(names[i].rectTransform, 8, 62, columnWidth - countWidth - 17, 24);
-            var ring = rings[i].rectTransform;
-            Vector2 ringSize = ring.sizeDelta;
-            CombatHudArt.Place(ring, (columnWidth - ringSize.x) * .5f, IconMiddle - ringSize.y * .5f,
-                ringSize.x, ringSize.y);
+            prompt.text = usingItem ? (inventory.IsSelfUse ? "Self: " : "Assist: ") + (active == 2 ? "Medkit" : "Antidote") : "";
         }
 
         private bool HoldsGrenade => inventory != null && (inventory.ShowsHeldGrenade || inventory.IsThrowing);

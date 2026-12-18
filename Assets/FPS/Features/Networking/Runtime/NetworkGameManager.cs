@@ -23,6 +23,7 @@ namespace FPS
     public partial class NetworkGameManager : MonoBehaviour
     {
         private const string HostEndedMessage = "FPS/HostEndedSession";
+        private const string ResumeCheckMessage = "FPS/ResumeCheck";
         private const string ReconnectGrantMessage = "FPS/A1/ReconnectGrant";
         private const string AuthenticationProfilePref = "OnlineAuthenticationProfile";
         private const string DefaultAuthenticationProfile = "default";
@@ -65,6 +66,7 @@ namespace FPS
         public event Action<MatchLoadingStage> OnMatchLoadingChanged;
 
         public DifficultyLevel SelectedDifficulty { get; set; } = DifficultyLevel.Medium;
+        internal CampaignChapter StartingChapter { get; private set; }
         public SessionState State => sessionCoordinator?.State ?? SessionState.Offline;
         public MatchLoadingStage MatchLoading { get; private set; }
         public string LastDisconnectMessage { get; private set; } = string.Empty;
@@ -169,6 +171,7 @@ namespace FPS
             if (MatchLoading != MatchLoadingStage.Hidden && matchPresentationDeadline > 0
                 && Time.realtimeSinceStartupAsDouble >= matchPresentationDeadline)
                 FailMatchPresentation();
+            CheckConnectionAfterStall(manager);
             if (manager == null || !manager.IsListening || !manager.IsServer || Telemetry == null)
                 return;
 
@@ -726,6 +729,7 @@ namespace FPS
             // Keep the MPS session unlocked for reserved reconnects and campaign spectators.
             // NGO approval still enforces identity, capacity and the active campaign phase.
             SyncLobbyCharacterSelectionsToRegistry();
+            StartingChapter = room.StartingChapter.Value;
             matchStarted = true;
             IsInLobby = false;
             manager.SceneManager.OnLoadEventCompleted -= HandleGameSceneLoaded;
@@ -1011,11 +1015,13 @@ namespace FPS
             manager.CustomMessagingManager.RegisterNamedMessageHandler(ReconnectGrantMessage, HandleReconnectGrantMessage);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(CampaignOwnerMessage, HandleCampaignOwnerMessage);
             manager.CustomMessagingManager.RegisterNamedMessageHandler(HostEndedMessage, HandleHostEndedMessage);
+            manager.CustomMessagingManager.RegisterNamedMessageHandler(ResumeCheckMessage, HandleResumeCheck);
             customMessageRegistered = true;
         }
 
         private void UnregisterCustomMessageHandler()
         {
+            resumeCheckDeadline = 0;
             NetworkManager manager = NetworkManager.Singleton;
             ResetCampaignOwnerProofs();
             if (!customMessageRegistered)
@@ -1024,6 +1030,7 @@ namespace FPS
             manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(ReconnectGrantMessage);
             manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(CampaignOwnerMessage);
             manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(HostEndedMessage);
+            manager?.CustomMessagingManager?.UnregisterNamedMessageHandler(ResumeCheckMessage);
             customMessageRegistered = false;
         }
 
@@ -1082,13 +1089,18 @@ namespace FPS
             if (clientId != manager.LocalClientId)
                 return;
 
+            HandleLocalDisconnect(manager, manager.DisconnectReason);
+        }
+
+        private void HandleLocalDisconnect(NetworkManager manager, string transportReason)
+        {
             OnClientDisconnected?.Invoke();
             // Quitting the game (or leaving Play Mode) shuts NGO down before this object hears OnApplicationQuit;
             // that is the player's own exit, not a lost session.
             if (intentionalShutdown || IsAppExiting)
                 return;
 
-            string transportReason = manager.DisconnectReason;
+            Debug.Log($"[Session] {DateTime.UtcNow:O} disconnected state={State} server={manager.IsServer}");
             LastDisconnectMessage = string.IsNullOrEmpty(transportReason)
                 ? SessionDisconnectReason.HostUnavailable.ToString()
                 : transportReason;
@@ -1119,7 +1131,7 @@ namespace FPS
             }
             else if (MatchLoading == MatchLoadingStage.Hidden && (State == SessionState.InMatch || State == SessionState.Reconnecting)
                 && localStablePlayerId.IsValid
-                && !string.IsNullOrEmpty(localReconnectToken))
+                && !string.IsNullOrEmpty(localReconnectToken) && !string.IsNullOrEmpty(CurrentJoinCode))
             {
                 automaticReconnect?.Dispose();
                 automaticReconnect = new CancellationTokenSource();
@@ -1140,6 +1152,7 @@ namespace FPS
                 || !manager.IsConnectedClient || intentionalShutdown || suppressDisconnectHandling)
                 return;
 
+            Debug.Log($"[Session] {DateTime.UtcNow:O} host-ended state={State}");
             OnClientDisconnected?.Invoke();
             LastDisconnectMessage = SessionDisconnectReason.HostEndedSession.ToString();
             if (MatchLoading != MatchLoadingStage.Hidden)
@@ -1671,6 +1684,7 @@ namespace FPS
 
         private void HandleSessionStateChanged(SessionState previous, SessionState current)
         {
+            PlayerDiagnostics.SessionEvent($"session {previous} -> {current} protocol={activeRelayProtocol}");
             if (current is SessionState.Lobby or SessionState.ShuttingDown or SessionState.Failed or SessionState.Offline)
                 SetMatchLoading(MatchLoadingStage.Hidden);
             OnSessionStateChanged?.Invoke(previous, current);
@@ -1734,9 +1748,15 @@ namespace FPS
             await Task.Delay(delay, cancellationToken);
         }
 
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void LogStartup() =>
+            Debug.Log($"[Lifecycle] {DateTime.UtcNow:O} start build={Application.version}");
+
         private void OnApplicationQuit()
         {
             applicationQuitting = true;
+            if (Instance == this)
+                Debug.Log($"[Lifecycle] {DateTime.UtcNow:O} quit state={State} uptime={Time.realtimeSinceStartupAsDouble:F1}s");
         }
 
         private bool IsAppExiting => applicationQuitting || quitAccepted

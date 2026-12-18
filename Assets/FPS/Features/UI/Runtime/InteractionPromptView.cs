@@ -84,7 +84,7 @@ namespace FPS
             Refresh();
         }
 
-        /// <summary>Campaign prompts (revive, ready up) take priority over the world prompt while set.</summary>
+        /// <summary>Campaign prompts (e.g. revive) take priority over the world prompt while set.</summary>
         public void SetCampaign(string text)
         {
             campaignText = text;

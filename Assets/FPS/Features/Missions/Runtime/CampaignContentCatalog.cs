@@ -144,6 +144,10 @@ namespace FPS
         public string hint;
         public string hint2;
         public string hint3;
+        public string section;
+        public string progressVerb;
+        public string question;
+        public string secondaryQuestion;
         public string[] choices = Array.Empty<string>();
         public string[] secondaryChoices = Array.Empty<string>();
         public CampaignFileId file;
@@ -176,11 +180,9 @@ namespace FPS
         GateDisconnectGrace = 6,
         GateRevive = 7,
         GateEnterVolume = 8,
-        GateReady = 9,
         GateCountdown = 10,
         GateUnknown = 11,
         GateCount = 12,
-        GateReadyCount = 13,
         ShippingShipmentSeal = 14,
         ShippingDestinationTime = 15,
         ShippingAll = 16,

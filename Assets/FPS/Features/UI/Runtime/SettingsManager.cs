@@ -113,8 +113,8 @@ namespace FPS
             if (Instance != this) return;
             EnsureSettingsLoaded();
             if (!Application.isPlaying) return;
-            gameObject.AddComponent<BrightnessApplier>().Initialize(this);
-            gameObject.AddComponent<HighContrast>().Initialize(this);
+            GetComponent<BrightnessApplier>()?.Initialize(this);
+            GetComponent<HighContrast>()?.Initialize(this);
         }
 
         protected override void OnApplicationQuit()
