@@ -1,256 +1,204 @@
 \documentclass[../DoAn.tex]{subfiles}
 \begin{document}
 
-Chương 1 đã xác định bài toán điều phối nhịp độ trong trò chơi bắn súng góc nhìn thứ nhất chơi hợp tác cùng mục tiêu và phạm vi của đề tài. Chương 2 này mở rộng sang hai trụ cột nền tảng trước khi thiết kế hệ thống: khảo sát các trò chơi nghiên cứu tiêu biểu kết hợp phân tích tệp người dùng và động lực chơi, từ đó xác lập mục đích của trò chơi, định hướng sử dụng và cơ sở lý thuyết về kịch nghệ tương tác theo trường phái Aristotle--Laurel làm kim chỉ nam cho thiết kế nghệ thuật lẫn kỹ thuật của \emph{Outbreak Protocol}.
-
 \section{Khảo sát hiện trạng}
-\label{sec:survey-state}
+\label{section:2.1}
 
-\subsection{Khảo sát các trò chơi nghiên cứu tiêu biểu}
+Khảo sát xem xét cách một số trò chơi hợp tác tạo thay đổi giữa các lượt chơi. Ba tiêu chí được dùng xuyên suốt là phần tiến trình do người thiết kế ấn định, nguồn tạo biến thiên trong một lượt chơi và quyết định người chơi cần phối hợp thực hiện. Các tiêu chí này giúp xác định hệ thống nào cần được điều chỉnh trong \textit{Outbreak Protocol} và phần nào cần giữ ổn định để người chơi có thể theo dõi nhiệm vụ.
 
-Để xây dựng bộ yêu cầu thiết kế bám sát thực tiễn phát triển trò chơi hiện đại, đồ án nghiên cứu ba tựa game PvE Co-op FPS đại diện cho ba hướng tiếp cận khác nhau về điều phối kịch tính, tổ chức không gian và giữ chân tổ đội: \emph{Left 4 Dead 2}~\cite{ValveLeft4Dead2}, \emph{Deep Rock Galactic}~\cite{GhostShipDeepRockGalactic} và \emph{Warhammer 40,000: Darktide}~\cite{FatsharkDarktide}. Cả ba sản phẩm đều hướng tới tổ đội tối đa bốn người cùng vượt qua thử thách trước làn sóng kẻ địch do máy điều khiển, nhưng cách dàn dựng nhịp điệu cảm xúc và gắn kết vai trò thành viên mang những ưu nhược điểm riêng.
+\subsection{Cách chọn trường hợp và đối chiếu nguồn}
 
-\emph{Left 4 Dead 2} là hình mẫu kinh điển về nghệ thuật dàn dựng nhịp độ động nhờ hệ thống AI Director do Valve công bố nguyên lý~\cite{Booth2009Left4Dead}. Hệ thống liên tục đo cường độ căng thẳng của từng người chơi qua sát thương vừa gánh chịu, khoảng cách giao tranh và trạng thái gục ngã, sau đó luân chuyển trận đấu theo chu kỳ tích tụ, đỉnh điểm, suy giảm và khoảng lặng. Bằng cách đưa vào các lớp kẻ địch đặc biệt chuyên cô lập thành viên tách đoàn, trò chơi biến mỗi màn chơi cố định thành một chuỗi tình huống sinh phát khó đoán. Hạn chế của mô hình này là cấu trúc mục tiêu chủ yếu xoay quanh việc băng qua tuyến đường tới phòng an toàn, ít khai thác hoạt động điều tra manh mối hiện trường hay hệ quả suy yếu dài hạn như cơ chế lây nhiễm.
+Đồ án dùng khảo sát trường hợp có chủ đích. Một trường hợp được đưa vào khi lối chơi hợp tác đặt đội trước áp lực từ đối thủ do máy điều khiển và có tài liệu công khai về ít nhất một cơ chế liên quan trực tiếp tới bài toán. \textit{Left 4 Dead} và phần tiếp theo đại diện cho điều phối quần thể địch, \textit{Deep Rock Galactic} đại diện cho biến thiên từ không gian nhiệm vụ, còn \textit{Darktide} đại diện cho biến thiên từ cách tổ chức vai trò trong đội. Việc chọn các trường hợp khác nhau về cơ chế giúp khảo sát ba nơi có thể đặt tính thích nghi. Tiến trình nhiệm vụ, môi trường và năng lực của người chơi thay đổi theo các cách khác nhau và đòi hỏi bằng chứng khác nhau để đánh giá.
 
-\emph{Deep Rock Galactic} tiếp cận giá trị chơi lại từ góc độ khám phá và phân công lao động thông qua hang động sinh thủ tục, bốn lớp nhân vật bổ trợ chặt chẽ và các đợt bầy đàn gắn với tiến trình khai thác. Trò chơi khơi gợi mạnh động lực hợp tác và khám phá của người chơi, buộc cả đội phải phối hợp ánh sáng, địa hình và đạn dược liên tục. Tuy nhiên, vì ưu tiên không gian sinh ngẫu nhiên, trò chơi không hướng tới việc dàn dựng các công trình kiến trúc nhiều tầng có chủ đích để dẫn dắt mạch điều tra theo từng chương và kiểm soát chặt đường tầm nhìn kịch tính.
+Khi đọc từng nguồn, đồ án ghi nhận cơ chế mà tài liệu công bố mô tả, hệ quả đối với việc ra quyết định của đội và phần có thể chuyển sang nguyên mẫu. Công bố của người phát triển được dùng để nhận diện cơ chế. Các công trình về điều chỉnh độ khó và mô hình hóa trải nghiệm được dùng để thảo luận cách đánh giá. Những nhận định như vị trí bố trí một điểm nghỉ của \textit{Outbreak Protocol} là suy luận thiết kế từ hai nhóm nguồn và điều kiện của nguyên mẫu.
 
-\emph{Warhammer 40,000: Darktide} đẩy cao bầu không khí sinh tồn trong các công trình công nghiệp tối màu nhiều tầng, nơi tín hiệu âm thanh cảnh báo kẻ địch đặc biệt và vòng vây cận chiến buộc tổ đội phải duy trì cự ly yểm trợ liên tục. Tựa game chứng minh hiệu quả rõ rệt của sự kết hợp giữa thẩm mỹ không gian, phản hồi thính giác và cơ chế phân khe áp sát. Dù vậy, sản phẩm phụ thuộc hoàn toàn vào máy chủ chuyên dụng trực tuyến cùng hệ thống tài khoản thương mại phức tạp, không phù hợp với định hướng đóng gói gọn nhẹ cho phiên chơi cục bộ hoặc nhóm nhỏ tự lập phòng.
+Phần khảo sát không sử dụng dữ liệu máy chủ, khảo sát người chơi hay cùng một kịch bản đo trên các trò chơi thương mại. Vì vậy, các tiêu chí không được quy đổi thành điểm tổng hoặc thứ hạng. Khi nguồn công khai chỉ nêu một tính năng, đồ án đối chiếu tính năng đó theo phạm vi được mô tả. Chẳng hạn, việc một trang giới thiệu hang sinh theo thủ tục cho thấy nguồn biến thiên nằm ở địa hình. Mô tả này không đủ để kết luận độ khó biến thiên đến mức nào khi hai đội có kỹ năng khác nhau.
 
-\begin{table}[htbp]
-\centering
-\caption{So sánh tổng quan các trò chơi PvE Co-op FPS tiêu biểu và định hướng của \emph{Outbreak Protocol}.}
-\label{tab:survey-comparison}
-{\footnotesize\setstretch{1.18}%
-\begin{tabularx}{\textwidth}{@{}L{0.17\textwidth}L{0.19\textwidth}L{0.19\textwidth}L{0.19\textwidth}Y@{}}
-\toprule
-\rowcolor{tblhead}\textbf{Tiêu chí} & \textbf{Left 4 Dead 2} & \textbf{Deep Rock Galactic} & \textbf{WH40K: Darktide} & \textbf{Outbreak Protocol} \\
-\midrule
-Điều phối nhịp độ & AI Director theo cường độ và pha nghỉ & Đợt bầy đàn theo chu kỳ và tiến độ & Kết hợp đàn đông và kẻ địch đặc biệt & AI Director 5 pha kèm DDA và chống kẹt pha nghỉ \\
-\tblmidrule
-Dẫn truyện \& Kịch tính & Kịch tính sinh phát qua sóng địch và thoại & Ít cốt truyện tuyến tính, nhấn mạnh khám phá & Không khí u ám theo nhiệm vụ lặp lại & Chiến dịch 3 khu vực kết hợp hồ sơ, radio và cao trào \\
-\tblmidrule
-Cơ chế rủi ro phụ & Gục ngã, chờ đồng đội giải cứu & Thiếu sáng, hết đạn, rơi vực & Hư hại tích lũy giảm máu tối đa & Gục ngã kèm hệ thống lây nhiễm 5 giai đoạn phát tiếng động \\
-\tblmidrule
-Phối hợp tổ đội & Đi sát nhau chống bị bắt lẻ & Phân vai lớp nhân vật chặt chẽ & Giữ cự ly gắn kết và yểm trợ & Chia nhánh thao tác, đọc hồ sơ, hồi sinh và chia sẻ vật tư \\
-\tblmidrule
-Mô hình phiên chơi & Máy chủ chuyên dụng hoặc Host & Ngang hàng (Listen-server) & Máy chủ chuyên dụng trực tuyến & Listen-server qua Unity Relay, có lưu checkpoint cục bộ \\
-\bottomrule
-\end{tabularx}}
-\end{table}
+\subsection{Điều phối áp lực trong Left 4 Dead và Left 4 Dead 2}
 
-\subsection{Phân tích tệp người dùng và động lực tham gia trò chơi}
+Trong \textit{Left 4 Dead}, nhóm người sống sót vượt qua một tuyến chơi được thiết kế trước. Booth trình bày cách AI Director thay đổi phân bố kẻ địch và điều tiết nhịp giao tranh theo diễn biến của nhóm. Thời điểm tạo các đợt áp lực cao có thể thay đổi dù đội đi qua cùng một tuyến. Bài trình bày của Booth năm 2009 là nguồn cho Director của phần đầu \cite{Booth2009Left4Dead}. Với \textit{Left 4 Dead 2}, Valve mô tả thế hệ Director tiếp theo có thể thay đổi đường đi, thời tiết và một số yếu tố trong màn cùng với quần thể kẻ địch \cite{ValveLeft4Dead2}.
 
-Để các quyết định thiết kế không chỉ dừng ở giải pháp kỹ thuật mà thực sự phục vụ đúng nhu cầu trải nghiệm, đồ án phân tích tệp người dùng mục tiêu dựa trên ba mô hình nghiên cứu tâm lý người chơi có uy tín gồm phân loại người chơi của \citeauthor{Bartle1996Players}~\cite{Bartle1996Players}, mô hình động lực thực nghiệm của \citeauthor{Yee2006Motivations}~\cite{Yee2006Motivations} và thuyết tự quyết SDT của \citeauthor{Ryan2006SDT}~\cite{Ryan2006SDT}.
+Điểm có thể áp dụng cho đồ án là tách trình tự mục tiêu khỏi lịch xuất hiện kẻ địch. Một mục tiêu vẫn có thể mở sau khi cả đội đáp ứng điều kiện, trong khi đợt tấn công trước mục tiêu có thể đến vào thời điểm khác giữa các lượt chơi. \textit{Outbreak Protocol} giữ cấu trúc ba chương và dùng cách tách này để điều phối áp lực trong các khu vực đã bố trí. Đồ án không cần thay đổi hình dạng màn chơi để kiểm tra giả thuyết kỹ thuật đó.
 
-Theo phân loại bốn nhóm của \citeauthor{Bartle1996Players}~\cite{Bartle1996Players}, người chơi trò chơi trực tuyến thường nghiêng về các trục hành động lên thế giới (\emph{Achievers}), tương tác khám phá thế giới (\emph{Explorers}), tương tác gắn kết cộng đồng (\emph{Socializers}) và tác động cạnh tranh lên người khác (\emph{Killers}). Trong thể loại PvE Co-op FPS, thiết kế cần chuyển hóa xung lực chiến đấu sang đối đầu với trí tuệ nhân tạo có chiều sâu thay vì đối kháng gây căng thẳng giữa người chơi với nhau, đồng thời nuôi dưỡng song song ba nhóm động lực còn lại. Nhóm \emph{Achievers} tìm thấy mục tiêu chinh phục qua bốn mức độ khó từ \emph{Easy} tới \emph{Pandemonium} và chuỗi 20 mục tiêu chiến dịch. Nhóm \emph{Explorers} được đáp ứng nhờ hệ thống 21 hồ sơ rải rác trong ba công trình kiến trúc và các quy trình kỹ thuật cần suy luận từ manh mối hiện trường. Nhóm \emph{Socializers} gắn bó qua cơ chế yểm trợ, cứu đồng đội khi gục ngã, chia sẻ kho vật tư và tập hợp đủ đội hình trước mỗi mốc chuyển chương.
+Điểm cần điều chỉnh khi vận dụng nằm ở quyền của bộ điều phối. Một chiến dịch điều tra có những khoảnh khắc phụ thuộc vào thao tác tại chỗ, chẳng hạn phải xác nhận một mục tiêu trước khi đổi pha hoặc đợi đội tập hợp ở cửa chuyển khu. Nếu cơ chế điều phối can thiệp vào trước và sau các mốc này bằng cùng một luật, kết quả có thể phá nhịp thiết kế của nhiệm vụ. Đồ án để tiến trình chiến dịch cung cấp điều kiện cho phép hoạt động. Việc đổi pha và đề nghị sinh địch chỉ có tác dụng trong phạm vi điều kiện đó. Từ trường hợp \textit{Left 4 Dead}, đồ án kế thừa cách phân bố cao điểm và khoảng nghỉ, đồng thời đặt việc phân bố này dưới quyền của luật chiến dịch.
 
-Mở rộng theo khảo sát thực nghiệm của \citeauthor{Yee2006Motivations}~\cite{Yee2006Motivations}, động lực chơi game trực tuyến quy tụ vào ba thành phần lớn là Thành tựu (\emph{Achievement}), Xã hội (\emph{Social}) và Nhập vai đắm chìm (\emph{Immersion}). Kết hợp với thuyết tự quyết SDT của \citeauthor{Ryan2006SDT}~\cite{Ryan2006SDT}, mức độ gắn bó tự nguyện của người chơi tăng mạnh khi trò chơi đồng thời thỏa mãn ba nhu cầu tâm lý cốt lõi: quyền tự chủ (\emph{Autonomy}), cảm giác năng lực (\emph{Competence}) và sự gắn kết (\emph{Relatedness}). Bảng~\ref{tab:user-motivations} ánh xạ trực tiếp các nhóm tệp người dùng mục tiêu, động lực chủ đạo và các yêu cầu thiết kế tương ứng mà \emph{Outbreak Protocol} cần đáp ứng.
+\subsection{Biến thiên từ môi trường trong Deep Rock Galactic}
+
+\textit{Deep Rock Galactic} là trò chơi FPS hợp tác cho tối đa bốn người. Ghost Ship Games mô tả hang động được sinh theo thủ tục và có thể phá hủy. Vì hình học môi trường thay đổi, đội phải đánh giá lại cách tiếp cận mục tiêu, vị trí di chuyển và lối rút lui giữa các nhiệm vụ \cite{GhostShipDeepRockGalactic}.
+
+Cách tạo biến thiên này có ý nghĩa khi khám phá địa hình là một phần quan trọng của trải nghiệm. Trong \textit{Outbreak Protocol}, các thiết bị, tài liệu và đường chuyển khu vực gắn với tiến trình điều tra cụ thể. Giữ môi trường do người thiết kế bố trí cho phép đặt và kiểm tra các điều kiện nhiệm vụ ở những vị trí xác định. Đổi lại, trò chơi cần tạo khác biệt trong phạm vi hẹp hơn, chẳng hạn từ cách đội xử lý mục tiêu và thời điểm sinh địch tại các vùng hợp lệ.
+
+Về kiểm thử, môi trường cố định giúp giữ cùng các lối vào, điểm tương tác và vùng kích hoạt giữa hai lượt đối chiếu. Khi một điểm sinh thiếu đường tới người chơi, nhóm phát triển có thể quay lại cùng vị trí để kiểm tra dữ liệu điều hướng. Nếu sinh lại hang ở mỗi lượt, tổ hợp điều kiện cần bao phủ sẽ bao gồm cả các hình học khác nhau và cách gắn dây chuyền nhiệm vụ vào mỗi hang. Việc giữ cấu trúc không gian ổn định vì vậy vừa phục vụ mạch điều tra, vừa giảm một nguồn biến thiên khi đánh giá chính sách điều phối.
+
+\subsection{Phối hợp vai trò trong Warhammer 40,000: Darktide}
+
+\textit{Warhammer 40,000: Darktide} cho người chơi chọn lớp nhân vật có đặc điểm và kỹ năng riêng để cùng đối phó với các đợt tấn công. Fatshark nhấn mạnh lựa chọn giữa chiến đấu tầm gần và tầm xa, cũng như vai trò của đội hình khi đối đầu với đông kẻ địch \cite{FatsharkDarktide}. Phân vai bằng lớp nhân vật tạo khác biệt rõ giữa những người cùng làm một nhiệm vụ. Cách đó cũng đòi hỏi thiết kế và kiểm thử riêng cho từng bộ kỹ năng.
+
+Trong phạm vi đồ án, người chơi \textit{Outbreak Protocol} dùng chung bộ thao tác cơ bản. Sự phân công xuất hiện trong phiên, ví dụ một người xử lý thiết bị, một người che chắn và người khác hỗ trợ thành viên vừa gục. Do các vai trò phát sinh từ tình huống, người chơi thực hiện công việc hỗ trợ có thể tạo ít dữ liệu bắn và hạ địch hơn. Bộ điều chỉnh vì vậy cần xem xét phạm vi bằng chứng trước khi dùng chỉ số chiến đấu để đánh giá cả đội.
+
+\subsection{Tổng hợp phương án cho nguyên mẫu}
 
 \begin{table}[htbp]
 \centering
-\caption{Ánh xạ tệp người dùng mục tiêu, động lực chơi theo mô hình Yee và SDT sang yêu cầu thiết kế của \emph{Outbreak Protocol}.}
-\label{tab:user-motivations}
-{\footnotesize\setstretch{1.18}%
-\begin{tabularx}{\textwidth}{@{}L{0.20\textwidth}L{0.22\textwidth}L{0.22\textwidth}Y@{}}
-\toprule
-\rowcolor{tblhead}\textbf{Nhóm người dùng} & \textbf{Động lực (Yee / Bartle)} & \textbf{Nhu cầu tâm lý (SDT)} & \textbf{Yêu cầu thiết kế tương ứng trong trò chơi} \\
-\midrule
-Người chơi FPS hợp tác có kinh nghiệm (18--30 tuổi) & Thành tựu, làm chủ cơ chế (\emph{Achievers}) & Năng lực (\emph{Competence}) & Nhịp độ biến thiên qua AI Director 5 pha, DDA giữ thử thách vừa tầm, kẻ địch đặc biệt đòi hỏi phản xạ chiến thuật \\
-\tblmidrule
-Nhóm bạn 2--4 người chơi giải trí buổi tối (16--28 tuổi) & Xã hội, làm việc nhóm (\emph{Socializers}) & Gắn kết (\emph{Relatedness}) & Vào phòng nhanh bằng mã mời Unity Relay, chia nhánh mục tiêu, hồi sinh đồng đội và lưu checkpoint chung \\
-\tblmidrule
-Người chơi yêu thích sinh tồn và điều tra cốt truyện & Đắm chìm, khám phá (\emph{Explorers}) & Tự chủ (\emph{Autonomy}) & Chiến dịch 3 khu vực có 21 hồ sơ, 30 thoại radio, tự chọn thứ tự nhánh việc và quản lý lây nhiễm \\
-\tblmidrule
-Người chơi đơn hoặc mới làm quen thể loại FPS & Tự chủ nhịp độ, nhập vai & Tự chủ \& Năng lực & Tự động co giãn chỉ số cho 1 người, có mức \emph{Easy}, bảo vệ khẩn khi gặp nguy và tùy chọn hỗ trợ tiếp cận \\
-\bottomrule
-\end{tabularx}}
+\small
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.24\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.32\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.36\linewidth}@{}}
+\hline
+\textbf{Trò chơi} & \textbf{Nguồn tạo biến thiên} & \textbf{Hàm ý cho đồ án} \\
+\hline
+\textit{Left 4 Dead} và \textit{Left 4 Dead 2} &
+Bộ điều phối thay đổi nhịp giao tranh và quần thể địch. Phần hai mở rộng sang một số đặc điểm của màn chơi. &
+Giữ điều kiện nhiệm vụ, cho phép bộ điều phối thay đổi thời điểm và mức áp lực trong vùng hợp lệ. \\
+\textit{Deep Rock Galactic} &
+Hang được sinh theo thủ tục và người chơi có thể phá vỡ địa hình. &
+Duy trì địa hình thiết kế trước để gắn tài liệu, thiết bị và đường đi với từng nhiệm vụ. \\
+\textit{Darktide} &
+Lớp nhân vật có đặc điểm và kỹ năng khác nhau trong giao tranh hợp tác. &
+Thiết kế tình huống để người chơi tự phân công, đồng thời xử lý trường hợp người hỗ trợ có ít mẫu chiến đấu. \\
+\hline
+\end{tabular}
+\caption{Đối chiếu cách tổ chức biến thiên và phối hợp trong các trò chơi khảo sát}
+\label{table:game_comparison}
 \end{table}
 
-Đối chiếu kết quả khảo sát trò chơi ở Bảng~\ref{tab:survey-comparison} và phân tích động lực người dùng ở Bảng~\ref{tab:user-motivations} cho thấy ba yêu cầu trọng tâm định hình sản phẩm. Thứ nhất, hệ thống cần kế thừa nhịp độ dạng sóng của AI Director nhưng tích hợp điều chỉnh độ khó động có biên độ an toàn và co giãn trực tiếp từ một đến bốn người để giữ mọi nhóm người chơi trong trạng thái năng lực cân bằng. Thứ hai, lối chơi bắn súng cần gắn chặt với trải nghiệm điều tra hiện trường, quản lý lây nhiễm và phối hợp tổ đội nhằm đáp ứng đồng thời ba trụ cột Thành tựu, Xã hội và Đắm chìm. Thứ ba, kiến trúc triển khai phải gọn nhẹ theo mô hình máy chủ kiêm người chơi qua Unity Relay kèm lưu mốc tiến độ an toàn để nhóm bạn dễ tiếp cận mà không cần hạ tầng máy chủ thương mại.
+Bảng~\ref{table:game_comparison} tổng hợp ba hướng khai thác. Điều phối tập trung vào nhịp giao tranh, sinh theo thủ tục tập trung vào không gian, còn lớp nhân vật tạo khác biệt trong khả năng của mỗi thành viên. Với chiến dịch tuyến tính có mục tiêu cụ thể của đồ án, thay đổi áp lực trong cùng một không gian phù hợp nhất với bài toán cần kiểm tra. So sánh trên căn cứ vào mô tả công khai và tài liệu thiết kế được trích dẫn. Các tựa game không được dùng làm đối chứng định lượng.
+
+Trong phạm vi hướng điều phối, đồ án xét ba phương án thiết kế. Lịch sinh hoàn toàn theo kịch bản làm rõ thời gian kỳ vọng và dễ dựng lại khi chỉnh màn. Tuy nhiên, một nhóm mất tài nguyên sớm vẫn phải chịu áp lực theo lịch đó. Cơ chế thích nghi toàn quyền có thể phản ứng ở nhiều thời điểm hơn, nhưng phải xử lý tình huống quyết định trái với đoạn đọc hồ sơ hoặc cao trào đã thiết kế. Phương án được chọn là kết hợp biến cố đã biên soạn với những khoảng điều phối có giới hạn. Với cách này, mục tiêu điều tra giữ thứ tự, còn pha và mức sinh ở khoảng được phép vẫn phụ thuộc tình trạng đội.
+
+Một lựa chọn khác là cho người chơi chỉnh độ khó mỗi khi vào chương. Cách đó có ưu điểm là mức cấu hình do người chơi chọn và giữ được giữa các lần đo. Trường hợp thành viên mới tham gia hoặc đội gặp khó khăn trong một đoạn cụ thể vẫn cần xử lý bằng nhịp độ trong phiên. Đồ án giữ vai trò của cấu hình đã chọn, đồng thời coi điều chỉnh dựa trên dữ liệu giao tranh là một thay đổi có giới hạn. Hệ số chỉ được cập nhật khi có căn cứ theo chính sách. Mức đặt trước và hệ số trong phiên vì thế có thể được ghi nhận riêng khi phân tích một lượt thử.
 
 \section{Mục đích của trò chơi}
-\label{sec:survey-purpose}
+\label{section:2.2}
 
-\emph{Outbreak Protocol} hướng tới hai mục đích song hành về giá trị nghệ thuật trải nghiệm và giá trị thực nghiệm kỹ thuật. Ở khía cạnh trải nghiệm và thiết kế nghệ thuật, trò chơi không dừng ở mô hình bắn mục tiêu lặp lại mà hướng tới việc đặt người chơi vào trung tâm một vở kịch sinh tồn tương tác ở ngôi thứ nhất. Mỗi thao tác trên chiến trường — từ một phát bắn cân nhắc lượng đạn, quyết định ném lựu đạn cháy phong tỏa hành lang, đến lựa chọn dừng hỏa lực để đọc hồ sơ kỹ thuật hay lao ra cứu đồng đội gục ngã — đều tạo ra hệ quả rõ rệt trong chuỗi diễn biến, giúp người chơi cảm nhận bản thân đang thực sự hóa thân thành một đặc vụ sống trong thế giới trò chơi.
+Trò chơi đặt người chơi trong một chiến dịch điều tra có các đoạn tìm đường, thu thập thông tin, thao tác với thiết bị và đối phó với kẻ địch. Những người cùng đội cần biết mục tiêu hiện tại, nhận ra lúc phải hỗ trợ đồng đội và thống nhất khi nào nên chuyển khu vực. Sức ép từ kẻ địch tạo lý do để họ phân công. Các đoạn đọc chỉ dẫn và hồi phục cần đủ rõ để đội có cơ hội thay đổi kế hoạch cùng nhau.
 
-Ở khía cạnh kỹ thuật phần mềm, trò chơi đóng vai trò môi trường kiểm chứng thực tế cho kiến trúc hiện thực hóa bộ điều phối kịch tính AI Director tách rời tầng quyết định C\# thuần khỏi vòng đời engine và tầng đồng bộ mạng. Qua đó, đồ án chứng minh rằng các nguyên lý nghệ thuật về nhịp độ kịch tính vẫn có thể được mô hình hóa thành các quy tắc toán học rõ ràng, kiểm thử tự động tất định và vận hành ổn định trong môi trường mạng nhiều người chơi thời gian thực.
+Về mặt kỹ thuật, nguyên mẫu phục vụ việc kiểm tra một cơ chế điều phối trong chiến dịch có tiến trình xác định. Thiết kế cần cho phép truy ngược một tình huống đến quyết định pha, bối cảnh nhiệm vụ và dữ liệu mà máy chủ có tại thời điểm đó. Nhờ vậy, khi trò chơi sinh địch trong lúc đội đang xử lý một mục tiêu, nhóm phát triển có thể xem xét đây là sự kiện theo kịch bản hay kết quả từ luật điều phối.
+
+Trò chơi hướng đến hai loại phối hợp. Phối hợp theo nhiệm vụ là việc chia nhau tìm chứng cứ, truyền thông tin và thao tác đúng thiết bị. Phối hợp trong giao tranh là việc chọn vị trí, hỗ trợ người bị gục và quyết định có tiến lên hay giữ vị trí. Hai loại phối hợp liên hệ với nhau khi đội phải làm một thao tác dài trong lúc có địch. Trong trường hợp đó, hoàn thành thao tác phụ thuộc vào khả năng duy trì điều kiện tương tác và lựa chọn người che chắn. Một người hoàn thành được thao tác khi đứng một mình trong điều kiện yên chưa đủ để xác nhận tình huống hợp tác đã vận hành đúng.
 
 \section{Định hướng sử dụng}
-\label{sec:survey-usage}
+\label{section:2.3}
 
-Trò chơi được đóng gói thành ứng dụng độc lập chạy trên máy tính Windows. Người chơi không phải đăng ký tài khoản vì trò chơi đăng nhập ẩn danh qua Unity Authentication, và cũng không cần máy chủ cơ sở dữ liệu riêng; điều kiện duy nhất là có kết nối Internet tới dịch vụ Unity Relay, vì mọi phiên chơi, kể cả khi chơi một mình, đều là một phòng trực tuyến. Trên nền đó, trò chơi phục vụ hai kịch bản sử dụng gắn với các phân khúc người dùng đã phân tích.
+Một người lập phiên và cung cấp mã tham gia. Những người còn lại tham gia cùng phiên, theo dõi mục tiêu chung và dùng các lời nhắc tại chỗ để tiếp cận đối tượng tương tác. Việc chiến đấu và hỗ trợ diễn ra trong cùng một môi trường. Mỗi máy cần hiển thị phản hồi cho người đang điều khiển, đồng thời cập nhật tiến độ và tình trạng đội theo dữ liệu từ máy chủ khi chúng thay đổi.
 
-Trong kịch bản chơi một mình, người chơi tạo phòng từ màn hình chính và tự làm host, chọn một trong bốn đặc vụ, khu vực bắt đầu cùng mức độ khó \emph{Easy}, \emph{Medium}, \emph{Hard} hoặc \emph{Pandemonium}, rồi tự khám phá chiến dịch ba khu vực. Kịch bản này đáp ứng nhóm người chơi ưu tiên quyền tự chủ và khám phá cốt truyện: máu kẻ địch đặc biệt và nhịp sinh được thu về mức một người, và khi chỉ có một người trong phòng, việc mở nhật ký hoặc đọc hồ sơ sẽ tạm dừng đồng hồ trận đấu để người chơi đọc kỹ. Đổi lại, không có đồng đội hồi sinh nên hết máu là thất bại ngay và phải thử lại từ checkpoint.
+Nhịp độ được đặt trong phạm vi chiến dịch. Ở những đoạn nhiệm vụ cần tạm dừng điều phối, luật của chương quyết định thời điểm hệ thống có thể hoạt động lại. Khi điều phối được phép hoạt động, hệ thống phải tuân theo vùng và giới hạn sinh địch. Hai điều kiện đó giúp giữ khoảng thời gian cho thao tác nhiệm vụ mà vẫn cho phép nhịp giao tranh khác nhau giữa hai lượt chơi.
 
-Trong kịch bản chơi hợp tác từ hai đến bốn người, một thành viên giữ vai trò máy chủ khởi tạo phòng trên Unity Relay và chia sẻ mã mời cho đồng đội. Tại phòng chờ, các thành viên chọn đặc vụ riêng biệt, thống nhất độ khó và cùng bước vào chiến dịch. Kịch bản này tối ưu hóa động lực xã hội và gắn kết nhóm: tổ đội có thể phân công người vận hành thiết bị, người đọc manh mối và người yểm trợ hỏa lực, đồng thời tận dụng cơ chế tự động lưu sáu mốc checkpoint trên máy host để tiếp tục hành trình qua nhiều buổi chơi khác nhau.
+\subsection{Tác nhân và phạm vi quyết định}
 
-Từ hai kịch bản trên, các chức năng mà trò chơi cần cung cấp được tổng hợp trong biểu đồ use case tổng quát trên Hình~\ref{fig:usecase}. Tác nhân \emph{Người chơi} đại diện cho mọi thành viên trong phòng; hai tác nhân \emph{Host} và \emph{Thành viên} là chuyên biệt hóa của nó. Nhóm use case bên trái thuộc giai đoạn trước trận và phần lớn chỉ host được thực hiện: tạo phòng, chọn khu vực bắt đầu và độ khó, triển khai đội, tiếp tục từ checkpoint. Thành viên chỉ cần vào phòng bằng mã. Nhóm bên phải là những việc mọi người chơi làm như nhau, từ chọn đặc vụ đến chiến đấu, tương tác mục tiêu, đọc hồ sơ, dùng vật tư, hồi sinh đồng đội và rời trận. Use case tạo phòng và vào phòng dựa trên dịch vụ ngoài Unity Relay; dịch vụ này không vẽ thành tác nhân vì người chơi không trực tiếp thao tác với nó. Đặc tả chi tiết ba use case quan trọng được trình bày ở Phụ lục~\ref{app:usecase}.
+Hai tác nhân sử dụng trực tiếp là người lập phiên và người tham gia. Người lập phiên thực hiện thao tác mở phòng và bắt đầu trận. Vai trò của họ ở góc nhìn người chơi khác vai trò của máy chủ trong cùng tiến trình. Máy chủ kiểm tra yêu cầu tương tác, duy trì trạng thái nhiệm vụ và quyết định tình trạng cửa chuyển chương. Người tham gia đọc thông tin và yêu cầu tương tác từ client. Một yêu cầu từ host vẫn cần thỏa cùng luật nhiệm vụ ở phía máy chủ.
 
-\begin{figure}[htbp]
-\centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    uc/.style={ellipse, draw=black!85, fill=tblhead!55, line width=0.7pt, minimum width=4.1cm, minimum height=0.86cm, align=center, font=\scriptsize, inner sep=1pt},
-    assoc/.style={line width=0.6pt, draw=black!80},
-    gen/.style={-{Triangle[open, length=2.6mm, width=2.4mm]}, line width=0.7pt, draw=black!85},
-    actor/.pic={\draw[line width=0.8pt] (0,0.62) circle (0.17); \draw[line width=0.8pt] (0,0.45)--(0,-0.05) (-0.3,0.28)--(0.3,0.28) (0,-0.05)--(-0.24,-0.5) (0,-0.05)--(0.24,-0.5);}
-]
-    \draw[rounded corners=4pt, draw=black!70, fill=gray!3, line width=0.8pt] (0.2, 0.55) rectangle (10.3, 10.95);
-    \node[font=\footnotesize\bfseries] at (5.25, 10.68) {Hệ thống \emph{Outbreak Protocol}};
-
-    \node[uc] (u02) at (2.65, 9.9) {UC02. Vào phòng bằng mã};
-    \node[uc] (u01) at (2.65, 8.8) {UC01. Tạo phòng};
-    \node[uc] (u04) at (2.65, 7.7) {UC04. Chọn khu vực bắt đầu\\và độ khó};
-    \node[uc] (u05) at (2.65, 6.6) {UC05. Triển khai đội};
-    \node[uc] (u06) at (2.65, 5.5) {UC06. Tiếp tục từ checkpoint};
-
-    \node[uc] (u03) at (7.85, 9.9) {UC03. Chọn đặc vụ và sẵn sàng};
-    \node[uc] (u08) at (7.85, 8.8) {UC08. Chiến đấu bằng súng\\và lựu đạn};
-    \node[uc] (u09) at (7.85, 7.7) {UC09. Tương tác thiết bị mục tiêu};
-    \node[uc] (u10) at (7.85, 6.6) {UC10. Đọc hồ sơ và ghim\\dữ liệu khóa};
-    \node[uc] (u11) at (7.85, 5.5) {UC11. Dùng bộ cứu thương\\hoặc thuốc giải độc};
-    \node[uc] (u12) at (7.85, 4.4) {UC12. Hồi sinh đồng đội};
-    \node[uc] (u13) at (7.85, 3.3) {UC13. Xem nhật ký và kho đồ đội};
-    \node[uc] (u07) at (7.85, 2.2) {UC07. Thay đổi cài đặt};
-    \node[uc] (u14) at (7.85, 1.1) {UC14. Rời trận};
-
-    \pic at (-1.7, 9.9) {actor};
-    \node[font=\scriptsize\bfseries] at (-1.7, 9.1) {Thành viên};
-    \pic at (-1.7, 7.15) {actor};
-    \node[font=\scriptsize\bfseries] at (-1.7, 6.35) {Host};
-    \pic at (12.2, 5.5) {actor};
-    \node[font=\scriptsize\bfseries] at (12.2, 4.7) {Người chơi};
-
-    \draw[assoc] (-1.35, 10.1) -- (u02.west);
-    \draw[assoc] (-1.35, 7.35) -- (u01.west);
-    \draw[assoc] (-1.35, 7.35) -- (u04.west);
-    \draw[assoc] (-1.35, 7.35) -- (u05.west);
-    \draw[assoc] (-1.35, 7.35) -- (u06.west);
-    \foreach \u in {u03,u08,u09,u10,u11,u12,u13,u07,u14} {
-        \draw[assoc] (11.85, 5.75) -- (\u.east);
-    }
-
-    \draw[assoc] (-1.7, 8.9) -- (-1.7, 8.7) -- (-2.6, 8.7) -- (-2.6, 5.9);
-    \draw[assoc] (-1.7, 6.15) -- (-1.7, 5.9) -- (-2.6, 5.9);
-    \draw[gen] (-2.6, 5.9) -- (-2.6, 0.1) -- (12.2, 0.1) -- (12.2, 4.5);
-\end{tikzpicture}%
-}
-\caption{Biểu đồ use case tổng quát của \emph{Outbreak Protocol}.}
-\label{fig:usecase}
-\end{figure}
+Bộ điều phối cũng tham gia vào tình huống nhưng với vai trò tự động. Nó theo dõi dữ liệu phía máy chủ và xử lý điều kiện đã định, trong khi người chơi tiếp tục thực hiện nhiệm vụ bằng các dấu hiệu có trong thế giới trò chơi và HUD. Ví dụ, một nhóm biết mốc hiện tại qua mục tiêu và thông tin trên màn hình. Họ quyết định hồi phục hay đi tiếp dựa trên tình trạng đội và những gì diễn ra xung quanh. Nhật ký pha cung cấp thông tin phục vụ kiểm tra hệ thống. Nó phục vụ câu hỏi khác với HUD, vốn chỉ cần giúp người chơi xác định hành động tiếp theo.
 
 \section{Cơ sở của định hướng sử dụng}
-\label{sec:survey-rationale}
+\label{section:2.4}
 
-Định hướng thiết kế nghệ thuật lẫn kiến trúc kỹ thuật của \emph{Outbreak Protocol} được xây dựng trên ba nhóm cơ sở lý thuyết liên kết chặt chẽ với nhau, đi từ thi pháp kịch nghệ tương tác, tâm lý trải nghiệm người chơi cho tới kỹ thuật điều phối và đồng bộ mạng thời gian thực.
+Hunicke mô tả điều chỉnh độ khó động như một cách phản hồi trước chênh lệch giữa khả năng của người chơi và thử thách họ gặp phải \cite{Hunicke2005DDA}. Yannakakis và Togelius phân tích cách dùng mô hình trải nghiệm để dẫn dắt quá trình tạo nội dung, trong đó dữ liệu hành vi và đánh giá chủ quan là các nguồn bằng chứng có vai trò khác nhau \cite{Yannakakis2011EDPCG}. Với đội nhiều người, một chỉ số chiến đấu trung bình có thể che mất thành viên đang gặp khó khăn. Dữ liệu từ một khoảng giao tranh ngắn cũng có thể không đại diện cho năng lực của đội. Hai vấn đề này dẫn đến việc dùng tín hiệu tức thời cho pha bảo vệ và dùng điều kiện đủ mẫu khi cập nhật độ khó.
 
-\subsection{Thi pháp Aristotle và lý thuyết máy tính như sân khấu của Brenda Laurel}
+Đồ án chọn hai loại quan sát. Loại thứ nhất dùng trạng thái máy chủ, nhật ký và ca kiểm thử để đối chiếu một quyết định với quy tắc đã định. Loại thứ hai cần đánh giá trực tiếp từ người chơi để trả lời đội có thấy khoảng nghỉ hợp lý hoặc thử thách phù hợp hay không. Trong phạm vi đồ án, phép đo định lượng thuộc loại thứ nhất. Thiết kế đánh giá cảm nhận được nêu trong hướng phát triển.
 
-Cơ sở nghệ thuật cốt lõi của trò chơi xuất phát từ công trình \emph{Computers as Theatre} của \citeauthor{Laurel2013Theatre}~\cite{Laurel2013Theatre}, trong đó tác giả vận dụng trực tiếp \emph{Thi pháp} (\emph{Poetics}) của \citeauthor{AristotlePoetics}~\cite{AristotlePoetics} để tái định nghĩa bản chất tương tác giữa con người với hệ thống máy tính và trò chơi điện tử. Thay vì coi phần mềm là công cụ cơ học thụ động đứng tách biệt khỏi người dùng, Laurel đề xuất mô hình \emph{sân khấu đại diện}: màn hình trò chơi là một không gian biểu diễn thống nhất, nơi cả người chơi lẫn hệ thống tính toán cùng đóng vai trò chủ thể hành động nhằm kiến tạo nên một \emph{hành động kịch hoàn chỉnh và thống nhất}.
+\subsection{Tình huống làm phát sinh các ràng buộc}
 
-Trong khuôn khổ tân Aristotle do \citeauthor{Laurel2013Theatre}~\cite{Laurel2013Theatre} khởi xướng và được \citeauthor{Mateas2001Poetics}~\cite{Mateas2001Poetics} phát triển riêng cho kịch tương tác và trò chơi, trải nghiệm hóa thân của người chơi dựa trên hai nguyên lý then chốt. Nguyên lý thứ nhất là \emph{tính ngôi thứ nhất và quyền tự quyết kịch tính}: khác với khán giả ngồi ngoài bức tường thứ tư chỉ tiếp nhận thụ động một kịch bản đã đóng khung, người chơi bước thẳng lên sân khấu trong thân phận nhân vật, nơi mọi hành động của họ đều tác động trở lại thế giới theo quy luật nhân quả có thể cảm nhận được. Khi áp dụng vào thiết kế game bắn súng sinh tồn, ngay cả những hành động vi mô như bóp cò một phát súng, nạp lại băng đạn giữa hành lang tối hay ném lựu đạn mở đường cũng không còn là thao tác cơ học rời rạc, mà trở thành một \emph{hành động kịch} mang ý nghĩa tường thuật: mỗi phát bắn vừa tiêu hao nguồn đạn hữu hạn, vừa tạo tiếng động, vừa tác động vào chỉ số áp lực và phản xạ của AI Director, qua đó dệt nên \emph{câu chuyện sinh phát} riêng biệt cho từng lượt chơi.
+Với đội khỏe và đi cùng nhau, một khoảng yên giữa hai mục tiêu có thể dành cho di chuyển. Với đội có người vừa gục, lượng địch còn lại có thể giống nhau nhưng đội phải dành người và thời gian cho cứu trợ. Thiết kế cần quan sát sức khỏe và trạng thái gục ngoài số lượng địch. Nếu chỉ lấy trung bình sức khỏe của cả đội, một người rất yếu có thể bị che bởi những người vẫn còn khỏe. Trường hợp này dẫn đến yêu cầu bảo vệ theo tình trạng thành viên cần trợ giúp.
 
-Nguyên lý thứ hai là cấu trúc phân cấp sáu yếu tố định tính của kịch nghệ theo \citeauthor{AristotlePoetics}~\cite{AristotlePoetics} và \citeauthor{Laurel2013Theatre}~\cite{Laurel2013Theatre}, kết nối chặt chẽ theo hai chiều nhân quả: chiều từ dưới lên (\emph{nguyên nhân vật chất}) cung cấp tài nguyên giác quan và cơ chế cho các tầng cao hơn, còn chiều từ trên xuống (\emph{nguyên nhân hình thức}) định hướng toàn bộ chi tiết trình diễn phục vụ cho hành động kịch trung tâm. Trong \emph{Outbreak Protocol}, sáu yếu tố này được chuyển hóa trực tiếp thành kiến trúc thiết kế nghệ thuật và kỹ thuật như trình bày tại Bảng~\ref{tab:aristotle-laurel}.
+Ngược lại, một báo hiệu yếu kéo dài không nên làm luồng chơi đứng mãi tại khoảng nghỉ. Tình huống biên xuất hiện khi một người ở mức máu thấp trong thời gian dài, trong khi các thành viên khác vẫn hoạt động. Luật bảo vệ cần có điều kiện vào, điều kiện ra và thứ tự ưu tiên khi có tín hiệu mới. Điều kiện tái kích hoạt phải giữ được phản ứng với một người vừa gục. Các tham số này được trình bày cùng lựa chọn chính sách ở Chương~\ref{chapter:SolutionAndContribution}.
+
+Cuối cùng, một yêu cầu sinh có thể phù hợp với pha điều phối nhưng không thực hiện được ở khu vực đang xét. Điểm gần người chơi, ở trong tầm nhìn, ở ngoài chương hoặc không có đường tới vị trí chơi đều làm thay đổi tính hợp lệ. Vì vậy, khả năng sinh cần được đánh giá riêng với việc chọn pha. Khi không có điểm hợp lệ, việc chưa sinh theo yêu cầu có thể là kết quả đúng. Phép thử cần phân biệt trường hợp này với lỗi mà bộ điều phối không đưa ra quyết định dù các điều kiện đã đủ.
+
+\section{Yêu cầu của nguyên mẫu}
+\label{section:2.5}
+
+Bảng~\ref{tab:ch2-functional-requirements} mô tả các hành vi cần quan sát được trong phiên. Chương~\ref{chapter:GameDesign} trình bày chúng theo góc nhìn người chơi. Chương~\ref{chapter:Experiment} đối chiếu các luồng được kiểm thử với yêu cầu tương ứng.
 
 \begin{table}[htbp]
 \centering
-\caption{Ánh xạ sáu yếu tố Thi pháp Aristotle--Laurel sang thiết kế nghệ thuật và kỹ thuật của \emph{Outbreak Protocol}.}
-\label{tab:aristotle-laurel}
-{\footnotesize\setstretch{1.18}%
-\begin{tabularx}{\textwidth}{@{}L{0.18\textwidth}L{0.28\textwidth}Y@{}}
-\toprule
-\rowcolor{tblhead}\textbf{Yếu tố kịch nghệ} & \textbf{Ý nghĩa theo Aristotle--Laurel} & \textbf{Hiện thực hóa trong \emph{Outbreak Protocol}} \\
-\midrule
-Hành động / Cốt truyện (\emph{Action / Plot}) & Chuỗi biến cố nhân quả tạo nên vở kịch thống nhất theo đường cong kịch tính & Chiến dịch 3 hồi (20 mục tiêu nối tiếp) kết hợp vòng cung nhịp độ 5 pha của AI Director biến mỗi lượt chơi thành một câu chuyện sinh tồn riêng \\
-\tblmidrule
-Nhân vật (\emph{Character}) & Tập hợp đặc tính hành vi và động cơ thúc đẩy các hành động trên sân khấu & Bốn đặc vụ (\emph{Raven}, \emph{Mason}, \emph{Doc}, \emph{Vega}) cùng kẻ địch thường và ba lớp đặc biệt có vai trò, chiến thuật và phản xạ tách bạch \\
-\tblmidrule
-Tư tưởng (\emph{Thought}) & Quá trình suy luận, cân nhắc lựa chọn và ra quyết định của nhân vật & Đọc và đối chiếu 21 hồ sơ để thao tác đúng quy trình kỹ thuật; quyết định giữ đạn, dùng thuốc giải độc hay mạo hiểm cứu đồng đội \\
-\tblmidrule
-Ngôn ngữ (\emph{Language / Diction}) & Hệ thống ký hiệu, lời thoại và văn bản truyền đạt tư tưởng trong thế giới kịch & 30 đoạn thoại radio phân vai theo ngữ cảnh sự kiện, phụ đề trực tiếp và tài liệu hiện trường song ngữ Anh--Việt \\
-\tblmidrule
-Nhịp điệu / Âm thanh (\emph{Pattern / Melody}) & Mô hình cảm thụ về tiết tấu, tương phản âm thanh và cảm xúc lặp có biến thể & Nhịp sóng căng thẳng--nghỉ ngơi, tiếng bước chân theo bề mặt, tiếng hú \emph{Screamer}, tiếng gầm \emph{Tank} và cơn ho lây nhiễm cảnh báo nguy cơ \\
-\tblmidrule
-Trình diễn / Cảnh trí (\emph{Enactment / Spectacle}) & Toàn bộ trải nghiệm thị giác, không gian và phản hồi trực tiếp tới giác quan & Góc nhìn thứ nhất, cắt cảnh đổ bộ Cinemachine/Timeline, ánh sáng hậu kỳ theo từng khu vực, đường viền sáng vật phẩm và HUD tối giản \\
-\bottomrule
-\end{tabularx}}
+\small
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.09\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.53\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.30\linewidth}@{}}
+\hline
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Dấu hiệu kiểm chứng} \\
+\hline
+\hypertarget{req:F01}{\textbf{F01}} &
+Tạo phiên hợp tác và tham gia bằng mã đã được host tạo. &
+Host và client tham gia cùng một phiên. \\
+\hypertarget{req:F02}{\textbf{F02}} &
+Thực hiện các mục tiêu bắt buộc và chuyển qua Factory, Northbridge Asylum, Lab theo điều kiện của máy chủ. &
+Yêu cầu thiếu điều kiện bị từ chối. Tiến độ và kết quả chuyển chương được cập nhật. \\
+\hypertarget{req:F03}{\textbf{F03}} &
+Cho phép người chơi di chuyển, chiến đấu, tương tác với vật tư và hỗ trợ đồng đội bị gục. &
+Người chơi thực hiện được các thao tác thiết yếu của một cuộc chạm trán. \\
+\hypertarget{req:F04}{\textbf{F04}} &
+Điều phối việc sinh địch theo tình trạng đội, pha điều phối, điều kiện chiến dịch và vùng sinh hợp lệ. &
+Bộ điều phối chuyển pha thích hợp và tôn trọng giới hạn khi kiểm tra các tình huống đại diện. \\
+\hypertarget{req:F05}{\textbf{F05}} &
+Hiển thị mục tiêu, lời nhắc tương tác và thông tin cần thiết về người chơi trong phiên. &
+Thông tin thay đổi khi trạng thái tương ứng thay đổi. \\
+\hline
+\end{tabular}
+\caption{Yêu cầu chức năng của nguyên mẫu}
+\label{tab:ch2-functional-requirements}
 \end{table}
 
-Đặc biệt, tư duy \emph{đạo diễn sân khấu} của Laurel cho thấy một kịch bản tương tác hấp dẫn không thể duy trì cường độ căng thẳng phẳng lì mà phải tuân theo đường cong kịch tính cổ điển gồm dẫn nhập, thắt nút, xung đột, cao trào và mở nút thanh lọc cảm xúc (\emph{catharsis}). Trong \emph{Outbreak Protocol}, bộ điều phối AI Director đảm nhiệm đúng vai trò người đạo diễn vô hình phía sau hậu trường, chuyển hóa đường cong kịch tính Aristotle--Laurel thành năm pha vận hành thời gian thực như minh họa trên Hình~\ref{fig:laurel-arc}. Khi tổ đội bước vào khu vực mới, pha \emph{Calm} và \emph{BuildUp} đóng vai trò dẫn nhập và tích tụ dự cảm; pha \emph{Combat} và \emph{Peak} đẩy xung đột lên đỉnh điểm bằng làn sóng địch và kẻ địch đặc biệt; sau cùng pha \emph{Relax} mở ra khoảng lặng thanh lọc cần thiết để đội hồi phục, nạp đạn, đọc hồ sơ và cảm nhận rõ chiều sâu của đợt giao tranh vừa đi qua.
+Bảng~\ref{tab:ch2-nonfunctional-requirements} nêu những yêu cầu chi phối cách triển khai và đánh giá. Chúng liên hệ yêu cầu nhất quán phiên chơi với kiến trúc mạng, và liên hệ yêu cầu truy vết bộ điều phối với cách tạo và lưu bằng chứng.
 
-\begin{figure}[htbp]
+\begin{table}[htbp]
 \centering
-\resizebox{\textwidth}{!}{%
-\begin{tikzpicture}[
-    node/.style={rectangle, rounded corners=3pt, draw=black!85, fill=tblhead!70, line width=0.75pt, align=center, font=\scriptsize, inner sep=4pt},
-    lbl/.style={font=\scriptsize\itshape, text=black!80, align=center}
-]
-    % Trục tọa độ đường cong kịch tính
-    \draw[-{Stealth[length=2.4mm]}, line width=0.8pt, draw=black!80] (0, 0) -- (15.9, 0) node[right, font=\scriptsize\bfseries]{Thời gian trận đấu};
-    \draw[-{Stealth[length=2.4mm]}, line width=0.8pt, draw=black!80] (0, 0) -- (0, 5.15) node[above, font=\scriptsize\bfseries]{Cường độ kịch tính / Áp lực $I(t)$};
+\small
+\begin{tabular}{@{}>{\RaggedRight\arraybackslash}p{0.09\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.53\linewidth}
+                  >{\RaggedRight\arraybackslash}p{0.30\linewidth}@{}}
+\hline
+\textbf{Mã} & \textbf{Yêu cầu} & \textbf{Dấu hiệu kiểm chứng} \\
+\hline
+\hypertarget{req:NF01}{\textbf{NF01}} &
+Máy chủ quyết định kết quả các hành động dùng chung. Client nhận trạng thái có thẩm quyền. &
+Đối chiếu trạng thái host và client trong ca kiểm thử có thao tác dùng chung. \\
+\hypertarget{req:NF02}{\textbf{NF02}} &
+Chi phí xử lý và độ trễ của quyết định bảo vệ phải đo được trong điều kiện ghi rõ phiên bản và tải. &
+Có tập mẫu và thống kê phân vị cho từng cấu hình đã đo. \\
+\hypertarget{req:NF03}{\textbf{NF03}} &
+Tách tham số điều phối khỏi luật chuyển pha và tách điều kiện chiến dịch khỏi cách chọn điểm sinh. &
+Có thể đối chiếu tập tham số, dữ liệu khu vực và quyết định trong một tình huống kiểm thử. \\
+\hline
+\end{tabular}
+\caption{Yêu cầu phi chức năng của nguyên mẫu}
+\label{tab:ch2-nonfunctional-requirements}
+\end{table}
 
-    % Các vùng pha nền nhạt (5 cột đều, thoáng)
-    \fill[gray!6] (0.1, 0.05) rectangle (2.9, 4.75);
-    \fill[gray!12] (2.9, 0.05) rectangle (6.0, 4.75);
-    \fill[gray!6] (6.0, 0.05) rectangle (9.2, 4.75);
-    \fill[gray!16] (9.2, 0.05) rectangle (12.4, 4.75);
-    \fill[gray!6] (12.4, 0.05) rectangle (15.6, 4.75);
+\subsection{Ca sử dụng và điều kiện nghiệm thu}
+\label{sec:requirements-use-cases}
 
-    \foreach \x in {2.9, 6.0, 9.2, 12.4} {
-        \draw[dashed, black!35] (\x, 0) -- (\x, 4.75);
-    }
+Các ca dưới đây mô tả trạng thái đầu vào, sự kiện và dấu hiệu đầu ra cần quan sát. Chúng cụ thể hóa các mã yêu cầu trong hai bảng trên. Chương~\ref{chapter:Experiment} nêu những tình huống đã có kết quả và phạm vi của từng lần chạy. Cấu hình hay số liệu chỉ áp dụng cho hiện vật được ghi trong Phụ lục~\ref{app:project-evidence}.
 
-    % Đường cong kịch tính Aristotle-Laurel (Freytag Arc), đỉnh thấp hơn hàng nhãn pha
-    \draw[line width=1.4pt, draw=black!90]
-        (0.25, 0.7) .. controls (1.3, 0.75) and (2.2, 0.9) .. (2.9, 1.05)
-        .. controls (4.1, 1.4) and (5.1, 1.95) .. (6.0, 2.35)
-        .. controls (7.3, 2.85) and (8.3, 3.1) .. (9.2, 3.25)
-        .. controls (10.1, 3.75) and (11.1, 3.78) .. (11.9, 3.35)
-        .. controls (12.5, 2.3) and (13.1, 1.15) .. (15.3, 0.85);
+\subsubsection{UC-01. Tạo phiên và tập hợp đội}
 
-    % Các điểm mốc trên đường cong
-    \foreach \x/\y in {1.5/0.8, 4.45/1.72, 7.6/2.88, 10.8/3.66, 14.0/1.05} {
-        \fill[black!85] (\x, \y) circle (2.2pt);
-    }
+Tác nhân chính là người lập phiên. Một người khác có bản chơi tương thích và mã phòng cần kiểm tra. Khi host mở phiên thành công, client dùng mã tham gia và cả hai tiến trình chuyển vào cùng phiên. Sau khi host bắt đầu trận và quá trình tải đạt điều kiện sẵn sàng, người chơi nhận cảnh và trạng thái ban đầu phù hợp với vai trò trong phiên. Điều kiện nghiệm thu gồm khả năng nhận ra cùng phiên ở cả hai máy và quan sát được một tương tác chưa được thực hiện thay vì trạng thái sót từ lượt trước.
 
-    % Nhãn pha AI Director (trên cùng, tách nhau rõ ràng)
-    \node[node, minimum width=2.3cm] at (1.5, 4.32) {\textbf{Calm}\\(sinh $0{,}05\times$)};
-    \node[node, minimum width=2.4cm] at (4.45, 4.32) {\textbf{BuildUp}\\(sinh $0{,}5\times$)};
-    \node[node, minimum width=2.4cm] at (7.6, 4.32) {\textbf{Combat}\\(sinh $1{,}0\times$)};
-    \node[node, fill=tblhead, minimum width=2.7cm] at (10.8, 4.32) {\textbf{Peak}\\(sinh $1{,}5\times$ + Special)};
-    \node[node, minimum width=2.7cm] at (14.0, 4.32) {\textbf{Relax}\\(sinh $0\times$ / Chốt DDA)};
+Với mã không hợp lệ, client cần nhận thông báo thất bại mà không bị đưa vào một trạng thái đang chơi giả. Với quá trình tải chậm, phép thử cần phân biệt màn hình chờ còn hợp lệ với việc đã hết thời gian xử lý. Chỉ ghi nhận yêu cầu \hyperlink{req:F01}{F01} trong phạm vi kiểu kết nối và tình huống thực sự được thử. Việc tham gia thành công trên hai tiến trình cùng máy chưa bao phủ độ trễ hoặc mất gói diện rộng.
 
-    % Nhãn tương ứng theo cấu trúc kịch tính Aristotle-Laurel (dưới trục hoành)
-    \node[lbl] at (1.5, -0.58) {Dẫn nhập\\(\emph{Exposition})};
-    \node[lbl] at (4.45, -0.58) {Thắt nút\\(\emph{Rising Action})};
-    \node[lbl] at (7.6, -0.58) {Xung đột leo thang\\(\emph{Conflict})};
-    \node[lbl] at (10.8, -0.58) {Cao trào kịch\\(\emph{Climax})};
-    \node[lbl] at (14.0, -0.58) {Mở nút \& Thanh lọc\\(\emph{Catharsis})};
+\subsubsection{UC-02. Hoàn thành mục tiêu chung và chuyển chương}
 
-    % Ghi chú ngữ cảnh hành động người chơi (cách xa đường cong)
-    \node[font=\scriptsize, align=center] at (1.5, 1.75) {Đổ bộ \&\\làm quen};
-    \node[font=\scriptsize, align=center] at (4.45, 0.72) {Đọc hồ sơ,\\chia nhánh};
-    \node[font=\scriptsize, align=center] at (7.6, 1.45) {Bắn áp chế,\\phối hợp};
-    \node[font=\scriptsize, align=center] at (10.8, 2.05) {Chống đàn đông,\\Tank / Screamer};
-    \node[font=\scriptsize, align=center] at (14.25, 2.35) {Hồi máu, nạp đạn,\\chuyển chặng};
-\end{tikzpicture}%
-}
-\caption{Ánh xạ đường cong kịch tính Aristotle--Laurel sang năm pha điều phối nhịp độ của AI Director trong \emph{Outbreak Protocol}.}
-\label{fig:laurel-arc}
-\end{figure}
+Tác nhân chính là người chơi đang điều khiển một nhân vật còn có thể tương tác. Trạng thái đầu vào gồm chương hiện tại, pha nhiệm vụ, tiến độ điều kiện tiên quyết và khoảng cách từ người chơi tới đối tượng. Người chơi tiếp cận, đọc lời nhắc và gửi yêu cầu. Với dữ liệu hợp lệ, máy chủ chấp nhận thao tác, ghi nhận thay đổi và cập nhật tiến độ mà cả đội nhìn thấy. Bước chuyển chương chỉ tiến hành khi các điều kiện chuyển tương ứng đã đạt.
 
-\subsection{Khung thiết kế MDA, trạng thái dòng chảy và động lực nội tại}
+Nhánh từ chối xảy ra khi thao tác được gửi từ ngoài tầm hoặc trước khi một điều kiện tiên quyết hoàn thành. Khi đó, thông tin phản hồi có thể khác giữa người gửi và các thành viên khác, nhưng nhiệm vụ chung phải giữ nguyên. Một biến thể cần kiểm tra là hai người gần như đồng thời tác động lên cùng mục tiêu. Trạng thái dùng chung phải biểu diễn một kết quả hợp lệ, thay vì tính thêm một lần hoàn thành từ yêu cầu đến sau. Ca này truy vết tới \hyperlink{req:F02}{F02}, \hyperlink{req:F05}{F05} và \hyperlink{req:NF01}{NF01}.
 
-Để bắc cầu từ mục tiêu thẩm mỹ kịch nghệ của Laurel xuống các cơ chế phần mềm cụ thể, đồ án áp dụng khung thiết kế MDA của \citeauthor{Hunicke2004MDA}~\cite{Hunicke2004MDA}. Khung MDA phân tách trò chơi thành ba tầng liên kết: \emph{Cơ chế} (\emph{Mechanics} -- quy tắc, cấu trúc dữ liệu và thuật toán), \emph{Động lực vận hành} (\emph{Dynamics} -- hành vi sinh phát khi người chơi tương tác với cơ chế theo thời gian thực) và \emph{Thẩm mỹ trải nghiệm} (\emph{Aesthetics} -- phản hồi cảm xúc mong muốn như Kịch tính \emph{Narrative}, Gắn kết đồng đội \emph{Fellowship}, Thử thách \emph{Challenge}, Cảm giác giác quan \emph{Sensation} và Khám phá \emph{Discovery}). Thiết kế đi từ thẩm mỹ mong muốn ngược về quy tắc phần mềm bảo đảm từng cơ chế trong game — như độ giật súng, quỹ đạo lựu đạn, năm cấp lây nhiễm hay bộ lọc điểm sinh — đều phục vụ rõ ràng một sắc thái trải nghiệm thay vì chắp vá rời rạc.
+\subsubsection{UC-03. Hỗ trợ đồng đội trong cuộc chạm trán}
 
-Song hành với MDA là lý thuyết trạng thái dòng chảy của \citeauthor{Csikszentmihalyi1990Flow}~\cite{Csikszentmihalyi1990Flow} và thuyết tự quyết SDT của \citeauthor{Ryan2006SDT}~\cite{Ryan2006SDT}. Người chơi chỉ duy trì được cảm giác hóa thân sâu khi thử thách luôn cân bằng với năng lực hiện tại: quá khó sẽ làm gãy trải nghiệm vì ức chế, còn quá dễ sẽ triệt tiêu kịch tính sinh tồn. Trong trò chơi FPS hợp tác có quân số và trình độ thay đổi theo từng phiên, việc điều tiết độ khó động theo năng lực tổ đội là điều kiện cần để giữ cảm giác làm chủ (\emph{Competence}) mà không làm gián đoạn sự nhập vai.
+Một người đã gục và vẫn nằm trong khoảng có thể cứu. Một đồng đội còn khả năng hành động tiến đến gần và bắt đầu giữ tương tác. Máy chủ kiểm tra điều kiện, theo dõi thời gian giữ và chỉ đổi trạng thái mục tiêu khi thao tác hoàn tất. Khi đồng đội được cứu, các máy liên quan cần hiển thị trạng thái hồi phục phù hợp với kết quả chung. Phép thử ghi nhận trạng thái trước và sau thao tác, thay vì chỉ dựa vào việc hoạt ảnh hồi sức đã chạy.
 
-\subsection{Điều chỉnh độ khó động, nhịp độ dạng sóng và đồng bộ mạng FPS}
+Trong nhánh thay thế, người cứu nhả phím hoặc rời vùng tương tác trước khi đủ thời gian. Chỉ báo tiến trình cần kết thúc hoặc cập nhật theo kết quả gián đoạn. Người bị gục chưa chuyển trạng thái. Để tránh lẫn với kết quả từ vật tư cá nhân, cần ghi rõ ca nào dùng hồi sức đồng đội, ca nào dùng vật phẩm và vật phẩm nào có thay đổi số lượng. Ca này làm rõ \hyperlink{req:F03}{F03} và \hyperlink{req:F05}{F05}.
 
-Từ các nền tảng trải nghiệm trên, giải pháp kỹ thuật của đồ án kế thừa trực tiếp hai nhánh nghiên cứu ứng dụng đã được kiểm chứng. Nhánh thứ nhất là mô hình điều chỉnh độ khó động và sinh nội dung hướng trải nghiệm~\cite{Hunicke2005DDA,Yannakakis2011EDPCG,Spronck2005AdaptiveGameAI} kết hợp nhịp độ dạng sóng của \citeauthor{Booth2009Left4Dead}~\cite{Booth2009Left4Dead}. \citeauthor{Hunicke2005DDA}~\cite{Hunicke2005DDA} chứng minh trong game FPS rằng việc tinh chỉnh mật độ và sức chống chịu của kẻ địch theo rủi ro thực tế giúp duy trì cảm giác sinh tồn công bằng mà không để lộ bàn tay can thiệp của hệ thống. Để bảo toàn tính minh bạch của sân khấu kịch, mọi điều chỉnh độ khó trong \emph{Outbreak Protocol} đều chỉ chốt tại ranh giới pha nghỉ \emph{Relax}, giới hạn bước nhảy mỗi chu kỳ và khóa chặt trong biên độ mức độ khó tổ đội đã chọn.
+\subsubsection{UC-04. Điều phối trong khoảng được phép}
 
-Nhánh thứ hai là kiến trúc dự đoán phía máy khách kết hợp tua ngược hitbox bù trễ trên máy chủ của \citeauthor{Bernier2001Latency}~\cite{Bernier2001Latency}. Trong góc nhìn thứ nhất, bất kỳ độ trễ giật cục nào khi di chuyển hoặc bắn súng đều lập tức phá vỡ ảo giác hóa thân ở ngôi thứ nhất mà Laurel nhấn mạnh. Do đó, dự đoán 60\,Hz kết hợp bù trễ hitscan 30\,Hz trên máy chủ không chỉ là tối ưu kỹ thuật mạng, mà là điều kiện tiên quyết để mỗi phát bắn của người chơi giữ được phản hồi tức thời, trung thực và liền mạch trong chế độ hợp tác.
+Ở đầu ca, chiến dịch đang ở trạng thái cho phép điều phối, đội có ít nhất một người tham gia hợp lệ và vùng sinh được xác định. Kịch bản tạo tín hiệu cho thấy đội cần được bảo vệ. Kết quả mong đợi là bộ điều phối chuyển sang pha áp dụng cổng sinh tương ứng, rồi hồi phục theo điều kiện đã định. Phép thử cần ghi mốc kích thích, pha thực tế và trạng thái sau khoảng nghỉ. Nếu số địch giảm mà pha không đổi, cần kiểm tra liệu sự giảm đó xuất phát từ quyết định bảo vệ hay do địch bị hạ theo cơ chế chơi bình thường.
 
-Như vậy, Chương 2 đã hoàn thiện bức tranh khảo sát trò chơi nghiên cứu, phân tích tệp và động lực người dùng, xác lập mục đích cùng định hướng sử dụng, đồng thời đặt nền móng lý thuyết vững chắc từ Thi pháp Aristotle--Laurel, khung MDA, trạng thái dòng chảy đến điều phối độ khó động và bù trễ mạng FPS. Đây là căn cứ trực tiếp để lựa chọn và phân tích năm nhóm công nghệ nền tảng tại Chương 3.
+Hai biến thể giúp xác nhận thứ tự điều kiện. Với một biến cố do chiến dịch cấp quyền tạo cao trào, hệ thống phải tuân theo luật cao trào đang áp dụng. Với vùng đang cấm sinh hoặc không có điểm hợp lệ, sinh địch không được suy ra chỉ từ việc pha cho phép. Trường hợp cần kiểm tra hiệu năng dùng dữ liệu riêng, ghi tình trạng bộ điều phối và tải trong cửa sổ đo. Ca này truy vết tới \hyperlink{req:F04}{F04}, \hyperlink{req:NF02}{NF02} và \hyperlink{req:NF03}{NF03}.
+
+\subsection{Ràng buộc khi phân loại kết quả}
+
+Một kết quả có thể phù hợp yêu cầu ở một lớp mà vẫn chưa đủ bằng chứng cho lớp khác. Ca Edit Mode hữu ích để xác nhận điều kiện của máy trạng thái hoặc phép tổng hợp trong một tập mẫu. Ca host--client cần thiết nếu lỗi chỉ xuất hiện ở đường nối giữa các tiến trình. Ảnh chụp giao diện cho thấy thông tin đã xuất hiện tại một thời điểm. Để kiểm tra cập nhật theo thay đổi trạng thái, cần theo dõi cả trước và sau sự kiện. Đối chiếu như vậy giúp xác định mỗi yêu cầu cần loại bằng chứng nào.
+
+Thang đo cho \hyperlink{req:NF02}{NF02} là chi phí và độ trễ của đúng hiện vật được thử. Cùng một phân vị có thể được tính từ số khung hình khác nhau và các cấu hình tải khác nhau, vì vậy phép đo phải nêu phiên bản, mốc lấy mẫu và số lần lặp. Một ngưỡng dùng trong kịch bản V2 không tự trở thành cam kết chung cho bản phát hành. Việc phân định này cho phép so sánh kết quả hai bản lấy mẫu và giữ lại các câu hỏi về tải, kết nối và trải nghiệm cho những đợt đánh giá khác.
 
 \end{document}

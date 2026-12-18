@@ -1,5 +1,5 @@
 % !TEX program = xelatex
-% Biên dịch từ thư mục GameThesisDoc: xelatex DoAn.tex && biber DoAn && xelatex DoAn.tex && xelatex DoAn.tex
+% Biên dịch từ GameThesisDoc: xelatex DoAn.tex, biber DoAn, xelatex DoAn.tex (hai lần).
 \documentclass[a4paper,twoside]{report}
 \usepackage{iftex}
 \ifPDFTeX
@@ -10,9 +10,6 @@
     \IfFontExistsTF{Times New Roman}
         {\setmainfont{Times New Roman}}
         {\setmainfont{TeX Gyre Termes}}
-    \IfFontExistsTF{Consolas}
-        {\setmonofont[Scale=0.84]{Consolas}}
-        {\setmonofont[Scale=0.84]{Latin Modern Mono}}
     \usepackage[shorthands=off,english,vietnamese]{babel}
 \fi
 \usepackage{scrextend}
@@ -20,19 +17,15 @@
 \usepackage[top=2cm,bottom=2cm,left=3.5cm,right=2.5cm]{geometry}
 \usepackage{graphicx}
 \usepackage{amsmath,amssymb}
-\usepackage[table]{xcolor}
 \usepackage{array,booktabs,longtable,tabularx,ragged2e}
 \usepackage{enumitem}
 \usepackage{subfiles}
 \usepackage{titlesec,titletoc}
 \usepackage{fancyhdr}
-\usepackage[font=small,labelfont=bf,skip=6pt]{caption}
-\usepackage{subcaption}
+\usepackage[font=small,labelfont=bf]{caption}
 \usepackage{listings,float}
 \usepackage{setspace,indentfirst}
 \usepackage{xurl}
-\usepackage{tikz}
-\usetikzlibrary{arrows.meta,positioning,shapes.geometric,shapes.multipart,fit,backgrounds,calc,decorations.pathreplacing}
 \usepackage[autostyle=false,style=american]{csquotes}
 \usepackage[backend=biber,style=ieee,language=english,sorting=none,isbn=false]{biblatex}
 \DeclareLanguageMapping{vietnamese}{english}
@@ -46,62 +39,9 @@
 \usepackage[all]{hypcap}
 \input{lstlisting}
 
-% === Chuẩn hóa bảng biểu (căn trái gọn, không giãn chữ, tiêu đề xám nhẹ) ===
-\newcolumntype{L}[1]{>{\RaggedRight\arraybackslash}p{#1}}
-\newcolumntype{C}[1]{>{\Centering\arraybackslash}p{#1}}
-\newcolumntype{R}[1]{>{\RaggedLeft\arraybackslash}p{#1}}
-\newcolumntype{Y}{>{\RaggedRight\arraybackslash}X}
-\renewcommand{\arraystretch}{1.28}
-\setlength{\tabcolsep}{5.5pt}
-\definecolor{tblhead}{RGB}{236,240,244}
-\definecolor{tblrule}{RGB}{205,212,220}
-\newcommand{\tblmidrule}{\arrayrulecolor{tblrule}\midrule\arrayrulecolor{black}}
-
-% === Chuẩn hóa ký hiệu UML cho TikZ ===
-\tikzset{
-    umlDep/.style={dashed, -{Straight Barb[length=2.8mm, width=2.2mm]}, draw=black!80, line width=0.7pt},
-    umlAssoc/.style={-{Straight Barb[length=2.8mm, width=2.2mm]}, draw=black!85, line width=0.75pt},
-    umlInherit/.style={-{Triangle[open, length=3.2mm, width=2.5mm]}, draw=black!85, line width=0.75pt},
-    umlImpl/.style={dashed, -{Triangle[open, length=3.2mm, width=2.5mm]}, draw=black!85, line width=0.75pt},
-    umlComp/.style={{Diamond[length=3.4mm, width=2.1mm]}-, draw=black!85, line width=0.75pt},
-    umlAgg/.style={{Diamond[open, length=3.4mm, width=2.1mm]}-, draw=black!85, line width=0.75pt},
-    umlClass/.style={
-        rectangle split, rectangle split parts=2,
-        draw=black!85, fill=white, line width=0.75pt,
-        font=\footnotesize, align=left, inner sep=4pt,
-        rectangle split part fill={tblhead, white}
-    },
-    umlClassSimple/.style={
-        rectangle split, rectangle split parts=3,
-        draw=black!85, fill=white, line width=0.75pt,
-        font=\footnotesize, align=center, inner xsep=6pt, inner ysep=3pt,
-        rectangle split part fill={tblhead, white, white},
-        rectangle split empty part height=0.22cm
-    },
-    umlClassFull/.style={
-        rectangle split, rectangle split parts=3,
-        draw=black!85, fill=white, line width=0.75pt,
-        font=\scriptsize, align=left, inner xsep=6pt, inner ysep=4pt,
-        rectangle split part align={center, left, left},
-        rectangle split part fill={tblhead, white, white}
-    },
-    umlSeqHead/.style={rectangle, draw=black!85, fill=tblhead, line width=0.75pt, minimum width=2.75cm, minimum height=0.82cm, align=center, font=\footnotesize\bfseries},
-    umlSeqAct/.style={rectangle, draw=black!85, fill=white, line width=0.65pt, minimum width=0.24cm, inner sep=0pt},
-    umlSeqCall/.style={-{Stealth[length=2.5mm, width=1.9mm]}, draw=black!85, line width=0.75pt},
-    umlSeqRet/.style={dashed, -{Straight Barb[length=2.6mm, width=2.0mm]}, draw=black!75, line width=0.7pt},
-    seqLabel/.style={fill=white, inner xsep=2pt, inner ysep=1pt, font=\scriptsize},
-    umlState/.style={rectangle, rounded corners=7pt, draw=black!85, fill=tblhead!65, line width=0.8pt, align=center, minimum width=2.7cm, minimum height=1.05cm, font=\footnotesize}
-}
-
-% Vẽ hộp gói UML chuẩn (có tai thư mục góc trên trái)
-% #1: tên node, #2: tọa độ (x,y), #3: chiều rộng, #4: chiều cao, #5: nhãn nội dung
-\newcommand{\umlpkg}[5]{%
-    \node[rectangle, draw=black!85, fill=white, line width=0.75pt, minimum width=#3, minimum height=#4, align=center, font=\footnotesize] (#1) at #2 {#5};%
-    \draw[draw=black!85, fill=tblhead, line width=0.75pt] (#1.north west) -- ++(0,0.28) -- ++(0.95,0) -- ++(0.14,-0.28) -- cycle;%
-}
-
 \newcommand{\ThesisTitle}{Trò chơi bắn súng góc nhìn thứ nhất Outbreak Protocol với cơ chế điều phối nhịp độ}
 \newcommand{\ThesisAuthor}{Đỗ Hoàng Minh Hiếu}
+\DeclareRobustCommand{\ProjectEvidence}[1]{(\hyperref[app:project-evidence]{hồ sơ~#1})}
 \hypersetup{pdftitle={\ThesisTitle},pdfauthor={\ThesisAuthor}}
 
 \graphicspath{{Hinhve/}{../Hinhve/}}
@@ -112,7 +52,7 @@
 \setlength{\parskip}{6pt}
 \setlength{\parindent}{15pt}
 \setlength{\headheight}{18pt}
-\setlength{\emergencystretch}{3em}
+\setlength{\emergencystretch}{1em}
 
 \titleformat{\chapter}[hang]{\centering\bfseries}{CHƯƠNG \thechapter.\ }{0pt}{}
 \titlespacing*{\chapter}{0pt}{0pt}{20pt}
@@ -120,9 +60,9 @@
 \titlespacing*{\section}{0pt}{1.1em}{0.35em}
 \titleformat{\subsection}{\bfseries}{\thesubsection}{1em}{}
 \titlespacing*{\subsection}{0pt}{0.85em}{0.25em}
-\newcommand{\ThesisTocPrefix}{CHƯƠNG }
+\newcommand{\ThesisTocPrefix}{CHƯƠNG}
 \titlecontents{chapter}[0pt]{\bfseries\addvspace{0.45em}}
-    {\ThesisTocPrefix\thecontentslabel.\ }{}{\titlerule*[0.3pc]{.}\contentspage}
+    {\ThesisTocPrefix{} \thecontentslabel.\ }{}{\titlerule*[0.3pc]{.}\contentspage}
 \titlecontents{section}[0pt]{\addvspace{0.18em}}
     {\thecontentslabel\enspace}{}{\titlerule*[0.3pc]{.}\contentspage}
 \titlecontents{subsection}[1em]{}
@@ -160,22 +100,23 @@
 \tableofcontents
 \clearpage
 \phantomsection
+\addcontentsline{toc}{chapter}{DANH MỤC HÌNH VẼ}
 {\let\oldnumberline\numberline
  \renewcommand{\numberline}{Hình~\oldnumberline}
  \listoffigures}
 \clearpage
 \phantomsection
+\addcontentsline{toc}{chapter}{DANH MỤC BẢNG BIỂU}
 {\let\oldnumberline\numberline
  \renewcommand{\numberline}{Bảng~\oldnumberline}
  \listoftables}
+\clearpage
 \input{Tu_viet_tat}
 \clearpage
 
 \pagenumbering{arabic}
 \pagestyle{fancy}
 \fancyhf{}
-\renewcommand{\chaptermark}[1]{\markboth{CHƯƠNG \thechapter.\ #1}{}}
-\renewcommand{\headrulewidth}{0.4pt}
 \fancyhead[RE,LO]{\small\nouppercase{\leftmark}}
 \fancyfoot[LE,RO]{\thepage}
 
@@ -187,50 +128,43 @@
 \label{chapter:Related_works}
 \subfile{Chuong/2_Khao_sat}
 
-\chapter{CÔNG NGHỆ SỬ DỤNG}
-\label{chapter:Technology}
+\chapter{CƠ SỞ KỸ THUẬT}
+\label{chapter:Methodology}
 \subfile{Chuong/3_Cong_nghe}
 
 \chapter{THIẾT KẾ TRÒ CHƠI}
 \label{chapter:GameDesign}
-\subfile{Chuong/4_Thiet_ke_tro_choi}
+\subfile{Chuong/3_Thiet_ke_tro_choi}
 
 \chapter{THỰC NGHIỆM VÀ ĐÁNH GIÁ}
 \label{chapter:Experiment}
-\subfile{Chuong/5_Thuc_nghiem_danh_gia}
+\subfile{Chuong/4_Ket_qua_thuc_nghiem}
 
 \chapter{CÁC GIẢI PHÁP VÀ ĐÓNG GÓP NỔI BẬT}
 \label{chapter:SolutionAndContribution}
-\subfile{Chuong/6_Giai_phap_dong_gop}
+\subfile{Chuong/5_Giai_phap_dong_gop}
 
 \chapter{KẾT LUẬN VÀ HƯỚNG PHÁT TRIỂN}
-\label{chapter:Conclusion}
-\subfile{Chuong/7_Ket_luan}
+\label{chapter:conclusion}
+\subfile{Chuong/6_Ket_luan}
 
 \begin{otherlanguage}{english}
 \printbibliography[heading=bibintoc,title={TÀI LIỆU THAM KHẢO}]
 \end{otherlanguage}
 
-\clearpage
-\phantomsection
-\addcontentsline{toc}{chapter}{PHỤ LỤC}
-\thispagestyle{plain}
-\vspace*{0.35\textheight}
-\begin{center}
-{\Large\bfseries PHỤ LỤC}
-\end{center}
-\clearpage
-
 \appendix
-\titleformat{\chapter}[hang]{\centering\bfseries}{\thechapter.\ }{0pt}{}
-\renewcommand{\chaptermark}[1]{\markboth{PHỤ LỤC \thechapter.\ #1}{}}
-\addtocontents{toc}{\protect\renewcommand{\protect\ThesisTocPrefix}{}}
+\titleformat{\chapter}[hang]{\centering\bfseries}{PHỤ LỤC \thechapter.\ }{0pt}{}
+\addtocontents{toc}{\protect\renewcommand{\protect\ThesisTocPrefix}{PHỤ LỤC}}
 
-\chapter{DANH MỤC TÀI SẢN VÀ BỘ KIỂM THỬ TỰ ĐỘNG}
-\label{app:assets-tests}
+\chapter{NGUỒN TÀI SẢN VÀ MINH HỌA}
+\label{app:assets}
 \subfile{Chuong/Phu_luc_A}
 
-\chapter{ĐẶC TẢ USE CASE}
-\label{app:usecase}
+\chapter{KỊCH BẢN KIỂM THỬ VÀ DỮ LIỆU ĐO}
+\label{app:evidence}
 \subfile{Chuong/Phu_luc_B}
+
+\chapter{HỒ SƠ KIỂM CHỨNG CỦA ĐỒ ÁN}
+\label{app:project-evidence}
+\subfile{Chuong/Phu_luc_C}
 \end{document}

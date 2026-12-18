@@ -1,0 +1,88 @@
+{
+  "created_date": "2026-12-07",
+  "timezone": "Asia/Saigon",
+  "model": "gpt-image-2",
+  "generation_mode": "bundled imagegen fallback CLI via user-authorized local CLIProxyAPI",
+  "api_base_url": "http://127.0.0.1:8317/v1",
+  "requested_size": [
+    3840,
+    2160
+  ],
+  "requested_quality": "high",
+  "native_resolution_note": "The proxy returned 1672x941 PNGs despite the requested 3840x2160 size. Original bytes are retained under sources/. All 4K and 1080p deliverables are Lanczos resampled exports, not native 4K generations.",
+  "unity_integration": "standalone asset package; no Unity scenes, prefabs, importer settings or code changed",
+  "sources": [
+    {
+      "file": "sources/main-menu-laboratory-native.png",
+      "width": 1672,
+      "height": 941,
+      "bytes": 2160305,
+      "sha256": "533b52ab6451cad09e5fe02fa0890b1b462bd721cdfe349f07fd14810e4ba17a",
+      "prompt_file": "prompts/main-menu.txt",
+      "generation_seconds": 37.1
+    },
+    {
+      "file": "sources/loading-quarantine-factory-native.png",
+      "width": 1672,
+      "height": 941,
+      "bytes": 2575163,
+      "sha256": "40911086cb3508e5bc5f727ce4196f6dad8d15ed79ee60432793055444358f2b",
+      "prompt_file": "prompts/loading.txt",
+      "generation_seconds": 33.1
+    }
+  ],
+  "assets": [
+    {
+      "file": "main-menu-laboratory-4k.png",
+      "role": "main-menu",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 6254319,
+      "sha256": "3a01220b3c25ff0e1ceac4bbdaf61259feece0f6874b6b4a6657dd8b44cc2976",
+      "source_file": "sources/main-menu-laboratory-native.png",
+      "source_width": 1672,
+      "source_height": 941,
+      "upscaled": true,
+      "resampling": "Pillow ImageOps.fit, Lanczos; minimal centered aspect-ratio crop"
+    },
+    {
+      "file": "main-menu-laboratory-1080p.png",
+      "role": "main-menu",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 2417327,
+      "sha256": "9c78ec7953a6dfa432a1bbf45aed0ba1e59c2a5c74106de171b29d4db6ba1492",
+      "source_file": "sources/main-menu-laboratory-native.png",
+      "source_width": 1672,
+      "source_height": 941,
+      "upscaled": true,
+      "resampling": "Pillow ImageOps.fit, Lanczos; minimal centered aspect-ratio crop"
+    },
+    {
+      "file": "loading-quarantine-factory-4k.png",
+      "role": "loading",
+      "width": 3840,
+      "height": 2160,
+      "bytes": 7953421,
+      "sha256": "ffebbd17252dba242c78c91d24ebf496195361cbf40f3727ae410102d8985f22",
+      "source_file": "sources/loading-quarantine-factory-native.png",
+      "source_width": 1672,
+      "source_height": 941,
+      "upscaled": true,
+      "resampling": "Pillow ImageOps.fit, Lanczos; minimal centered aspect-ratio crop"
+    },
+    {
+      "file": "loading-quarantine-factory-1080p.png",
+      "role": "loading",
+      "width": 1920,
+      "height": 1080,
+      "bytes": 2928149,
+      "sha256": "b4e1db4dff7a11aedd47292ffa26a02acfc1453412ed975fa9fb3d1ba2509945",
+      "source_file": "sources/loading-quarantine-factory-native.png",
+      "source_width": 1672,
+      "source_height": 941,
+      "upscaled": true,
+      "resampling": "Pillow ImageOps.fit, Lanczos; minimal centered aspect-ratio crop"
+    }
+  ]
+}

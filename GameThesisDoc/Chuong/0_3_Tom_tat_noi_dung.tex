@@ -1,22 +1,20 @@
 \documentclass[../DoAn.tex]{subfiles}
 \begin{document}
-\chapter*{TÓM TẮT NỘI DUNG ĐỒ ÁN}
 
-Trong thể loại bắn súng góc nhìn thứ nhất hợp tác đối kháng môi trường, kịch bản sinh kẻ địch cố định khiến nhịp giao tranh sớm dễ đoán và không thích ứng kịp với chênh lệch kỹ năng hay biến động quân số từ một đến bốn người. Các quy tắc đơn giản theo bộ đếm hoặc ngưỡng máu lại dễ gây quá tải khi đội gặp nguy, hoặc làm trận đấu chững lại do kẻ địch kẹt đường đi.
+\begin{center}
+    \Large\textbf{TÓM TẮT NỘI DUNG ĐỒ ÁN}
+\end{center}
+\vspace{1cm}
 
-Để giải quyết vấn đề này, đồ án xây dựng hệ thống điều phối nhịp độ thời gian thực kết hợp điều chỉnh độ khó động trên máy chủ có thẩm quyền trong Unity. Phần tính toán cốt lõi được tách thành tầng miền C\# thuần độc lập với engine nhằm đảm bảo tính tất định và kiểm thử tự động.
+Trong trò chơi bắn súng góc nhìn thứ nhất theo nhóm, cùng một lịch xuất hiện kẻ địch có thể tạo áp lực vừa phải cho đội này nhưng khiến đội khác thiếu thời gian hồi phục. Để giữ trình tự nhiệm vụ và dành khoảng nghỉ theo tình trạng của đội, đồ án chọn điều phối nhịp độ trong giới hạn của từng chương. Sản phẩm là \textit{Outbreak Protocol}, nguyên mẫu trò chơi hợp tác trên PC gồm ba chương, theo mô hình máy chủ quyết định trạng thái dùng chung. Bộ điều phối tách việc chọn pha tăng hoặc giảm áp lực khỏi việc điều chỉnh mức thử thách dựa trên dữ liệu giao tranh. Các tín hiệu đầu vào gồm tỷ lệ máu thấp nhất trong đội, sự kiện người chơi bị hạ gục và cường độ giao tranh. Máy chủ tính các quyết định này cho cả đội theo luật chiến dịch và giới hạn sinh địch. Phép đo V2 so sánh hai bản của bộ lấy mẫu trên cùng một máy. Ở bản sau, giá trị p95 cao nhất của thời gian xử lý bộ điều phối là \(0{,}2076\,\mathrm{ms}\) qua ba mức tải 10, 30 và 70 kẻ địch. Độ trễ từ lúc kích hoạt sát thương đến khi quan sát được phản ứng bảo vệ có p95 là \(51{,}4438\,\mathrm{ms}\) qua 60 lần thử ở bản sau. Kiểm thử bằng kịch bản còn ghi nhận một số luồng giữa host và client. Các kết quả mô tả hành vi và chi phí xử lý trong điều kiện kiểm thử. Ảnh hưởng đến trải nghiệm của người chơi vẫn cần được đánh giá bằng nghiên cứu với người tham gia.
 
-Trên cơ sở đó, trò chơi \emph{Outbreak Protocol} được thiết kế và triển khai với chiến dịch ba khu vực gồm Factory, Northbridge Asylum và Laboratory B2, 20 mục tiêu nối tiếp, bốn đặc vụ, sáu vũ khí, hệ thống lây nhiễm năm giai đoạn, kẻ địch thường và ba lớp đặc biệt là Screamer, Infector, Tank. Trò chơi là trò chơi trực tuyến cho một đến bốn người qua Unity Netcode for GameObjects kết hợp Unity Relay; khi chơi một mình, người chơi tự làm host của phòng.
-
-Đóng góp chính của đồ án gồm ba phân hệ. Thứ nhất là lõi điều phối nhịp độ năm pha có đo áp lực thời gian thực, bảo vệ đội, chống kẹt pha nghỉ và điều chỉnh độ khó động bằng bộ điều khiển áp lực theo quân số. Thứ hai là quy trình sinh địch công bằng trên 21 vùng và 98 điểm neo lọc tầm nhìn, lưới di chuyển cùng tầng và khoảng thoáng, kết hợp phân khe cận chiến và tìm đường ẩn nấp. Thứ ba là đồng bộ mạng FPS chống trễ với dự đoán 60\,Hz, bù trễ 30\,Hz và lưu mốc ghi nguyên tử. Mã nguồn vận hành gồm 225 tệp C\#, được kiểm chứng bởi 846 ca kiểm thử NUnit; toàn bộ 803 ca EditMode đều đạt.
-
-\vspace{1.2cm}
 \begin{flushright}
-\begin{minipage}{0.45\textwidth}
-\centering
-\textbf{Sinh viên thực hiện}\\[0.2cm]
-\textit{(Ký và ghi rõ họ tên)}\\[1.8cm]
-\textbf{\ThesisAuthor}
-\end{minipage}
+\begin{tabular}{@{}c@{}}
+Sinh viên thực hiện\\
+\textit{(Ký và ghi rõ họ tên)}\\[-0.6cm]
+\includegraphics[width=6cm]{\subfix{../Hinhve/Signature.png}}\\[-0.6cm]
+Đỗ Hoàng Minh Hiếu
+\end{tabular}
 \end{flushright}
+
 \end{document}
