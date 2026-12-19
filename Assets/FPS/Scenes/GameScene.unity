@@ -406731,7 +406731,7 @@ GameObject:
   - component: {fileID: 1024454066}
   - component: {fileID: 1024454067}
   m_Layer: 0
-  m_Name: ServiceDockEnding
+  m_Name: HelicopterReport
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -406768,8 +406768,6 @@ PlayableDirector:
   m_DirectorUpdateMode: 1
   m_InitialTime: 0
   m_SceneBindings:
-  - key: {fileID: 8192852231770682784, guid: 38377965f16abcd4eac01d6bd83861d0, type: 2}
-    value: {fileID: 1116961454}
   - key: {fileID: -8630263904864975950, guid: 38377965f16abcd4eac01d6bd83861d0, type: 2}
     value: {fileID: 1360826397}
   m_ExposedReferences:
@@ -441737,7 +441735,7 @@ GameObject:
   - component: {fileID: 1116961453}
   - component: {fileID: 1116961454}
   m_Layer: 0
-  m_Name: Dock Shot
+  m_Name: Reporter Shot
   m_TagString: Untagged
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
@@ -519034,67 +519032,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.CampaignMissionController
   ShowTopMostFoldoutHeaderGroup: 1
-  dockFormations:
-  - {fileID: 356589659}
-  - {fileID: 1590704104}
-  - {fileID: 1175693610}
-  - {fileID: 580585965}
-  dockModels:
-  - {fileID: 217747371313782601, guid: 70b1a021a2abd5f40af887304fda94da, type: 3}
-  - {fileID: 2592519896934491540, guid: edc140f729a30af448648da7571cdff6, type: 3}
-  - {fileID: 107458655324567473, guid: 8d9fd231a99d8304db24f73c7f321827, type: 3}
-  - {fileID: 7701968422874108204, guid: 22d03af2fdda4cc4eb395d337be0da96, type: 3}
-  dockWalkSpeed:
-    serializedVersion: 2
-    m_Curve:
-    - serializedVersion: 3
-      time: 0
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 1.25
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 1.251
-      value: 3.5
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 5.549
-      value: 3.5
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    - serializedVersion: 3
-      time: 5.55
-      value: 0
-      inSlope: 0
-      outSlope: 0
-      tangentMode: 0
-      weightedMode: 0
-      inWeight: 0
-      outWeight: 0
-    m_PreInfinity: 2
-    m_PostInfinity: 2
-    m_RotationOrder: 4
+  cabinOpen: {fileID: 7400000, guid: 500128fc170d4d441b2bc4989ad3b6f4, type: 2}
+  mainRotorSpin: {fileID: 7400000, guid: 7b935ceb9c4b00248819a98c19978c92, type: 2}
+  tailRotorSpin: {fileID: 7400000, guid: aa2638ffc91f9484a8a4faf537cec58b, type: 2}
+  insertionRotor: {fileID: 203721633}
   settings: {fileID: 11400000, guid: e775571356c019d43ae04ccbbb1fc2ba, type: 2}
   chapters:
   - {fileID: 809035208}

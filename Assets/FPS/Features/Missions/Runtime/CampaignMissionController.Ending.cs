@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.Playables;
 
@@ -7,14 +6,15 @@ namespace FPS
 {
     public sealed partial class CampaignMissionController
     {
-        private readonly List<Animator> dockActors = new(4);
-        [SerializeField] private Transform[] dockFormations;
-        [Tooltip("Presentation rigs in PlayerCharacterId order.")]
-        [SerializeField] private Animator[] dockModels;
-        [SerializeField] private AnimationCurve dockWalkSpeed;
-
+        [Header("Closing report · Factory to Northbridge")]
+        [SerializeField] private AnimationClip cabinOpen, mainRotorSpin, tailRotorSpin;
+        [SerializeField] private AudioSource insertionRotor;
+        private Camera reportCamera;
+        private Transform aircraft, rotorRig;
+        private AudioSource reportRotor;
+        private EndingNewsOverlay viewfinder;
+        private readonly InsertionAudio reportListener = new();
         private bool endingFinished, endingStarted;
-        private float previousEndingTime;
         internal bool EndingFinished => endingFinished;
 
         private void TickEnding()
@@ -28,9 +28,15 @@ namespace FPS
             float time = Mathf.Max(0, (float)(Now - phaseStarted.Value));
             double duration = endingDirector != null && endingDirector.playableAsset != null
                 ? endingDirector.playableAsset.duration : settings.endingSeconds;
-            if (endingDirector != null && endingDirector.playableAsset != null)
-                EvaluateEnding(time, duration);
-            if (time < duration || CampaignHUD.Instance?.HasEndingDialogue == true) return;
+            if (time < duration)
+            {
+                if (endingDirector != null && endingDirector.playableAsset != null)
+                    EvaluateEnding(time, duration);
+                return;
+            }
+
+            // A peer joining during the debrief must not start a second recording.
+            StopEnding();
             endingFinished = true;
             SyncCinematicInputBlock();
         }
@@ -42,63 +48,79 @@ namespace FPS
                 endingStarted = true;
                 endingDirector.timeUpdateMode = DirectorUpdateMode.Manual;
                 endingDirector.Play();
+                reportCamera = endingDirector.GetComponentInChildren<Camera>(true);
+                reportCamera.nearClipPlane = .035f;
+                reportCamera.farClipPlane = 450;
+                reportCamera.useOcclusionCulling = false;
+                if (GameAudio.CanPlay && !reportCamera.TryGetComponent<AudioListener>(out _))
+                    reportCamera.gameObject.AddComponent<AudioListener>().enabled = false;
+                // Clone only the opening aircraft visual. Its insertion director and cast stay dormant.
+                aircraft = Instantiate(insertionPresentation.doorModel, endingDirector.transform, false).transform;
+                aircraft.gameObject.SetActive(true);
+                cabinOpen.SampleAnimation(aircraft.gameObject, 0);
+                rotorRig = aircraft.Find("Mi24_Helicopter");
+                viewfinder = new EndingNewsOverlay(endingDirector.transform);
             }
-            if (dockActors.Count == 0 && runSummary?.members != null && runSummary.survivors > 0)
-                CreateDockActors(runSummary);
-            endingDirector.time = Math.Clamp(time, 0d, Math.Max(0d, duration - .001d));
+
+            endingDirector.time = Math.Clamp(time, 0d, duration - .001d);
             endingDirector.Evaluate();
-            AdvanceDockActors((float)endingDirector.time);
+            SampleReportFlight(time);
+            viewfinder.Sample(time);
+            if (!GameAudio.CanPlay) return;
+
+            reportListener.EnsureShotListener(reportCamera);
+            if (reportRotor == null)
+            {
+                reportRotor = Instantiate(insertionRotor, aircraft, false);
+                reportRotor.spatialBlend = 0;
+                reportRotor.playOnAwake = false;
+                reportRotor.gameObject.SetActive(true);
+                reportRotor.time = time % reportRotor.clip.length;
+                reportRotor.Play();
+            }
+            reportRotor.volume = insertionRotor.volume * Mathf.InverseLerp(15, 14, time);
         }
 
-        private void CreateDockActors(CampaignRunSummary summary)
+        private void SampleReportFlight(float time)
         {
-            if (summary.survivors <= 0 || dockFormations == null || dockFormations.Length == 0) return;
-            foreach (var member in summary.members)
-            {
-                if (member == null || member.lifeState != PlayerLifeState.Alive || !member.connected) continue;
-                int index = (int)member.character;
-                if (index >= dockModels.Length || dockModels[index] == null) continue;
-                var actor = Instantiate(dockModels[index], endingDirector.transform, false);
-                actor.name = "Extracted " + member.character;
-                actor.fireEvents = false;
-                actor.Rebind();
-                for (int layer = 1; layer < actor.layerCount; layer++) actor.SetLayerWeight(layer, 0);
-                actor.speed = 0;
-                dockActors.Add(actor);
-                if (dockActors.Count >= summary.survivors || dockActors.Count >= dockFormations.Length) break;
-            }
-            if (dockActors.Count == 0) return;
-            var formation = dockFormations[dockActors.Count - 1];
-            for (int i = 0; i < dockActors.Count; i++)
-            {
-                var actor = dockActors[i];
-                actor.transform.SetParent(formation.GetChild(i), false);
-                actor.transform.SetLocalPositionAndRotation(Vector3.zero, Quaternion.identity);
-                actor.SetBool("Grounded", true);
-            }
-        }
+            // The imported Mi-24 faces local -Z, with the open cabin on -X.
+            float lean = Mathf.SmoothStep(0, 1, time / 2f);
+            float pan = Mathf.SmoothStep(0, 1, (time - .6f) / 2.2f);
+            float approach = Mathf.SmoothStep(0, 1, (time - 5) / 3.5f);
+            float settle = Mathf.SmoothStep(0, 1, (time - 9) / 5);
+            float distance = 28 * time - 1.73f * Mathf.Pow(Mathf.Max(0, time - 8), 2);
+            var heading = Quaternion.Euler(0, 24, 0);
+            var position = new Vector3(-79, 72 - 9 * approach + .42f * Mathf.Sin(time * 1.5f), -131)
+                + heading * Vector3.forward * distance;
+            float bank = 1.1f * Mathf.Sin(time * .92f);
+            aircraft.SetPositionAndRotation(position, heading * Quaternion.Euler(-3, 180, bank));
+            mainRotorSpin.SampleAnimation(rotorRig.gameObject, time % mainRotorSpin.length);
+            tailRotorSpin.SampleAnimation(rotorRig.gameObject, time % tailRotorSpin.length);
 
-        // Advance only the roster-dependent locomotion. Timeline owns the camera and formation.
-        private void AdvanceDockActors(float time)
-        {
-            float speed = dockWalkSpeed.Evaluate(time);
-            float dt = Mathf.Max(0, time - previousEndingTime);
-            previousEndingTime = time;
-            foreach (var actor in dockActors)
-            {
-                actor.SetFloat("Speed", speed);
-                actor.speed = 1;
-                actor.Update(dt);
-                actor.speed = 0;
-            }
+            var eye = aircraft.TransformPoint(-.68f - 1.94f * lean, 1.98f, -3.38f);
+            float pitch = Mathf.Lerp(14, 48, pan) - 18 * approach + 8 * settle;
+            float yaw = Mathf.Lerp(86, 18, pan) - 4 * approach + 15 * settle + 1.3f * Mathf.Sin(time * .71f);
+            var handheld = Quaternion.Euler(.25f * Mathf.Sin(time * 5) + .055f * Mathf.Sin(time * 51),
+                .32f * Mathf.Sin(time * 3.5f), -bank + .15f * Mathf.Sin(time * 7));
+            reportCamera.transform.SetPositionAndRotation(eye, heading * Quaternion.Euler(pitch, yaw, 0) * handheld);
+            reportCamera.fieldOfView = Mathf.Lerp(68, 51, pan) - 6 * approach + 3 * settle;
         }
 
         private void StopEnding()
         {
+            reportListener.Stop();
             if (endingDirector != null && endingDirector.playableGraph.IsValid()) endingDirector.Stop();
-            foreach (var actor in dockActors) if (actor != null) Destroy(actor.gameObject);
-            dockActors.Clear();
-            previousEndingTime = 0;
+            viewfinder?.Dispose();
+            viewfinder = null;
+            if (aircraft != null)
+            {
+                aircraft.gameObject.SetActive(false);
+                if (Application.isPlaying) Destroy(aircraft.gameObject);
+                else DestroyImmediate(aircraft.gameObject);
+            }
+            reportRotor = null;
+            aircraft = rotorRig = null;
+            reportCamera = null;
             endingStarted = endingFinished = false;
         }
     }

@@ -431,52 +431,35 @@ namespace FPS.Tests
                 }
                 var director = (UnityEngine.Playables.PlayableDirector)typeof(CampaignMissionController).GetField("endingDirector",Private).GetValue(mission);
                 var lens = director.GetComponentInChildren<Camera>(true);
-                var actors = new CampaignRunSummary { survivors=2, members=new[]{
-                    new CampaignMemberResult { connected=true, lifeState=PlayerLifeState.Alive, character=PlayerCharacterId.Sage },
-                    new CampaignMemberResult { connected=true, lifeState=PlayerLifeState.Alive, character=PlayerCharacterId.Brimstone }
-                }};
-                director.timeUpdateMode = UnityEngine.Playables.DirectorUpdateMode.Manual;
-                director.Play();
-                Assert.That(director.duration,Is.EqualTo(10d).Within(.01d));
-                var gate = mission.doors.Single(d => d.rule == CampaignDoorRule.Logistics);
-                gate.doorAnimator.SetBool("Open", true);
-                Assert.IsNotNull(gate, "Missing logistics dock gate");
-                Debug.Log($"[Dock] {gate.name} origin {director.transform.position}, forward {director.transform.forward}");
-                typeof(CampaignMissionController).GetMethod("CreateDockActors",Private).Invoke(mission,new object[]{actors});
-                var models = director.GetComponentsInChildren<Animator>().Where(a=>a.name.StartsWith("Extracted ")).ToArray();
-                Assert.AreEqual(2,models.Length);
-                var leg = models[0].GetComponentsInChildren<Transform>().First(b=>b.name=="L_Knee" || b.name=="L_Foot");
-                float low = float.MaxValue, high = float.MinValue;
-                using var posed = new SkinPreview(director.transform);
-                const int fps = 15;
-                var sample = typeof(CampaignMissionController).GetMethod("AdvanceDockActors",Private);
-                var start = lens.transform.position;
-                var partyStart = models[0].transform.position;
-                for(int j=0;j<=10*fps;j++)
+                var sample = typeof(CampaignMissionController).GetMethod("EvaluateEnding", Private);
+                var stop = typeof(CampaignMissionController).GetMethod("StopEnding", Private);
+                double duration = director.playableAsset.duration;
+                Assert.That(duration, Is.EqualTo(15).Within(.01));
+                try
                 {
-                    gate.doorAnimator.Update(j==0 ? 0 : 1f/fps);
-                    director.time = System.Math.Min(j/(double)fps,director.duration-.001d);
-                    director.Evaluate();
-                    sample.Invoke(mission,new object[]{j/(float)fps});
-                    Assert.IsTrue(lens.gameObject.activeInHierarchy);
-                    posed.Update();
-                    if (j>=2*fps && j<=5*fps)
+                    Vector3 factory = default, hospital = default;
+                    for (int second = 0; second < 15; second++)
                     {
-                        float stride = models[0].transform.InverseTransformPoint(leg.position).z;
-                        low = Mathf.Min(low, stride);
-                        high = Mathf.Max(high, stride);
+                        sample.Invoke(mission, new object[] { (float)second, duration });
+                        Assert.IsTrue(lens.isActiveAndEnabled);
+                        if (second >= 3)
+                        {
+                            Assert.Less(lens.transform.forward.y, -.4f);
+                            Assert.Greater(lens.transform.forward.z, .25f);
+                        }
+                        if (second == 4) factory = lens.transform.position;
+                        if (second == 12) hospital = lens.transform.position;
+                        Shot(camera, $"ending-{second:D2}", lens.transform.position,
+                            lens.transform.position + lens.transform.forward, 0, lens.fieldOfView);
                     }
-                    Assert.GreaterOrEqual(lens.transform.localPosition.y,1.69f);
-                    Assert.That(lens.fieldOfView, Is.EqualTo(51f).Within(.01f));
-                    if(j%fps == 0) Shot(camera,$"ending-{j/fps:D2}",lens.transform.position,lens.transform.position+lens.transform.forward,0,lens.fieldOfView);
-                    if(File.Exists(".udk-probe/clip-render"))
-                        ClipFrame(camera,"dock",j,lens.transform.position,lens.transform.forward,lens.fieldOfView);
+                    Assert.Greater(Vector3.Distance(factory, hospital), 150);
+                    // A late peer must land on the same shot without playing the preceding frames.
+                    stop.Invoke(mission, null);
+                    sample.Invoke(mission, new object[] { 12f, duration });
+                    Assert.Less(Vector3.Distance(hospital, lens.transform.position), .001f);
                 }
-                Assert.Greater(Vector3.Distance(start, lens.transform.position), 2.5f);
-                Assert.That(Vector3.Distance(partyStart, models[0].transform.position), Is.EqualTo(4.1f).Within(.02f));
-                director.Stop();
-                Debug.Log($"[Stride] {leg.name} {high-low:F3}m");
-                Assert.Greater(high-low, .05f);
+                finally { stop.Invoke(mission, null); }
+                Assert.IsFalse(lens.isActiveAndEnabled);
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }
         }

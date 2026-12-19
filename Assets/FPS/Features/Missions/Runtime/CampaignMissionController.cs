@@ -309,7 +309,7 @@ namespace FPS
                     : state.chapter == CampaignChapter.Asylum ? CampaignDialogueId.AsylumEncounter : CampaignDialogueId.LabEncounter);
             }
             else if (phase == CampaignPhase.AwaitingParty) EmitDialogue(CampaignDialogueId.Boarding);
-            else if (phase == CampaignPhase.Completed) EmitDialogue(CampaignDialogueId.Completed);
+            else if (phase == CampaignPhase.Completed) ResetDialogueRpc();
         }
 
         private void DiscoverAutomaticFiles()

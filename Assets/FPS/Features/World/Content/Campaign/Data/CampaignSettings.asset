@@ -19,7 +19,7 @@ MonoBehaviour:
   labEncounterSeconds: 90
   labEvidenceTransmitSeconds: 55
   transferSeconds: 6
-  endingSeconds: 10
+  endingSeconds: 15
   disconnectGraceSeconds: 30
   interactionRange: 3.5
   bleedoutSeconds: 30

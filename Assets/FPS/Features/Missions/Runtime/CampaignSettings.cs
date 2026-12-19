@@ -18,7 +18,7 @@ namespace FPS
         [Min(1)] public float boardingTimeoutSeconds = 20;
         [Min(1)] public float tankSpawnTimeoutSeconds = 20;
         [Min(0)] public float transferSeconds = 6;
-        [Min(1)] public float endingSeconds = 10;
+        [Min(1)] public float endingSeconds = 15;
         [Min(1)] public float disconnectGraceSeconds = 30;
         [Min(1)] public float interactionRange = 2.5f;
         [Min(1)] public float bleedoutSeconds = 30;
