@@ -15,10 +15,10 @@ MonoBehaviour:
   difficulty: 1
   stats:
     hpMultiplier: 1
-    damageMultiplier: 0.85
-    speedMultiplier: 0.95
+    damageMultiplier: 1
+    speedMultiplier: 1
     maxConcurrentAttackers: 3
-    spawnIntervalMultiplier: 1.595
-    maxAliveMultiplier: 0.7
-    specialSpawnChance: 0.08
+    spawnIntervalMultiplier: 1.4
+    maxAliveMultiplier: 0.8
+    specialSpawnChance: 0.12
     enableRubberBanding: 0

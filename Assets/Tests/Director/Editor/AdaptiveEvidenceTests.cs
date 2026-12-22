@@ -1,5 +1,7 @@
+using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace FPS.Tests
@@ -131,7 +133,7 @@ namespace FPS.Tests
         }
 
         [TestCase(DifficultyLevel.Easy, .85f, .55f, .8f, 2, 2.3f, .5f, .03f, false)]
-        [TestCase(DifficultyLevel.Medium, 1f, .85f, .95f, 3, 1.595f, .7f, .08f, false)]
+        [TestCase(DifficultyLevel.Medium, 1f, 1f, 1f, 3, 1.4f, .8f, .12f, false)]
         [TestCase(DifficultyLevel.Hard, 1.1f, 1.15f, 1.1f, 4, 1.285f, .9f, .14f, true)]
         [TestCase(DifficultyLevel.Pandemonium, 1.15f, 1.5f, 1.25f, 5, 1.06f, 1.1f, .22f, true)]
         public void TierBalance_AssetsAndDefaultsMatchApprovedValues(
@@ -152,8 +154,25 @@ namespace FPS.Tests
             Assert.That(asset.Stats, Is.EqualTo(expected));
         }
 
+        [Test]
+        public void GameScene_UsesTheApprovedProfileForEveryTier()
+        {
+            var scene = EditorSceneManager.OpenPreviewScene("Assets/FPS/Scenes/GameScene.unity");
+            try
+            {
+                var manager = scene.GetRootGameObjects()
+                    .SelectMany(root => root.GetComponentsInChildren<DifficultyManager>(true)).Single();
+                foreach (DifficultyLevel tier in System.Enum.GetValues(typeof(DifficultyLevel)))
+                    Assert.That(manager.GetStats(tier), Is.EqualTo(StaticDifficultyProfiles.Get(tier)), tier.ToString());
+            }
+            finally
+            {
+                EditorSceneManager.ClosePreviewScene(scene);
+            }
+        }
+
         [TestCase(DifficultyLevel.Easy, .7f, 1f, .35f)]
-        [TestCase(DifficultyLevel.Medium, .85f, 1.1f, .55f)]
+        [TestCase(DifficultyLevel.Medium, .85f, 1.1f, .625f)]
         [TestCase(DifficultyLevel.Hard, .9f, 1.1f, .75f)]
         [TestCase(DifficultyLevel.Pandemonium, .95f, 1.1f, .95f)]
         public void TierBalance_AllPartySizesMeetDemandAndStayAboveCombatFloor(
@@ -199,6 +218,7 @@ namespace FPS.Tests
                 "Assets/FPS/Features/AI/EnemyScalingProfile.asset");
             Assert.That(asset, Is.Not.Null);
             Assert.That(profile, Is.Not.Null);
+            Assert.That(asset.Actuation, Is.EqualTo(DifficultyActuationProfile.SpawnRateOnly));
             var freshPolicy = ScriptableObject.CreateInstance<AdaptiveDifficultyPolicyAsset>();
             var freshProfile = ScriptableObject.CreateInstance<EnemyScalingProfile>();
             var freshStatic = ScriptableObject.CreateInstance<StaticDifficultyProfileAsset>();
@@ -226,11 +246,11 @@ namespace FPS.Tests
                     if (i < 3)
                     {
                         // An easier tier at its DDA ceiling stays below the next tier's nominal load
-                        // (legacy actuation: HP and spawn rate both scale with m), and the next tier
+                        // (authored SpawnRateOnly actuation: only the spawn rate scales with m), and the next tier
                         // eased to its floor stays above this tier's nominal load.
                         var easier = StaticDifficultyProfiles.Get(tier);
                         var harder = StaticDifficultyProfiles.Get((DifficultyLevel)(i + 1));
-                        float Load(DifficultyStats s, float m) => s.hpMultiplier * m * m / s.spawnIntervalMultiplier;
+                        float Load(DifficultyStats s, float m) => s.hpMultiplier * m / s.spawnIntervalMultiplier;
                         float easierNominal = Mathf.Clamp(1f, expectedMin[i], expectedMax[i]);
                         float harderNominal = Mathf.Clamp(1f, expectedMin[i + 1], expectedMax[i + 1]);
                         Assert.That(Load(easier, expectedMax[i]), Is.LessThanOrEqualTo(Load(harder, harderNominal) + 1e-5f));

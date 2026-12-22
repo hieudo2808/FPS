@@ -8,7 +8,7 @@ namespace FPS
         {
             DifficultyLevel.Easy => "Infected hit half as hard and move slower.",
             DifficultyLevel.Hard => "Infected are tougher, faster and hit harder. More specials.",
-            DifficultyLevel.Pandemonium => "Triple health, double damage, up to six attackers.",
+            DifficultyLevel.Pandemonium => "Infected hit 50% harder and move 25% faster. Up to five attack at once.",
             _ => "The intended balance."
         };
     }

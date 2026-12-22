@@ -91,19 +91,19 @@ namespace FPS
 
         private bool SquadNeedsReserve()
         {
-            float health = 0, ammo = 0; int count = 0, downed = 0;
+            float health = 0, lowestAmmo = 1f; int count = 0, downed = 0;
             foreach (var player in supplyWatchers)
             {
                 if (player.LifeState == PlayerLifeState.Downed) { downed++; continue; }
                 if (!player.IsInputReady) continue;
                 health += player.MaxHealth > 0 ? Mathf.Clamp01(player.CurrentHealth / player.MaxHealth) : 1f;
                 var weapons = player.GetComponent<WeaponFireHandler>();
-                ammo += weapons != null ? weapons.ServerCarriedReserveFraction : 1f;
+                if (weapons != null) lowestAmmo = Mathf.Min(lowestAmmo, weapons.ServerPrimaryReserveFraction);
                 count++;
             }
             if (count == 0) return false; // nobody standing could reach a station anyway
             return CampaignRules.SquadNeedsReserve(health / count, downed,
-                lastSquadDownAt < 0 ? -1f : (float)(Now - lastSquadDownAt), ammo / count);
+                lastSquadDownAt < 0 ? -1f : (float)(Now - lastSquadDownAt), lowestAmmo);
         }
 
         // Opens the nearest station whose reserve nobody can currently see. If every candidate is in view, wait.

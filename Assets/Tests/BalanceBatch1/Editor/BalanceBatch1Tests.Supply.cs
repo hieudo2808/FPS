@@ -37,7 +37,7 @@ namespace FPS.Tests
                     for (int party = 1; party <= 4; party++)
                     {
                         Assert.That(ammo.Count(supply => CampaignRules.SupplyWanted(supply.IsDirectorReserve,
-                            supply.tankReserve, supply.minimumPartySize, party, false, false)), Is.EqualTo(3 * party),
+                            supply.tankReserve, supply.minimumPartySize, party, false, false)), Is.EqualTo(3 * Mathf.Max(2, party)),
                             $"{chapter}, party {party}");
                     }
 
@@ -91,7 +91,7 @@ namespace FPS.Tests
             supplyFixture = null;
         }
 
-        [TestCase(1, 3)]
+        [TestCase(1, 6)]
         [TestCase(2, 6)]
         [TestCase(3, 9)]
         [TestCase(4, 12)]
@@ -104,7 +104,6 @@ namespace FPS.Tests
                     cratesPerStation++;
             }
 
-            Assert.That(cratesPerStation, Is.EqualTo(partySize));
             Assert.That(cratesPerStation * 3, Is.EqualTo(expectedCratesPerChapter));
         }
 
@@ -122,6 +121,17 @@ namespace FPS.Tests
             Assert.That(CampaignRules.SupplyWanted(supply.IsDirectorReserve, false, supply.minimumPartySize, 1, true, false), Is.True);
         }
 
+        [TestCase(1f, 0, -1f, 1f, false)]
+        [TestCase(1f, 0, -1f, .2f, false)]
+        [TestCase(1f, 0, -1f, .19f, true)]
+        [TestCase(.49f, 0, -1f, 1f, true)]
+        [TestCase(1f, 1, -1f, 1f, true)]
+        [TestCase(1f, 0, 30f, 1f, true)]
+        [TestCase(1f, 0, 31f, 1f, false)]
+        public void SquadNeedsReserve_UsesLowestPrimaryReserve(
+            float health, int downed, float sinceDown, float lowestPrimary, bool expected) =>
+            Assert.That(CampaignRules.SquadNeedsReserve(health, downed, sinceDown, lowestPrimary), Is.EqualTo(expected));
+
         [TestCase(1)]
         [TestCase(2)]
         [TestCase(3)]
@@ -132,7 +142,7 @@ namespace FPS.Tests
             {
                 Assert.That(CampaignRules.SupplyWanted(false, true, minimumPartySize, partySize, true, false), Is.False);
                 Assert.That(CampaignRules.SupplyWanted(false, true, minimumPartySize, partySize, false, true),
-                    Is.EqualTo(partySize >= minimumPartySize));
+                    Is.EqualTo(Mathf.Max(2, partySize) >= minimumPartySize));
             }
         }
 

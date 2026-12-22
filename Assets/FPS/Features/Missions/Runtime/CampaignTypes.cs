@@ -251,12 +251,12 @@ namespace FPS
         }
 
         /// <summary>The squad is struggling enough for the Director to open a station's reserve.</summary>
-        public static bool SquadNeedsReserve(float averageHealth01, int downed, float secondsSinceLastDown, float averageReserveAmmo01) =>
-            downed > 0 || secondsSinceLastDown >= 0f && secondsSinceLastDown <= 30f || averageHealth01 < .5f || averageReserveAmmo01 < .25f;
+        public static bool SquadNeedsReserve(float averageHealth01, int downed, float secondsSinceLastDown, float lowestPrimaryReserve01) =>
+            downed > 0 || secondsSinceLastDown >= 0f && secondsSinceLastDown <= 30f || averageHealth01 < .5f || lowestPrimaryReserve01 < .2f;
 
-        /// <summary>Base and Tank supplies scale with party size. Tank supplies require an active Tank, and Director reserves require a released station.</summary>
+        /// <summary>Base and Tank supplies scale with party size, and a solo operator gets the two-player set. Tank supplies require an active Tank, and Director reserves require a released station.</summary>
         public static bool SupplyWanted(bool reserve, bool tank, int minimumPartySize, int partySize, bool stationReleased, bool tankActive) =>
-            tank ? tankActive && partySize >= minimumPartySize : reserve ? stationReleased : partySize >= minimumPartySize;
+            tank ? tankActive && Math.Max(2, partySize) >= minimumPartySize : reserve ? stationReleased : Math.Max(2, partySize) >= minimumPartySize;
 
         public static int HintTier(float seconds) => seconds >= 75 ? 3 : seconds >= 45 ? 2 : seconds >= 25 ? 1 : 0;
         public static string HintText(CampaignState state, CampaignObjectiveDefinition definition, float seconds, CampaignContentCatalog catalog)
