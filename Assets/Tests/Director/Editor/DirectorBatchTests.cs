@@ -141,7 +141,7 @@ namespace FPS.Tests
         [Test]
         public void MediumProfileDisablesRubberBanding()
         {
-            var asset = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/FPS/Features/AI/Content/MediumSmartProfile.asset");
+            var asset = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/FPS/Features/AI/Content/Difficulty/StaticDifficulty_Medium.asset");
             Assert.That(asset, Is.Not.Null);
             var property = new SerializedObject(asset).GetIterator();
             bool found = false;

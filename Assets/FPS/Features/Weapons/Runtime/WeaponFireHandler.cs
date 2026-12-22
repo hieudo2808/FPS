@@ -718,11 +718,21 @@ namespace FPS
             return true;
         }
 
-        /// <summary>Reserve carried across every held weapon, 0..1. A squad low on this is running dry.</summary>
-        public float ServerCarriedReserveFraction => GetServerCarriedAmmoFraction(includeMagazine: false);
-        internal float ServerCarriedAmmoFraction => GetServerCarriedAmmoFraction(includeMagazine: true);
+        /// <summary>Primary reserve, 0..1. Sidearm ammo is excluded because crates only refill the primary.</summary>
+        public float ServerPrimaryReserveFraction
+        {
+            get
+            {
+                WeaponData data = GetWeapon(0)?.Data;
+                if (data == null || data.ReserveCapacity <= 0) return 1f;
+                // A slot the server has not touched yet still holds its full starting load.
+                return Mathf.Clamp01((GetServerState(0, false)?.ReserveAmmo ?? data.ReserveCapacity) / (float)data.ReserveCapacity);
+            }
+        }
 
-        private float GetServerCarriedAmmoFraction(bool includeMagazine)
+        internal float ServerCarriedAmmoFraction => GetServerCarriedAmmoFraction();
+
+        private float GetServerCarriedAmmoFraction()
         {
             if (weaponManager == null) weaponManager = GetComponent<WeaponManager>();
             if (weaponManager == null) return 1f;
@@ -735,7 +745,6 @@ namespace FPS
                 // A slot the server has not touched yet still holds its full starting load.
                 carried += Mathf.Min(slotState?.ReserveAmmo ?? data.ReserveCapacity, data.ReserveCapacity);
                 capacity += data.ReserveCapacity;
-                if (!includeMagazine) continue;
                 carried += Mathf.Min(slotState?.MagazineAmmo ?? data.magazineSize, data.magazineSize);
                 capacity += data.magazineSize;
             }

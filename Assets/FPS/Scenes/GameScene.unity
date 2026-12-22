@@ -1038063,14 +1038063,6 @@ PrefabInstance:
       propertyPath: m_Name
       value: DifficultyManager
       objectReference: {fileID: 0}
-    - target: {fileID: 4357608386997946896, guid: 7e7cfb52ecc64cf46b617465bb7b77c6, type: 3}
-      propertyPath: profileOverrides.Array.size
-      value: 1
-      objectReference: {fileID: 0}
-    - target: {fileID: 4357608386997946896, guid: 7e7cfb52ecc64cf46b617465bb7b77c6, type: 3}
-      propertyPath: 'profileOverrides.Array.data[0]'
-      value: 
-      objectReference: {fileID: 11400000, guid: 8d2c5115e3ac7a944bce433c4b993d11, type: 2}
     - target: {fileID: 6402922001398481361, guid: 7e7cfb52ecc64cf46b617465bb7b77c6, type: 3}
       propertyPath: GlobalObjectIdHash
       value: 1765330269
