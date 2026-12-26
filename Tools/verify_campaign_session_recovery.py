@@ -15,13 +15,21 @@ SUITE = "FPS.Tests.CampaignRadio.Editor.CampaignSessionRecoveryTests"
 SAVE_GATE = "Tools/FPS/UI/Save Authored Scenes"
 RUNTIME_SOURCES = (
     "Characters/Player/Runtime/PlayerHealth.cs",
+    "Characters/Player/Runtime/PlayerDamageReceiver.cs",
+    "Characters/Player/Runtime/PlayerSnapshots.cs",
     "Missions/Runtime/CampaignCheckpoint.cs",
     "Missions/Runtime/CampaignMissionController.cs",
+    "Missions/Runtime/CampaignRoster.cs",
+    "Missions/Runtime/CampaignSaves.cs",
     "Networking/Runtime/NetworkGameManager.cs",
-    "Networking/Runtime/NetworkGameManager.CampaignOwner.cs",
-    "Networking/Runtime/NetworkSessionContracts.cs",
+    "Networking/Runtime/CampaignOwnerProof.cs",
+    "Networking/Runtime/OnlineSignIn.cs",
+    "Networking/Runtime/SessionReconnect.cs",
+    "Networking/Runtime/ConnectionApproval.cs",
+    "Networking/Runtime/SessionCoordinator.cs",
     "Networking/Runtime/PlayerSessionRegistry.cs",
     "Weapons/Runtime/WeaponManager.cs",
+    "Weapons/Runtime/PrimaryWeaponSelector.cs",
 )
 
 

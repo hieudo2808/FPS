@@ -4,8 +4,11 @@
 $ErrorActionPreference='Stop'
 $r="$PSScriptRoot/../../Assets/FPS/Features"
 $n="$r/Networking/Runtime"
-$src=Get-Content "$r/Characters/Player/Runtime/PlayerMovement.cs"
-$pay=Get-Content "$n/NetworkPayloads.cs"
+# The probe below plays the part of the player: drop the references between the movement classes.
+$src='ServerCommandQueue','OwnerPrediction'|ForEach-Object{Get-Content "$r/Characters/Player/Runtime/$_.cs"}|
+    ForEach-Object{$_ -replace '\bplayer\.(?:(?:Motor|OwnerInput|Prediction|Commands|AimHistory|Visual)\.)?','' -replace '\bPlayerMovement\.(?=\w)',''}
+$pay=Get-Content "$n/PlayerInputPayload.cs"
+$seq=Get-Content "$n/NetworkSequence.cs"
 $timer=Get-Content "$n/NetworkTimer.cs"
 $policy=Get-Content "$n/NetworkGameplayPolicy.cs"
 function Read-Region($left,$right){
@@ -52,28 +55,27 @@ public int tick,ownerTick; public uint lastProcessedCommand,transferSerial;publi
 public struct PlayerCommandPacket {
 public byte commandCount; public uint transferSerial; public PlayerInputPayload latest,previous1,previous2; public PlayerInputPayload GetCommand(int i)=>i==0?latest:i==1?previous1:previous2;
 }
-$((($pay | Select-Object -Last 13 | Select-Object -First 12) -join [Environment]::NewLine))
+$((($seq | Select-Object -Last 13 | Select-Object -First 12) -join [Environment]::NewLine))
 public class PlayerHealth {public bool CanUseCombat=>true;public bool IsDownedConscious=>false;}
 public class CampaignMissionController {public static CampaignMissionController Instance=>null; public bool BlocksInput=>false;}
 public class Transform {public Vector3 position; public Vector2 eulerAngles;public float rotation;}
 public class Quaternion {public static float Euler(float x,float y,float z)=>y;}
 public class NetworkHardeningConfig {public int MaxFutureInputTicks=2,MaxPastInputTicks=60;}
 public class NetworkHardeningRuntime {public static NetworkHardeningConfig Current=new();}
-public struct ServerRpcParams {public (int SenderClientId,int dummy) Receive;}
 public class Probe {
  const int BUFFER_SIZE=2048,SERVER_INPUT_BUFFER_TICKS=3,STATE_SEND_EVERY_N_TICKS=2,OwnerClientId=0;
- const float TICK_DT=1f/60,reconciliationThreshold=.05f,ownerHardSnapDistance=2,maxVisualCorrectionOffset=.75f;
+ const float TICK_DT=1f/60,reconciliationThreshold=.05f;
  public class NetworkManager {public static class ServerTime {public static int Tick;}}
  Dictionary<int,PlayerInputPayload> pendingInputs=new();
-$(Read-Region 'private readonly List<int> staleInputTicks' 'private ServerAimSample[] serverAimHistory')
- int maxRepeatedInputTicks=6;
- bool serverReplicationStopped=false;
+$(Read-Region 'private readonly List<int> staleInputTicks' 'private readonly PlayerMovement player')
+$(Read-Region 'private int lastSnapshotTick' 'private bool hasConfirmedFireReference')
+ uint transferSerial=0;
  Transform transform=new(),visualRoot=null;
  PlayerStatePayload[] stateBuffer=new PlayerStatePayload[BUFFER_SIZE];
  PlayerInputPayload[] inputBuffer=new PlayerInputPayload[BUFFER_SIZE];
  NetworkTimer networkTimer=new(TICK_DT);
  Queue<(int,PlayerStatePayload)> down=new();
- Vector3 previousTickPosition,currentTickPosition,ownerVisualCorrectionOffset;
+ Vector3 previousTickPosition,currentTickPosition;
  int snaps=0, oldPackets=0, futurePackets=0;
  float planarSpeed; bool aimHeld;
  PlayerHealth GetComponent<T>()=>new();
@@ -82,15 +84,19 @@ $(Read-Region 'private readonly List<int> staleInputTicks' 'private ServerAimSam
  $(Read-Method 'private void CaptureConfirmedFireReference')
  static int PositiveModulo(int t,int n)=>(t%n+n)%n;
  void SendStateClientRpc(PlayerStatePayload s){down.Enqueue((NetworkManager.ServerTime.Tick+4,s));}
+ void AddCorrection(Vector3 visualBefore,float error){}
  PlayerStatePayload CaptureState(int tick)=>new PlayerStatePayload{position=transform.position,tick=tick,lastProcessedCommand=lastProcessedCommandSequence};
  void ApplyAuthoritativeState(PlayerStatePayload s){snaps++;transform.position=s.position;}
  PlayerInputPayload SimulateTick(PlayerInputPayload p,float dt){aimHeld=p.aim;planarSpeed=p.move.y*3.5f;transform.position+=Vector3.UnitZ*planarSpeed*dt; return p;}
-$(Read-Region 'private void SendInputServerRpc' 'public bool TryBuildServerAim')
+$(Read-Region 'internal void Receive' 'internal void ServerTick')
+$(Read-Method 'internal void ServerTick')
+$(Read-Method 'public static bool TrySanitizeInput')
+$(Read-Method 'internal static bool IsFinite')
 
-$(if($src -match 'void AlignOwnerClock'){Read-Method 'private void AlignOwnerClock'})
-$(Read-Region 'private static bool IsFinite' 'internal void StopServerReplicationForDisconnect')
-$(Read-Region 'private int GetMinPendingTick' '// CLIENT RPC')
-$((Read-Method 'private void Reconcile').Replace('.magnitude','.Length()').Replace('ownerVisualCorrectionOffset.normalized','Vector3.Normalize(ownerVisualCorrectionOffset)'))
+$(if($src -match 'void AlignOwnerClock'){Read-Method 'internal void AlignOwnerClock'})
+$(Read-Method 'private int GetMinPendingTick')
+$(Read-Method 'private void CleanupOldInputs')
+$(Read-Method 'internal void Reconcile')
 $(Read-Method 'private void ReplayFrom')
 
  // Một bước đồng hồ tường dài 1/60 giây. Đường về cố định 4 tick, không mất gói.
@@ -98,7 +104,7 @@ $(Read-Method 'private void ReplayFrom')
  public static bool Invalid(){
    var s=new Probe();
    NetworkManager.ServerTime.Tick=42;
-   s.SendInputServerRpc(new PlayerCommandPacket{commandCount=1,latest=new PlayerInputPayload{tick=42,sequence=1}},new ServerRpcParams{Receive=(2,0)});
+   s.Receive(new PlayerCommandPacket{commandCount=1,latest=new PlayerInputPayload{tick=42,sequence=1}},2);
    return s.pendingInputs.Count==0 && !TrySanitizeInput(new PlayerInputPayload{tick=45},42,out _) && !TrySanitizeInput(new PlayerInputPayload{tick=42,yaw=float.NaN},42,out _);
  }
  public static string Run(int uplink, int delta, bool recover, bool stall, int hostFrame=1, bool aimBefore=false,int offset=0,bool loss=false,bool silence=false,bool freeze=false) {
@@ -146,7 +152,7 @@ $(Read-Method 'private void ReplayFrom')
                      if(pkt.latest.tick<s.nextServerTick) s.oldPackets++;
                      else if(pkt.GetCommand(pkt.commandCount-1).tick>s.nextServerTick+2) s.futurePackets++;
                  }
-                 s.SendInputServerRpc(pkt);
+                 s.Receive(pkt,OwnerClientId);
              }
          s.networkTimer.Accumulate(t==60+hostFrame ? hostFrame*TICK_DT : TICK_DT);
          while(s.networkTimer.CanTick()){

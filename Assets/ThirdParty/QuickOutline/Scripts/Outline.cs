@@ -17,7 +17,10 @@ namespace QuickOutline {
 [DisallowMultipleComponent]
 
 public class Outline : MonoBehaviour {
-  private static HashSet<Mesh> registeredMeshes = new HashSet<Mesh>();
+  // FPS: source mesh -> runtime copy carrying the outline data, shared by every renderer of that mesh.
+  // Editing the source itself would make Unity save the change into the mesh asset.
+  private static readonly Dictionary<Mesh, Mesh> outlineMeshes = new Dictionary<Mesh, Mesh>();
+  private static int liveOutlines;
 
   public enum Mode {
     OutlineAll,
@@ -84,6 +87,7 @@ public class Outline : MonoBehaviour {
   private bool needsUpdate;
 
   void Awake() {
+    liveOutlines++;
 
     // Cache renderers
     renderers = GetComponentsInChildren<Renderer>();
@@ -158,6 +162,15 @@ public class Outline : MonoBehaviour {
     // Destroy material instances
     Destroy(outlineMaskMaterial);
     Destroy(outlineFillMaterial);
+
+    // FPS: the last outline releases the mesh copies
+    if (--liveOutlines == 0) {
+      foreach (var mesh in outlineMeshes.Values) {
+        Destroy(mesh);
+      }
+
+      outlineMeshes.Clear();
+    }
   }
 
   void Bake() {
@@ -186,22 +199,26 @@ public class Outline : MonoBehaviour {
     foreach (var meshFilter in GetComponentsInChildren<MeshFilter>()) {
 
       // Skip if smooth normals have already been adopted
-      if (!registeredMeshes.Add(meshFilter.sharedMesh)) {
+      var source = meshFilter.sharedMesh;
+      var created = CreateOutlineMesh(source, out var mesh);
+      meshFilter.sharedMesh = mesh;
+
+      if (!created) {
         continue;
       }
 
       // Retrieve or generate smooth normals
-      var index = bakeKeys.IndexOf(meshFilter.sharedMesh);
-      var smoothNormals = (index >= 0) ? bakeValues[index].data : SmoothNormals(meshFilter.sharedMesh);
+      var index = bakeKeys.IndexOf(source);
+      var smoothNormals = (index >= 0) ? bakeValues[index].data : SmoothNormals(mesh);
 
       // Store smooth normals in UV3
-      meshFilter.sharedMesh.SetUVs(3, smoothNormals);
+      mesh.SetUVs(3, smoothNormals);
 
       // Combine submeshes
       var renderer = meshFilter.GetComponent<Renderer>();
 
       if (renderer != null) {
-        CombineSubmeshes(meshFilter.sharedMesh, renderer.sharedMaterials);
+        CombineSubmeshes(mesh, renderer.sharedMaterials);
       }
     }
 
@@ -209,16 +226,38 @@ public class Outline : MonoBehaviour {
     foreach (var skinnedMeshRenderer in GetComponentsInChildren<SkinnedMeshRenderer>()) {
 
       // Skip if UV3 has already been reset
-      if (!registeredMeshes.Add(skinnedMeshRenderer.sharedMesh)) {
+      var created = CreateOutlineMesh(skinnedMeshRenderer.sharedMesh, out var mesh);
+      skinnedMeshRenderer.sharedMesh = mesh;
+
+      if (!created) {
         continue;
       }
 
       // Clear UV3
-      skinnedMeshRenderer.sharedMesh.uv4 = new Vector2[skinnedMeshRenderer.sharedMesh.vertexCount];
+      mesh.uv4 = new Vector2[mesh.vertexCount];
 
       // Combine submeshes
-      CombineSubmeshes(skinnedMeshRenderer.sharedMesh, skinnedMeshRenderer.sharedMaterials);
+      CombineSubmeshes(mesh, skinnedMeshRenderer.sharedMaterials);
     }
+  }
+
+  // FPS: returns true when the copy is new and still needs its outline data
+  static bool CreateOutlineMesh(Mesh source, out Mesh mesh) {
+
+    // A clone of an outlined object already uses the copy
+    if (outlineMeshes.ContainsValue(source)) {
+      mesh = source;
+      return false;
+    }
+
+    if (outlineMeshes.TryGetValue(source, out mesh)) {
+      return false;
+    }
+
+    mesh = Instantiate(source);
+    mesh.name = source.name + " (Outline)";
+    outlineMeshes.Add(source, mesh);
+    return true;
   }
 
   List<Vector3> SmoothNormals(Mesh mesh) {

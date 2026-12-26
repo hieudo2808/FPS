@@ -18,11 +18,11 @@ if ($LASTEXITCODE){throw 'Compile error'}
 Add-Type -Path (Get-Item Library/PackageCache/com.unity.nuget.mono-cecil*/Mono.Cecil.dll).FullName
 $src="$b/OutbreakProtocol_Data/Managed"
 $probe=[Mono.Cecil.ModuleDefinition]::ReadModule("$m/RelayProbe.dll")
-$fps=[Mono.Cecil.ModuleDefinition]::ReadModule("$src/FPS.dll")
 $resolver=[Mono.Cecil.DefaultAssemblyResolver]::new()
 $resolver.AddSearchDirectory($src)
 $rp=[Mono.Cecil.ReaderParameters]::new()
 $rp.AssemblyResolver=$resolver
+$fps=[Mono.Cecil.ModuleDefinition]::ReadModule("$src/FPS.dll",$rp)
 $ngo=[Mono.Cecil.ModuleDefinition]::ReadModule("$src/Unity.Netcode.Runtime.dll",$rp)
 $op=[Mono.Cecil.Cil.OpCodes]
 function Get-MethodByName($module,$tn,$mn){
@@ -43,20 +43,24 @@ function Add-ProbeEntry($type,$fn,$call,$n=0,$replace=$false,$edge=$false) {
 }
 Add-ProbeEntry NetworkGameManager Awake Boot
 Add-ProbeEntry NetworkGameManager LateUpdate Tick
-Add-ProbeEntry PlayerMovement Reconcile Snapshot -1
-Add-ProbeEntry PlayerMovement ApplyAuthoritativeState Correction -1
+Add-ProbeEntry OwnerPrediction Reconcile Snapshot -1
+Add-ProbeEntry MovementMotor ApplyAuthoritativeState Correction -1
 Add-ProbeEntry PlayerMovement SendInputServerRpc Received 2
 Add-ProbeEntry PlayerHealth RelocateCampaign Edge 1 $false $true
 Add-ProbeEntry PlayerHealth OnInputReadyChanged Edge 1 $false $true
-foreach($fn in 'OnNetworkSpawn','ApplyPrimaryWeapon','HandleCombatAvailabilityChanged','ResetThirdPersonActionState','TriggerAnimation'){
+foreach($fn in 'OnNetworkSpawn','HandleCombatAvailabilityChanged'){
  Add-ProbeEntry WeaponManager $fn Watch 1 $false $true
+}
+Add-ProbeEntry PrimaryWeaponSelector ApplyPrimaryWeapon WatchHelper 1 $false $true
+foreach($fn in 'ResetThirdPersonActionState','TriggerAnimation'){
+ Add-ProbeEntry ThirdPersonWeaponActions $fn WatchHelper 1 $false $true
 }
 Add-ProbeEntry PlayerVisibilityController RefreshWeaponVisibility Watch 1 $false $true
 Add-ProbeEntry WeaponFireHandler OnNetworkSpawn Watch 1 $false $true
 foreach($pair in 'GetMove Move','GetFireInput Fire','GetFireInputDown FireDown','GetAimInput Aim','GetAimInputDown AimDown'){
  $p=$pair.Split(' ');Add-ProbeEntry InputManager $p[0] $p[1] 0 $true
 }
-$sm=($fps.Types|Where-Object Name -eq NetworkGameManager).NestedTypes|Where-Object Name -like '<StartHostGameAsync>*'
+$sm=($fps.Types|Where-Object Name -eq SessionStarter).NestedTypes|Where-Object Name -like '<StartHostGameAsync>*'
 $method=$sm.Methods|Where-Object Name -eq 'MoveNext'
 $il=$method.Body.GetILProcessor()
 $newOpt= $method.Body.Instructions |Where-Object {$_.OpCode -eq $op::Newobj -and $_.Operand.DeclaringType.Name -eq 'SessionOptions'}
@@ -69,7 +73,7 @@ $il=$method.Body.GetILProcessor()
 $at=$method.Body.Instructions[-1]
 if($at.OpCode -ne $op::Ret){throw 'UTP'}
 $il.InsertBefore($at,$il.Create($op::Call,(Get-ProbeCall $ngo Shape)))
-Add-ProbeEntry WeaponFireHandler PublishFireResult FireResult 2
+Add-ProbeEntry WeaponStatePublisher PublishFireResult FireResult 2
 $method=Get-MethodByName $fps LagCompensationManager TryResolveRewindTime
 $il=$method.Body.GetILProcessor()
 $at=$method.Body.Instructions[0]

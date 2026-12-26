@@ -2,7 +2,16 @@
 $ErrorActionPreference='Stop'
 $f="$PSScriptRoot/../../Assets/FPS/Features"
 $stack=Get-Content "$f/UI/Runtime/UiStateStack.cs" -Raw
-$menu=Get-Content "$f/UI/Runtime/InGameMenuUI.cs"
+$menu=Get-Content "$f/UI/Runtime/InGameMenuUI.cs" -Raw
+$exit=Get-Content "$f/Networking/Runtime/SessionExit.cs" -Raw
+$overlay=Get-Content "$f/Networking/Runtime/SceneLoadingOverlay.cs" -Raw
+function Read-Code([string]$source,[string]$pattern) {
+    $found=[regex]::Match($source,"(?s)$pattern")
+    if(!$found.Success){throw "Not found: $pattern"}
+    $found.Value
+}
+# Leaving frees the cursor inside Disconnect, so compile the real path up to that call. It must come before the first await.
+$leave=(Read-Code $exit '(?<=async Task DisconnectAsync\(\)\s*\{)((?!await).)*?BeginMenuLoading\(\);')
 $code=@"
 $stack
 namespace UnityEngine {
@@ -10,8 +19,7 @@ namespace UnityEngine {
         public Transform transform=new();
         public bool activeInHierarchy=true;
         public void SetActive(bool state)=>activeInHierarchy=state;
-        public T GetComponent<T>() where T:class=>null;
-        public T AddComponent<T>() where T:new()=>new();
+        public T GetComponent<T>() where T:new()=>new();
         public T[] GetComponentsInChildren<T>()=>Array.Empty<T>();
     }
     public class Transform { public bool IsChildOf(Transform t)=>false; }
@@ -41,12 +49,27 @@ namespace UnityEngine.UI {
 }
 namespace FPS {
     public static class InputManager { public static bool GameplayInputBlocked; }
+    public enum SessionState { InMatch,ShuttingDown }
+    public class SceneLoadingOverlay {
+        enum LoadingDestination { Menu }
+        bool NeedsMenuLoad=>true;
+        void ShowSceneLoading(LoadingDestination d){}
+        $(Read-Code $overlay 'internal void BeginMenuLoading\(\).*?\n        }')
+    }
     public class NetworkGameManager {
         public static NetworkGameManager Instance=new();
-        public void Disconnect(){}
+        public SessionState State;
+        public bool intentionalShutdown;
+        public SceneLoadingOverlay LoadingOverlay=new();
+        public string pendingMenuNotice;
+        NetworkGameManager game=>this;
+        public void Disconnect(){
+            $leave
+        }
     }
     public class Trial {
-        $([regex]::Match(($menu -join [Environment]::NewLine),'(?s)public void LeaveMatch\(\).*?\n        }').Value)
+        $(Read-Code $menu 'private static void ClearUiSelection\(\).*?\n        }')
+        $(Read-Code $menu 'public void LeaveMatch\(\).*?\n        }')
         public string Pointers(CursorLockMode start){
             Cursor.lockState=start;
             UiStateStack.Push(UiScreen.Pause,new(),null);
@@ -54,7 +77,7 @@ namespace FPS {
             string s=$"C# | start={start} confirm={Cursor.lockState}";
             LeaveMatch();
             s+=$" leave={Cursor.lockState}";
-            UiStateStack.Clear(); // OnSceneChanged, dòng 45
+            UiStateStack.Clear(); // OnSceneChanged
             return s+$" scene={Cursor.lockState}";
         }
     }

@@ -144,7 +144,7 @@ public static class RelayProbe {
   public static Vector2 Move()=>!InputManager.GameplayInputBlocked && t>=0 && t<3 ? (id==0?Vector2.down:Vector2.up):Vector2.zero;
   public static bool Fire()=>id==1&&t>=4&&t<5.2;
   public static bool FireDown()=>Time.frameCount==shootFrame;
-  public static void FireResult(WeaponFireHandler h,FireRejectReason result){Log("FIRE owner="+h.OwnerClientId+" result="+result);}
+  public static void FireResult(WeaponStatePublisher p,FireRejectReason result){Log("FIRE owner="+p.Handler.OwnerClientId+" result="+result);}
   static CursorLockMode prevLock=(CursorLockMode)99;
   public static void Lock(CursorLockMode requested){
     if(requested!=prevLock){Log("CURSOR request="+requested+" by="+new System.Diagnostics.StackTrace().GetFrame(1).GetMethod().Name);prevLock=requested;}
@@ -166,21 +166,24 @@ public static class RelayProbe {
     newest[k]=p.latest.tick;
     int actual=NetworkManager.Singleton.ServerTime.Tick;
     if(!firstRx.ContainsKey(k))firstRx[k]=actual;
-    if(counts[k]<=4||counts[k]%300==0)Log($"RX k={k} count={counts[k]} clock={actual} latest={p.latest.tick} seq={p.latest.sequence} expect={Read(m,"nextServerTick")} delta={p.latest.tick-actual}");
-    if(!(bool)Read(m,"hasStartedServerTicking"))return;
-    int n=(int)Read(m,"nextServerTick");
+    if(counts[k]<=4||counts[k]%300==0)Log($"RX k={k} count={counts[k]} clock={actual} latest={p.latest.tick} seq={p.latest.sequence} expect={Read(m.Commands,"nextServerTick")} delta={p.latest.tick-actual}");
+    if(!(bool)Read(m.Commands,"hasStartedServerTicking"))return;
+    int n=(int)Read(m.Commands,"nextServerTick");
     if(p.latest.tick<n)late[k]=Val(late,k)+1;
     else if(p.GetCommand(p.commandCount-1).tick>n+2)early[k]=Val(early,k)+1;
   }
   public static void Edge(PlayerHealth p,string method){
     if(p!=null)Log("EVENT player="+p.OwnerClientId+" action="+method+" ready="+p.IsInputReady);
   }
-  public static void Watch(NetworkBehaviour p,string method){
+  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] public static void Watch(NetworkBehaviour p,string method)=>WatchAt(p,method);
+  // Weapon helpers are plain classes: watch the WeaponManager that owns them.
+  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] public static void WatchHelper(object helper,string method)=>WatchAt((NetworkBehaviour)Read(helper,"manager"),method);
+  [System.Runtime.CompilerServices.MethodImpl(System.Runtime.CompilerServices.MethodImplOptions.NoInlining)] static void WatchAt(NetworkBehaviour p,string method){
     if(id!=0||p==null)return;
     var w=p.GetComponent<WeaponManager>();
     if(w==null)return;
     var a=p.GetComponent<PlayerMovement>()?.CharacterAnimation;
-    Log($"WATCH k={p.OwnerClientId} enter={p.GetType().Name}.{method} primary={w.ActivePrimaryWeaponId} current={w.CurrentWeapon?.name} slot={w.CurrentWeaponIndex} ctl={a?.runtimeAnimatorController?.name} pending={Read(w,"thirdPersonEquipCompletionPending")} caller={new System.Diagnostics.StackTrace().GetFrame(2)?.GetMethod()?.Name}");
+    Log($"WATCH k={p.OwnerClientId} enter={p.GetType().Name}.{method} primary={w.ActivePrimaryWeaponId} current={w.CurrentWeapon?.name} slot={w.CurrentWeaponIndex} ctl={a?.runtimeAnimatorController?.name} pending={Read(w.ThirdPerson,"thirdPersonEquipCompletionPending")} caller={new System.Diagnostics.StackTrace().GetFrame(3)?.GetMethod()?.Name}");
   }
   public static void Tick(){
     if(!init)return;
@@ -348,6 +351,6 @@ public static class RelayProbe {
       }
     }
     var fire=p.GetComponent<WeaponFireHandler>();
-    Log($"S t={t:F2} k={k} ready={p.IsInputReady} x={pos.x:F3} z={pos.z:F3} clock={NetworkManager.Singleton.ServerTime.Tick} tick={m.CurrentSimulationTick} latest={Val(newest,k)} next={Read(m,"nextServerTick")} ack={Read(m,"lastProcessedCommandSequence")} sent={Read(m,"localCommandSequence")} confirmed={confirmed} repeat={Read(m,"repeatedInputTicks")} rx={Val(counts,k)} late={Val(late,k)} early={Val(early,k)} snap={corrections} yInput={m.MoveInput.y:F1} aim={Read(m,"aimHeld")} pending={Read(w,"thirdPersonEquipCompletionPending")} anim={states} ammo={(id==0&&fire!=null?fire.ServerMagazineAmmo:0)}{details} epoch={Read(m,"transferSerial")} netOffset={Read(m,"tickOffset")} ctrl={w.ActivePrimaryWeaponId}");
+    Log($"S t={t:F2} k={k} ready={p.IsInputReady} x={pos.x:F3} z={pos.z:F3} clock={NetworkManager.Singleton.ServerTime.Tick} tick={m.CurrentSimulationTick} latest={Val(newest,k)} next={Read(m.Commands,"nextServerTick")} ack={Read(m.Commands,"lastProcessedCommandSequence")} sent={Read(m.OwnerInput,"localCommandSequence")} confirmed={confirmed} repeat={Read(m.Commands,"repeatedInputTicks")} rx={Val(counts,k)} late={Val(late,k)} early={Val(early,k)} snap={corrections} yInput={m.MoveInput.y:F1} aim={Read(m.Motor,"aimHeld")} pending={Read(w.ThirdPerson,"thirdPersonEquipCompletionPending")} anim={states} ammo={(id==0&&fire!=null?fire.ServerMagazineAmmo:0)}{details} epoch={Read(m,"transferSerial")} netOffset={Read(m.Prediction,"tickOffset")} ctrl={w.ActivePrimaryWeaponId}");
   }
 }

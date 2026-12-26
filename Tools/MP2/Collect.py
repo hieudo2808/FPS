@@ -8,7 +8,7 @@ def clean(s):
     if any(t in s.lower() for t in ["token","joincode","allocationid","authorization","password","secret"]):return
     if s.startswith("[MP1] "):
         return s[:1250] if "NV class=" in s else s[:700]
-    if s.startswith(("[ServicesCore]: System.NullReferenceException","  at Unity.Services.Multiplayer.NetworkManagerSession.","Receive queue is full","Transport failure!","[Relay] Transport failure","NetworkVariable is written","Received error message from Relay","NullReferenceException","  at FPS.CampaignHUD","  at FPS.Hud","[Services] The session was never started")):return s[:350]
+    if s.startswith(("[ServicesCore]: System.NullReferenceException","  at Unity.Services.Multiplayer.NetworkManagerSession.","Receive queue is full","Transport failure!","[Relay] Transport failure","NetworkVariable is written","Received error message from Relay","NullReferenceException","  at FPS.CampaignHUD","  at FPS.CampaignHud","  at FPS.CampaignReader","  at FPS.CampaignTerminalFocus","  at FPS.Hud","[Services] The session was never started")):return s[:350]
     if "session was never started" in s:return "session was never started"
 def num(x):return float(x["t"])
 def parse(file):

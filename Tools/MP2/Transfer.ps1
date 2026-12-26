@@ -1,10 +1,14 @@
 # Verify every path that clears prediction also advances the shared generation.
 $ErrorActionPreference='Stop'
-$src=Get-Content "$PSScriptRoot/../../Assets/FPS/Features/Characters/Player/Runtime/PlayerHealth.cs" -Raw
+$runtime="$PSScriptRoot/../../Assets/FPS/Features/Characters/Player/Runtime"
+$src=Get-Content "$runtime/PlayerHealth.cs" -Raw
 $fail=$false
-foreach($method in 'RelocateCampaign','Respawn','ApplyPreparedSnapshotServer'){
-    $body=[regex]::Match($src,"(?s)void $method\(.*?\n        }").Value
-    $ok=$body -match 'BeginTransfer\(\).*' -and $body.IndexOf('BeginTransfer()') -lt $body.IndexOf('ApplyRespawnPose(')
+foreach($pair in 'PlayerRelocation RelocateCampaign','PlayerLife Respawn','PlayerSnapshots ApplyPreparedSnapshotServer'){
+    $class,$method=$pair.Split(' ')
+    $body=[regex]::Match((Get-Content "$runtime/$class.cs" -Raw),"(?s)void $method\(.*?\n        }").Value
+    # ApplyCampaignPose turns the owner's camera, then calls ApplyRespawnPose.
+    $pose=[regex]::Match($body,'Apply(Respawn|Campaign)Pose\(')
+    $ok=$body.Contains('BeginTransfer()') -and $pose.Success -and $body.IndexOf('BeginTransfer()') -lt $pose.Index
     "$method advances before pose = $ok"
     if(!$ok){$fail=$true}
 }
