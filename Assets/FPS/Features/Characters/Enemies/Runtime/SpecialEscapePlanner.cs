@@ -1,25 +1,9 @@
 using System.Collections.Generic;
-using UnityEngine;
 using UnityEngine.AI;
+using UnityEngine;
 
 namespace FPS
 {
-    public readonly struct SpecialEscapePlan
-    {
-        public SpecialEscapePlan(Vector3 destination, bool fullyHidden, float exposureScore, float pathLength)
-        {
-            Destination = destination;
-            FullyHidden = fullyHidden;
-            ExposureScore = exposureScore;
-            PathLength = pathLength;
-        }
-
-        public Vector3 Destination { get; }
-        public bool FullyHidden { get; }
-        public float ExposureScore { get; }
-        public float PathLength { get; }
-    }
-
     /// <summary>
     /// Small allocation-bounded planner shared by special infected that need to break team LOS.
     /// It is intentionally not a global service: each brain owns one planner and its reusable path.
@@ -99,7 +83,7 @@ namespace FPS
                     found = true;
                     foundHidden = fullyHidden;
                     bestScore = score;
-                    plan = new SpecialEscapePlan(hit.position, fullyHidden, exposedLength, pathLength);
+                    plan = new SpecialEscapePlan(hit.position);
                 }
             }
 
@@ -226,5 +210,12 @@ namespace FPS
             float alignment = Vector3.Dot(finalDirection, preferredDirection);
             return alignment < -0.25f ? 15f : 0f;
         }
+    }
+
+    public readonly struct SpecialEscapePlan
+    {
+        public SpecialEscapePlan(Vector3 destination) => Destination = destination;
+
+        public Vector3 Destination { get; }
     }
 }

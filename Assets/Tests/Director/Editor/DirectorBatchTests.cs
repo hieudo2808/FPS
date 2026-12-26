@@ -9,47 +9,9 @@ using UnityEngine;
 
 namespace FPS.Tests
 {
-    /// <summary>Director batch 1 of the QA audit: D1-03, D1-04, D1-06, D1-07, D1-08, D1-09.</summary>
+    /// <summary>Director batch 1 of the QA audit: D1-04, D1-06, D1-07, D1-08, D1-09.</summary>
     public sealed class DirectorBatchTests
     {
-        // ---- D1-03: support players count toward the team score
-
-        private static PlayerPerformanceSample Strong(ulong id) =>
-            PlayerPerformanceSample.Create(id, .5f, .1f, 0f, .6f, 40, 10, 0, 60f, .1f);
-
-        private static PlayerPerformanceSample Support(ulong id, float exposure) =>
-            PlayerPerformanceSample.Create(id, 0f, .2f, 0f, 0f, 30, 0, 0, exposure, .2f);
-
-        private static DynamicDifficultyEvaluation Evaluate(params PlayerPerformanceSample[] samples) =>
-            new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default).Evaluate(DifficultyLevel.Medium, samples, true);
-
-        [Test]
-        public void SupportPlayerWithExposureCountsAsNeutral()
-        {
-            var strongOnly = Evaluate(Strong(1), Strong(2), Strong(3));
-            var withSupport = Evaluate(Strong(1), Strong(2), Strong(3), Support(4, 30f));
-            Assert.That(withSupport.HasEvidence, Is.True);
-            Assert.That(withSupport.TeamPerformanceScore, Is.LessThan(strongOnly.TeamPerformanceScore),
-                "the neutral support score must pull the weakest-player term down");
-            Assert.That(withSupport.TeamPerformanceScore, Is.GreaterThanOrEqualTo(DynamicDifficultyPolicy.Default.NeutralScore - .0001f));
-        }
-
-        [Test]
-        public void SupportPlayerUnderMinimumExposureIsStillSkipped()
-        {
-            var strongOnly = Evaluate(Strong(1), Strong(2), Strong(3));
-            var brief = Evaluate(Strong(1), Strong(2), Strong(3), Support(4, 10f));
-            Assert.That(brief.TeamPerformanceScore, Is.EqualTo(strongOnly.TeamPerformanceScore).Within(.0001f));
-        }
-
-        [Test]
-        public void SupportPlayersAloneCreateNoEvidence()
-        {
-            var result = Evaluate(Support(1, 40f), Support(2, 40f));
-            Assert.That(result.HasEvidence, Is.False);
-            Assert.That(result.Updated, Is.False);
-        }
-
         // ---- D1-06: Relax cannot last forever
 
         private static readonly DirectorInput HeldLow =
@@ -102,7 +64,6 @@ namespace FPS.Tests
         {
             Assert.That(DirectorPolicy.Default.MaxRelaxSeconds, Is.EqualTo(45f));
             Assert.That(DirectorPolicy.Default.ProtectionCooldownSeconds, Is.EqualTo(20f));
-            Assert.That(DynamicDifficultyPolicy.Default.MinimumExposureSeconds, Is.EqualTo(20f));
         }
 
         private static string[] SplitCsv(string row)
@@ -138,20 +99,24 @@ namespace FPS.Tests
 
         // ---- D1-07: no rubber-banding on Medium
 
-        [Test]
-        public void MediumProfileDisablesRubberBanding()
+        [TestCase(DifficultyLevel.Easy, false)]
+        [TestCase(DifficultyLevel.Medium, false)]
+        [TestCase(DifficultyLevel.Hard, true)]
+        [TestCase(DifficultyLevel.Pandemonium, true)]
+        public void MatchUsesTheBalancedProfileOfEachTier(DifficultyLevel level, bool rubberBanding)
         {
-            var asset = AssetDatabase.LoadAssetAtPath<ScriptableObject>("Assets/FPS/Features/AI/Content/MediumSmartProfile.asset");
-            Assert.That(asset, Is.Not.Null);
-            var property = new SerializedObject(asset).GetIterator();
-            bool found = false;
-            while (property.Next(true))
-            {
-                if (property.name != "enableRubberBanding") continue;
-                found = true;
-                Assert.That(property.boolValue, Is.False);
-            }
-            Assert.That(found, Is.True);
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>("Assets/FPS/Features/World/Content/DifficultyManager.prefab");
+            var asset = AssetDatabase.LoadAssetAtPath<StaticDifficultyProfileAsset>(
+                $"Assets/FPS/Features/AI/Content/Difficulty/StaticDifficulty_{level}.asset");
+            Assert.That(prefab.GetComponent<DifficultyManager>().GetStats(level), Is.EqualTo(asset.Stats));
+            Assert.That(asset.Stats.enableRubberBanding, Is.EqualTo(rubberBanding));
+        }
+
+        [Test]
+        public void GameSceneKeepsTheDifficultyProfilesOfThePrefab()
+        {
+            // A scene override kept Medium on its pre-balance numbers until 2026-12-25.
+            Assert.That(System.IO.File.ReadAllText("Assets/FPS/Scenes/GameScene.unity").Contains("profileOverrides"), Is.False);
         }
 
         // ---- D1-09: telemetry aggregation does not allocate once warmed up
@@ -161,16 +126,16 @@ namespace FPS.Tests
         {
             var aggregator = new ServerTelemetryAggregator();
             var id = new SessionPlayerId(7);
-            aggregator.RecordShot(id, 5, true);
-            aggregator.RecordShot(id, 3, false);
-            aggregator.RecordShot(id, 3, true);
+            aggregator.RecordShot(id, 5);
+            aggregator.RecordShot(id, 3);
+            aggregator.RecordShot(id, 3);
             var sealedTicks = new List<int>();
             var shots = new List<int>();
             aggregator.SealBefore(6, s => { sealedTicks.Add(s.ServerTick); shots.Add(s.ShotsFired); });
             Assert.That(sealedTicks, Is.EqualTo(new[] { 3, 5 }));
             Assert.That(shots, Is.EqualTo(new[] { 2, 1 }));
             Assert.That(aggregator.PendingTickCount, Is.EqualTo(0));
-            aggregator.RecordShot(id, 8, true);
+            aggregator.RecordShot(id, 8);
             aggregator.SealBefore(9, s => shots.Add(s.ShotsFired));
             Assert.That(shots[shots.Count - 1], Is.EqualTo(1), "a recycled accumulator must start empty");
         }
@@ -187,9 +152,9 @@ namespace FPS.Tests
             {
                 for (int tick = from; tick < to; tick++)
                 {
-                    aggregator.RecordShot(first, tick, true);
-                    aggregator.RecordHealth(second, tick, 90f, 5f);
-                    aggregator.RecordShot(second, tick + 1, false);
+                    aggregator.RecordShot(first, tick);
+                    aggregator.RecordDamage(second, tick, 5f);
+                    aggregator.RecordShot(second, tick + 1);
                     aggregator.SealBefore(tick + 1, sink);
                 }
             }
@@ -197,6 +162,53 @@ namespace FPS.Tests
             // GC.GetAllocatedBytesForCurrentThread reports 0 in the Editor; the Unity GC.Alloc recorder does not.
             Assert.That(() => Run(100, 400), AllocIs.Not.AllocatingGCMemory());
             Assert.That(sealedCount, Is.GreaterThan(0));
+        }
+
+        // ---- Specials arrive regularly instead of once per match
+
+        private static SpecialInfectedRegistry Registry(GameObject host, GameObject prefab, out List<SpecialInfectedData> types)
+        {
+            var registry = host.AddComponent<SpecialInfectedRegistry>();
+            types = new List<SpecialInfectedData>();
+            foreach (var type in new[] { SpecialType.Screamer, SpecialType.Infector })
+                types.Add(new SpecialInfectedData { type = type, prefab = prefab, cooldown = -1000f, spawnWeight = type == SpecialType.Screamer ? 100f : .01f,
+                    implementationState = SpecialImplementationState.Playable });
+            Set(registry, "specialTypes", types);
+            return registry;
+        }
+
+        private static void Set(object target, string field, object value) =>
+            target.GetType().GetField(field, System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic).SetValue(target, value);
+
+        [Test]
+        public void SpecialTypesAlternateWhateverTheirWeight()
+        {
+            var host = new GameObject("registry"); var prefab = new GameObject("special");
+            try
+            {
+                var registry = Registry(host, prefab, out var types);
+                types[0].lastSpawnTime = 5f;
+                for (int i = 0; i < 40; i++) Assert.That(registry.GetRandomSpecial().type, Is.EqualTo(SpecialType.Infector));
+                types[1].lastSpawnTime = 6f;
+                for (int i = 0; i < 40; i++) Assert.That(registry.GetRandomSpecial().type, Is.EqualTo(SpecialType.Screamer));
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); UnityEngine.Object.DestroyImmediate(prefab); }
+        }
+
+        [Test]
+        public void SpecialBecomesOverdueOnlyAfterTheLongestGap()
+        {
+            var host = new GameObject("registry"); var prefab = new GameObject("special");
+            try
+            {
+                var registry = Registry(host, prefab, out _);
+                Set(registry, "maxTimeBetweenSpecials", 90f);
+                Set(registry, "lastSpecialSpawnTime", Time.time - 89f);
+                Assert.That(registry.SpecialOverdue, Is.False);
+                Set(registry, "lastSpecialSpawnTime", Time.time - 91f);
+                Assert.That(registry.SpecialOverdue, Is.True);
+            }
+            finally { UnityEngine.Object.DestroyImmediate(host); UnityEngine.Object.DestroyImmediate(prefab); }
         }
     }
 }

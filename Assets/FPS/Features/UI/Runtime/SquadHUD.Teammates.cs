@@ -1,9 +1,9 @@
-using System;
 using System.Collections.Generic;
+using System;
 using TMPro;
-using Outline = QuickOutline.Outline;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
+using Outline = QuickOutline.Outline;
 
 namespace FPS
 {
@@ -20,7 +20,6 @@ namespace FPS
         {
             public PlayerHealth player;
             public Outline[] outlines = Array.Empty<Outline>();
-            public (SkinnedMeshRenderer skin, Mesh original, Mesh copy)[] meshes = Array.Empty<(SkinnedMeshRenderer, Mesh, Mesh)>();
             public bool shown;
             public float hiddenSince = -1f;
             public Color color;
@@ -70,20 +69,12 @@ namespace FPS
                     outline.enabled = outlineVisible;
                 }
             }
-            UpdateTag(row, marker, show);
+            UpdateTag(marker, show);
         }
 
-        /// <summary>Outlines go on the third-person body meshes only, never on the hidden first-person arms.</summary>
+        /// <summary>The Outline components are authored (disabled) on the third-person body meshes of each player prefab.</summary>
         private static void Attach(TeammateMarker marker, PlayerHealth player)
         {
-            foreach (Outline outline in marker.outlines)
-                if (outline != null) Destroy(outline);
-            foreach (var (skin, original, copy) in marker.meshes)
-            {
-                if (skin != null && skin.sharedMesh == copy) skin.sharedMesh = original;
-                Destroy(copy);
-            }
-            marker.meshes = Array.Empty<(SkinnedMeshRenderer, Mesh, Mesh)>();
             marker.player = player;
             marker.shown = false;
             marker.hiddenSince = -1f;
@@ -94,14 +85,10 @@ namespace FPS
 
             GameObject arms = player.GetComponentInChildren<PlayerVisibilityController>(true)?.FirstPersonArms;
             var outlines = new List<Outline>();
-            var meshes = new List<(SkinnedMeshRenderer, Mesh, Mesh)>();
             foreach (SkinnedMeshRenderer skin in player.GetComponentsInChildren<SkinnedMeshRenderer>(true))
             {
                 if (arms != null && skin.transform.IsChildOf(arms.transform)) continue;
-                // QuickOutline rewrites the mesh it outlines (smooth-normal UVs, a merged submesh), so it needs
-                // Read/Write and must not touch the shared asset: each teammate gets its own copy, put back on detach.
-                // The character bodies (DownedKneeMesh) are readable; held weapons are not and stay unoutlined.
-                if (skin.sharedMesh == null || !skin.sharedMesh.isReadable) continue;
+                if (!skin.TryGetComponent(out Outline outline)) continue;
                 if (marker.head == null)
                     foreach (Transform bone in skin.bones)
                         if (bone != null && (bone.name.Equals("Head", StringComparison.OrdinalIgnoreCase)
@@ -110,19 +97,10 @@ namespace FPS
                             marker.head = bone;
                             break;
                         }
-                Mesh original = skin.sharedMesh;
-                Mesh copy = Instantiate(original);
-                copy.name = original.name + " (teammate outline)";
-                skin.sharedMesh = copy;
-                meshes.Add((skin, original, copy));
-                var outline = skin.gameObject.AddComponent<Outline>();
-                outline.OutlineMode = Outline.Mode.OutlineHidden;
-                outline.OutlineWidth = TeammateCue.OutlineWidth;
                 outline.enabled = false;
                 outlines.Add(outline);
             }
             marker.outlines = outlines.ToArray();
-            marker.meshes = meshes.ToArray();
         }
 
         // A clipped heel, ponytail or weapon must not leave a second silhouette.
@@ -142,7 +120,7 @@ namespace FPS
             return Time.unscaledTime - marker.hiddenSince >= .1f;
         }
 
-        private void UpdateTag(Row row, TeammateMarker marker, bool show)
+        private void UpdateTag(TeammateMarker marker, bool show)
         {
             Camera camera = Camera.main;
             TMP_Text tag = marker.tag;
@@ -234,5 +212,33 @@ namespace FPS
             marker.tag.rectTransform.position = point - new Vector2(0f, icon * .5f);
         }
 
+    }
+
+    /// <summary>
+    /// SA plan B1: when a teammate gets an outline through walls and a screen tag with a player name.
+    /// Presentation only, read from the replicated life state on each peer.
+    /// </summary>
+    public static class TeammateCue
+    {
+        public static readonly Color Ally = new Color32(0x86, 0xEF, 0xAC, 0xFF);
+        /// <summary>FB-06: a deeper orange than the objective colour, so a downed teammate never reads as an objective.</summary>
+        public static readonly Color Downed = new Color32(0xF9, 0x73, 0x16, 0xFF);
+
+        /// <summary>Alive or downed teammates who are connected; the dead, spectators and dropped players get none.</summary>
+        public static bool OutlineVisible(PlayerLifeState state, bool connected) =>
+            connected && (state == PlayerLifeState.Alive || state == PlayerLifeState.Downed);
+
+        /// <summary>Light green normally, deep orange when the teammate is down and needs help.</summary>
+        public static Color OutlineColor(PlayerLifeState state) =>
+            state == PlayerLifeState.Downed ? Downed : Ally;
+
+        // Visibility follows the projected head, independently of distance and occlusion.
+        public static bool ShowTag(Vector3 head, Rect viewport, float nearPlane) =>
+            head.z > nearPlane && viewport.Contains(head);
+
+        /// <summary>SA plan B2: only a downed teammate gets the icon that shows through walls and holds to the screen edge.</summary>
+        public static bool ShowDownedIcon(PlayerLifeState state) => state == PlayerLifeState.Downed;
+
+        public static string TagText(string name) => string.IsNullOrWhiteSpace(name) ? "Player" : name;
     }
 }

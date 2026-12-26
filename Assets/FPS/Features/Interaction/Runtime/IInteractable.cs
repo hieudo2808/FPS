@@ -1,5 +1,4 @@
 using Unity.Netcode;
-using UnityEngine;
 
 namespace FPS
 {
@@ -16,5 +15,14 @@ namespace FPS
         bool CanInspect { get; }
         string GetLockedText();
         void TrackLockedObjective();
+    }
+
+    /// <summary>
+    /// Client-facing bridge for interactions whose result must be decided by the server.
+    /// Implementations must treat this call as a request, never as local authority.
+    /// </summary>
+    public interface INetworkInteractable : IInteractable
+    {
+        void RequestNetworkInteraction(NetworkObject interactorObject);
     }
 }

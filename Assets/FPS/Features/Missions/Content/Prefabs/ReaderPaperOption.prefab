@@ -76,7 +76,7 @@ MonoBehaviour:
   m_fontColor32:
     serializedVersion: 2
     rgba: 4294967295
-  m_fontColor: {r: 0.68235296, g: 0.69803923, b: 0.69803923, a: 1}
+  m_fontColor: {r: 0.08870588, g: 0.0907451, b: 0.0907451, a: 1}
   m_enableVertexGradient: 0
   m_colorMode: 3
   m_fontColorGradient:
@@ -417,7 +417,7 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: UnityEngine.UI::UnityEngine.UI.Image
   m_Material: {fileID: 0}
-  m_Color: {r: 0.68235296, g: 0.69803923, b: 0.69803923, a: 0.5}
+  m_Color: {r: 0.9137255, g: 0.6509804, b: 0.29803923, a: 0.18}
   m_RaycastTarget: 1
   m_RaycastPadding: {x: 0, y: 0, z: 0, w: 0}
   m_Maskable: 1
@@ -512,7 +512,6 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.ReaderOptionView
   button: {fileID: 172116357307811536}
   background: {fileID: 4949300747321528010}
-  layout: {fileID: 9105140691356729000}
   box: {fileID: 1853022669123777918}
   penMark: {fileID: 2407857495713283640}
   label: {fileID: 716673323099943567}

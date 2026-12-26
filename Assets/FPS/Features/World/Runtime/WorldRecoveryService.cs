@@ -18,8 +18,6 @@ namespace FPS
         private readonly Queue<(double time, ulong actor, Vector3 position, bool grounded,
             Vector3 external, float hp, float infection, int nearby, bool infector)> history = new(64);
 
-        public IReadOnlyList<Transform> RecoveryPoints => recoveryTransforms;
-
         public void Configure(Transform[] points, float cooldownSeconds = 1f)
         {
             if (!ReferenceEquals(recoveryTransforms, points))

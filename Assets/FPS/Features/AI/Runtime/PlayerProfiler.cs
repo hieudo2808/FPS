@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -18,19 +19,13 @@ namespace FPS
         public Transform cameraTransform;
         public PlayerHealth cachedHealth;
         public PlayerInfectionController cachedInfection;
-        public PlayerCombatTelemetry combatTelemetry;
 
         public List<Vector3> positionHistory = new List<Vector3>();
         public bool isCamping;
         public float campingDuration;
 
-        public int totalKills;
-        public int headshotKills;
-        public float headshotRatio;
 
         public float currentHealth;
-        public float currentInfection;
-        public InfectionStage currentInfectionStage = InfectionStage.None;
         public float currentAmmoPercent = 1f;
         public bool isReloading;
         public Vector3 lookDirection;
@@ -55,10 +50,6 @@ namespace FPS
         private readonly List<PlayerProfile> playerProfiles = new List<PlayerProfile>();
         private readonly Dictionary<ulong, PlayerProfile> profilesByClientId = new Dictionary<ulong, PlayerProfile>();
         private readonly Dictionary<ulong, PlayerProfile> profilesByStableId = new Dictionary<ulong, PlayerProfile>();
-        private readonly List<PlayerProfile> nextProfiles = new List<PlayerProfile>();
-        private readonly List<NetworkClient> connectedClientCache = new List<NetworkClient>();
-        private readonly HashSet<ulong> activeClientIds = new HashSet<ulong>();
-        private readonly List<ulong> staleClientIds = new List<ulong>();
         private float lastPositionUpdate;
         private float lastPlayerCheck;
         private float lastStateUpdate;
@@ -66,20 +57,6 @@ namespace FPS
 
         public List<PlayerProfile> AllProfiles => playerProfiles;
         public int PlayerCount => playerProfiles.Count;
-
-        public int TeamCriticalInfectedCount
-        {
-            get
-            {
-                int count = 0;
-                for (int i = 0; i < playerProfiles.Count; i++)
-                {
-                    if (playerProfiles[i] != null && playerProfiles[i].currentInfectionStage >= InfectionStage.Critical)
-                        count++;
-                }
-                return count;
-            }
-        }
 
         private void Awake()
         {
@@ -175,16 +152,9 @@ namespace FPS
 
         private void RefreshNetworkPlayers()
         {
-            nextProfiles.Clear();
-            connectedClientCache.Clear();
-
-            foreach (var client in NetworkManager.Singleton.ConnectedClientsList)
-                connectedClientCache.Add(client);
-
-            connectedClientCache.Sort(CompareNetworkClientsById);
-
+            playerProfiles.Clear();
             int index = 0;
-            foreach (var client in connectedClientCache)
+            foreach (var client in NetworkManager.Singleton.ConnectedClientsList.OrderBy(client => client.ClientId))
             {
                 NetworkObject playerObject = client.PlayerObject;
                 if (playerObject == null || !playerObject.IsSpawned) continue;
@@ -200,10 +170,7 @@ namespace FPS
                 if (profile == null && profilesByClientId.TryGetValue(client.ClientId, out var byClient)
                     && (!stablePlayerId.IsValid || !byClient.stablePlayerId.IsValid || byClient.stablePlayerId.Value == stablePlayerId.Value))
                     profile = byClient;
-                if (profile == null)
-                {
-                    profile = new PlayerProfile();
-                }
+                profile ??= new PlayerProfile();
 
                 profilesByClientId[client.ClientId] = profile;
                 if (stablePlayerId.IsValid)
@@ -216,50 +183,15 @@ namespace FPS
                 profile.fire = playerObject.GetComponent<WeaponFireHandler>();
                 profile.cachedInfection = playerObject.GetComponent<PlayerInfectionController>();
                 profile.playerIndex = index++;
-                profile.cameraTransform = FindCameraTransform(playerObject.gameObject);
-                profile.combatTelemetry = playerObject.GetComponent<PlayerCombatTelemetry>();
+                var camera = playerObject.GetComponentInChildren<Camera>(true);
+                profile.cameraTransform = camera != null ? camera.transform : null;
 
-                nextProfiles.Add(profile);
+                playerProfiles.Add(profile);
             }
 
-            playerProfiles.Clear();
-            playerProfiles.AddRange(nextProfiles);
-
-            CleanupStaleProfiles();
+            foreach (ulong stale in profilesByClientId.Keys.Where(id => playerProfiles.All(profile => profile.clientId != id)).ToArray())
+                profilesByClientId.Remove(stale);
             DirectorTrace.Receiver?.Invoke($"profiles,{NetworkManager.Singleton.ServerTime.Tick},{playerProfiles.Count}");
-        }
-
-        private void CleanupStaleProfiles()
-        {
-            activeClientIds.Clear();
-            staleClientIds.Clear();
-
-            for (int i = 0; i < nextProfiles.Count; i++)
-                activeClientIds.Add(nextProfiles[i].clientId);
-
-            foreach (ulong clientId in profilesByClientId.Keys)
-            {
-                if (!activeClientIds.Contains(clientId))
-                {
-                    staleClientIds.Add(clientId);
-                }
-            }
-
-            foreach (ulong clientId in staleClientIds)
-            {
-                profilesByClientId.Remove(clientId);
-            }
-        }
-
-        private static int CompareNetworkClientsById(NetworkClient left, NetworkClient right)
-        {
-            return left.ClientId.CompareTo(right.ClientId);
-        }
-
-        private static Transform FindCameraTransform(GameObject player)
-        {
-            Camera playerCamera = player.GetComponentInChildren<Camera>(true);
-            return playerCamera != null ? playerCamera.transform : null;
         }
 
         private void UpdatePositionTracking()
@@ -283,23 +215,9 @@ namespace FPS
         {
             if (profile.positionHistory.Count < 20) return;
 
-            int checkCount = Mathf.Min(20, profile.positionHistory.Count);
-            Vector3 avgPosition = Vector3.zero;
-
-            for (int i = profile.positionHistory.Count - checkCount; i < profile.positionHistory.Count; i++)
-            {
-                avgPosition += profile.positionHistory[i];
-            }
-            avgPosition /= checkCount;
-
-            float maxDeviation = 0f;
-            for (int i = profile.positionHistory.Count - checkCount; i < profile.positionHistory.Count; i++)
-            {
-                float dist = Vector3.Distance(profile.positionHistory[i], avgPosition);
-                maxDeviation = Mathf.Max(maxDeviation, dist);
-            }
-
-            bool positionStable = maxDeviation < campingRadius;
+            var recent = profile.positionHistory.Skip(profile.positionHistory.Count - 20);
+            Vector3 average = recent.Aggregate(Vector3.zero, (sum, position) => sum + position) / 20f;
+            bool positionStable = recent.Max(position => Vector3.Distance(position, average)) < campingRadius;
 
             if (positionStable)
             {
@@ -321,12 +239,6 @@ namespace FPS
 
                 if (profile.cachedHealth != null)
                     profile.currentHealth = profile.cachedHealth.CurrentHealth;
-
-                if (profile.cachedInfection != null)
-                {
-                    profile.currentInfection = profile.cachedInfection.CurrentInfection;
-                    profile.currentInfectionStage = profile.cachedInfection.CurrentStage;
-                }
 
                 UpdateCombatTelemetry(profile);
                 profile.lookDirection = profile.cameraTransform != null
@@ -388,53 +300,6 @@ namespace FPS
             }
         }
 
-        public void ReportKill(int playerIndex, Vector3 zombiePosition, bool wasHeadshot, float reactionTime)
-        {
-            if (playerIndex < 0 || playerIndex >= playerProfiles.Count) return;
-
-            var profile = playerProfiles[playerIndex];
-            if (!IsProfileValid(profile)) return;
-
-            profile.totalKills++;
-
-            if (wasHeadshot)
-                profile.headshotKills++;
-
-            profile.headshotRatio = (float)profile.headshotKills / profile.totalKills;
-
-            SessionPlayerId stableId = profile.cachedHealth != null
-                ? profile.cachedHealth.StablePlayerId
-                : default;
-            NetworkManager networkManager = NetworkManager.Singleton;
-            NetworkGameManager.Instance?.Telemetry?.RecordKill(
-                stableId,
-                networkManager != null && networkManager.IsListening ? networkManager.ServerTime.Tick : 0,
-                wasHeadshot);
-
-        }
-
-        public void ReportKill(DamageInfo damageInfo, Vector3 zombiePosition)
-        {
-            if (!damageInfo.HasAttacker) return;
-
-            int playerIndex = damageInfo.attackerPlayerIndex;
-            if (damageInfo.attackerSessionId != 0)
-            {
-                playerIndex = -1;
-                foreach (var actor in playerProfiles)
-                    if (actor.stablePlayerId.Value == damageInfo.attackerSessionId) { playerIndex = actor.playerIndex; break; }
-            }
-            else if (damageInfo.attackerClientId != ulong.MaxValue)
-            {
-                PlayerProfile profile = GetProfileByClientId(damageInfo.attackerClientId);
-                playerIndex = profile != null ? profile.playerIndex : -1;
-            }
-
-            if (playerIndex < 0) return;
-
-            ReportKill(playerIndex, zombiePosition, damageInfo.isHeadshot, damageInfo.reactionTime);
-        }
-
         public PlayerProfile GetProfileByClientId(ulong clientId)
         {
             return profilesByClientId.TryGetValue(clientId, out PlayerProfile profile) ? profile : null;
@@ -467,29 +332,6 @@ namespace FPS
             return profile.cachedHealth == null || !profile.cachedHealth.IsDead;
         }
 
-        public PlayerProfile GetNearest(Vector3 position)
-        {
-            PlayerProfile nearest = null;
-            float minDist = float.MaxValue;
-            foreach (var profile in playerProfiles)
-            {
-                if (!IsProfileValid(profile)) continue;
-                float dist = (profile.playerTransform.position - position).sqrMagnitude;
-                if (dist < minDist) { minDist = dist; nearest = profile; }
-            }
-            return nearest;
-        }
-
-        public Vector3 GetCentroid()
-        {
-            if (playerProfiles.Count == 0) return Vector3.zero;
-            Vector3 sum = Vector3.zero;
-            int count = 0;
-            foreach (var p in playerProfiles)
-                if (p.playerTransform != null) { sum += p.playerTransform.position; count++; }
-            return count > 0 ? sum / count : Vector3.zero;
-        }
-
         public PlayerProfile GetProfileByTransform(Transform t)
         {
             foreach (var p in playerProfiles)
@@ -506,22 +348,51 @@ namespace FPS
                 profile.currentAmmoPercent = Mathf.Clamp01(profile.fire.ServerMagazineAmmo / (float)Mathf.Max(1, weapon.magazineSize));
                 return;
             }
-            if (profile.combatTelemetry == null)
-            {
-                profile.isReloading = false;
-                profile.currentAmmoPercent = 1f;
-                return;
-            }
+            profile.isReloading = false;
+            profile.currentAmmoPercent = 1f;
+        }
+    }
 
-            if (!profile.combatTelemetry.IsFresh())
+    // One fixed bucket per second. No sample means no directional preference.
+    public sealed class RecentCombat
+    {
+        private struct Bucket { public int second, chances; public float ready, useful, support, potential; }
+        private readonly Bucket[] buckets = new Bucket[30];
+        private float nextChance, lastPoll, cachedScore;
+        private int evaluated = -1;
+        private ref Bucket Current(float now)
+        {
+            int second = (int)now;
+            ref Bucket b = ref buckets[second % buckets.Length];
+            if (b.second != second) b = new Bucket { second = second };
+            return ref b;
+        }
+        public void Observe(float now, bool ready, float interval, bool supporting, float baseDamage = 100f)
+        {
+            float dt = Mathf.Clamp(now - lastPoll, 0, .3f);
+            lastPoll = now;
+            if (supporting) { Current(now).support += dt; return; }
+            if (!ready) return;
+            ref var b = ref Current(now);
+            b.ready += dt;
+            if (now >= nextChance)
             {
-                profile.isReloading = false;
-                profile.currentAmmoPercent = 1f;
-                return;
+                b.chances++;
+                b.potential += Mathf.Clamp(baseDamage, 1, 150);
+                nextChance = now + Mathf.Max(interval, .1f);
             }
-
-            profile.isReloading = profile.combatTelemetry.IsReloading;
-            profile.currentAmmoPercent = profile.combatTelemetry.AmmoPercent;
+        }
+        public void Credit(float now, float damage) => Current(now).useful += Mathf.Max(0, damage);
+        public float Advantage(float now)
+        {
+            if (evaluated == (int)now) return cachedScore;
+            evaluated = (int)now;
+            float seconds = 0, damage = 0, help = 0, potential = 0;
+            int chances = 0;
+            foreach (var b in buckets)
+                if (evaluated >= b.second && evaluated - b.second < 30)
+                { seconds += b.ready; chances += b.chances; damage += b.useful; help += b.support; potential += b.potential; }
+            return cachedScore = seconds < 10 || chances < 5 ? 0 : Mathf.Clamp01(damage / Mathf.Max(1, potential) + help * .025f);
         }
     }
 }

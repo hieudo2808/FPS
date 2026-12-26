@@ -52,10 +52,10 @@ namespace FPS.Tests
         {
             var m = root.AddComponent<PlayerMovement>();
             var h = root.AddComponent<PlayerHealth>();
-            var accept = typeof(PlayerHealth).GetMethod("AcceptTransfer", Hidden);
-            Assert.That(accept.Invoke(h, new object[] { 3u }), Is.True);
-            Assert.That(accept.Invoke(h, new object[] { 3u }), Is.False);
-            Assert.That(accept.Invoke(h, new object[] { 1u }), Is.False);
+            var accept = typeof(PlayerRelocation).GetMethod("AcceptTransfer", Hidden);
+            Assert.That(accept.Invoke(h.Relocation, new object[] { 3u }), Is.True);
+            Assert.That(accept.Invoke(h.Relocation, new object[] { 3u }), Is.False);
+            Assert.That(accept.Invoke(h.Relocation, new object[] { 1u }), Is.False);
             Assert.That(Field(m, "transferSerial").GetValue(m), Is.EqualTo(3u));
         }
 
@@ -64,23 +64,23 @@ namespace FPS.Tests
         {
             var m = root.AddComponent<PlayerMovement>();
             var queue = new Dictionary<int, PlayerInputPayload> { [14] = new PlayerInputPayload { tick = 14 } };
-            Field(m, "pendingInputs").SetValue(m, queue);
-            Field(m, "hasStartedServerTicking").SetValue(m, true);
-            Field(m, "sentInputHistoryCount").SetValue(m, (byte)2);
+            Field(m.Commands, "pendingInputs").SetValue(m.Commands, queue);
+            Field(m.Commands, "hasStartedServerTicking").SetValue(m.Commands, true);
+            Field(m.Prediction, "sentInputHistoryCount").SetValue(m.Prediction, (byte)2);
             m.TeleportForRespawn(Vector3.zero, Quaternion.identity);
             Assert.That(queue, Is.Empty);
-            Assert.That(Field(m, "hasStartedServerTicking").GetValue(m), Is.False);
-            Assert.That(Field(m, "sentInputHistoryCount").GetValue(m), Is.EqualTo(0));
+            Assert.That(Field(m.Commands, "hasStartedServerTicking").GetValue(m.Commands), Is.False);
+            Assert.That(Field(m.Prediction, "sentInputHistoryCount").GetValue(m.Prediction), Is.EqualTo(0));
         }
 
         [Test]
         public void HudWaitsForCampaignAndClearsPreviousHint()
         {
             var hud = root.AddComponent<CampaignHUD>();
-            var text = (string[])Field(hud, "hintText").GetValue(hud);
+            var text = (string[])Field(hud.Hints, "hintText").GetValue(hud.Hints);
             text[0] = "old";
             Assert.That(CampaignMissionController.Instance == null);
-            typeof(CampaignHUD).GetMethod("RefreshHintTarget", Hidden).Invoke(hud, null);
+            typeof(CampaignHudHints).GetMethod("RefreshHintTarget", Hidden).Invoke(hud.Hints, null);
             Assert.That(text[0], Is.Null.Or.Empty);
         }
 
@@ -106,8 +106,7 @@ namespace FPS.Tests
             var target = new GameObject("Target").transform;
             target.SetParent(root.transform);
             target.localPosition = Vector3.back * 2;
-            typeof(EnemyAI).GetMethod("SetCurrentTarget", Hidden, null, new[] { typeof(Transform), typeof(int) }, null)
-                .Invoke(tank, new object[] { target, 0 });
+            tank.Targeting.Set(target);
             var canTurn = typeof(SI_Tank).GetMethod("ShouldRotateForPresentation", Hidden);
             Assert.That(canTurn.Invoke(tank, null), Is.True);
             var direction = (Vector3)typeof(SI_Tank).GetMethod("GetLookDirection", Hidden).Invoke(tank, null);
@@ -165,7 +164,7 @@ namespace FPS.Tests
             var box = item.AddComponent<BoxCollider>();
             root.SetActive(true);
             Physics.SyncTransforms();
-            object[] args = { eye, box, item.transform, 4f, true };
+            object[] args = { null, eye, box, item.transform, 4f, true };
             Assert.That(reach.Invoke(null, args), Is.EqualTo(visible));
             var wall = root.AddComponent<BoxCollider>();
             wall.center = eye + Vector3.forward;
@@ -176,7 +175,10 @@ namespace FPS.Tests
         [Test]
         public void OffsetPickupIsReachableAboveTableButNotThroughWall()
         {
-            var manager = root.AddComponent<InteractionManager>();
+            // The table and wall belong to the world, not to the player who looks past them.
+            var actor = new GameObject("Player");
+            actor.transform.SetParent(root.transform);
+            var manager = actor.AddComponent<InteractionManager>();
             var eye = new Vector3(450, 1.55f, 450);
             var ray = new Ray(eye, new Vector3(0, -.55f, 2));
             var pickup = new GameObject("Supply");
@@ -198,6 +200,34 @@ namespace FPS.Tests
             table.size = new Vector3(2, 3, .1f);
             Physics.SyncTransforms();
             Assert.That(scan.Invoke(manager, args), Is.Null);
+        }
+
+        [TestCase("Clove")]
+        [TestCase("Gekko")]
+        [TestCase("Brimstone")]
+        [TestCase("Sage")]
+        public void EveryCharacterReachesAnItemAtTheirFeetButNotThroughWall(string character)
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                $"Assets/FPS/Features/Characters/Content/Players/{character}/{character}Player.prefab");
+            root.transform.position = new Vector3(450, 0, 450);
+            var player = UnityEngine.Object.Instantiate(prefab, root.transform.position, Quaternion.identity, root.transform);
+            var pickup = new GameObject("Supply");
+            pickup.transform.SetParent(root.transform);
+            pickup.transform.position = root.transform.position + new Vector3(0, .8f, 1);
+            var item = pickup.AddComponent<PickupItem>();
+            pickup.AddComponent<BoxCollider>().size = Vector3.one * .1f;
+            root.SetActive(true);
+            Physics.SyncTransforms();
+            var eye = player.GetComponent<MouseMovement>().BodyCam.transform.position;
+            var scan = typeof(InteractionManager).GetMethod("NearbyPickup", Hidden);
+            object[] args = { new Ray(eye, pickup.transform.position - eye), Physics.DefaultRaycastLayers, null };
+            Assert.That(scan.Invoke(player.GetComponent<InteractionManager>(), args), Is.SameAs(item));
+            var wall = root.AddComponent<BoxCollider>();
+            wall.center = new Vector3(0, 1.3f, .7f);
+            wall.size = new Vector3(2, 1.6f, .1f);
+            Physics.SyncTransforms();
+            Assert.That(scan.Invoke(player.GetComponent<InteractionManager>(), args), Is.Null);
         }
 
         [Test]
@@ -230,7 +260,7 @@ namespace FPS.Tests
             var w = clone.GetComponent<WeaponManager>();
             var visible = clone.GetComponent<PlayerVisibilityController>();
             visible.SetupVisibility(false);
-            typeof(WeaponManager).GetMethod("ApplyPrimaryWeapon", Hidden).Invoke(w, new object[]{PrimaryWeaponId.Vandal});
+            typeof(PrimaryWeaponSelector).GetMethod("ApplyPrimaryWeapon", Hidden).Invoke(w.Primary, new object[]{PrimaryWeaponId.Vandal});
             Assert.That(clone.GetComponent<PlayerMovement>().CharacterAnimation.runtimeAnimatorController.name, Does.Contain("Vandal"));
         }
 

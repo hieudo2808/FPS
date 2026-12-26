@@ -16,7 +16,6 @@ namespace FPS
         [Tooltip("The inactive outline proxies under this objective's props.")]
         [SerializeField] private Outline[] outlines = Array.Empty<Outline>();
 
-        public IReadOnlyList<Outline> Outlines => outlines;
 
         public void SetMarked(bool marked, Color color)
         {

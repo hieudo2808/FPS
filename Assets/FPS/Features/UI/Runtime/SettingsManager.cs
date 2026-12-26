@@ -1,5 +1,6 @@
-using System;
+using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System;
 using UnityEngine;
 
 [assembly: InternalsVisibleTo("FPS.SettingsAccess.Tests.Editor")]
@@ -22,10 +23,14 @@ namespace FPS
         private const string BrightnessKey = "Brightness";
         private const string ReduceMotionKey = "ReduceMotion";
         private const string HighContrastKey = "HighContrast";
+        private const string HeadBobKey = "HeadBob";
 
         public const float MinFieldOfView = 50f;
         public const float MaxFieldOfView = 90f;
-        public const float DefaultFieldOfView = 60f;
+        public const float DefaultFieldOfView = 70f;
+        /// <summary>The field of view the weapons' aimed zoom was authored at.</summary>
+        public const float ZoomReferenceFieldOfView = 60f;
+        public const float DefaultHeadBob = .5f;
         public const float MinBrightness = -1f;
         public const float MaxBrightness = 1f;
 
@@ -53,59 +58,25 @@ namespace FPS
         private float brightness;
         private bool reduceMotion;
         private bool highContrast;
+        private float headBob;
 
-        public float MouseSensitivity
-        {
-            get
-            {
-                EnsureSettingsLoaded();
-                return mouseSensitivity;
-            }
-        }
-
-        public int GraphicsQuality
-        {
-            get
-            {
-                EnsureSettingsLoaded();
-                return graphicsQuality;
-            }
-        }
-
-        public int ResolutionWidth
-        {
-            get
-            {
-                EnsureSettingsLoaded();
-                return resolutionWidth;
-            }
-        }
-
-        public int ResolutionHeight
-        {
-            get
-            {
-                EnsureSettingsLoaded();
-                return resolutionHeight;
-            }
-        }
-
-        public bool Fullscreen => WindowMode != DisplayWindowMode.Windowed;
+        public float MouseSensitivity { get { EnsureSettingsLoaded(); return mouseSensitivity; } }
+        public int GraphicsQuality { get { EnsureSettingsLoaded(); return graphicsQuality; } }
+        public int ResolutionWidth { get { EnsureSettingsLoaded(); return resolutionWidth; } }
+        public int ResolutionHeight { get { EnsureSettingsLoaded(); return resolutionHeight; } }
         public DisplayWindowMode WindowMode { get { EnsureSettingsLoaded(); return windowMode; } }
         public float FieldOfView { get { EnsureSettingsLoaded(); return fieldOfView; } }
         public float Brightness { get { EnsureSettingsLoaded(); return brightness; } }
         public bool ReduceMotion { get { EnsureSettingsLoaded(); return reduceMotion; } }
         public bool HighContrast { get { EnsureSettingsLoaded(); return highContrast; } }
+        /// <summary>Share of the authored walking sway, 0 to 1.</summary>
+        public float HeadBob { get { EnsureSettingsLoaded(); return headBob; } }
         public float MotionScale => ReduceMotion ? 0f : 1f;
 
-        public event Action<float> FieldOfViewChanged;
         public event Action<float> BrightnessChanged;
-        public event Action<bool> MotionChanged;
         public event Action<bool> HighContrastChanged;
 
         public event Action<float> OnSensitivityChanged;
-        public event Action<int> OnGraphicsQualityChanged;
-        public event Action<int, int, bool> OnResolutionChanged;
 
         protected override void Awake()
         {
@@ -160,6 +131,7 @@ namespace FPS
             brightness = NormalizeBrightness(PlayerPrefs.GetFloat(BrightnessKey, 0f));
             reduceMotion = PlayerPrefs.GetInt(ReduceMotionKey) != 0;
             highContrast = PlayerPrefs.GetInt(HighContrastKey) != 0;
+            headBob = NormalizeHeadBob(PlayerPrefs.GetFloat(HeadBobKey, DefaultHeadBob));
             settingsLoaded = true;
 
             if (!PlayerPrefs.HasKey(WindowModeKey) && legacyFullscreen.HasValue)
@@ -209,22 +181,15 @@ namespace FPS
             // expensive quality rebuild for a no-op selection.
             if (qualityChanged || QualitySettings.GetQualityLevel() != clamped)
                 ApplyGraphicsQuality();
-            OnGraphicsQualityChanged?.Invoke(graphicsQuality);
         }
 
-        public void SetResolution(int width, int height, bool isFullscreen) =>
-            SetDisplay(width, height, isFullscreen ? DisplayWindowMode.Borderless : DisplayWindowMode.Windowed);
-
-        public void SetDisplay(int width, int height, DisplayWindowMode mode, bool persist = true)
+        public void SetDisplay(int width, int height, DisplayWindowMode mode)
         {
             EnsureSettingsLoaded();
             resolutionWidth = Mathf.Max(1, width);
             resolutionHeight = Mathf.Max(1, height);
             windowMode = mode;
-            if (persist)
-                SaveDisplay();
             ApplyResolution();
-            OnResolutionChanged?.Invoke(resolutionWidth, resolutionHeight, Fullscreen);
         }
 
         internal void SaveDisplay()
@@ -242,7 +207,6 @@ namespace FPS
             fieldOfView = NormalizeFieldOfView(value);
             PlayerPrefs.SetFloat(FieldOfViewKey, fieldOfView);
             PlayerPrefs.Save();
-            FieldOfViewChanged?.Invoke(fieldOfView);
         }
 
         public void SetBrightness(float value)
@@ -260,7 +224,14 @@ namespace FPS
             reduceMotion = enabled;
             PlayerPrefs.SetInt(ReduceMotionKey, enabled ? 1 : 0);
             PlayerPrefs.Save();
-            MotionChanged?.Invoke(enabled);
+        }
+
+        public void SetHeadBob(float value)
+        {
+            EnsureSettingsLoaded();
+            headBob = NormalizeHeadBob(value);
+            PlayerPrefs.SetFloat(HeadBobKey, headBob);
+            PlayerPrefs.Save();
         }
 
         public void SetHighContrast(bool enabled)
@@ -275,6 +246,8 @@ namespace FPS
 
         internal static float NormalizeFieldOfView(float value) => float.IsFinite(value)
             ? Mathf.Round(Mathf.Clamp(value, MinFieldOfView, MaxFieldOfView)) : DefaultFieldOfView;
+
+        internal static float NormalizeHeadBob(float value) => float.IsFinite(value) ? Mathf.Clamp01(value) : DefaultHeadBob;
 
         internal static float NormalizeBrightness(float value) => float.IsFinite(value)
             ? Mathf.Round(Mathf.Clamp(value, MinBrightness, MaxBrightness) * 10f) / 10f : 0f;
@@ -334,38 +307,6 @@ namespace FPS
             graphicsQuality = Mathf.Clamp(graphicsQuality, 0, QualitySettings.names.Length - 1);
             if (QualitySettings.GetQualityLevel() != graphicsQuality)
                 QualitySettings.SetQualityLevel(graphicsQuality, applyExpensiveChanges: true);
-
-            QualitySettings.resolutionScalingFixedDPIFactor = 1f;
-            // Built-in pipeline quality settings do not automatically opt every
-            // camera into HDR/MSAA. Apply the camera-side switches as well, and
-            // explicitly reset dynamic resolution so a previous session cannot
-            // leave the game rendering into a smaller upscaled buffer.
-            ApplyCameraRenderingSettings();
-            if (string.Equals(QualitySettings.names[graphicsQuality], "Ultra", StringComparison.OrdinalIgnoreCase))
-            {
-                QualitySettings.globalTextureMipmapLimit = 0;
-                QualitySettings.lodBias = 2f;
-                QualitySettings.anisotropicFiltering = AnisotropicFiltering.ForceEnable;
-                QualitySettings.antiAliasing = 4;
-                ApplyCameraRenderingSettings();
-            }
-        }
-
-        private static void ApplyCameraRenderingSettings()
-        {
-            Camera[] cameras = FindObjectsByType<Camera>(FindObjectsInactive.Include);
-            for (int i = 0; i < cameras.Length; i++)
-            {
-                Camera camera = cameras[i];
-                if (camera == null) continue;
-                camera.allowHDR = true;
-                camera.allowMSAA = true;
-                camera.allowDynamicResolution = false;
-            }
-
-            // ScalableBufferManager is global and can remain scaled after a
-            // previous scene or platform preset. Restore native resolution.
-            ScalableBufferManager.ResizeBuffers(1f, 1f);
         }
 
         private void ApplyResolution()
@@ -377,6 +318,50 @@ namespace FPS
             Resolution selected = modes.Find(mode => mode.width == resolutionWidth && mode.height == resolutionHeight);
             Screen.SetResolution(resolutionWidth, resolutionHeight, DisplayModes.ToScreenMode(windowMode),
                 selected.refreshRateRatio);
+        }
+    }
+
+    public enum DisplayWindowMode { Windowed, Borderless, Fullscreen }
+
+    internal static class DisplayModes
+    {
+        public static int SecondsRemaining(float deadline, float now) =>
+            Mathf.Max(0, Mathf.CeilToInt(deadline - now));
+
+        public const float ConfirmSeconds = 10f;
+
+        public static DisplayWindowMode ReadMode(int mode, bool? legacyFullscreen) =>
+            mode is >= 0 and <= 2 ? (DisplayWindowMode)mode :
+            legacyFullscreen == false ? DisplayWindowMode.Windowed : DisplayWindowMode.Borderless;
+
+        public static FullScreenMode ToScreenMode(DisplayWindowMode mode) => mode switch
+        {
+            DisplayWindowMode.Windowed => FullScreenMode.Windowed,
+            DisplayWindowMode.Fullscreen => FullScreenMode.ExclusiveFullScreen,
+            _ => FullScreenMode.FullScreenWindow
+        };
+
+        public static List<Resolution> Collect(Resolution[] available, Resolution desktop, int width, int height)
+        {
+            var sizes = new Dictionary<(int, int), Resolution>();
+            foreach (Resolution mode in available)
+                Add(mode);
+            Add(desktop);
+            if (!sizes.ContainsKey((width, height)))
+                Add(new Resolution { width = width, height = height });
+
+            var result = new List<Resolution>(sizes.Values);
+            result.Sort((a, b) => a.width == b.width ? a.height.CompareTo(b.height) : a.width.CompareTo(b.width));
+            return result;
+
+            void Add(Resolution mode)
+            {
+                if (mode.width <= 0 || mode.height <= 0) return;
+                var size = (mode.width, mode.height);
+                if (!sizes.TryGetValue(size, out Resolution previous) ||
+                    mode.refreshRateRatio.value > previous.refreshRateRatio.value)
+                    sizes[size] = mode;
+            }
         }
     }
 }

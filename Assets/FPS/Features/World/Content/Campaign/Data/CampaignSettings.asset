@@ -18,6 +18,7 @@ MonoBehaviour:
   asylumEncounterSeconds: 35
   labEncounterSeconds: 90
   labEvidenceTransmitSeconds: 55
+  tankSpawnTimeoutSeconds: 10
   transferSeconds: 6
   endingSeconds: 15
   disconnectGraceSeconds: 30
@@ -26,6 +27,8 @@ MonoBehaviour:
   bleedoutDamageSeconds: 0.25
   reviveSeconds: 4
   reviveHealth: 30
+  returnSeconds: 90
+  returnHealth: 60
   reviveProtectionSeconds: 2
   medicineSeconds: 3
   medicineHealth: 50

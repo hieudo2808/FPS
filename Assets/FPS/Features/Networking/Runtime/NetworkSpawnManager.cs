@@ -30,15 +30,15 @@ namespace FPS
 
         public bool TryGetNextSpawnPose(out Vector3 position, out Quaternion rotation)
         {
-            return TryGetSpawnPose(out position, out rotation, 0f, 0f, true);
+            return TryGetSpawnPose(out position, out rotation, 0f, 0f);
         }
 
         public bool TryGetSpawnPose(out Vector3 position, out Quaternion rotation)
         {
-            return TryGetSpawnPose(out position, out rotation, avoidEnemiesRadius, avoidPlayersRadius, true);
+            return TryGetSpawnPose(out position, out rotation, avoidEnemiesRadius, avoidPlayersRadius);
         }
 
-        public bool TryGetSpawnPose(out Vector3 position, out Quaternion rotation, float enemyRadius, float playerRadius, bool allowFallback = true)
+        public bool TryGetSpawnPose(out Vector3 position, out Quaternion rotation, float enemyRadius, float playerRadius)
         {
             position = Vector3.zero;
             rotation = Quaternion.identity;
@@ -48,9 +48,6 @@ namespace FPS
 
             if (TryGetSafeSpawnPose(out position, out rotation, enemyRadius, playerRadius))
                 return true;
-
-            if (!allowFallback)
-                return false;
 
             Transform selectedSpawn = GetNextSpawnPoint();
             position = selectedSpawn.position;

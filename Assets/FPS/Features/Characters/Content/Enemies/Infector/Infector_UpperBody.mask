@@ -1,0 +1,231 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!319 &31900000
+AvatarMask:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_Name: Infector_UpperBody
+  m_Mask: 00000000010000000100000000000000000000000100000001000000010000000100000000000000000000000000000000000000
+  m_Elements:
+  - m_Path: 
+    m_Weight: 0
+  - m_Path: Infector
+    m_Weight: 0
+  - m_Path: Infector/Root
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_LeftUpLeg
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_LeftUpLeg/Character1_LeftLeg
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_LeftUpLeg/Character1_LeftLeg/Character1_LeftFoot
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_LeftUpLeg/Character1_LeftLeg/Character1_LeftFoot/Character1_LeftToeBase
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_RightUpLeg
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_RightUpLeg/Character1_RightLeg
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_RightUpLeg/Character1_RightLeg/Character1_RightFoot
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_RightUpLeg/Character1_RightLeg/Character1_RightFoot/Character1_RightToeBase
+    m_Weight: 0
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_LeftShoulder
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_LeftShoulder/Character1_LeftArm
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_LeftShoulder/Character1_LeftArm/Character1_LeftForeArm
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_LeftShoulder/Character1_LeftArm/Character1_LeftForeArm/Character1_LeftHand
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_LeftShoulder/Character1_LeftArm/Character1_LeftForeArm/Character1_LeftHand/low_tentacle_left
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_LeftShoulder/Character1_LeftArm/Character1_LeftForeArm/Character1_LeftHand/low_tentacle_left/low_tentacle_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_LeftShoulder/Character1_LeftArm/Character1_LeftForeArm/Character1_LeftHand/low_tentacle_left/low_tentacle_left1/low_tentacle_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/left_eyes3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/left_eyes3/left_eyes3_1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/low_jaw
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/low_jaw/low_jaw1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/low_jaw/low_jaw1/low_jaw2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/low_jaw/low_jaw1/low_jaw2/low_jaw3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/mid_jaw3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/mid_jaw3/mid_jaw3_1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/mid_jaw3/mid_jaw3_1/mid_jaw3_2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/mid_jaw3/mid_jaw3_1/mid_jaw3_2/mid_jaw3_3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/right_eyes
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_Neck/Character1_Head/right_eyes/right_eyes1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_RightShoulder
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_RightShoulder/Character1_RightArm
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_RightShoulder/Character1_RightArm/Character1_RightForeArm
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_RightShoulder/Character1_RightArm/Character1_RightForeArm/Character1_RightHand
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_RightShoulder/Character1_RightArm/Character1_RightForeArm/Character1_RightHand/low_tentacle_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_RightShoulder/Character1_RightArm/Character1_RightForeArm/Character1_RightHand/low_tentacle_right/low_tentacle_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/Character1_RightShoulder/Character1_RightArm/Character1_RightForeArm/Character1_RightHand/low_tentacle_right/low_tentacle_right1/low_tentacle_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/big_finger_hand_head_left
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/big_finger_hand_head_left/big_finger_hand_head_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/big_finger_hand_head_left/big_finger_hand_head_left1/big_finger_hand_head_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/big_finger_hand_head_left/big_finger_hand_head_left1/big_finger_hand_head_left2/big_finger_hand_head_left3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/middle_finger_hand_hand_left
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/middle_finger_hand_hand_left/middle_finger_hand_hand_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/middle_finger_hand_hand_left/middle_finger_hand_hand_left1/middle_finger_hand_hand_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/middle_finger_hand_hand_left/middle_finger_hand_hand_left1/middle_finger_hand_hand_left2/middle_finger_hand_hand_left3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/nameless_finger_handle_head_left
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/nameless_finger_handle_head_left/nameless_finger_handle_head_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/nameless_finger_handle_head_left/nameless_finger_handle_head_left1/nameless_finger_handle_head_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/nameless_finger_handle_head_left/nameless_finger_handle_head_left1/nameless_finger_handle_head_left2/nameless_finger_handle_head_left3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pinky_finger_handle_head_left
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pinky_finger_handle_head_left/pinky_finger_handle_head_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pinky_finger_handle_head_left/pinky_finger_handle_head_left1/pinky_finger_handle_head_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pinky_finger_handle_head_left/pinky_finger_handle_head_left1/pinky_finger_handle_head_left2/pinky_finger_handle_head_left3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pointer_finger_hand_head_left
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pointer_finger_hand_head_left/pointer_finger_hand_head_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pointer_finger_hand_head_left/pointer_finger_hand_head_left1/pointer_finger_hand_head_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/left_head_hand/left_head_hand2/left_head_hand1/pointer_finger_hand_head_left/pointer_finger_hand_head_left1/pointer_finger_hand_head_left2/pointer_finger_hand_head_left3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_left
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_left/mid_tentacle_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_left/mid_tentacle_left1/mid_tentacle_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_left/mid_tentacle_left1/mid_tentacle_left2/mid_tentacle_left3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_right/mid_tentacle_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_right/mid_tentacle_right1/mid_tentacle_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/mid_tentacle_right/mid_tentacle_right1/mid_tentacle_right2/mid_tentacle_right3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/big_finger_hand_head_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/big_finger_hand_head_right/big_finger_hand_head_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/big_finger_hand_head_right/big_finger_hand_head_right1/big_finger_hand_head_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/big_finger_hand_head_right/big_finger_hand_head_right1/big_finger_hand_head_right2/big_finger_hand_head_right3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/middle_finger_hand_hand_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/middle_finger_hand_hand_right/middle_finger_hand_hand_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/middle_finger_hand_hand_right/middle_finger_hand_hand_right1/middle_finger_hand_hand_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/middle_finger_hand_hand_right/middle_finger_hand_hand_right1/middle_finger_hand_hand_right2/middle_finger_hand_hand_right3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/nameless_finger_handle_head_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/nameless_finger_handle_head_right/nameless_finger_handle_head_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/nameless_finger_handle_head_right/nameless_finger_handle_head_right1/nameless_finger_handle_head_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/nameless_finger_handle_head_right/nameless_finger_handle_head_right1/nameless_finger_handle_head_right2/nameless_finger_handle_head_right3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pinky_finger_handle_head_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pinky_finger_handle_head_right/pinky_finger_handle_head_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pinky_finger_handle_head_right/pinky_finger_handle_head_right1/pinky_finger_handle_head_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pinky_finger_handle_head_right/pinky_finger_handle_head_right1/pinky_finger_handle_head_right2/pinky_finger_handle_head_right3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pointer_finger_hand_head_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pointer_finger_hand_head_right/pointer_finger_hand_head_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pointer_finger_hand_head_right/pointer_finger_hand_head_right1/pointer_finger_hand_head_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/right_head_hand/right_head_hand1/right_head_hand2/pointer_finger_hand_head_right/pointer_finger_hand_head_right1/pointer_finger_hand_head_right2/pointer_finger_hand_head_right3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right/upper_tentacle_right1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right/upper_tentacle_right1/upper_tentacle_right2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right/upper_tentacle_right1/upper_tentacle_right2/upper_tentacle_right3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right/upper_tentacle_right1/upper_tentacle_right2/upper_tentacle_right3/upper_tentacle_right4
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right/upper_tentacle_right1/upper_tentacle_right2/upper_tentacle_right3/upper_tentacle_right4/upper_tentacle_right5
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right6
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right6/upper_tentacle_left1
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right6/upper_tentacle_left1/upper_tentacle_left2
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right6/upper_tentacle_left1/upper_tentacle_left2/upper_tentacle_left3
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right6/upper_tentacle_left1/upper_tentacle_left2/upper_tentacle_left3/upper_tentacle_left4
+    m_Weight: 1
+  - m_Path: Infector/Root/Character1_Reference_01/Character1_Hips/Character1_Spine/Character1_Spine1/Character1_Spine2/upper_tentacle_right6/upper_tentacle_left1/upper_tentacle_left2/upper_tentacle_left3/upper_tentacle_left4/upper_tentacle_left5
+    m_Weight: 1

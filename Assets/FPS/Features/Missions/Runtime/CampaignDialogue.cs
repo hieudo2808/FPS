@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Text;
@@ -52,7 +51,7 @@ namespace FPS
             _ => CampaignDialogueId.None
         };
 
-        public static string Journal(CampaignState state, IReadOnlyList<string> transcript = null)
+        public static string Journal(IReadOnlyList<string> transcript = null)
         {
             var text = new StringBuilder("\n\nRECORDED TRANSMISSIONS\n");
             if (transcript == null || transcript.Count == 0) text.AppendLine("No transmissions received yet.");
@@ -61,124 +60,107 @@ namespace FPS
         }
     }
 
-    public sealed class CampaignRadioPlayback
+    /// <summary>Chooses which operators speak a radio line and when. The controller sends the result to every peer.</summary>
+    public sealed class CampaignDialogueCaster
     {
-        private const float AlertLifetime = 8f;
-        private readonly Queue<Call> story = new();
-        private readonly Queue<Call> alerts = new();
-        private readonly List<string> transcript = new();
-        public IReadOnlyList<string> Transcript => transcript;
-        private string text = string.Empty;
-        private string interrupted;
-        private float until, remaining;
-        private bool showingAlert;
+        private readonly CampaignMissionController mission;
 
-        private sealed class Call
+        public CampaignDialogueCaster(CampaignMissionController mission) => this.mission = mission;
+
+        private readonly Dictionary<CampaignDialogueId, double> dialogueHistory = new();
+        private SpecialInfectedRegistry dialogueSpecialRegistry;
+
+        public void Reset()
         {
-            public readonly CampaignDialogueId id;
-            public readonly ulong subject;
-            public readonly CampaignChapter chapter;
-            private readonly Queue<(string text, AudioClip clip)> cues = new();
-            public bool HasStarted { get; private set; }
-            public float expires;
-            public int Count => cues.Count;
-
-            public Call(CampaignDialogueDefinition scene, CampaignDialogueDefinition continuation,
-                CampaignRadioVoice first, CampaignRadioVoice second, ulong subject, CampaignChapter chapter, float expires)
-            {
-                id = scene.id;
-                this.subject = subject;
-                this.chapter = chapter;
-                this.expires = expires;
-                Add(scene, first, second);
-                if (continuation != null) Add(continuation, first, second);
-            }
-
-            private void Add(CampaignDialogueDefinition scene, CampaignRadioVoice first, CampaignRadioVoice second)
-            {
-                if (scene.CuesFor(second) is not { Length: > 0 } lines) return;
-                foreach (var line in lines)
-                    if (line != null && !string.IsNullOrWhiteSpace(line.english))
-                        cues.Enqueue((line.Format(first, second), line == lines[0] ? scene.audio : null));
-            }
-
-            public (string text, AudioClip clip) Take()
-            {
-                HasStarted = true;
-                return cues.Dequeue();
-            }
-
-            public bool IsOutdated(CampaignChapter currentChapter, CampaignPhase phase)
-            {
-                if (phase == CampaignPhase.Completed) return id != CampaignDialogueId.Completed;
-                if (id == CampaignDialogueId.Boarding && phase == CampaignPhase.Transitioning && currentChapter == chapter) return true;
-                // The spoken descent can outlast the six-second ride. Let it finish before B2's greeting.
-                return (byte)chapter < (byte)currentChapter && !(HasStarted && id == CampaignDialogueId.AsylumTransition);
-            }
+            dialogueHistory.Clear();
+            mission.ResetDialogueRpc();
         }
 
-        public bool HasEnding => story.Any(call => call.id == CampaignDialogueId.Completed);
-
-        public void Enqueue(CampaignDialogueDefinition scene, CampaignDialogueDefinition continuation,
-            CampaignRadioVoice first, CampaignRadioVoice second, ulong subject, CampaignChapter chapter, float now)
+        public void WatchSpecials()
         {
-            bool alert = CampaignDialogue.IsAlert(scene.id);
-            if (scene.id == CampaignDialogueId.Revived)
-                foreach (var call in alerts)
-                    if (call.id == CampaignDialogueId.OperatorDowned && call.subject == subject)
-                        call.expires = now;
-            var next = new Call(scene, continuation, first, second, subject, chapter, now + AlertLifetime);
-            if (next.Count > 0) (alert ? alerts : story).Enqueue(next);
+            if (dialogueSpecialRegistry != null || SpecialInfectedRegistry.Instance == null) return;
+            dialogueSpecialRegistry = SpecialInfectedRegistry.Instance;
+            dialogueSpecialRegistry.OnSpecialSpawned += OnSpecialSpawned;
         }
 
-        public bool Advance(float now, CampaignChapter chapter, CampaignPhase phase, out string caption, out AudioClip clip)
+        public void StopWatchingSpecials()
         {
-            caption = string.Empty;
-            clip = null;
-            while (alerts.Count > 0 && (alerts.Peek().expires <= now || alerts.Peek().Count == 0))
-                alerts.Dequeue();
-            bool hasAlert = alerts.Count > 0;
-            if (now < until)
-            {
-                if (showingAlert || !hasAlert) return false;
-                interrupted = text;
-                remaining = until - now;
-            }
-
-            while (story.Count > 0 && (story.Peek().IsOutdated(chapter, phase)
-                || (interrupted == null && story.Peek().Count == 0)))
-            {
-                story.Dequeue();
-                interrupted = null;
-            }
-            if (hasAlert) (caption, clip) = alerts.Peek().Take();
-            else if (interrupted != null)
-            {
-                caption = text = interrupted;
-                interrupted = null;
-                showingAlert = false;
-                until = now + Mathf.Max(1.2f, remaining);
-                return true;
-            }
-            else if (story.Count > 0)
-            {
-                (caption, clip) = story.Peek().Take();
-                transcript.Add(caption);
-            }
-
-            if (caption.Length == 0 && text.Length == 0) return false;
-            showingAlert = hasAlert;
-            text = caption;
-            until = caption.Length == 0 ? now : now + Mathf.Max(1.6f, .25f + caption.Length / 19f, clip != null ? clip.length : 0f);
-            return true;
+            if (dialogueSpecialRegistry != null) dialogueSpecialRegistry.OnSpecialSpawned -= OnSpecialSpawned;
+            dialogueSpecialRegistry = null;
         }
 
-        public void ResetTranscript() => transcript.Clear();
-
-        public void Clear()
+        public void Emit(CampaignDialogueId id, PlayerHealth subject = null)
         {
-            story.Clear(); alerts.Clear();
-            text = string.Empty; interrupted = null; until = 0; showingAlert = false;
+            if (!mission.IsServer) return;
+            var definition = mission.Dialogue(id);
+            if (definition == null) return;
+            if (id is CampaignDialogueId.FactoryEncounterStalled or CampaignDialogueId.LabEncounterStalled)
+            {
+                if (CampaignDialogue.TryRecord(definition, mission.Now, dialogueHistory))
+                    mission.DialogueRpc(id, CampaignRadioVoice.None, CampaignRadioVoice.None, 0, mission.State.chapter);
+                return;
+            }
+
+            var available = mission.Players.Where(p => p.CanUseCombat && p != subject
+                    && (id != CampaignDialogueId.OperatorDowned || subject != null && mission.Holds.CanReachForRevive(p, subject))
+                    && (id != CampaignDialogueId.AsylumTransition || mission.Current.Contains(mission.Current.boardingArea, p.transform.position)))
+                .OrderBy(p => p.StablePlayerId.Value).Select(RadioVoiceFor)
+                .Where(voice => voice != CampaignRadioVoice.None).Distinct().ToArray();
+            var (first, second) = CampaignDialogue.Cast(definition, available,
+                subject != null ? RadioVoiceFor(subject) : CampaignRadioVoice.None);
+            if (first == CampaignRadioVoice.None || !CampaignDialogue.TryRecord(definition, mission.Now, dialogueHistory)) return;
+            mission.DialogueRpc(id, first, second, subject != null ? subject.NetworkObjectId : 0, mission.State.chapter);
         }
+
+        public void EmitPhase(CampaignPhase phase, CampaignPhase previous)
+        {
+            if (phase == previous) return;
+            if (phase == CampaignPhase.Exploring)
+            {
+                Emit(mission.State.chapter == CampaignChapter.Factory
+                    ? CampaignDialogueId.FactoryChapter
+                    : mission.State.chapter == CampaignChapter.Asylum ? CampaignDialogueId.AsylumChapter : CampaignDialogueId.LaboratoryChapter);
+            }
+            else if (phase == CampaignPhase.Encounter)
+            {
+                Emit(mission.State.chapter == CampaignChapter.Factory
+                    ? CampaignDialogueId.FactoryEncounter
+                    : mission.State.chapter == CampaignChapter.Asylum ? CampaignDialogueId.AsylumEncounter : CampaignDialogueId.LabEncounter);
+            }
+            else if (phase == CampaignPhase.AwaitingParty) Emit(CampaignDialogueId.Boarding);
+            else if (phase == CampaignPhase.Completed) mission.ResetDialogueRpc();
+        }
+
+        private void OnSpecialSpawned(GameObject special)
+        {
+            if (!mission.IsServer || special == null || mission.State.phase is CampaignPhase.Completed or CampaignPhase.Failed) return;
+            SpecialInfectedBase brain = special.GetComponent<SpecialInfectedBase>();
+            if (brain == null) return;
+            Emit(brain.Type switch
+            {
+                SpecialType.Tank => CampaignDialogueId.TankWarning,
+                SpecialType.Screamer => CampaignDialogueId.ScreamerWarning,
+                SpecialType.Infector => CampaignDialogueId.InfectorWarning,
+                _ => CampaignDialogueId.None
+            });
+        }
+
+        private CampaignRadioVoice RadioVoiceFor(PlayerHealth player)
+        {
+            for (int i = 0; i < mission.InsertionPartySize; i++)
+                if (mission.InsertionRoster[i].playerId == player.StablePlayerId.Value)
+                    return RadioVoice(mission.InsertionRoster[i].character);
+            // A checkpoint can be loaded before the insertion roster is filled.
+            return RadioVoice(CampaignInsertionParty.FindSpawnedCharacter(mission.Party.ResolveCharacterCatalog(), player)?.id);
+        }
+
+        private static CampaignRadioVoice RadioVoice(PlayerCharacterId? character) => character switch
+        {
+            PlayerCharacterId.Brimstone => CampaignRadioVoice.Mason,
+            PlayerCharacterId.Sage => CampaignRadioVoice.Doc,
+            PlayerCharacterId.Gekko => CampaignRadioVoice.Vega,
+            PlayerCharacterId.Clove => CampaignRadioVoice.Raven,
+            _ => CampaignRadioVoice.None
+        };
     }
 }

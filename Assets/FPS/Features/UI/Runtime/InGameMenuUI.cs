@@ -1,8 +1,9 @@
+using System;
 using TMPro;
 using Unity.Netcode;
-using UnityEngine;
-using UnityEngine.UI;
 using UnityEngine.EventSystems;
+using UnityEngine.UI;
+using UnityEngine;
 
 namespace FPS
 {
@@ -15,13 +16,11 @@ namespace FPS
         [Header("Buttons")]
         [SerializeField] private Button resumeButton;
         [SerializeField] private Button settingsButton;
-        [SerializeField] private Button leaveMatchButton;
 
         [Header("Leave confirmation (F1)")]
         [SerializeField] private GameObject confirmPanel;
         [SerializeField] private TMP_Text confirmTitle;
         [SerializeField] private TMP_Text confirmBody;
-        [SerializeField] private Button confirmLeaveButton;
         [SerializeField] private TMP_Text confirmLeaveLabel;
         [SerializeField] private Button cancelLeaveButton;
         [SerializeField] private MenuHint leaveMatchHint;
@@ -37,11 +36,11 @@ namespace FPS
         private void Start()
         {
             // Ẩn tất cả khi mới vào game
-            if (pausePanel != null) pausePanel.SetActive(false);
-            if (settingsPanel != null) settingsPanel.SetActive(false);
-            if (confirmPanel != null) confirmPanel.SetActive(false);
+            pausePanel.SetActive(false);
+            settingsPanel.SetActive(false);
+            confirmPanel.SetActive(false);
 
-            onlineNoticeText = onlineNotice != null ? onlineNotice.text : null;
+            onlineNoticeText = onlineNotice.text;
             RegisterUiListeners();
             CloseAll();
             initialized = true;
@@ -73,7 +72,7 @@ namespace FPS
 
         private void Update()
         {
-            if (settingsPanel != null && settingsPanel.activeSelf && settingsPanel.TryGetComponent<SettingsUI>(out var settings) && settings.BlocksBack) return;
+            if (settingsPanel.activeSelf && settingsPanel.TryGetComponent<SettingsUI>(out var settings) && settings.BlocksBack) return;
             if (InputManager.MenuBackPressed)
             {
                 if (!UiStateStack.TryBack()) TogglePauseMenu();
@@ -117,22 +116,20 @@ namespace FPS
         private void RefreshLeaveCopy()
         {
             var copy = CurrentCopy();
-            if (leaveMatchHint != null) leaveMatchHint.Text = copy.Hint;
+            leaveMatchHint.Text = copy.Hint;
             ApplyConfirmCopy(copy, StayInMatch);
         }
 
         private void ApplyConfirmCopy(LeaveConfirmCopy copy, string stayHint)
         {
-            if (confirmTitle != null) confirmTitle.text = copy.Title;
-            if (confirmBody != null) confirmBody.text = copy.Body;
-            if (confirmLeaveLabel != null) confirmLeaveLabel.text = copy.Confirm;
-            if (cancelLeaveButton != null && cancelLeaveButton.TryGetComponent<MenuHint>(out var hint)) hint.Text = stayHint;
+            confirmTitle.text = copy.Title;
+            confirmBody.text = copy.Body;
+            confirmLeaveLabel.text = copy.Confirm;
+            if (cancelLeaveButton.TryGetComponent<MenuHint>(out var hint)) hint.Text = stayHint;
         }
 
         public void OpenLeaveConfirm()
         {
-            // Without an authored confirmation panel there is nothing to ask with; keep the old behaviour.
-            if (confirmPanel == null) { LeaveMatch(); return; }
             if (!UiStateStack.Contains(UiScreen.Pause)) return;
             RefreshLeaveCopy();
             PushConfirm();
@@ -144,7 +141,7 @@ namespace FPS
         /// </summary>
         public bool OpenEndSessionConfirm(LeaveConfirmCopy copy)
         {
-            if (confirmPanel == null || UiStateStack.Top != UiScreen.Debrief) return false;
+            if (UiStateStack.Top != UiScreen.Debrief) return false;
             ApplyConfirmCopy(copy, copy.Hint);
             PushConfirm();
             return true;
@@ -154,7 +151,7 @@ namespace FPS
         {
             UiStateStack.Push(UiScreen.ConfirmLeave, confirmPanel, CloseLeaveConfirm);
             // Cancel is the safe default for the keyboard.
-            if (cancelLeaveButton != null) EventSystem.current?.SetSelectedGameObject(cancelLeaveButton.gameObject);
+            EventSystem.current?.SetSelectedGameObject(cancelLeaveButton.gameObject);
         }
 
         public void CloseLeaveConfirm() => UiStateStack.Remove(UiScreen.ConfirmLeave);
@@ -166,13 +163,12 @@ namespace FPS
 
         private void RefreshSaveStatus()
         {
-            if (pausePanel == null || resumeButton == null || settingsButton == null) return;
             var network = NetworkManager.Singleton;
             bool show = CampaignSaveNotice.SaveFailing && (network == null || network.IsServer);
-            if (onlineNotice != null) onlineNotice.text = show ? CampaignSaveNotice.FailedText : onlineNoticeText;
+            onlineNotice.text = show ? CampaignSaveNotice.FailedText : onlineNoticeText;
             bool rowShown = show && CampaignSaveNotice.CanRetry;
-            if (retrySaveButton != null) retrySaveButton.gameObject.SetActive(rowShown);
-            if (!rowShown && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == retrySaveButton?.gameObject)
+            retrySaveButton.gameObject.SetActive(rowShown);
+            if (!rowShown && EventSystem.current != null && EventSystem.current.currentSelectedGameObject == retrySaveButton.gameObject)
                 EventSystem.current.SetSelectedGameObject(resumeButton.gameObject);
         }
 
@@ -209,6 +205,78 @@ namespace FPS
             {
                 Debug.LogWarning("NetworkGameManager instance not found. Cannot disconnect.");
             }
+        }
+    }
+
+    /// <summary>
+    /// QA D6-01 and R1-2 (UI part, approved 2026-12-07): tells the host when a checkpoint write failed, what the last
+    /// good save is, lets them retry from the Pause menu, and reports resumed slots that matched no player.
+    /// Only the server writes saves, so only the server calls this; clients never see these notices.
+    /// The calls come from <c>CampaignMissionController</c> (owned by the campaign content work).
+    /// </summary>
+    public static class CampaignSaveNotice
+    {
+        public const float ToastSeconds = 6f;
+        public const string NoSaveYet = "No save yet";
+
+        private static Action retry;
+        public static bool SaveFailing { get; private set; }
+        public static string LastSaveLabel { get; private set; } = NoSaveYet;
+        public static bool CanRetry => SaveFailing && retry != null;
+        /// <summary>Raised whenever <see cref="SaveFailing"/> or <see cref="LastSaveLabel"/> changes.</summary>
+        public static event Action Changed;
+        /// <summary>Toast sink; defaults to the campaign HUD. Tests replace it.</summary>
+        public static Action<string, float> Toast = (text, seconds) => CampaignHUD.Instance?.ShowMessage(text, seconds);
+
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        public static void Reset()
+        {
+            retry = null; SaveFailing = false; LastSaveLabel = NoSaveYet; Changed = null;
+            Toast = (text, seconds) => CampaignHUD.Instance?.ShowMessage(text, seconds);
+        }
+
+        /// <summary>Checkpoint indices are chapter × 2, plus one for the pre-encounter (extraction) save.</summary>
+        public static string Describe(int checkpointIndex)
+        {
+            if (checkpointIndex < 0) return NoSaveYet;
+            int chapter = checkpointIndex / 2;
+            string name = Enum.IsDefined(typeof(CampaignChapter), (byte)Mathf.Min(chapter, 255))
+                ? ((CampaignChapter)chapter).ToString() : $"Chapter {chapter + 1}";
+            return $"{name}, {(checkpointIndex % 2 == 0 ? "start" : "extraction")}";
+        }
+
+        public static string FailedText => $"Checkpoint not saved. Last save: {LastSaveLabel}.";
+
+        public static void ReportSaved(int checkpointIndex)
+        {
+            bool recovered = SaveFailing;
+            SaveFailing = false; retry = null;
+            LastSaveLabel = Describe(checkpointIndex);
+            if (recovered) Toast?.Invoke("Checkpoint saved.", ToastSeconds);
+            Changed?.Invoke();
+        }
+
+        public static void ReportSaveFailed(Action retrySave)
+        {
+            SaveFailing = true; retry = retrySave;
+            Toast?.Invoke($"{FailedText}\n<color=#{ColorUtility.ToHtmlStringRGB(SelectedUiTheme.Current.Accent)}>Retry from the menu.</color>", ToastSeconds);
+            Changed?.Invoke();
+        }
+
+        public static void Retry()
+        {
+            if (!CanRetry) return;
+            retry.Invoke();
+        }
+
+        public static string UnrestoredText(int count) => count == 1
+            ? "Checkpoint resumed. 1 saved operator is not in this room;\ntheir gear was not restored."
+            : $"Checkpoint resumed. {count} saved operators are not in this room;\ntheir gear was not restored.";
+
+        public static void ReportUnrestoredSlots(int count)
+        {
+            if (count <= 0) return;
+            Toast?.Invoke(UnrestoredText(count), ToastSeconds);
         }
     }
 }

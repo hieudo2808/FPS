@@ -125,10 +125,10 @@ MonoBehaviour:
   m_GameObject: {fileID: 5129462295621239987}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 785295b88d6be6048b0bb5f4ceeaae5c, type: 3}
+  m_Script: {fileID: 11500000, guid: bd4a354c378068447a1628e0758aa14d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.ReaderKeycapView
-  key: {fileID: 9046466875067408692}
+  m_EditorClassIdentifier: FPS::FPS.UiParts
+  label: {fileID: 9046466875067408692}
   layout: {fileID: 6836194383938754963}
 --- !u!114 &334275342035270616
 MonoBehaviour:

@@ -140,11 +140,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  hitBloodVfx: {fileID: 1797431701942527980}
   agent: {fileID: 7934733258330937316}
   animator: {fileID: -2165292128306998145}
   detectionRange: 20
   attackRange: 2
+  attackStartRange: 2.2
   attackDamage: 10
   attackCooldown: 1.5
   attackDelay: 0.5
@@ -152,11 +152,11 @@ MonoBehaviour:
   attackActionLockDuration: 4.616667
   attackHitArcDegrees: 130
   runSpeed: 5
-  rotationSpeed: 5
+  rotationSpeed: 10
   pathRefreshInterval: 0.15
-  destinationRepathDistance: 0.75
+  destinationRepathDistance: 0.3
   locomotionCalibration:
-    clipStrideSpeed: 2.782775
+    clipStrideSpeed: 2.9
     minimumPlaybackRate: 0.75
     maximumPlaybackRate: 1.35
     stationarySpeedThreshold: 0.05
@@ -170,9 +170,9 @@ MonoBehaviour:
   targetSwitchCooldown: 2
   maxTargetDistance: 30
   spatialAudio: {fileID: 4503636744859173815}
+  hitBloodVfx: {fileID: 1797431701942527980}
   specialType: 2
   abilityCooldown: 10
-  allowedInSoloMode: 1
   specialHPMultiplier: 1
   scalingProfile: {fileID: 11400000, guid: a71739baab611864e9dffaa534f3b5eb, type: 2}
   detectionDistance: 30
@@ -197,7 +197,7 @@ NavMeshAgent:
   m_AgentTypeID: 0
   m_Radius: 1
   m_Speed: 3.5
-  m_Acceleration: 8
+  m_Acceleration: 16
   avoidancePriority: 50
   m_AngularSpeed: 120
   m_StoppingDistance: 0

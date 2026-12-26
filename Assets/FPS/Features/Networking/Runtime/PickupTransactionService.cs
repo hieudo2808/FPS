@@ -1,38 +1,8 @@
-using System;
 using System.Collections.Generic;
+using System;
 
 namespace FPS
 {
-    public enum PickupResultCode : byte
-    {
-        Accepted,
-        AlreadyClaimed,
-        InvalidPlayer,
-        TargetMissing,
-        NotInteractable,
-        OutOfRange,
-        LineOfSightBlocked,
-        InventoryFull,
-        RateLimited,
-        InvalidSequence,
-        ServerUnavailable,
-        AmmoUnavailable
-    }
-
-    public readonly struct PickupTransactionResult
-    {
-        public readonly ulong TargetNetworkObjectId;
-        public readonly uint RequestSequence;
-        public readonly PickupResultCode Code;
-
-        public PickupTransactionResult(ulong targetNetworkObjectId, uint requestSequence, PickupResultCode code)
-        {
-            TargetNetworkObjectId = targetNetworkObjectId;
-            RequestSequence = requestSequence;
-            Code = code;
-        }
-    }
-
     /// <summary>
     /// Session-scoped, server-only idempotency and rate-limit ledger for pickup requests.
     /// Unity executes the callback on its main thread, so marking a successful claim before
@@ -142,6 +112,36 @@ namespace FPS
             }
 
             return result;
+        }
+    }
+
+    public enum PickupResultCode : byte
+    {
+        Accepted,
+        AlreadyClaimed,
+        InvalidPlayer,
+        TargetMissing,
+        NotInteractable,
+        OutOfRange,
+        LineOfSightBlocked,
+        InventoryFull,
+        RateLimited,
+        InvalidSequence,
+        ServerUnavailable,
+        AmmoUnavailable
+    }
+
+    public readonly struct PickupTransactionResult
+    {
+        public readonly ulong TargetNetworkObjectId;
+        public readonly uint RequestSequence;
+        public readonly PickupResultCode Code;
+
+        public PickupTransactionResult(ulong targetNetworkObjectId, uint requestSequence, PickupResultCode code)
+        {
+            TargetNetworkObjectId = targetNetworkObjectId;
+            RequestSequence = requestSequence;
+            Code = code;
         }
     }
 }

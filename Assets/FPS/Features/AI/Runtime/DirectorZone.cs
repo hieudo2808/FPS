@@ -15,11 +15,8 @@ namespace FPS
     public sealed class DirectorZone : MonoBehaviour
     {
         [SerializeField] private DirectorZoneKind zoneKind = DirectorZoneKind.Playable;
-        [SerializeField] private string zoneId = "Zone";
         [SerializeField] private BoxCollider cachedBounds;
 
-        public DirectorZoneKind ZoneKind => zoneKind;
-        public string ZoneId => zoneId;
         public bool AllowsSpawning => zoneKind == DirectorZoneKind.Playable;
 
         public bool Contains(Vector3 worldPosition)

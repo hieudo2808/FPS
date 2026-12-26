@@ -605,7 +605,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: efc0810b5434ac84e92c58805b728011, type: 2}
+  - {fileID: 2100000, guid: 4111f83973c82584a8f725e4a52af1a6, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0
@@ -2809,7 +2809,7 @@ NavMeshAgent:
   m_AgentTypeID: 0
   m_Radius: 0.75
   m_Speed: 5.75
-  m_Acceleration: 8
+  m_Acceleration: 24
   avoidancePriority: 50
   m_AngularSpeed: 180
   m_StoppingDistance: 1.5
@@ -2908,11 +2908,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.SI_Infector
   ShowTopMostFoldoutHeaderGroup: 1
-  hitBloodVfx: {fileID: 6621249857548192764}
   agent: {fileID: 5343236972712645051}
   animator: {fileID: 4920105596769598437}
   detectionRange: 20
   attackRange: 2.5
+  attackStartRange: 2.2
   attackDamage: 10
   attackCooldown: 1.5
   attackDelay: 0.5
@@ -2922,11 +2922,11 @@ MonoBehaviour:
   runSpeed: 5
   rotationSpeed: 10
   pathRefreshInterval: 0.15
-  destinationRepathDistance: 0.75
+  destinationRepathDistance: 0.3
   locomotionCalibration:
-    clipStrideSpeed: 5.75
+    clipStrideSpeed: 3.05
     minimumPlaybackRate: 0.75
-    maximumPlaybackRate: 1.35
+    maximumPlaybackRate: 2.1
     stationarySpeedThreshold: 0.05
   attackSound: {fileID: 8300000, guid: ac3946f179c7d92439981ff323baa334, type: 3}
   deathSound: {fileID: 8300000, guid: 4a03b58a10c7bba48bd291c711099992, type: 3}
@@ -2938,15 +2938,14 @@ MonoBehaviour:
   targetSwitchCooldown: 2
   maxTargetDistance: 30
   spatialAudio: {fileID: 415596807852044921}
+  hitBloodVfx: {fileID: 6621249857548192764}
   specialType: 6
   abilityCooldown: 12
-  allowedInSoloMode: 1
   specialHPMultiplier: 1
   scalingProfile: {fileID: 11400000, guid: a71739baab611864e9dffaa534f3b5eb, type: 2}
   implantDamage: 15
   implantInfectionAmount: 35
   implantRange: 2.2
-  implantWindup: 0.5
   implantCooldown: 12
   retreatDuration: 8
   retreatDistance: 12
@@ -13720,7 +13719,7 @@ SkinnedMeshRenderer:
   m_RenderingLayerMask: 1
   m_RendererPriority: 0
   m_Materials:
-  - {fileID: 2100000, guid: efc0810b5434ac84e92c58805b728011, type: 2}
+  - {fileID: 2100000, guid: 4111f83973c82584a8f725e4a52af1a6, type: 2}
   m_StaticBatchInfo:
     firstSubMesh: 0
     subMeshCount: 0

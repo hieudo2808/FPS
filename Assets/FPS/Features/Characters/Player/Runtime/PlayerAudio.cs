@@ -37,8 +37,6 @@ namespace FPS
 
         public int StepsPlayed { get; private set; }
         public int LandingsPlayed { get; private set; }
-        public int VoiceLinesPlayed { get; private set; }
-        public bool Breathing => breathing;
         public PlayerVoiceSet Voice => voice;
 
         public void Configure(PlayerVoiceSet voiceSet, SoundEvent step, SoundEvent landing, SoundEvent breath)
@@ -209,7 +207,6 @@ namespace FPS
             if (line == null) return;
             GameAudio.Stop(voiceHandle, 0.05f);
             voiceHandle = IsLocal ? GameAudio.PlayLocal(line, 0.8f) : GameAudio.Play(line, Head, 1f, transform);
-            VoiceLinesPlayed++;
         }
 
         private void StartBreath()

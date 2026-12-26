@@ -1,7 +1,7 @@
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.AI;
 using Unity.Netcode;
+using UnityEngine.AI;
+using UnityEngine;
 
 namespace FPS
 {
@@ -9,111 +9,44 @@ namespace FPS
     {
         [Header("Pool Settings")]
         [SerializeField] private int poolSizePerType = 20;
-        [SerializeField] private bool autoExpand = true;
 
-        [Header("Debug")]
-        [SerializeField] private bool showDebugLogs = false;
-
-        private Dictionary<string, Queue<GameObject>> pools = new Dictionary<string, Queue<GameObject>>();
-        private Dictionary<string, GameObject> prefabLookup = new Dictionary<string, GameObject>();
-        private Dictionary<string, ZombieNetworkPoolHandler> handlers = new Dictionary<string, ZombieNetworkPoolHandler>();
-
-        public int ConfiguredPoolSizePerType => poolSizePerType;
-        public bool AutoExpand => autoExpand;
-
-        protected override void Awake()
-        {
-            base.Awake();
-        }
+        private readonly Dictionary<GameObject, Queue<GameObject>> pools = new();
+        private readonly Dictionary<GameObject, GameObject> prefabOf = new();
 
         public void InitializePool(GameObject prefab, int size = -1)
         {
-            if (prefab == null) return;
+            if (prefab == null || pools.ContainsKey(prefab)) return;
 
-            string key = GetPrefabKey(prefab.name);
-            if (pools.ContainsKey(key)) return;
-
-            int poolSize = size > 0 ? size : poolSizePerType;
-            var pool = new Queue<GameObject>();
-
-            for (int i = 0; i < poolSize; i++)
+            var pool = pools[prefab] = new Queue<GameObject>();
+            for (int i = size > 0 ? size : poolSizePerType; i > 0; i--)
                 pool.Enqueue(CreatePooledObject(prefab));
-
-            pools[key] = pool;
-            prefabLookup[key] = prefab;
-
-            RegisterNetworkHandler(prefab, key);
-
-            if (showDebugLogs)
-                GameLog.Info(() => $"[ZombiePool] Initialized pool '{key}' with {poolSize} objects");
-        }
-
-        private void RegisterNetworkHandler(GameObject prefab, string key)
-        {
-            if (NetworkManager.Singleton == null) return;
-            if (handlers.ContainsKey(key)) return;
-
-            var handler = new ZombieNetworkPoolHandler(prefab, this);
-            NetworkManager.Singleton.PrefabHandler.AddHandler(prefab, handler);
-            handlers[key] = handler;
+            if (NetworkManager.Singleton != null)
+                NetworkManager.Singleton.PrefabHandler.AddHandler(prefab, new ZombieNetworkPoolHandler(prefab, this));
         }
 
         protected override void OnDestroy()
         {
             if (NetworkManager.Singleton != null)
-            {
-                foreach (var kvp in handlers)
-                {
-                    if (prefabLookup.TryGetValue(kvp.Key, out var prefab))
-                        NetworkManager.Singleton.PrefabHandler.RemoveHandler(prefab);
-                }
-            }
-
+                foreach (var prefab in pools.Keys)
+                    NetworkManager.Singleton.PrefabHandler.RemoveHandler(prefab);
             base.OnDestroy();
         }
 
         private GameObject CreatePooledObject(GameObject prefab)
         {
-            GameObject obj = Instantiate(prefab);
-            NetworkObject networkObject = obj.GetComponent<NetworkObject>();
-            if (networkObject != null && networkObject.IsSpawned)
-                networkObject.Despawn(false);
-            obj.SetActive(false);
-
-            return obj;
+            GameObject zombie = Instantiate(prefab);
+            zombie.SetActive(false);
+            prefabOf[zombie] = prefab;
+            return zombie;
         }
 
         public GameObject GetZombie(GameObject prefab, Vector3 position, Quaternion rotation)
         {
-            if (prefab == null) return null;
-
-            string key = GetPrefabKey(prefab.name);
-
-            if (!pools.ContainsKey(key))
-                InitializePool(prefab);
-
-            GameObject zombie = DequeueOrExpand(key, prefab);
-            if (zombie == null) return null;
-
-            zombie.SetActive(true);
-            if (!ResetZombie(zombie, position, rotation))
-            {
-                ReturnToPoolInternal(zombie);
-                return null;
-            }
-
-            if (NetworkManager.Singleton != null && NetworkManager.Singleton.IsServer
-                && NetworkManager.Singleton.IsListening
-                && NetworkManager.Singleton.IsConnectedClient)
-            {
-                var netObj = zombie.GetComponent<NetworkObject>();
-                if (netObj != null && !netObj.IsSpawned)
-                    netObj.Spawn(true);
-            }
-
-            if (showDebugLogs)
-                GameLog.Info(() => $"[ZombiePool] Got '{key}' from pool");
-
+            GameObject zombie = GetFromPoolOnly(prefab, position, rotation);
+            NetworkManager network = NetworkManager.Singleton;
+            if (zombie != null && network != null && network.IsServer && network.IsListening && network.IsConnectedClient
+                && zombie.TryGetComponent(out NetworkObject netObj) && !netObj.IsSpawned)
+                netObj.Spawn(true);
             return zombie;
         }
 
@@ -121,39 +54,11 @@ namespace FPS
         {
             if (prefab == null) return null;
 
-            string key = GetPrefabKey(prefab.name);
-
-            if (!pools.ContainsKey(key))
-                InitializePool(prefab);
-
-            GameObject zombie = DequeueOrExpand(key, prefab);
-            if (zombie == null) return null;
-
+            InitializePool(prefab);
+            GameObject zombie = pools[prefab].Count > 0 ? pools[prefab].Dequeue() : CreatePooledObject(prefab);
             zombie.SetActive(true);
-            if (!ResetZombie(zombie, position, rotation))
-            {
-                ReturnToPoolInternal(zombie);
-                return null;
-            }
-
-            return zombie;
-        }
-
-        private GameObject DequeueOrExpand(string key, GameObject prefab)
-        {
-            var pool = pools[key];
-
-            if (pool.Count > 0)
-                return pool.Dequeue();
-
-            if (autoExpand)
-            {
-                if (showDebugLogs)
-                    GameLog.Info(() => $"[ZombiePool] Auto-expanded pool '{key}'");
-                return CreatePooledObject(prefabLookup[key]);
-            }
-
-            GameLog.Warning(() => $"[ZombiePool] Pool empty for '{key}' and autoExpand is off");
+            if (ResetZombie(zombie, position, rotation)) return zombie;
+            ReturnZombie(zombie);
             return null;
         }
 
@@ -161,36 +66,7 @@ namespace FPS
         {
             if (zombie == null) return;
 
-            string key = GetPoolKey(zombie);
-            if (string.IsNullOrEmpty(key))
-            {
-                Destroy(zombie);
-                return;
-            }
-
-            if (NetworkManager.Singleton != null
-                && NetworkManager.Singleton.IsServer
-                && NetworkManager.Singleton.IsListening
-                && NetworkManager.Singleton.IsConnectedClient
-                && NetworkManager.Singleton.NetworkConfig != null
-                && NetworkManager.Singleton.NetworkConfig.NetworkTransport != null)
-            {
-                var netObj = zombie.GetComponent<NetworkObject>();
-                if (netObj != null && netObj.IsSpawned)
-                {
-                    netObj.Despawn(false);
-                }
-            }
-
-            ReturnToPoolInternal(zombie);
-        }
-
-        public void ReturnToPoolInternal(GameObject zombie)
-        {
-            if (zombie == null) return;
-
-            NetworkObject networkObject = zombie.GetComponent<NetworkObject>();
-            if (networkObject != null && networkObject.IsSpawned)
+            if (zombie.TryGetComponent(out NetworkObject networkObject) && networkObject.IsSpawned)
             {
                 try
                 {
@@ -198,30 +74,19 @@ namespace FPS
                 }
                 catch (System.Exception ex)
                 {
-                    // A teardown race or a synthetic editor test object can
-                    // lack the full NGO spawn context. Pooling still owns the
-                    // GameObject, so continue deactivation instead of letting
-                    // a failed network despawn leak the zombie.
+                    // A teardown race can lack the full NGO spawn context. The pool still owns the
+                    // GameObject, so a failed network despawn must not leak the zombie.
                     GameLog.Warning(() => $"[ZombiePool] Despawn skipped for '{zombie.name}': {ex.GetType().Name}");
                 }
             }
 
-            string key = GetPoolKey(zombie);
-            if (string.IsNullOrEmpty(key))
+            if (!prefabOf.TryGetValue(zombie, out var prefab))
             {
                 Destroy(zombie);
                 return;
             }
-
             zombie.SetActive(false);
-
-            if (pools.ContainsKey(key))
-            {
-                pools[key].Enqueue(zombie);
-
-                if (showDebugLogs)
-                    GameLog.Info(() => $"[ZombiePool] Returned '{key}' to pool");
-            }
+            pools[prefab].Enqueue(zombie);
         }
 
         private bool ResetZombie(GameObject zombie, Vector3 position, Quaternion rotation)
@@ -235,13 +100,11 @@ namespace FPS
                 return false;
             }
 
-            zombie.transform.position = agent != null ? hit.position : position;
-            zombie.transform.rotation = rotation;
+            if (agent != null) agent.enabled = false;
+            zombie.transform.SetPositionAndRotation(agent != null ? hit.position : position, rotation);
 
             if (agent != null)
             {
-                agent.enabled = false;
-                zombie.transform.position = hit.position;
                 agent.enabled = true;
 
                 if (!agent.isOnNavMesh)
@@ -275,43 +138,50 @@ namespace FPS
 
             return true;
         }
+    }
 
-        private static string GetPrefabKey(string name)
+    /// <summary>
+    /// Component cần reset khi zombie reuse từ pool.
+    /// ZombiePoolManager tự động gọi ResetForPool() cho tất cả implementations.
+    /// </summary>
+    public interface IPoolResettable
+    {
+        void ResetForPool();
+    }
+
+    public class ZombieNetworkPoolHandler : INetworkPrefabInstanceHandler
+    {
+        private readonly GameObject prefab;
+        private readonly ZombiePoolManager pool;
+
+        public ZombieNetworkPoolHandler(GameObject prefab, ZombiePoolManager pool)
         {
-            return name.Replace("(Clone)", "").Trim();
+            this.prefab = prefab;
+            this.pool = pool;
         }
 
-        private string GetPoolKey(GameObject zombie)
+        public NetworkObject Instantiate(ulong ownerClientId, Vector3 position, Quaternion rotation)
         {
-            string cleaned = GetPrefabKey(zombie.name);
+            GameObject obj = pool.GetFromPoolOnly(prefab, position, rotation);
 
-            foreach (var key in pools.Keys)
-                if (cleaned == key || cleaned.StartsWith(key))
-                    return key;
+            if (obj == null)
+            {
+                GameLog.Warning(() => $"[ZombiePoolHandler] Pool returned null for '{prefab.name}', falling back to Instantiate.");
+                obj = Object.Instantiate(prefab, position, rotation);
+            }
 
-            return null;
+            // NGO synchronizes NetworkBehaviours immediately after the prefab
+            // handler returns. A pooled object must be active before that point;
+            // otherwise NetworkTransform/NetworkVariable payloads are read against
+            // a disabled object and reconnects can produce behaviour-size mismatch.
+            obj.SetActive(true);
+
+            return obj.GetComponent<NetworkObject>();
         }
 
-        public int GetPoolCount(string prefabName)
+        public void Destroy(NetworkObject networkObject)
         {
-            string key = GetPrefabKey(prefabName);
-            return pools.ContainsKey(key) ? pools[key].Count : 0;
-        }
-
-        public int GetTotalPooled()
-        {
-            int total = 0;
-            foreach (var pool in pools.Values)
-                total += pool.Count;
-            return total;
-        }
-
-        public bool HasPoolFor(GameObject prefab)
-        {
-            if (prefab == null)
-                return false;
-
-            return pools.ContainsKey(GetPrefabKey(prefab.name));
+            if (networkObject != null) pool.ReturnZombie(networkObject.gameObject);
         }
     }
 }

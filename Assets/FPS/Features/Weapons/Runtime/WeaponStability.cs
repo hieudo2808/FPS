@@ -1,15 +1,10 @@
+using System.Collections.Generic;
 using System;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace FPS
 {
-    public struct WeaponStabilityContext
-    {
-        public float normalizedSpeed;
-        public bool grounded, sprinting, aimed;
-    }
-
     // BR-Port-v2: project equations with recovered tuning; the native update was unavailable.
     public struct WeaponStability : INetworkSerializable, IEquatable<WeaponStability>
     {
@@ -24,13 +19,10 @@ namespace FPS
         public float RecoveryFraction(RecoilPattern profile, double now, float fireInterval)
         {
             if (!hasShot) return 1f;
-            float duration = profile.Evaluate(profile.recoveryTime, index);
+            float duration = profile.recoveryTime.Evaluate(index);
             double elapsed = now - (lastShotTime + fireInterval);
             return duration == 0f ? (elapsed < 0 ? 0f : 1f) : Mathf.Clamp01((float)(elapsed / duration));
         }
-
-        public float IndexAt(RecoilPattern profile, double now, float fireInterval)
-            => index * (1f - RecoveryFraction(profile, now, fireInterval));
 
         public Vector2 TargetAt(RecoilPattern profile, double now, float fireInterval)
             => new Vector2(pitchTarget, yawMagnitude * YawDirectionAt(profile, now))
@@ -79,9 +71,9 @@ namespace FPS
             Vector2 multiplier = Vector2.Scale(stateMultiplier,
                 context.aimed ? profile.adsRecoilMultiplier : Vector2.one);
             pitchTarget = pitchTarget * (1f - recovery)
-                + (profile.Evaluate(profile.pitchEnvelope, next) - profile.Evaluate(profile.pitchEnvelope, previous)) * multiplier.x;
+                + (profile.pitchEnvelope.Evaluate(next) - profile.pitchEnvelope.Evaluate(previous)) * multiplier.x;
             yawMagnitude = Mathf.Max(0f, yawMagnitude * (1f - recovery)
-                + (profile.Evaluate(profile.yawEnvelope, next) - profile.Evaluate(profile.yawEnvelope, previous)) * multiplier.y);
+                + (profile.yawEnvelope.Evaluate(next) - profile.yawEnvelope.Evaluate(previous)) * multiplier.y);
             float spread = profile.GetSpread(previousError, context);
             float errorStep = recovery >= 1f ? 1f : (1f - recovery) + recovery / profile.tapEfficiency;
             firingErrorIndex = Mathf.Min(previousError + errorStep, profile.MaximumStabilityIndex);
@@ -148,5 +140,105 @@ namespace FPS
             serializer.SerializeValue(ref burstSeed);
             serializer.SerializeValue(ref hasShot);
         }
+    }
+
+    public sealed class WeaponStabilityPrediction
+    {
+        private struct PendingShot
+        {
+            public ushort sequence;
+            public double time;
+            public uint seed;
+            public WeaponStabilityContext context;
+            public bool continuousAuto;
+        }
+
+        private readonly List<PendingShot> pending = new();
+        public WeaponStability State { get; private set; }
+        public int PendingCount => pending.Count;
+
+        public float Fire(RecoilPattern profile, float interval, ushort sequence, double time,
+            WeaponStabilityContext context, uint seed, bool predict, bool continuousAuto = false)
+        {
+            if (predict) pending.Add(new PendingShot { sequence = sequence, time = time, context = context,
+                seed = seed, continuousAuto = continuousAuto });
+            var state = State;
+            double shotTime = WeaponFireClock.ShotTime(time, state.hasShot ? state.lastShotTime + interval : 0,
+                interval, continuousAuto);
+            float spread = state.Fire(profile, shotTime, interval, context, seed);
+            State = state;
+            return spread;
+        }
+
+        public void Reconcile(RecoilPattern profile, float interval, WeaponStability authoritative,
+            bool hasResolvedSequence, ushort resolvedSequence)
+        {
+            if (hasResolvedSequence)
+                pending.RemoveAll(s => !NetworkSequence.IsNewer(s.sequence, resolvedSequence));
+            var state = authoritative;
+            foreach (var shot in pending)
+            {
+                double time = WeaponFireClock.ShotTime(shot.time,
+                    state.hasShot ? state.lastShotTime + interval : 0, interval, shot.continuousAuto);
+                state.Fire(profile, time, interval, shot.context, shot.seed);
+            }
+            State = state;
+        }
+
+        public void ClearPending() => pending.Clear();
+    }
+
+    public struct WeaponStabilityContext
+    {
+        public float normalizedSpeed;
+        public bool grounded, sprinting, aimed;
+    }
+
+    /// <summary>
+    /// The transport reports only its latest round trip, and a hitch on either peer inflates that sample for as long
+    /// as nothing reliable is sent. Keep the smallest of the last three. One reading alone may be that hitch, so
+    /// cap it: 190 ms is the most that still keeps a hitched first shot within the server's two future ticks.
+    /// </summary>
+    public struct RoundTripFilter
+    {
+        private const ulong UnprovenLimitMs = 190;
+        private ulong newest, middle, oldest;
+        private int count;
+
+        public ulong Add(ulong rttMs)
+        {
+            if (count == 0 || rttMs != newest)
+            {
+                oldest = count > 1 ? middle : rttMs;
+                middle = count > 0 ? newest : rttMs;
+                newest = rttMs;
+                count = System.Math.Min(count + 1, 3);
+            }
+            ulong smallest = System.Math.Min(newest, System.Math.Min(middle, oldest));
+            return count < 2 ? System.Math.Min(smallest, UnprovenLimitMs) : smallest;
+        }
+    }
+
+    public static class WeaponFireClock
+    {
+        // NGO's two clocks have different offsets. Remove the local buffer and cap
+        // the result by the buffered server clock plus measured one-way latency.
+        public static int EstimateRemoteTick(int server, int local, ulong rttMs, int rate,
+            double serverBuffer, double localBuffer, int confirmedTick)
+        {
+            int localEstimate = local - (int)System.Math.Round(localBuffer * rate);
+            int measured = server + (int)System.Math.Floor((serverBuffer + System.Math.Min(rttMs, 500UL) / 2000d) * rate);
+            return System.Math.Max(System.Math.Max(server, confirmedTick), System.Math.Min(localEstimate, measured));
+        }
+
+        // Rounds fired on time can arrive together. Hold each until the weapon is ready, so none fires faster than
+        // the weapon allows, but no longer than the server may look back for its target.
+        public static bool CanWait(double now, double deadline)
+            => deadline > now && deadline - now <= NetworkHardeningRuntime.Current.MaxRewindSeconds;
+
+        // Keep sub-frame lateness from accumulating; a missed interval never banks extra shots.
+        public static double ShotTime(double now, double deadline, float interval, bool continuousAuto)
+            => continuousAuto && deadline > 0 && now - deadline < interval
+                ? deadline : System.Math.Max(now, deadline);
     }
 }

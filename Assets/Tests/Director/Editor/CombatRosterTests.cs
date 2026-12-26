@@ -15,13 +15,6 @@ namespace FPS.Tests
         public bool Participation(bool isDead, PlayerLifeState lifeState, bool inputReady) =>
             CombatRoster.IsParticipating(isDead, lifeState, inputReady);
 
-        [TestCase(0, ExpectedResult = 1)]
-        [TestCase(1, ExpectedResult = 1)]
-        [TestCase(3, ExpectedResult = 3)]
-        [TestCase(4, ExpectedResult = 4)]
-        [TestCase(6, ExpectedResult = 4)]
-        public int ScalingCountIsClamped(int participants) => CombatRoster.ScalingPlayerCount(participants);
-
         [Test]
         public void MissingPlayerDoesNotParticipate() =>
             Assert.IsFalse(CombatRoster.IsParticipating((PlayerHealth)null));

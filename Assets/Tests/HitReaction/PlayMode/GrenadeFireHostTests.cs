@@ -64,7 +64,7 @@ namespace FPS.Tests
             networkObject.SpawnAsPlayerObject(host.LocalClientId);
             Assert.That(health.CanUseCombat, Is.True);
             movement.enabled = false;
-            typeof(PlayerMovement).GetField("serverSprinting", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(movement, true);
+            typeof(MovementMotor).GetField("serverSprinting", BindingFlags.Instance | BindingFlags.NonPublic).SetValue(movement.Motor, true);
             Assert.That(movement.IsSprinting, Is.True);
             Assert.That(movement.EstimateActionTick(host.ServerTime.Tick - 13), Is.EqualTo(host.ServerTime.Tick));
             health.TakeDamage(25f);

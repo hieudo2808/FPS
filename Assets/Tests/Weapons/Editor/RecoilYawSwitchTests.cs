@@ -39,8 +39,8 @@ namespace FPS.Tests.Weapons.Editor
             var warden = Load("Warden/BattleRifleDefaultRecoil.asset");
             float[] expected = { 0.45f, 0.9f, 1.8f, 3.2f };
             for (int i = 0; i < expected.Length; i++)
-                Assert.That(warden.Evaluate(warden.pitchEnvelope, i + 1), Is.EqualTo(expected[i]).Within(Eps), "index " + (i + 1));
-            Assert.That(warden.pitchEnvelope.Length, Is.EqualTo(14));
+                Assert.That(warden.pitchEnvelope.Evaluate(i + 1), Is.EqualTo(expected[i]).Within(Eps), "index " + (i + 1));
+            Assert.That(warden.pitchEnvelope.length, Is.EqualTo(14));
         }
 
         [Test]
@@ -48,9 +48,9 @@ namespace FPS.Tests.Weapons.Editor
         {
             var vandal = Load("Vandal/VandalRecoilPattern.asset");
             Assert.That(vandal.sprintRecoilMultiplier, Is.EqualTo(new Vector2(1.8f, 1.5f)));
-            Assert.That(vandal.pitchEnvelope.Length, Is.EqualTo(11));
-            Assert.That(vandal.Evaluate(vandal.pitchEnvelope, 7f), Is.EqualTo(7.6f).Within(Eps));
-            Assert.That(vandal.Evaluate(vandal.recoveryTime, 6f), Is.EqualTo(0.375f).Within(Eps));
+            Assert.That(vandal.pitchEnvelope.length, Is.EqualTo(11));
+            Assert.That(vandal.pitchEnvelope.Evaluate(7f), Is.EqualTo(7.6f).Within(Eps));
+            Assert.That(vandal.recoveryTime.Evaluate(6f), Is.EqualTo(0.375f).Within(Eps));
             Assert.That(Load("Classic/PistolRecoilPattern.asset").sprintRecoilMultiplier, Is.EqualTo(new Vector2(1.5f, 1.5f)));
             var odin = Load("Odin/OdinRecoilPattern.asset");
             Assert.That(odin.jumpRecoilMultiplier, Is.EqualTo(new Vector2(1.4f, 1.4f)));
@@ -136,9 +136,9 @@ namespace FPS.Tests.Weapons.Editor
             Assert.That(state.yawSwitchChance, Is.EqualTo(0f));
 
             // Half of the recovery duration decays the index to 3, below ProtectedBulletCount 6.
-            float duration = vandal.Evaluate(vandal.recoveryTime, state.index);
+            float duration = vandal.recoveryTime.Evaluate(state.index);
             double later = state.lastShotTime + interval + duration * 0.5;
-            Assert.That(state.IndexAt(vandal, later, interval), Is.LessThan(6f));
+            Assert.That(state.index * (1f - state.RecoveryFraction(vandal, later, interval)), Is.LessThan(6f));
             state.Fire(vandal, later, interval, Walking, 0xBEEFu);
             Assert.That(state.yawSwitchChance, Is.EqualTo(0f));
 
@@ -154,7 +154,7 @@ namespace FPS.Tests.Weapons.Editor
             const float interval = 0.1f;
             var state = Spray(vandal, 7, Walking, interval);
             state.yawSwitchChance = 0.3f;
-            double later = state.lastShotTime + interval + vandal.Evaluate(vandal.recoveryTime, state.index) + 1.0;
+            double later = state.lastShotTime + interval + vandal.recoveryTime.Evaluate(state.index) + 1.0;
             state.Fire(vandal, later, interval, Walking, 0xC0FFEEu);
             Assert.That(state.index, Is.EqualTo(1f).Within(Eps));
             Assert.That(state.yawSwitchChance, Is.EqualTo(0f));

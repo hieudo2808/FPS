@@ -2,15 +2,6 @@ using UnityEngine;
 
 namespace FPS
 {
-    public static class NetworkHardeningRuntime
-    {
-        private static NetworkHardeningConfig current;
-        public static NetworkHardeningConfig Current => current != null ? current : (current = ScriptableObject.CreateInstance<NetworkHardeningConfig>());
-
-        public static void Apply(NetworkHardeningConfig config) => current = config;
-        public static void Reset() => current = null;
-    }
-
     [CreateAssetMenu(fileName = "NetworkHardeningConfig", menuName = "FPS/Networking/Hardening Config")]
     public sealed class NetworkHardeningConfig : ScriptableObject
     {
@@ -31,8 +22,6 @@ namespace FPS
         [Header("Replication thresholds")]
         [SerializeField, Range(0.02f, 0.3f)] private float ownerCorrectionSmoothSeconds = 0.1f;
         [SerializeField, Min(0.5f)] private float ownerHardSnapDistance = 2f;
-        [SerializeField, Range(0.001f, 0.5f)] private float enemyPositionThreshold = 0.05f;
-        [SerializeField, Range(0.01f, 10f)] private float enemyRotationThresholdDegrees = 1f;
 
         [Header("Abuse limits")]
         [SerializeField, Min(1)] private int pickupRequestsPerSecond = 10;
@@ -52,8 +41,6 @@ namespace FPS
         public float RewindJitterMarginSeconds => Mathf.Clamp(rewindJitterMarginSeconds, 0f, 0.2f);
         public float OwnerCorrectionSmoothSeconds => Mathf.Clamp(ownerCorrectionSmoothSeconds, 0.02f, 0.3f);
         public float OwnerHardSnapDistance => Mathf.Max(0.5f, ownerHardSnapDistance);
-        public float EnemyPositionThreshold => Mathf.Clamp(enemyPositionThreshold, 0.001f, 0.5f);
-        public float EnemyRotationThresholdDegrees => Mathf.Clamp(enemyRotationThresholdDegrees, 0.01f, 10f);
         public int PickupRequestsPerSecond => Mathf.Max(1, pickupRequestsPerSecond);
         public int ReconnectAttemptsPerWindow => Mathf.Max(1, reconnectAttemptsPerWindow);
         public float ReconnectAttemptWindowSeconds => Mathf.Max(1f, reconnectAttemptWindowSeconds);

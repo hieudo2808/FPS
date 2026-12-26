@@ -1,4 +1,8 @@
+using System.Linq;
 using NUnit.Framework;
+using TMPro;
+using UnityEditor;
+using UnityEditor.SceneManagement;
 using UnityEngine;
 
 namespace FPS.Tests.HudLayout
@@ -41,6 +45,24 @@ namespace FPS.Tests.HudLayout
             var inside = new Vector2(71f, 540f);
             Assert.That(HudMarkerProjection.IsEdge(inside, true, ScreenRect, MarkerBounds), Is.False);
             Assert.That(HudMarkerProjection.IsEdge(inside, true, ScreenRect, MarkerBounds, padding: 8f), Is.True);
+        }
+
+        [Test]
+        public void EveryDifficultyDescriptionFitsItsLobbyLabel()
+        {
+            var scene = EditorSceneManager.OpenPreviewScene("Assets/FPS/Scenes/LobbyScene.unity");
+            try
+            {
+                var lobby = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<WaitingRoomUI>(true)).Single();
+                var label = (TMP_Text)new SerializedObject(lobby).FindProperty("difficultyDescription").objectReferenceValue;
+                foreach (DifficultyLevel level in System.Enum.GetValues(typeof(DifficultyLevel)))
+                {
+                    string text = DifficultyCopy.For(level);
+                    Vector2 box = label.rectTransform.rect.size, needed = label.GetPreferredValues(text, box.x, 0f);
+                    Assert.That(needed.y, Is.LessThanOrEqualTo(box.y), $"{level} needs {needed} in {box}");
+                }
+            }
+            finally { EditorSceneManager.ClosePreviewScene(scene); }
         }
     }
 }

@@ -190,7 +190,7 @@ namespace FPS.Tests
                 b.transform.position = Vector3.right;
                 Tick();
                 Assert.That(campaign.State.phase, Is.EqualTo(CampaignPhase.Transitioning));
-                void Transition() => typeof(CampaignMissionController).GetMethod("UpdateTransition", Private).Invoke(campaign, null);
+                void Transition() => campaign.Transfer.UpdateTransition();
                 Transition();
                 Assert.That(campaign.BlocksInput, Is.True);
                 b.transform.position = Vector3.back * 6;
@@ -202,14 +202,14 @@ namespace FPS.Tests
             }
             finally
             {
-                typeof(CampaignMissionController).GetMethod("FinishCheckpointWrite", Private).Invoke(campaign, null);
+                campaign.Saves.FinishWrite();
                 Restore(path, saved);
                 Restore(path + ".previous", previous);
             }
 
-            void Tick() => typeof(CampaignMissionController).GetMethod("UpdateBoarding", Private).Invoke(campaign, null);
+            void Tick() => campaign.Transfer.UpdateBoarding();
             Tick();
-            Assert.That(ReadField<double>(campaign, "factoryDeadline"), Is.LessThan(0));
+            Assert.That(ReadField<double>(campaign.Transfer, "factoryDeadline"), Is.LessThan(0));
             var door = new GameObject("Cabin door").AddComponent<CampaignDoor>();
             door.safetyVolume = door.gameObject.AddComponent<BoxCollider>();
             door.safetyVolume.isTrigger = true;
@@ -229,23 +229,23 @@ namespace FPS.Tests
             // A player's origin just inside the road is enough, even at its edge.
             b.transform.position = new Vector3(1, .08f, 0);
             Tick();
-            double remoteDeadline = ReadField<double>(campaign, "factoryDeadline");
+            double remoteDeadline = ReadField<double>(campaign.Transfer, "factoryDeadline");
             Assert.That(remoteDeadline - campaign.Now, Is.EqualTo(20).Within(.1));
             a.transform.position = new Vector3(-1.95f, .08f, 0);
             Tick();
             Assert.That(campaign.State.phase, Is.EqualTo(CampaignPhase.Transitioning));
             b.transform.position = Vector3.back * 3;
-            typeof(CampaignMissionController).GetMethod("UpdateTransition", Private).Invoke(campaign, null);
+            campaign.Transfer.UpdateTransition();
             Assert.That(campaign.State.phase, Is.EqualTo(CampaignPhase.AwaitingParty));
-            Assert.That(ReadField<double>(campaign, "factoryDeadline"), Is.EqualTo(remoteDeadline));
+            Assert.That(ReadField<double>(campaign.Transfer, "factoryDeadline"), Is.EqualTo(remoteDeadline));
             Tick();
-            double deadline = ReadField<double>(campaign, "factoryDeadline");
+            double deadline = ReadField<double>(campaign.Transfer, "factoryDeadline");
             Assert.That(deadline - campaign.Now, Is.EqualTo(20).Within(.1));
             a.transform.position = Vector3.back * 6;
             Tick();
-            Assert.That(ReadField<double>(campaign, "factoryDeadline"), Is.EqualTo(deadline));
+            Assert.That(ReadField<double>(campaign.Transfer, "factoryDeadline"), Is.EqualTo(deadline));
             Physics.SyncTransforms();
-            WriteField(campaign, "factoryDeadline", campaign.Now - .01);
+            WriteField(campaign.Transfer, "factoryDeadline", campaign.Now - .01);
             Tick();
             Assert.That(campaign.State.phase, Is.EqualTo(CampaignPhase.Transitioning));
             Assert.That(campaign.BlocksInput, Is.True);
@@ -303,8 +303,10 @@ namespace FPS.Tests
                 foreach (var actor in new[] { pair.server, pair.owner })
                 {
                     var movement = actor.GetComponent<PlayerMovement>();
-                    var simulate = typeof(PlayerMovement).GetMethod("SimulateTick", Private);
-                    simulate.Invoke(movement, new object[] { new PlayerInputPayload { move = Vector2.up }, 1f / 60f });
+                    var simulate = typeof(MovementMotor).GetMethod("SimulateTick", Private);
+                    // Past the 0.1 s acceleration.
+                    for (int tick = 0; tick < 7; tick++)
+                        simulate.Invoke(movement.Motor, new object[] { new PlayerInputPayload { move = Vector2.up }, 1f / 60f });
                     Assert.That(movement.PlanarSpeed, Is.EqualTo(5f).Within(.001f), "Boosted walking on server and owner");
                 }
                 toggle.Invoke(pair.owner, new object[] { false });
@@ -344,36 +346,34 @@ namespace FPS.Tests
             var carry = SpawnActor(client.LocalClientId, 602, Vector3.right * 6f);
             yield return WaitFor(() => profiler.PlayerCount == 2, "late campaign actors registered without reconnect");
             Assert.That(profiler.GetProfileByClientId(client.LocalClientId).cachedHealth, Is.SameAs(carry));
-            profiler.GetProfileByClientId(client.LocalClientId).totalKills = 40;
-            profiler.GetProfileByClientId(NetworkManager.ServerClientId).totalKills = 15;
 
             EnemyAI Pursue(Vector3 position, PlayerHealth initial)
             {
                 var ai = Object.Instantiate(zombiePrefab, position, Quaternion.identity).GetComponent<EnemyAI>();
                 ai.NetworkObject.Spawn();
                 ai.BeginDirectorPursuit(initial.transform);
-                typeof(EnemyAI).GetMethod("UpdateTarget", Private).Invoke(ai, null);
+                ai.Targeting.Refresh();
                 return ai;
             }
             var tie = Pursue(Vector3.back * 8f, lower);
-            Assert.That(ReadField<Transform>(tie, "player"), Is.EqualTo(lower.transform), "Lifetime kills alone must not break a tie.");
+            Assert.That(tie.Targeting.Target, Is.EqualTo(lower.transform), "Lifetime kills alone must not break a tie.");
             tie.NetworkObject.Despawn();
             for (int i = -1; i <= 1; i++) Pursue(carry.transform.position + new Vector3(i, 0, 3), carry);
             yield return null;
             var incoming = Pursue(new Vector3(2, 0, -8), carry);
-            Assert.That(ReadField<Transform>(incoming, "player"), Is.EqualTo(carry.transform), "Wait for a sustained advantage.");
-            yield return WaitFor(() => ReadField<Transform>(incoming, "player") == lower.transform, "crowd diversion after hysteresis");
-            Assert.That(ReadField<Transform>(incoming, "player"), Is.EqualTo(lower.transform), "The unoccupied host is a viable approach.");
+            Assert.That(incoming.Targeting.Target, Is.EqualTo(carry.transform), "Wait for a sustained advantage.");
+            yield return WaitFor(() => incoming.Targeting.Target == lower.transform, "crowd diversion after hysteresis");
+            Assert.That(incoming.Targeting.Target, Is.EqualTo(lower.transform), "The unoccupied host is a viable approach.");
             var close = Pursue(carry.transform.position + Vector3.back * 3f, lower);
-            Assert.That(ReadField<Transform>(close, "player"), Is.EqualTo(carry.transform), "Do not walk past a close actor.");
+            Assert.That(close.Targeting.Target, Is.EqualTo(carry.transform), "Do not walk past a close actor.");
             // Simulate a moving agent whose approach slot was reassigned to a longer route.
-            WriteField(close, "progressTime", Time.time - 1.5f);
-            WriteField(close, "progressPosition", close.transform.position + Vector3.back);
-            WriteField(close, "bestRemaining", 0f);
-            WriteField(close, "nextProximityCheck", 0f);
-            typeof(EnemyAI).GetMethod("UpdateTarget", Private).Invoke(close, null);
-            Assert.That(ReadField<float>(close, "progressTime"), Is.EqualTo(Time.time));
-            Assert.That(ReadField<Transform>(close, "player"), Is.EqualTo(carry.transform));
+            WriteField(close.Targeting, "progressTime", Time.time - 1.5f);
+            WriteField(close.Targeting, "progressPosition", close.transform.position + Vector3.back);
+            WriteField(close.Targeting, "bestRemaining", 0f);
+            WriteField(close.Targeting, "nextProximityCheck", 0f);
+            close.Targeting.Refresh();
+            Assert.That(ReadField<float>(close.Targeting, "progressTime"), Is.EqualTo(Time.time));
+            Assert.That(close.Targeting.Target, Is.EqualTo(carry.transform));
             yield return WaitFor(() => client.SpawnManager.SpawnedObjects.ContainsKey(incoming.NetworkObjectId), "incoming replica");
             yield return WaitFor(() => lower.CurrentHealth < lower.MaxHealth, "host took a hit");
             yield return WaitFor(() => client.SpawnManager.SpawnedObjects[lower.NetworkObjectId].GetComponent<PlayerHealth>()
@@ -430,11 +430,10 @@ namespace FPS.Tests
             WriteField(ai, "attackActionLockDuration", 1.1f);
             ai.SetStats(0.1f, 10f, 3f);
             identity.Spawn();
-            // C has the strongest performance, but B stands directly in the path.
-            profiler.AllProfiles[2].totalKills = 100;
+            // The Director sends the zombie at C, but B stands directly in the path.
             ai.BeginDirectorPursuit(c.transform);
-            typeof(EnemyAI).GetMethod("UpdateTarget", Private).Invoke(ai, null);
-            Assert.That(ReadField<Transform>(ai, "player"), Is.EqualTo(b.transform),
+            ai.Targeting.Refresh();
+            Assert.That(ai.Targeting.Target, Is.EqualTo(b.transform),
                 "A nearer visible player must win even during the director target cooldown.");
             Assert.That(agent.isOnNavMesh, Is.True);
             yield return WaitFor(() => agent.hasPath && !agent.pathPending, "initial route to B");
@@ -444,9 +443,9 @@ namespace FPS.Tests
             Refresh(profiler);
             Assert.That(profiler.AllProfiles[0].playerTransform, Is.EqualTo(b.transform));
             Assert.That(profiler.AllProfiles[1].playerTransform, Is.EqualTo(c.transform));
-            float beforeCompaction = ReadField<float>(ai, "lastDestinationRequestTime");
-            yield return WaitFor(() => ReadField<float>(ai, "lastDestinationRequestTime") > beforeCompaction, "updated route after roster compaction");
-            Assert.That(Vector3.Distance(ReadField<Vector3>(ai, "lastDesiredDestination"), b.transform.position),
+            float beforeCompaction = ReadField<float>(ai.Motor, "lastDestinationRequestTime");
+            yield return WaitFor(() => ReadField<float>(ai.Motor, "lastDestinationRequestTime") > beforeCompaction, "updated route after roster compaction");
+            Assert.That(Vector3.Distance(ReadField<Vector3>(ai.Motor, "lastDesiredDestination"), b.transform.position),
                 Is.LessThan(3.1f), "Roster compaction must preserve B as the route target.");
             ai.SetStats(5f, 10f, 3f);
 
@@ -464,7 +463,7 @@ namespace FPS.Tests
             TestContext.WriteLine($"Roster 1 to 0 for B. Zombie {zombieId} reached B. HP {b.CurrentHealth} on host and client.");
 
             ushort firstSwing = Action(ai).actionSequence;
-            yield return WaitFor(() => Action(ai).actionSequence != firstSwing && ai.IsMotionLocked, "second windup");
+            yield return WaitFor(() => Action(ai).actionSequence != firstSwing && ai.Melee.HasCommitted, "second windup");
             var oldTarget = b.transform;
             Vector3 towardB = (oldTarget.position - ai.transform.position).normalized;
             c.GetComponent<NetworkTransform>().Teleport(ai.transform.position + towardB * 1.5f, Quaternion.identity, Vector3.one);
@@ -527,17 +526,195 @@ namespace FPS.Tests
             tank.NetworkObject.Spawn();
             yield return WaitFor(() => target.CurrentHealth < target.MaxHealth, "heavy hit landed on Join");
             Assert.That(teammate.CurrentHealth, Is.EqualTo(teammate.MaxHealth));
-            bool Recovering(PlayerHealth player) => (bool)typeof(SI_Tank).GetMethod("GivingRecovery", Private)
-                .Invoke(tank, new object[] { player.transform });
+            bool Recovering(PlayerHealth player) => tank.Aggro.GivingRecovery(player.transform);
             Assert.That(Recovering(target), Is.True);
             Assert.That(Recovering(teammate), Is.False);
             // Join fires back during the recovery animation and now leads the damage ledger.
             tank.RecordDamage(25f, Time.time, client.LocalClientId, 0);
-            var current = typeof(EnemyAI).GetField("player", Private);
-            yield return WaitFor(() => (Transform)current.GetValue(tank) == teammate.transform, "Tank switched after recovery animation");
+            yield return WaitFor(() => tank.Targeting.Target == teammate.transform, "Tank switched after recovery animation");
             yield return WaitFor(() => client.SpawnManager.SpawnedObjects.TryGetValue(target.NetworkObjectId, out var replica)
                 && replica.GetComponent<PlayerHealth>().CurrentHealth == target.CurrentHealth, "heavy hit replicated");
             yield return WaitFor(() => !Recovering(target), "Join becomes eligible again");
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator TankSlamStaggerAndDeathMatchOnHostAndClient()
+        {
+            Assert.That(NetworkManager.Singleton, Is.Null);
+            ranInBackground = Application.runInBackground;
+            previousScene = SceneManager.GetActiveScene();
+            testScene = SceneManager.CreateScene("Tank slam");
+            SceneManager.SetActiveScene(testScene);
+            BuildFloor();
+            zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/FPS/Features/Characters/Content/Enemies/Tanker/Prefabs/Tank.prefab");
+            actorTemplate = new GameObject("Tank target");
+            WriteField(actorTemplate.AddComponent<NetworkObject>(), "GlobalObjectIdHash", 1988298720u);
+            actorTemplate.AddComponent<PlayerHealth>();
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            host = CreateManager("Tank host");
+            Assert.That(host.StartHost(), Is.True);
+            var client = CreateManager("Tank client");
+            Assert.That(client.StartClient(), Is.True);
+            yield return WaitFor(() => client.IsConnectedClient, "client connection");
+            var join = SpawnActor(client.LocalClientId, 103, Vector3.forward * 2f);
+            join.gameObject.AddComponent<CapsuleCollider>();
+            var hostPlayer = SpawnActor(NetworkManager.ServerClientId, 104, Vector3.right * 3f);
+            hostPlayer.gameObject.AddComponent<CapsuleCollider>();
+            var profiler = new GameObject("Tank profiler").AddComponent<PlayerProfiler>();
+            yield return WaitFor(() => profiler.PlayerCount == 2, "both actors registered");
+            var tank = Object.Instantiate(zombiePrefab, Origin, Quaternion.identity).GetComponent<SI_Tank>();
+            tank.NetworkObject.Spawn();
+            yield return WaitFor(() => client.SpawnManager.SpawnedObjects.ContainsKey(tank.NetworkObjectId), "Tank replica");
+            var replica = client.SpawnManager.SpawnedObjects[tank.NetworkObjectId].GetComponent<SI_Tank>();
+            var body = replica.GetComponentInChildren<Animator>();
+            body.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            bool Threatens(PlayerHealth player) => (bool)typeof(SI_Tank).GetMethod("ThreatensDuringWindup", Private)
+                .Invoke(tank, new object[] { player.transform });
+
+            // Two players in reach: the first attack is the slam, and it hits both of them.
+            yield return WaitFor(() => tank.LastSlamTime > 0f, "slam starts");
+            yield return WaitFor(() => replica.IsPerformingAbility, "slam shown to the client");
+            yield return WaitFor(() => body.GetCurrentAnimatorStateInfo(0).IsName("Slam"), "slam animation on the client");
+            Assert.That(Threatens(join), Is.True);
+            Assert.That(join.CurrentHealth, Is.EqualTo(join.MaxHealth), "The windup gives time to leave.");
+            yield return WaitFor(() => join.CurrentHealth < join.MaxHealth, "slam lands");
+            Assert.That(Time.time - tank.LastSlamTime, Is.EqualTo(tank.SlamWindup).Within(.2f));
+            Assert.That(join.CurrentHealth, Is.EqualTo(join.MaxHealth - tank.EffectiveSlamDamage).Within(.01f));
+            Assert.That(hostPlayer.CurrentHealth, Is.EqualTo(hostPlayer.MaxHealth - tank.EffectiveSlamDamage).Within(.01f));
+            Assert.That(Threatens(join), Is.False);
+            yield return WaitFor(() => !tank.IsPerformingAbility && !replica.IsPerformingAbility, "slam ends on both machines");
+
+            // The slam is cooling down, so a heavy swing follows. Enough damage interrupts it before it lands.
+            yield return WaitFor(() => tank.IsPerformingAbility, "heavy swing starts");
+            float slam = tank.LastSlamTime, joinHealth = join.CurrentHealth, hostHealth = hostPlayer.CurrentHealth;
+            var health = tank.GetComponent<EnemyHealth>();
+            health.TakeDamage(new DamageInfo(tank.StaggerDamageThreshold * .6f, client.LocalClientId, 0));
+            Assert.That(tank.IsStaggered, Is.False);
+            health.TakeDamage(new DamageInfo(tank.StaggerDamageThreshold * .6f, client.LocalClientId, 0));
+            Assert.That(tank.IsStaggered, Is.True);
+            Assert.That(tank.IsPerformingAbility, Is.False);
+            Assert.That(tank.IsMotionLocked, Is.True);
+            float staggered = Time.time;
+            yield return WaitFor(() => replica.IsStaggered && !replica.IsPerformingAbility, "stagger shown to the client");
+            yield return WaitFor(() => body.GetCurrentAnimatorStateInfo(0).IsName("Stagger"), "stagger animation on the client");
+            yield return WaitFor(() => !tank.IsStaggered, "stagger ends");
+            Assert.That(Time.time - staggered, Is.EqualTo(tank.StaggerDuration).Within(.2f));
+            Assert.That(tank.LastSlamTime, Is.EqualTo(slam));
+            Assert.That(join.CurrentHealth, Is.EqualTo(joinHealth), "The interrupted swing never lands.");
+            Assert.That(hostPlayer.CurrentHealth, Is.EqualTo(hostHealth));
+            yield return WaitFor(() => !replica.IsStaggered, "stagger ends on the client");
+
+            // Resisting for a while: the same damage no longer staggers.
+            health.TakeDamage(new DamageInfo(tank.StaggerDamageThreshold * 1.5f, client.LocalClientId, 0));
+            Assert.That(tank.IsStaggered, Is.False);
+            Assert.That(tank.IsStaggerImmune, Is.True);
+
+            health.TakeDamage(new DamageInfo(health.MaxHealth * 2f, client.LocalClientId, 0));
+            Assert.That(tank.PresentsDead, Is.True);
+            Assert.That(tank.IsPerformingAbility || tank.IsStaggered, Is.False);
+            yield return WaitFor(() => replica == null || replica.PresentsDead, "death shown to the client");
+        }
+
+        [UnityTest, Timeout(60000)]
+        public IEnumerator InfectorImplantRetreatAndDeathMatchOnHostAndClient()
+        {
+            Assert.That(NetworkManager.Singleton, Is.Null);
+            ranInBackground = Application.runInBackground;
+            previousScene = SceneManager.GetActiveScene();
+            testScene = SceneManager.CreateScene("Infector implant");
+            SceneManager.SetActiveScene(testScene);
+            BuildFloor();
+            zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(
+                "Assets/FPS/Features/Characters/Content/Enemies/Infector/Prefabs/Infector.prefab");
+            actorTemplate = new GameObject("Infector target");
+            actorTemplate.SetActive(false); // The infection component checks its references as it wakes.
+            WriteField(actorTemplate.AddComponent<NetworkObject>(), "GlobalObjectIdHash", 1988298726u);
+            var authoredHealth = actorTemplate.AddComponent<PlayerHealth>();
+            actorTemplate.AddComponent<CharacterController>();
+            var authoredMovement = actorTemplate.AddComponent<PlayerMovement>();
+            authoredMovement.enabled = false;
+            var authoredInfection = actorTemplate.AddComponent<PlayerInfectionController>();
+            WriteField(authoredInfection, "cachedHealth", authoredHealth);
+            WriteField(authoredInfection, "cachedMovement", authoredMovement);
+            actorTemplate.transform.position = Vector3.back * 30f;
+            actorTemplate.SetActive(true);
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            host = CreateManager("Infector host");
+            Assert.That(host.StartHost(), Is.True);
+            var client = CreateManager("Infector client");
+            Assert.That(client.StartClient(), Is.True);
+            yield return WaitFor(() => client.IsConnectedClient, "client connection");
+            // Both look away from the Infector, so it can slip out of sight after the implant.
+            var join = SpawnActor(client.LocalClientId, 103, Vector3.forward * 2f);
+            var hostPlayer = SpawnActor(NetworkManager.ServerClientId, 104, Vector3.right * 7f);
+            var joinInfection = join.GetComponent<PlayerInfectionController>();
+            var hostInfection = hostPlayer.GetComponent<PlayerInfectionController>();
+            var profiler = new GameObject("Infector profiler").AddComponent<PlayerProfiler>();
+            yield return WaitFor(() => profiler.PlayerCount == 2, "both actors registered");
+            yield return WaitFor(() => client.SpawnManager.SpawnedObjects.ContainsKey(join.NetworkObjectId), "Join replica");
+            var joinReplica = client.SpawnManager.SpawnedObjects[join.NetworkObjectId];
+
+            var infector = Object.Instantiate(zombiePrefab, Origin, Quaternion.identity).GetComponent<SI_Infector>();
+            infector.NetworkObject.Spawn();
+            yield return WaitFor(() => client.SpawnManager.SpawnedObjects.ContainsKey(infector.NetworkObjectId), "Infector replica");
+            var replica = client.SpawnManager.SpawnedObjects[infector.NetworkObjectId].GetComponent<SI_Infector>();
+            var body = replica.GetComponentInChildren<Animator>();
+            body.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+
+            // The nearer survivor is implanted: a wind-up everyone sees, then one stab.
+            yield return WaitFor(() => infector.IsPerformingImplant, "implant starts");
+            float started = Time.time;
+            Assert.That(infector.CurrentState, Is.EqualTo(InfectorState.Implant));
+            Assert.That(infector.TryGetPressureThreat(out Transform target), Is.True);
+            Assert.That(target, Is.EqualTo(join.transform));
+            Assert.That(infector.IsMotionLocked, Is.False, "The stab winds up on the run.");
+            Assert.That(join.CurrentHealth, Is.EqualTo(join.MaxHealth), "The windup gives time to leave.");
+            yield return WaitFor(() => replica.IsPerformingImplant, "implant shown to the client");
+            yield return WaitFor(() => body.GetCurrentAnimatorStateInfo(body.GetLayerIndex("Attack")).IsName("Attack"), "implant animation on the client");
+            yield return WaitFor(() => join.CurrentHealth < join.MaxHealth, "implant lands");
+            Assert.That(Time.time - started, Is.EqualTo(.5f).Within(.2f));
+            Assert.That(infector.IsMotionLocked, Is.True, "Planted while it recovers from the stab.");
+            float bitten = join.MaxHealth - infector.EffectiveImplantDamage;
+            Assert.That(join.CurrentHealth, Is.EqualTo(bitten).Within(.01f));
+            Assert.That(joinInfection.CurrentInfection, Is.EqualTo(infector.EffectiveImplantInfectionAmount).Within(.5f));
+            yield return WaitFor(() => Mathf.Abs(joinReplica.GetComponent<PlayerHealth>().CurrentHealth - bitten) < .01f
+                && joinReplica.GetComponent<PlayerInfectionController>().IsInfected, "wound and infection reach the client");
+            yield return WaitFor(() => !infector.IsPerformingImplant, "implant ends");
+            Assert.That(Time.time - started, Is.EqualTo(1.625f).Within(.25f));
+            Assert.That(infector.CurrentState, Is.EqualTo(InfectorState.Retreat));
+            Assert.That(infector.IsMotionLocked, Is.False);
+            yield return WaitFor(() => !replica.IsPerformingImplant, "implant ends on the client");
+
+            // It runs until nobody has seen it for a while, then waits out the cooldown.
+            yield return WaitFor(() => infector.CurrentState == InfectorState.Cooldown, "retreat succeeds");
+            Assert.That(infector.LastRetreatSucceeded, Is.True);
+            Assert.That(Vector3.Distance(infector.transform.position, join.transform.position), Is.GreaterThan(3.5f));
+            Assert.That(join.CurrentHealth, Is.EqualTo(bitten).Within(.01f), "One implant, one wound.");
+            Assert.That(hostPlayer.CurrentHealth, Is.EqualTo(hostPlayer.MaxHealth));
+            infector.NetworkObject.Despawn();
+
+            // The next one prefers the survivor who is not infected yet. Killing it in the wind-up stops the stab.
+            var second = Object.Instantiate(zombiePrefab, Origin, Quaternion.identity).GetComponent<SI_Infector>();
+            second.NetworkObject.Spawn();
+            yield return WaitFor(() => client.SpawnManager.SpawnedObjects.ContainsKey(second.NetworkObjectId), "second replica");
+            var secondReplica = client.SpawnManager.SpawnedObjects[second.NetworkObjectId].GetComponent<SI_Infector>();
+            yield return WaitFor(() => second.IsPerformingImplant, "second implant starts");
+            Assert.That(second.TryGetPressureThreat(out target), Is.True);
+            Assert.That(target, Is.EqualTo(hostPlayer.transform));
+            yield return WaitFor(() => secondReplica.IsPerformingImplant, "second implant shown to the client");
+            Assert.That(hostPlayer.CurrentHealth, Is.EqualTo(hostPlayer.MaxHealth), "Still winding up.");
+            var health = second.GetComponent<EnemyHealth>();
+            health.TakeDamage(new DamageInfo(health.MaxHealth * 2f, client.LocalClientId, 0));
+            Assert.That(second.PresentsDead, Is.True);
+            Assert.That(second.CurrentState, Is.EqualTo(InfectorState.Dead));
+            Assert.That(second.IsPerformingImplant, Is.False);
+            yield return WaitFor(() => secondReplica == null || secondReplica.PresentsDead && !secondReplica.IsPerformingImplant,
+                "death shown to the client");
+            yield return new WaitForSeconds(.8f);
+            Assert.That(hostPlayer.CurrentHealth, Is.EqualTo(hostPlayer.MaxHealth), "The interrupted stab never lands.");
+            Assert.That(hostInfection.IsInfected, Is.False);
         }
 
         [UnityTest, Timeout(30000)]
@@ -568,16 +745,134 @@ namespace FPS.Tests
             tank.GetComponent<NetworkObject>().Spawn();
             yield return WaitFor(() => tank.IsPerformingAbility, "Tank turns to attack");
             Vector3 expected = (target.transform.position - tank.transform.position).normalized;
-            Assert.That(Vector3.Angle(tank.transform.forward, expected), Is.LessThan(15f));
-            var committed = tank.transform.rotation;
+            Assert.That(Vector3.Angle(tank.transform.forward, expected), Is.LessThan(36f));
             yield return WaitFor(() => client.SpawnManager.SpawnedObjects.TryGetValue(tank.NetworkObjectId, out var replica)
-                && Vector3.Angle(replica.transform.forward, expected) < 15f, "replicated facing");
+                && Vector3.Angle(replica.transform.forward, expected) < 36f, "replicated facing");
             Assert.That(client.SpawnManager.SpawnedObjects[tank.NetworkObjectId].GetComponent<NavMeshAgent>().enabled,
                 Is.False, "A replica must not steer or repel the authoritative Tank.");
+            Assert.That(tank.Attacks.TracksTarget, Is.True, "The windup still turns with the target.");
+            yield return WaitFor(() => !tank.Attacks.TracksTarget, "facing commits before the swing lands");
+            Assert.That(tank.Attacks.ChasesDuringWindup, Is.True, "The swing has not landed yet.");
+            yield return null;
+            var committed = tank.transform.rotation;
             target.transform.position += Vector3.right * 3;
-            yield return new WaitForSeconds(.25f);
+            yield return WaitFor(() => !tank.Attacks.ChasesDuringWindup, "swing lands");
             Assert.That(Quaternion.Angle(tank.transform.rotation, committed), Is.LessThan(1f));
         }
+
+        private const string Enemies = "Assets/FPS/Features/Characters/Content/Enemies/";
+        private static readonly string[] MeleeEnemies =
+        {
+            "ZombieRig/Prefabs/ZombieRig", "ZombieMaleAAB/Prefabs/ZombieMale_AAB", "ZombieMaleAAB/Prefabs/ZombieMale_AAB_BodyParts",
+            "Copzombie/Prefabs/copzombie_l_actisdato", "ZombiegirlW/Prefabs/Zombiegirl W Kurniawan",
+            "Infector/Prefabs/Infector", "Tanker/Prefabs/Tank"
+        };
+
+        /// <summary>A player who only walks away gets hit by a body that never stops; one who sprints does not.</summary>
+        [UnityTest, Timeout(60000)]
+        public IEnumerator EnemyHitsAWalkingPlayerOnTheRunButNotASprintingOne([ValueSource(nameof(MeleeEnemies))] string enemy)
+        {
+            Assert.That(NetworkManager.Singleton, Is.Null);
+            ranInBackground = Application.runInBackground;
+            previousScene = SceneManager.GetActiveScene();
+            testScene = SceneManager.CreateScene("Running attack");
+            SceneManager.SetActiveScene(testScene);
+            BuildFloor();
+            zombiePrefab = AssetDatabase.LoadAssetAtPath<GameObject>(Enemies + enemy + ".prefab");
+            actorTemplate = new GameObject("Running target");
+            WriteField(actorTemplate.AddComponent<NetworkObject>(), "GlobalObjectIdHash", 1988298727u);
+            actorTemplate.AddComponent<PlayerHealth>();
+            actorTemplate.AddComponent<CapsuleCollider>().center = Vector3.up;
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            host = CreateManager("Run host");
+            Assert.That(host.StartHost(), Is.True);
+            var client = CreateManager("Run client");
+            Assert.That(client.StartClient(), Is.True);
+            yield return WaitFor(() => client.IsConnectedClient, "client connection");
+            var target = SpawnActor(client.LocalClientId, 103, Vector3.right * RunRadius);
+            var profiler = new GameObject("Run profiler").AddComponent<PlayerProfiler>();
+            new GameObject("Run slots").AddComponent<AttackSlotManager>();
+            yield return WaitFor(() => profiler.PlayerCount == 1, "target registered");
+            var ai = Object.Instantiate(zombiePrefab, Circle(-3f), Quaternion.LookRotation(Vector3.forward)).GetComponent<EnemyAI>();
+            ai.NetworkObject.Spawn();
+            yield return WaitFor(() => client.SpawnManager.SpawnedObjects.ContainsKey(ai.NetworkObjectId), "enemy replica");
+            var body = client.SpawnManager.SpawnedObjects[ai.NetworkObjectId].GetComponentInChildren<Animator>();
+            body.cullingMode = AnimatorCullingMode.AlwaysAnimate;
+            // Both peers share one physics scene here: the client copy's arms must not block the server's line of sight.
+            foreach (var shape in body.GetComponentsInChildren<Collider>()) shape.enabled = false;
+            int attackLayer = body.GetLayerIndex("Attack");
+            ai.BeginDirectorPursuit(target.transform);
+
+            float travelled = 0f, hitAt = -1f, begun = Time.time, windupPath = 0f, windupTime = 0f, shownSpeed = 0f;
+            Vector3 last = ai.transform.position;
+            bool swinging = false;
+            var swings = new List<string>();
+            while (hitAt < 0f && Time.time - begun < 8f)
+            {
+                travelled += WalkSpeed * Time.deltaTime;
+                target.transform.position = Circle(travelled);
+                yield return null;
+                bool windup = WindingUp(ai);
+                if (windup && swinging)
+                {
+                    windupPath += Vector3.Distance(ai.transform.position, last);
+                    windupTime += Time.deltaTime;
+                }
+                last = ai.transform.position;
+                if (windup != swinging)
+                {
+                    Vector3 toTarget = target.transform.position - ai.transform.position;
+                    swings.Add($"{(windup ? "start" : "land")} t={Time.time - begun:0.00} d={toTarget.magnitude:0.00} a={Vector3.Angle(ai.transform.forward, toTarget):0}");
+                }
+                swinging = windup;
+                if (body.GetCurrentAnimatorStateInfo(attackLayer).IsName("Attack"))
+                    shownSpeed = Mathf.Max(shownSpeed, body.GetFloat("Speed"));
+                if (target.CurrentHealth < target.MaxHealth) hitAt = Time.time - begun;
+            }
+            float windupSpeed = windupPath / Mathf.Max(.0001f, windupTime);
+            TestContext.WriteLine($"RUNATTACK {ai.name}: walking player hit after {hitAt:0.00}s, windup at {windupSpeed:0.0} m/s, client legs {shownSpeed:0.0} m/s, swings: {string.Join("; ", swings)}");
+            Assert.That(hitAt, Is.GreaterThan(0f), "Walking away does not dodge the swing.");
+            Assert.That(windupSpeed, Is.GreaterThan(2f), "The body keeps moving through the windup.");
+            yield return WaitFor(() => client.SpawnManager.SpawnedObjects[target.NetworkObjectId].GetComponent<PlayerHealth>().CurrentHealth
+                < target.MaxHealth, "wound reaches the client");
+            for (float until = Time.time + .3f; Time.time < until;)
+            {
+                if (body.GetCurrentAnimatorStateInfo(attackLayer).IsName("Attack"))
+                    shownSpeed = Mathf.Max(shownSpeed, body.GetFloat("Speed"));
+                yield return null;
+            }
+            Assert.That(shownSpeed, Is.GreaterThan(1.5f), "The client sees running legs under the swing.");
+
+            // Same start, but the player sprints as soon as the swing begins.
+            ai.NetworkObject.Despawn();
+            yield return null;
+            float health = target.CurrentHealth;
+            travelled = 0f;
+            target.transform.position = Circle(0f);
+            var second = Object.Instantiate(zombiePrefab, Circle(-2.6f), Quaternion.LookRotation(Vector3.forward)).GetComponent<EnemyAI>();
+            second.NetworkObject.Spawn();
+            second.BeginDirectorPursuit(target.transform);
+            yield return WaitFor(() => WindingUp(second), "second windup");
+            float gap = Vector3.Distance(second.transform.position, target.transform.position);
+            for (float until = Time.time + 1.1f; Time.time < until;)
+            {
+                travelled += SprintSpeed * Time.deltaTime;
+                target.transform.position = Circle(travelled);
+                yield return null;
+            }
+            TestContext.WriteLine($"RUNATTACK {second.name}: sprint from {gap:0.00} m, damage {health - target.CurrentHealth:0.0}");
+            Assert.That(target.CurrentHealth, Is.EqualTo(health), "Sprinting away as the swing starts still dodges it.");
+        }
+
+        private const float RunRadius = 8f, WalkSpeed = 3.5f, SprintSpeed = 7f;
+        private static Vector3 Circle(float travelled) =>
+            new(Mathf.Cos(travelled / RunRadius) * RunRadius, 0f, Mathf.Sin(travelled / RunRadius) * RunRadius);
+        private static bool WindingUp(EnemyAI ai) => ai switch
+        {
+            SI_Tank tank => tank.Attacks.ChasesDuringWindup,
+            SI_Infector infector => infector.Implant.ChasesDuringWindup,
+            _ => ai.Melee.HasPendingDamage
+        };
 
         [UnityTest, Timeout(30000)]
         public IEnumerator PrimaryReplacementRefreshesOwnerAndObserverWithoutChangingSlot()
@@ -655,15 +950,17 @@ namespace FPS.Tests
                 var snapshot = PlayerRuntimeSnapshot.CreateDefault(new SessionPlayerId(42), Vector3.zero, Quaternion.identity);
                 snapshot.weaponSlot0 = handler.CaptureWeaponSnapshot(0);
                 snapshot.weaponSlot0.magazineAmmo = 2;
-                snapshot.weaponSlot0.reserveAmmo = 3;
+                snapshot.weaponSlot0.reserveAmmo = 100;
                 handler.RestoreServerSnapshot(snapshot);
+                var carried = server.GetWeapon(0).Data;
                 Assert.That(handler.CaptureWeaponSnapshot(0).magazineAmmo, Is.EqualTo(2));
                 Assert.That(pickup.Invoke(server, new object[] { next }), Is.True);
                 var data = server.GetWeapon(0).Data;
                 var result = handler.CaptureWeaponSnapshot(0);
-                Assert.That((result.magazineAmmo, result.reserveAmmo), Is.EqualTo((data.magazineSize, 3)));
+                int reserve = 100 * data.ReserveCapacity / carried.ReserveCapacity;
+                Assert.That((result.magazineAmmo, result.reserveAmmo), Is.EqualTo((data.magazineSize, reserve)));
                 yield return WaitFor(() => owner.ActivePrimaryWeaponId == next && owner.GetWeapon(0).CurrentAmmo == data.magazineSize
-                    && owner.GetWeapon(0).ReservedAmmo == 3, "shared reserve on owner " + next);
+                    && owner.GetWeapon(0).ReservedAmmo == reserve, "exchanged reserve on owner " + next);
             }
             var identity = new GameObject("Supply authority").AddComponent<NetworkObject>();
             identity.SpawnWithObservers = false;
@@ -687,7 +984,13 @@ namespace FPS.Tests
             medical.supplyId = "Laboratory_2_0";
             option.owner = medical;
             crate.chapter = medical.chapter = CampaignChapter.Laboratory;
-            campaign.supplies = new[] { crate, medical };
+            var reserveBox = new GameObject("Station reserve");
+            reserveBox.transform.position = Vector3.forward * 200f; // out of sight, so the Director may open it
+            var stationReserve = reserveBox.AddComponent<CampaignSupply>();
+            stationReserve.supplyId = "Laboratory_3_0";
+            stationReserve.directorAmmoReserve = true;
+            stationReserve.chapter = CampaignChapter.Laboratory;
+            campaign.supplies = new[] { crate, medical, stationReserve };
             identity.Spawn();
             campaign.enabled = false;
             campaign.State.phase = CampaignPhase.Exploring;
@@ -695,28 +998,52 @@ namespace FPS.Tests
             campaign.State.chapter = CampaignChapter.Laboratory;
             mask.Value = 3;
             Physics.SyncTransforms();
-            var claim = typeof(CampaignMissionController).GetMethod("TryClaimSupply", Private);
             CampaignResult Take(PlayerHealth who, bool medicine = false) =>
-                (CampaignResult)claim.Invoke(campaign, new object[] { crate, who, medicine });
+                campaign.SupplyDirector.TryClaim(crate, who, medicine);
             var hostInventory = localOwner.GetComponent<SurvivalInventory>();
             var remoteInventory = remoteOwner.GetComponent<SurvivalInventory>();
             int kits = hostInventory.MedkitCount.Value + remoteInventory.MedkitCount.Value;
-            Assert.That(claim.Invoke(campaign, new object[] { medical, remoteOwner, true }), Is.EqualTo(CampaignResult.Accepted));
-            Assert.That(claim.Invoke(campaign, new object[] { medical, localOwner, true }), Is.EqualTo(CampaignResult.AlreadyDone));
-            Assert.That(claim.Invoke(campaign, new object[] { medical, localOwner, false }), Is.EqualTo(CampaignResult.AlreadyDone));
+            Assert.That(campaign.SupplyDirector.TryClaim(medical, remoteOwner, true), Is.EqualTo(CampaignResult.Accepted));
+            Assert.That(campaign.SupplyDirector.TryClaim(medical, localOwner, true), Is.EqualTo(CampaignResult.AlreadyDone));
+            Assert.That(campaign.SupplyDirector.TryClaim(medical, localOwner, false), Is.EqualTo(CampaignResult.AlreadyDone));
             Assert.That(hostInventory.MedkitCount.Value + remoteInventory.MedkitCount.Value, Is.EqualTo(kits + 1));
             Assert.IsFalse(campaign.LabAmmoChosen);
             var hostAmmo = localOwner.GetComponent<WeaponFireHandler>();
             int start = hostAmmo.CaptureWeaponSnapshot(0).reserveAmmo;
             Assert.That(Take(localOwner), Is.EqualTo(CampaignResult.Accepted));
             Assert.That(Take(localOwner), Is.EqualTo(CampaignResult.AlreadyDone));
-            Assert.That(hostAmmo.CaptureWeaponSnapshot(0).reserveAmmo, Is.EqualTo(start+30));
+            Assert.That(hostAmmo.CaptureWeaponSnapshot(0).reserveAmmo, Is.EqualTo(start + hostAmmo.GetComponent<WeaponManager>().GetWeapon(0).Data.PackRounds(30)));
             Assert.That(Take(remoteOwner, true), Is.EqualTo(CampaignResult.AlreadyDone));
+            int remoteStart = handler.CaptureWeaponSnapshot(0).reserveAmmo;
             yield return null;
             Assert.That(collider.enabled, Is.True);
             Assert.That(Take(remoteOwner), Is.EqualTo(CampaignResult.Accepted));
             Assert.That(Take(remoteOwner), Is.EqualTo(CampaignResult.AlreadyDone));
-            yield return WaitFor(() => owner.GetWeapon(0).ReservedAmmo == 33, "second operator receives the same crate once");
+            int remoteReserve = handler.CaptureWeaponSnapshot(0).reserveAmmo;
+            Assert.That(remoteReserve, Is.EqualTo(remoteStart + server.GetWeapon(0).Data.PackRounds(30)));
+            yield return WaitFor(() => owner.GetWeapon(0).ReservedAmmo == remoteReserve, "second operator receives the same crate once");
+
+            // The operator with the least primary ammo opens the reserve, however full the rest of the squad is.
+            void SetPrimaryReserve(WeaponFireHandler who, float fraction)
+            {
+                var data = who.GetComponent<WeaponManager>().GetWeapon(0).Data;
+                var snapshot = PlayerRuntimeSnapshot.CreateDefault(who.GetComponent<PlayerHealth>().StablePlayerId, Vector3.zero, Quaternion.identity);
+                snapshot.weaponSlot0 = who.CaptureWeaponSnapshot(0);
+                snapshot.weaponSlot0.reserveAmmo = Mathf.RoundToInt(data.ReserveCapacity * fraction);
+                who.RestoreServerSnapshot(snapshot);
+                Assert.That(who.ServerPrimaryReserveFraction, Is.EqualTo(fraction).Within(.005f));
+            }
+            SetPrimaryReserve(hostAmmo, 1f);
+            SetPrimaryReserve(handler, .21f);
+            float settled = Time.realtimeSinceStartup + 1.2f;
+            while (Time.realtimeSinceStartup < settled) { campaign.SupplyDirector.Tick(); yield return null; }
+            Assert.That(campaign.SupplyDirector.IsRevealed(stationReserve), Is.False, "21% primary reserve is not low yet");
+            SetPrimaryReserve(handler, .19f);
+            yield return WaitFor(() =>
+            {
+                campaign.SupplyDirector.Tick();
+                return campaign.SupplyDirector.IsRevealed(stationReserve);
+            }, "reserve opens for the operator at 19%");
         }
 
         [UnityTest, Timeout(30000)]

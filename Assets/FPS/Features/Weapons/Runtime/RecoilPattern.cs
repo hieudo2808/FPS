@@ -1,5 +1,5 @@
-using UnityEngine;
 using UnityEngine.Serialization;
+using UnityEngine;
 
 namespace FPS
 {
@@ -7,19 +7,18 @@ namespace FPS
     public class RecoilPattern : ScriptableObject
     {
         [Header("Curve stability (BR-Port)")]
-        public bool useStabilityCurves;
-        public RecoilPort.UnrealRecoilCurve.Key[] pitchEnvelope, yawEnvelope, firingError, recoveryTime;
-        public RecoilPort.UnrealRecoilCurve.Key[] walkingError, runningError, jumpingError;
+        public AnimationCurve pitchEnvelope, yawEnvelope, firingError, recoveryTime;
+        public AnimationCurve walkingError, runningError, jumpingError;
         public Vector2 sprintRecoilMultiplier = new Vector2(1.5f, 1.5f);
         [Tooltip("Recoil multiplier while not grounded (native Jumping state). Takes precedence over sprint.")]
         public Vector2 jumpRecoilMultiplier = Vector2.one;
         public Vector2 adsRecoilMultiplier = new Vector2(.7f, .7f);
-        public RecoilPort.UnrealRecoilCurve.Key[] aimedFiringError;
+        public AnimationCurve aimedFiringError;
         [Tooltip("Camera fraction of new gameplay recoil. Does not change canonical bullet aim.")]
         public Vector2 cameraRecoilFollow = Vector2.one;
         public Vector2 adsCameraRecoilFollow = Vector2.one;
         [Tooltip("Optional hip pitch follow by shot stability index; empty keeps the constant follow.")]
-        public RecoilPort.UnrealRecoilCurve.Key[] hipPitchCameraFollow;
+        public AnimationCurve hipPitchCameraFollow;
         [Min(0)] public int protectedShots = 3;
         [FormerlySerializedAs("yawSwitchInterval"), Min(0.001f)] public float yawSwitchDuration = 0.6f;
         [Range(0f, 1f), Tooltip("Native BaseYawSwitchChance: added to the accumulated switch chance on each failed sample.")]
@@ -38,94 +37,19 @@ namespace FPS
             Mathf.Max(LastTime(pitchEnvelope), LastTime(yawEnvelope)),
             Mathf.Max(LastTime(firingError), Mathf.Max(LastTime(recoveryTime), LastTime(aimedFiringError)))));
 
-        private static float LastTime(RecoilPort.UnrealRecoilCurve.Key[] curve)
-            => curve == null || curve.Length == 0 ? 0f : curve[curve.Length - 1].time;
-
-        public float Evaluate(RecoilPort.UnrealRecoilCurve.Key[] curve, float x)
-            => RecoilPort.UnrealRecoilCurve.Evaluate(curve, x);
+        private static float LastTime(AnimationCurve curve) => curve.length == 0 ? 0f : curve[curve.length - 1].time;
 
         public float GetSpread(float stabilityIndex, WeaponStabilityContext context)
         {
             var movement = !context.grounded ? jumpingError : context.sprinting ? runningError : walkingError;
-            bool aimedOverride = context.aimed && aimedFiringError != null && aimedFiringError.Length > 0;
-            float error = Mathf.Max(Evaluate(aimedOverride ? aimedFiringError : firingError, stabilityIndex),
-                Evaluate(movement, Mathf.Clamp01(context.normalizedSpeed)));
+            bool aimedOverride = context.aimed && aimedFiringError.length > 0;
+            float error = Mathf.Max((aimedOverride ? aimedFiringError : firingError).Evaluate(stabilityIndex),
+                movement.Evaluate(Mathf.Clamp01(context.normalizedSpeed)));
             return Mathf.Clamp(context.aimed && !aimedOverride ? error * adsErrorMultiplier + adsErrorAddend : error, 0f, 45f);
-        }
-
-        public void ValidateCurves()
-        {
-            var scalars = new[] { yawSwitchDuration, yawSwitchChance, tapEfficiency, adsErrorMultiplier,
-                adsErrorAddend, cameraPop, snappiness, returnSpeed, resetCooldown,
-                sprintRecoilMultiplier.x, sprintRecoilMultiplier.y,
-                jumpRecoilMultiplier.x, jumpRecoilMultiplier.y, yawSwitchRunningMultiplier, yawSwitchJumpingMultiplier,
-                adsRecoilMultiplier.x, adsRecoilMultiplier.y,
-                cameraRecoilFollow.x, cameraRecoilFollow.y, adsCameraRecoilFollow.x, adsCameraRecoilFollow.y };
-            foreach (float value in scalars)
-                if (float.IsNaN(value) || float.IsInfinity(value))
-                    throw new System.ArgumentException("Recoil scalars must be finite.");
-            if (tapEfficiency < 1f || yawSwitchDuration <= 0f || protectedShots < 0
-                || yawSwitchChance < 0f || yawSwitchChance > 1f || adsErrorMultiplier < 0f
-                || sprintRecoilMultiplier.x < 0f || sprintRecoilMultiplier.y < 0f
-                || jumpRecoilMultiplier.x < 0f || jumpRecoilMultiplier.y < 0f
-                || yawSwitchRunningMultiplier < 0f || yawSwitchJumpingMultiplier < 0f
-                || adsRecoilMultiplier.x < 0f || adsRecoilMultiplier.y < 0f
-                || cameraPop < 0f)
-                throw new System.ArgumentException("Invalid recoil efficiency or yaw configuration.");
-            if (cameraRecoilFollow.x < 0f || cameraRecoilFollow.x > 1f
-                || cameraRecoilFollow.y < 0f || cameraRecoilFollow.y > 1f
-                || adsCameraRecoilFollow.x < 0f || adsCameraRecoilFollow.x > 1f
-                || adsCameraRecoilFollow.y < 0f || adsCameraRecoilFollow.y > 1f)
-                throw new System.ArgumentException("Camera recoil follow must be in [0, 1].");
-            var curves = new[] { pitchEnvelope, yawEnvelope, firingError, recoveryTime,
-                walkingError, runningError, jumpingError };
-            var names = new[] { nameof(pitchEnvelope), nameof(yawEnvelope), nameof(firingError), nameof(recoveryTime),
-                nameof(walkingError), nameof(runningError), nameof(jumpingError) };
-            for (int i = 0; i < curves.Length; i++)
-            {
-                try { RecoilPort.UnrealRecoilCurve.Validate(curves[i]); }
-                catch (System.ArgumentException error)
-                { throw new System.ArgumentException("Invalid recoil curve: " + names[i], error); }
-            }
-            if (aimedFiringError != null && aimedFiringError.Length > 0)
-                RecoilPort.UnrealRecoilCurve.Validate(aimedFiringError);
-            if (hipPitchCameraFollow != null && hipPitchCameraFollow.Length > 0)
-            {
-                RecoilPort.UnrealRecoilCurve.Validate(hipPitchCameraFollow);
-                foreach (float time in RecoilPort.UnrealRecoilCurve.CriticalTimes(hipPitchCameraFollow))
-                {
-                    float value = Evaluate(hipPitchCameraFollow, time);
-                    if (value < 0f || value > 1f || float.IsNaN(value) || float.IsInfinity(value))
-                        throw new System.ArgumentException("Hip pitch camera follow must stay in [0, 1].");
-                }
-            }
-            foreach (float time in RecoilPort.UnrealRecoilCurve.CriticalTimes(recoveryTime))
-            {
-                float value = Evaluate(recoveryTime, time);
-                if (value < 0f || float.IsNaN(value) || float.IsInfinity(value))
-                    throw new System.ArgumentException("Recovery must be finite and nonnegative over its entire curve.");
-            }
-        }
-
-        private void OnEnable()
-        {
-            if (useStabilityCurves) ValidateCurves();
         }
 
         [Tooltip("How fast the gun snaps to the new recoil angle (higher = faster kick).")]
         public float snappiness = 20f;
 
-        [Tooltip("How fast the camera returns to the original position when stopped firing.")]
-        public float returnSpeed = 5f;
-        
-        [Tooltip("Time without firing before the recoil pattern completely resets to shot index 0.")]
-        public float resetCooldown = 0.25f;
-
-        private void OnValidate()
-        {
-            snappiness = Mathf.Max(0f, snappiness);
-            returnSpeed = Mathf.Max(0f, returnSpeed);
-            resetCooldown = Mathf.Max(0f, resetCooldown);
-        }
     }
 }

@@ -46,6 +46,8 @@ namespace FPS
         private AudioVoice current;
         private EnemyLocomotionState lastLocomotion;
         private float nextAggro;
+        // Started chasing out of earshot: the growl waits until the enemy comes into range.
+        private bool aggroPending;
         private float nextStep;
         private float speed;
         private Vector3 lastPosition;
@@ -54,11 +56,6 @@ namespace FPS
         public SoundEvent Attack => attack;
         public SoundEvent Hurt => hurt;
         public SoundEvent Death => death;
-
-        public void Configure(SoundEvent idleSound, SoundEvent attackSound, SoundEvent hurtSound, SoundEvent deathSound)
-        {
-            idle = idleSound; attack = attackSound; hurt = hurtSound; death = deathSound;
-        }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         static void ResetRunners()
@@ -91,6 +88,7 @@ namespace FPS
         {
             lastLocomotion = EnemyLocomotionState.Idle;
             nextAggro = nextStep = 0f;
+            aggroPending = false;
             speed = 0f;
             lastPosition = transform.position;
             runners.Remove(this);
@@ -114,7 +112,9 @@ namespace FPS
         {
             if (enemy == null || !GameAudio.CanPlay) return;
             EnemyLocomotionState locomotion = enemy.PresentedLocomotion;
-            if (locomotion == EnemyLocomotionState.Moving && lastLocomotion == EnemyLocomotionState.Idle) PlayAggro();
+            if (locomotion != EnemyLocomotionState.Moving) aggroPending = false;
+            else if (lastLocomotion == EnemyLocomotionState.Idle) aggroPending = true;
+            if (aggroPending) PlayAggro();
             lastLocomotion = locomotion;
 
             // Measured here rather than read from the server, so host and clients hear the pace they see.
@@ -145,6 +145,7 @@ namespace FPS
             if (aggro == null || Time.time < nextAggro) return;
             if (!GameAudio.TryGetListenerPosition(out Vector3 listener)
                 || (listener - transform.position).sqrMagnitude > aggroRange * aggroRange) return;
+            aggroPending = false;
             nextAggro = Time.time + aggroCooldown;
             Interrupt();
             current = GameAudio.Play(aggro, Mouth, 1f, transform);

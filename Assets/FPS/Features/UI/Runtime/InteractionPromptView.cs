@@ -27,8 +27,6 @@ namespace FPS
         private bool worldVisible;
 
         public RectTransform VisibleRect => root != null && root.gameObject.activeSelf ? root : null;
-        /// <summary>The raw prompt currently on screen, or null (acceptance fixtures read this).</summary>
-        public string ShownText => VisibleRect != null ? shown : null;
         private static readonly Vector3[] corners = new Vector3[4];
 
         /// <summary>World-space bounds of the visible prompt lines plus the hold ring above them.</summary>

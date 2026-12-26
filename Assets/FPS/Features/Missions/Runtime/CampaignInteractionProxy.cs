@@ -10,7 +10,7 @@ namespace FPS
         public CampaignInteractable target;
         [Tooltip("Optional next step on the same physical device, selected after target is completed.")]
         public CampaignInteractable nextTarget;
-        public CampaignInteractable Resolve(CampaignState state) => target != null && nextTarget != null
+        public CampaignInteractable Resolve(CampaignState state) => nextTarget != null
             && (CampaignRules.IsRetired(target.objectiveId) || !target.documentOnly && state != null && state.Has(target.objectiveId))
             ? nextTarget : target;
         private CampaignInteractable Current => Resolve(CampaignMissionController.Instance?.State);

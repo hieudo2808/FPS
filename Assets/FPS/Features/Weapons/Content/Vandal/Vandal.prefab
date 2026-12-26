@@ -64,52 +64,6 @@ Transform:
   - {fileID: 313785826855549671}
   m_Father: {fileID: 1947447446152080614}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!1 &284630338847453646
-GameObject:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  serializedVersion: 6
-  m_Component:
-  - component: {fileID: 3867284041317333801}
-  - component: {fileID: 1298869149142028883}
-  m_Layer: 0
-  m_Name: Vandal_BulletPool
-  m_TagString: Untagged
-  m_Icon: {fileID: 0}
-  m_NavMeshLayer: 0
-  m_StaticEditorFlags: 0
-  m_IsActive: 1
---- !u!4 &3867284041317333801
-Transform:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 284630338847453646}
-  serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 1, y: 1, z: 1}
-  m_ConstrainProportionsScale: 0
-  m_Children: []
-  m_Father: {fileID: 7195090774361075973}
-  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
---- !u!114 &1298869149142028883
-MonoBehaviour:
-  m_ObjectHideFlags: 0
-  m_CorrespondingSourceObject: {fileID: 0}
-  m_PrefabInstance: {fileID: 0}
-  m_PrefabAsset: {fileID: 0}
-  m_GameObject: {fileID: 284630338847453646}
-  m_Enabled: 1
-  m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 98990c40ce0ec0644b5692d2fd5d6ce6, type: 3}
-  m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.ObjectPooling
-  objectPrefab: {fileID: 9127804531831411338, guid: 51be62899448f8c4cb83bff73baf4f61, type: 3}
-  poolSize: 42
 --- !u!1 &368733721841333398
 GameObject:
   m_ObjectHideFlags: 0
@@ -300,7 +254,6 @@ Transform:
   - {fileID: 3594827009844904573}
   - {fileID: 4851501495610110857}
   - {fileID: 1135924809362352522}
-  - {fileID: 3867284041317333801}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &8510010156066910218

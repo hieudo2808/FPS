@@ -35,7 +35,7 @@ namespace FPS.Tests.SessionExit
             int retried = 0;
             CampaignSaveNotice.ReportSaved(2);
             Assert.IsEmpty(toasts, "A normal save is silent.");
-            CampaignSaveNotice.ReportSaveFailed(3, () => retried++);
+            CampaignSaveNotice.ReportSaveFailed(() => retried++);
             Assert.IsTrue(CampaignSaveNotice.SaveFailing);
             Assert.IsTrue(CampaignSaveNotice.CanRetry);
             Assert.AreEqual("Checkpoint not saved. Last save: Asylum, start.", CampaignSaveNotice.FailedText);
@@ -50,14 +50,14 @@ namespace FPS.Tests.SessionExit
         [Test]
         public void FailureBeforeAnySave_SaysNoSaveYet()
         {
-            CampaignSaveNotice.ReportSaveFailed(0, () => { });
+            CampaignSaveNotice.ReportSaveFailed(() => { });
             Assert.AreEqual("Checkpoint not saved. Last save: No save yet.", CampaignSaveNotice.FailedText);
         }
 
         [Test]
         public void SuccessAfterFailure_ClearsAndConfirms()
         {
-            CampaignSaveNotice.ReportSaveFailed(1, () => { });
+            CampaignSaveNotice.ReportSaveFailed(() => { });
             toasts.Clear();
             CampaignSaveNotice.ReportSaved(1);
             Assert.IsFalse(CampaignSaveNotice.SaveFailing);

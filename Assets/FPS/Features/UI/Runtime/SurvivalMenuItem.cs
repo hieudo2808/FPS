@@ -26,6 +26,7 @@ namespace FPS
         [SerializeField] private bool useBroadcastArt;
         [SerializeField] private MenuTone tone;
         [SerializeField] private bool plate;
+        [SerializeField, Tooltip("Pointing at the button also selects it, so only one entry is ever highlighted.")] private bool selectOnHover;
         private Button button;
         private bool hovered, selected, wasInteractable = true;
         private float focus;
@@ -33,7 +34,6 @@ namespace FPS
         private readonly List<(RectTransform rect, Vector2 rest)> pressVisuals = new();
 
         public MenuTone Tone { get => tone; set { tone = value; Apply(); } }
-        internal bool SelectOnHover { get; set; }
 
         private void Awake() => button = GetComponent<Button>();
         private void OnEnable() { hovered = selected = false; focus = 0; Apply(); }
@@ -49,7 +49,7 @@ namespace FPS
         {
             bool interactable = Interactable;
             UpdatePressShake(interactable);
-            float target = (selected || hovered && !SelectOnHover) && interactable ? 1 : 0;
+            float target = (selected || hovered && !selectOnHover) && interactable ? 1 : 0;
             // Repaint when the button is enabled/disabled too (e.g. Deploy once everyone is ready).
             if (Mathf.Approximately(focus, target) && interactable == wasInteractable) return;
             wasInteractable = interactable;
@@ -136,7 +136,7 @@ namespace FPS
 
         public void OnPointerEnter(PointerEventData _)
         {
-            if (SelectOnHover) FocusMemory.Select(button);
+            if (selectOnHover) FocusMemory.Select(button);
             else hovered = true;
         }
 
@@ -151,7 +151,7 @@ namespace FPS
         public void OnDeselect(BaseEventData _)
         {
             selected = false;
-            if (!SelectOnHover) return;
+            if (!selectOnHover) return;
             // Title clears its previous rectangle before fading in the new selection.
             focus = 0;
             Apply();

@@ -130,7 +130,7 @@ namespace FPS.Tests
             Target actor = CreateTarget(0f);
             EnemyAI owner = CreateEnemy(-2.15f);
             owner.BeginDirectorPursuit(actor.transform);
-            yield return Until(() => owner.IsMotionLocked, 2f, "The owner commits its swing");
+            yield return Until(() => owner.Melee.HasCommitted, 2f, "The owner commits its swing");
             Assert.That(HasSlot(owner, actor), Is.True);
             owner.GetComponent<NavMeshAgent>().speed = 0f;
 
@@ -144,7 +144,7 @@ namespace FPS.Tests
                 foreach (EnemyAI waiter in waiters)
                 {
                     Assert.That(HasSlot(waiter, actor), Is.False);
-                    Assert.That(waiter.IsMotionLocked, Is.False, "An in-range waiter cannot begin its own swing");
+                    Assert.That(waiter.Melee.HasCommitted, Is.False, "An in-range waiter cannot begin its own swing");
                 }
                 yield return null;
             }
@@ -152,9 +152,9 @@ namespace FPS.Tests
             until = Time.time + 2.5f;
             while (actor.Damage == 0f && Time.time < until)
             {
-                int committed = owner.IsMotionLocked ? 1 : 0;
+                int committed = owner.Melee.HasCommitted ? 1 : 0;
                 foreach (EnemyAI waiter in waiters)
-                    if (waiter.IsMotionLocked) committed++;
+                    if (waiter.Melee.HasCommitted) committed++;
                 Assert.That(committed, Is.LessThanOrEqualTo(1), "At most one swing is committed at a time");
                 yield return null;
             }
@@ -209,7 +209,7 @@ namespace FPS.Tests
             blocker.enabled = false;
             collider.enabled = false;
             yield return Until(() => CompleteRoute(agent, actor.transform.position, probePath), 2f, "NavMesh restores the corridor");
-            yield return Until(() => zombie.IsMotionLocked || agent.hasPath && agent.pathStatus == NavMeshPathStatus.PathComplete,
+            yield return Until(() => zombie.Melee.HasCommitted || agent.hasPath && agent.pathStatus == NavMeshPathStatus.PathComplete,
                 2f, "The stationary target is approached after the corridor opens");
             yield return Until(() => actor.Damage > 0f, 3f, "The zombie hits once the route is open");
             Debug.Log("[EnemyAttackSlot] Carved door blocks melee and reopening restores the route");
@@ -248,7 +248,7 @@ namespace FPS.Tests
             Target actor = CreateTarget(1f);
             EnemyAI zombie = CreateEnemy(-1f);
             zombie.BeginDirectorPursuit(actor.transform);
-            yield return Until(() => zombie.IsMotionLocked, 2f, "The open corridor allows the windup");
+            yield return Until(() => zombie.Melee.HasCommitted, 2f, "The open corridor allows the windup");
 
             collider.enabled = true;
             Physics.SyncTransforms();
@@ -276,7 +276,7 @@ namespace FPS.Tests
             Assert.That(CompleteRoute(agent, upper.position, new NavMeshPath()), Is.False, "The two surfaces are disconnected");
             zombie.BeginDirectorPursuit(actor.transform);
             yield return new WaitForSeconds(1.2f);
-            Assert.That(zombie.IsMotionLocked, Is.False, "A nearby actor on another floor does not start a melee windup");
+            Assert.That(zombie.Melee.HasCommitted, Is.False, "A nearby actor on another floor does not start a melee windup");
             Assert.That(actor.Damage, Is.Zero);
         }
 
@@ -289,7 +289,7 @@ namespace FPS.Tests
             Target replacement = CreateTarget(4f);
             EnemyAI zombie = CreateEnemy(-1.8f);
             zombie.BeginDirectorPursuit(previous.transform);
-            yield return Until(() => zombie.IsMotionLocked && HasSlot(zombie, previous), 2f, "The old actor has a committed attacker");
+            yield return Until(() => zombie.Melee.HasCommitted && HasSlot(zombie, previous), 2f, "The old actor has a committed attacker");
             previous.IsDead = true;
             yield return Until(() => !HasSlot(zombie, previous), 2f, "Losing the actor releases its permit");
             yield return new WaitForSeconds(0.8f);
@@ -356,6 +356,10 @@ namespace FPS.Tests
             GameObject obj = CreateObject("Difficulty", Origin);
             obj.AddComponent<NetworkObject>();
             var difficulty = obj.AddComponent<DifficultyManager>();
+            var profiles = Array.ConvertAll((DifficultyLevel[])Enum.GetValues(typeof(DifficultyLevel)), tier =>
+                UnityEditor.AssetDatabase.LoadAssetAtPath<StaticDifficultyProfileAsset>(
+                    $"Assets/FPS/Features/AI/Content/Difficulty/StaticDifficulty_{tier}.asset"));
+            typeof(DifficultyManager).GetField("profileOverrides", InstanceMembers).SetValue(difficulty, profiles);
             difficulty.CurrentDifficulty = new NetworkVariable<DifficultyLevel>(level);
             return difficulty;
         }
@@ -395,7 +399,7 @@ namespace FPS.Tests
         {
             int count = 0;
             foreach (EnemyAI zombie in zombies)
-                if (zombie.IsMotionLocked) count++;
+                if (zombie.Melee.HasCommitted) count++;
             return count;
         }
 

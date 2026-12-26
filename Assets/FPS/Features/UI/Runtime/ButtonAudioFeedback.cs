@@ -17,34 +17,17 @@ namespace FPS
         private void Awake()
         {
             button = GetComponent<Button>();
-            if (button != null)
-            {
-                button.onClick.AddListener(PlayClick);
-            }
+            if (button != null) button.onClick.AddListener(PlayClick);
         }
 
-        private void OnDestroy()
-        {
-            if (button != null)
-            {
-                button.onClick.RemoveListener(PlayClick);
-            }
-        }
-
-        public void OnPointerEnter(PointerEventData eventData)
-        {
-            Play(hoverClip, hoverVolume);
-        }
+        public void OnPointerEnter(PointerEventData eventData) => Play(hoverClip, hoverVolume);
 
         public void OnSubmit(BaseEventData eventData)
         {
             if (button == null) PlayClick();
         }
 
-        private void PlayClick()
-        {
-            Play(clickClip, clickVolume);
-        }
+        private void PlayClick() => Play(clickClip, clickVolume);
 
         private void Play(AudioClip clip, float volume)
         {

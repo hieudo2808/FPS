@@ -1,6 +1,5 @@
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.SceneManagement;
 
 namespace FPS
 {
@@ -51,7 +50,7 @@ namespace FPS
         }
         private void OnDestroy() { if (instance == this) instance = null; }
         private Entry Rent(GameObject source, Vector3 point, Quaternion rotation, float seconds, AudioClip clip = null,
-            float volume = .6f, float scale = 1f, FireEffect fire = FireEffect.None)
+            float volume = .6f, FireEffect fire = FireEffect.None)
         {
             Entry entry = null;
             foreach (var candidate in entries)
@@ -75,7 +74,7 @@ namespace FPS
                 entries.Add(entry);
             }
             entry.instance.transform.SetPositionAndRotation(point, rotation);
-            entry.instance.transform.localScale = source != null ? source.transform.localScale * scale : Vector3.one;
+            entry.instance.transform.localScale = source != null ? source.transform.localScale : Vector3.one;
             entry.startedAt = Time.timeAsDouble;
             entry.deadline = entry.startedAt + seconds;
             entry.active = true;
@@ -84,11 +83,6 @@ namespace FPS
             {
                 particle.Stop(false, ParticleSystemStopBehavior.StopEmittingAndClear);
                 if (fire == FireEffect.Burst && particle != entry.flames) continue;
-                if (scale != 1f)
-                {
-                    var main = particle.main;
-                    main.scalingMode = ParticleSystemScalingMode.Hierarchy;
-                }
                 particle.Play(false);
             }
             entry.audio.Stop();
@@ -216,7 +210,7 @@ namespace FPS
                 Instance?.Rent(catalog.scorchEffect, hit.point + hit.normal * .015f, Quaternion.LookRotation(hit.normal), 12f);
             Blast?.Invoke(point);
         }
-        public static void Medical(Vector3 point, ConsumableKind kind)
+        public static void Medical(Vector3 point)
         {
             var catalog = Catalog;
             if (catalog != null) Instance?.Rent(catalog.medicalEffect, point, Quaternion.identity, 1.5f, catalog.completionClip, .25f);

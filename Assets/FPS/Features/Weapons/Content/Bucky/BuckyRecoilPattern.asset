@@ -12,98 +12,145 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b3215e8370a783e469d986faabf04bf0, type: 3}
   m_Name: BuckyRecoilPattern
   m_EditorClassIdentifier: FPS::FPS.RecoilPattern
-  useStabilityCurves: 1
   pitchEnvelope:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   yawEnvelope:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   firingError:
-  - time: 0
-    value: 3
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 3
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   recoveryTime:
-  - time: 0
-    value: 0.01
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.01
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   walkingError:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 0
-  - time: 0.275
-    value: 1
-    inTangent: 0
-    outTangent: 0
-    mode: 0
-  - time: 0.61
-    value: 2
-    inTangent: 3.6288788
-    outTangent: 0
-    mode: 0
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: Infinity
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.275
+      value: 1
+      inSlope: Infinity
+      outSlope: Infinity
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.61
+      value: 2
+      inSlope: Infinity
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   runningError:
-  - time: 0.67
-    value: 2
-    inTangent: 3.6288788
-    outTangent: 0
-    mode: 0
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0.67
+      value: 2
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   jumpingError:
-  - time: 0
-    value: 4
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 4
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   sprintRecoilMultiplier: {x: 1, y: 1}
   adsRecoilMultiplier: {x: 1, y: 1}
-  aimedFiringError: []
-  cameraPopPitchCurve:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 1
-  - time: 0.01
-    value: 2.75
-    inTangent: -0.0013172637
-    outTangent: -0.0013172657
-    mode: 2
-  - time: 0.25
-    value: 0
-    inTangent: -22.122484
-    outTangent: -22.122763
-    mode: 2
-  cameraPopYawCurve:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 1
-  - time: 0.01
-    value: 0.4
-    inTangent: -0.0013172637
-    outTangent: -0.0013172657
-    mode: 2
-  - time: 0.25
-    value: 0
-    inTangent: -2.949155
-    outTangent: -2.9492536
-    mode: 2
-  cameraPopScale: {x: 1, y: 1}
+  aimedFiringError:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   cameraRecoilFollow: {x: 0, y: 0}
   adsCameraRecoilFollow: {x: 1, y: 1}
-  hipPitchCameraFollow: []
+  hipPitchCameraFollow:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   protectedShots: 0
   yawSwitchDuration: 0.6
   yawSwitchChance: 0
@@ -111,13 +158,4 @@ MonoBehaviour:
   adsErrorMultiplier: 1
   adsErrorAddend: 0
   cameraPop: 0.15
-  shots: []
   snappiness: 20
-  returnSpeed: 5
-  resetCooldown: 0.25
-  pitchJitter: 0.12
-  yawJitter: 0.25
-  sustainedPitch: 0.6
-  sustainedYaw: 1.5
-  sustainedDirectionHoldShots: 3
-  variationSeed: 1337

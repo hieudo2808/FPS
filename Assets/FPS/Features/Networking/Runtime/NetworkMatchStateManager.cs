@@ -1,6 +1,4 @@
 using System;
-using System.Collections;
-using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -50,13 +48,9 @@ namespace FPS
         public NetworkMatchState State => useLocalState ? localState : state.Value;
         public double StateStartedServerTime => useLocalState ? localStateStartedServerTime : stateStartedServerTime.Value;
         public float StateElapsedSeconds => Mathf.Max(0f, (float)(GetServerTime() - StateStartedServerTime));
-        public float WarmupRemainingSeconds => State == NetworkMatchState.Warmup
-            ? Mathf.Max(0f, NetworkGameplayPolicy.WarmupSeconds - StateElapsedSeconds)
-            : 0f;
 
         public static bool IsGameplayActive => Instance == null || Instance.State == NetworkMatchState.Playing;
         public static bool IsGameplayBlocked => !IsGameplayActive;
-        public static bool HasInstance => Instance != null;
 
         private void Awake()
         {
@@ -143,7 +137,6 @@ namespace FPS
         public void EnterLoading() => TryEnterState(NetworkMatchState.Loading);
         public void EnterWarmup() => TryEnterState(NetworkMatchState.Warmup);
         public void EnterPlaying() => TryEnterState(NetworkMatchState.Playing);
-        public void EnterGameOver() => TryEnterState(NetworkMatchState.GameOver);
 
         public bool TryEnterState(NetworkMatchState nextState)
         {
@@ -203,17 +196,18 @@ namespace FPS
         {
             if (Instance != this || !CanRunServerLogic()) return;
             bool reading = UiStateStack.Top != UiScreen.Gameplay && UiStateStack.Top != UiScreen.Debrief;
-            SetGameplayPaused(isActiveAndEnabled && IsSoloSessionNow() && State == NetworkMatchState.Playing && reading);
+            SetGameplayPaused(isActiveAndEnabled && IsSoloSession && State == NetworkMatchState.Playing && reading);
         }
 
-        public static bool IsSoloSession => IsSoloSessionNow();
-
-        private static bool IsSoloSessionNow()
+        public static bool IsSoloSession
         {
-            var manager = NetworkManager.Singleton;
-            var campaign = CampaignMissionController.Instance;
-            return (manager == null || !manager.IsListening || manager.IsHost && manager.ConnectedClients.Count <= 1)
-                && (campaign == null || campaign.InsertionPartySize == 1);
+            get
+            {
+                var manager = NetworkManager.Singleton;
+                var campaign = CampaignMissionController.Instance;
+                return (manager == null || !manager.IsListening || manager.IsHost && manager.ConnectedClients.Count <= 1)
+                    && (campaign == null || campaign.InsertionPartySize == 1);
+            }
         }
 
         private void HandleClientConnected(ulong clientId)
@@ -249,7 +243,7 @@ namespace FPS
 
         private void ApplyLocalPause(bool paused)
         {
-            if (!paused || !IsSoloSessionNow()) { RestoreLocalPause(); return; }
+            if (!paused || !IsSoloSession) { RestoreLocalPause(); return; }
             if (ownsLocalPause) return;
             previousTimeScale = Time.timeScale;
             previousAudioPause = AudioListener.pause;

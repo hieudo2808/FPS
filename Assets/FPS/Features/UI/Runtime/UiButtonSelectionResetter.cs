@@ -11,24 +11,9 @@ namespace FPS
     [RequireComponent(typeof(Button))]
     public sealed class UiButtonSelectionResetter : MonoBehaviour, IPointerUpHandler, IPointerClickHandler
     {
-        [SerializeField] private bool clearSelectionOnPointerUp = true;
-
-        public void OnPointerUp(PointerEventData eventData)
-        {
-            if (clearSelectionOnPointerUp)
-                ClearSelection();
-        }
-
-        public void OnPointerClick(PointerEventData eventData)
-        {
-            if (clearSelectionOnPointerUp)
-                ClearSelection();
-        }
-
-        private void OnDisable()
-        {
-            ClearSelection();
-        }
+        public void OnPointerUp(PointerEventData eventData) => ClearSelection();
+        public void OnPointerClick(PointerEventData eventData) => ClearSelection();
+        private void OnDisable() => ClearSelection();
 
         private void ClearSelection()
         {

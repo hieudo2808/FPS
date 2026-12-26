@@ -28,7 +28,7 @@ namespace FPS.Tests.Weapons.PlayMode
         private const int Shots = 10;
 
         private NetworkManager network;
-        private bool sessionStarted, previousIgnoreLogs;
+        private bool sessionStarted, previousIgnoreLogs, blockedLastFrame;
         private readonly List<(string path, string backup)> saves = new();
         private readonly List<string> recoilErrors = new();
 
@@ -36,7 +36,7 @@ namespace FPS.Tests.Weapons.PlayMode
         {
             if (type != LogType.Error && type != LogType.Exception && type != LogType.Assert) return;
             string text = message + "\n" + stack;
-            if (text.Contains("Recoil") || text.Contains("WeaponStability") || text.Contains("CampaignMissionController") || text.Contains("CaptureCabin")) recoilErrors.Add(message);
+            if (text.Contains("Recoil") || text.Contains("WeaponStability") || text.Contains("FPS.Campaign") || text.Contains("CaptureCabin")) recoilErrors.Add(message);
         }
 
         private static IEnumerator Wait(Func<bool> condition, float seconds, string what)
@@ -51,7 +51,9 @@ namespace FPS.Tests.Weapons.PlayMode
 
         private void BackUpSaves()
         {
-            foreach (string path in new[] { CampaignCheckpoint.SavePath, CampaignCheckpoint.SavePath + ".previous" })
+            // Finishing a campaign also replaces the ".completed" copies.
+            string save = CampaignCheckpoint.SavePath;
+            foreach (string path in new[] { save, save + ".previous", save + ".completed", save + ".previous.completed" })
             {
                 string backup = null;
                 if (File.Exists(path))
@@ -118,8 +120,15 @@ namespace FPS.Tests.Weapons.PlayMode
             // Same flow as MatchLoadingHostTests: the server only accepts shots once gameplay is active.
             yield return Wait(() => CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsSpawned,
                 30, "campaign controller");
-            yield return Wait(() => CampaignMissionController.Instance.State.phase == CampaignPhase.Exploring
-                && NetworkMatchStateManager.IsGameplayActive, 120, "Factory Exploring");
+            bool pointerInIntro = false;
+            yield return Wait(() =>
+            {
+                pointerInIntro |= InputManager.CinematicInputBlocked && blockedLastFrame && Cursor.visible;
+                blockedLastFrame = InputManager.CinematicInputBlocked;
+                return CampaignMissionController.Instance.State.phase == CampaignPhase.Exploring
+                    && NetworkMatchStateManager.IsGameplayActive;
+            }, 120, "Factory Exploring");
+            Assert.That(pointerInIntro, Is.False, "the mouse pointer must not sit on top of the intro");
             yield return Wait(() => weapons.IsSpawned && weapons.WeaponCount > 0, 30, "weapon manager");
 
         }
@@ -166,6 +175,178 @@ namespace FPS.Tests.Weapons.PlayMode
             Assert.IsTrue(rider.IsInputReady);
             Assert.Less(Vector3.Distance(rider.transform.position,lab.arrivals[0].position),5f);
             Assert.That(recoilErrors,Is.Empty);
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator FirstManifestPageStaysOpenUntilTheReaderClosesIt()
+        {
+            yield return StartFactoryHost();
+            var mission = CampaignMissionController.Instance;
+            var player = hostPlayer.GetComponent<PlayerHealth>();
+            var hud = CampaignHUD.Instance;
+            CampaignInteractable Find(CampaignObjectiveId id) => Array.Find(mission.Current.objectives, item => item != null && item.objectiveId == id);
+            var manifest = Find(CampaignObjectiveId.FactoryManifest);
+
+            // The server only records what the reader can reach, so stand next to the page.
+            for (int i = 0; i < 24 && !manifest.InReach(player, mission.settings.interactionRange); i++)
+            {
+                Vector3 side = Quaternion.Euler(0, i * 45f, 0) * Vector3.forward * (1f + i / 8 * .5f);
+                if (!UnityEngine.AI.NavMesh.SamplePosition(manifest.TargetPosition + side, out var floor, 2f, UnityEngine.AI.NavMesh.AllAreas)) continue;
+                player.RelocateCampaign(floor.position, Quaternion.LookRotation(Vector3.ProjectOnPlane(-side, Vector3.up)));
+                yield return null;
+            }
+            Assert.That(manifest.InReach(player, mission.settings.interactionRange), Is.True, "Nowhere to read the manifest from");
+            yield return Wait(() => player.CanUseCombat && !mission.BlocksInput && !hud.IsReaderOpen, 10, "player free to interact");
+            Assert.That(mission.State.HasFile(CampaignFileId.FactoryManifest), Is.False);
+
+            // Opening the manifest is what records it. That must not take the page away from the reader.
+            manifest.Interact(player.NetworkObject);
+            yield return Wait(() => mission.State.HasFile(CampaignFileId.FactoryManifest), 5, "manifest recorded");
+            float opened = Time.realtimeSinceStartup;
+            while (Time.realtimeSinceStartup - opened < 2f)
+            {
+                Assert.That(hud.IsReaderOpen, Is.True, "The page closed by itself");
+                yield return null;
+            }
+            Assert.That(hud.ReaderSkinName, Is.EqualTo("Paper"));
+            Assert.That(UiStateStack.Top, Is.EqualTo(UiScreen.Document));
+            Assert.That(CampaignRules.IsObjectiveComplete(mission.State, CampaignObjectiveId.FactoryManifest), Is.True);
+            Assert.That(UiStateStack.TryBack(), Is.True);
+            Assert.That(hud.IsReaderOpen, Is.False);
+            Assert.That(InputManager.GameplayInputBlocked, Is.False);
+
+            // A page that is confirmed by hand still closes once the squad has its answer.
+            hud.Open(Find(CampaignObjectiveId.FactoryShipping));
+            Assert.That(hud.IsReaderOpen, Is.True);
+            hud.ShowObjectiveResult(new CampaignObjectiveFeedback(CampaignObjectiveId.FactoryShipping, CampaignResult.Accepted, mission.State.revision));
+            Assert.That(hud.IsReaderOpen, Is.False);
+
+            // A teammate going down closes the page, because it covers the squad rows; the reader's own call does not.
+            hud.Open(Find(CampaignObjectiveId.FactoryShipping));
+            ulong self = player.StablePlayerId.Value;
+            hud.EnqueueDialogue(CampaignDialogueId.OperatorDowned, default, default, self, CampaignChapter.Factory);
+            Assert.That(hud.IsReaderOpen, Is.True);
+            hud.EnqueueDialogue(CampaignDialogueId.OperatorDowned, default, default, self + 1, CampaignChapter.Factory);
+            Assert.That(hud.IsReaderOpen, Is.False);
+            Assert.That(recoilErrors, Is.Empty, string.Join("\n", recoilErrors));
+        }
+
+        private sealed class ShotTarget : MonoBehaviour, IDamageable
+        {
+            public int Hits { get; private set; }
+            public bool IsDead => false;
+            public void TakeDamage(float amount) => Hits++;
+        }
+
+        // Brimstone's eye is above the top of the body collider, so a steep look down passes through it.
+        [UnityTest, Timeout(600000)]
+        public IEnumerator TallOperatorReachesAndShootsWhatLiesBelowTheEyeOnHost()
+        {
+            yield return StartFactoryHost();
+            var mission = CampaignMissionController.Instance;
+            var player = hostPlayer.GetComponent<PlayerHealth>();
+            var mouse = hostPlayer.GetComponentInChildren<MouseMovement>();
+            var manifest = Array.Find(mission.Current.objectives, item => item != null && item.objectiveId == CampaignObjectiveId.FactoryManifest);
+            player.RelocateCampaign(new Vector3(101.3f, 2.1f, -77.5f), Quaternion.LookRotation(Vector3.left));
+            yield return Wait(() => player.CanUseCombat && !mission.BlocksInput && !CampaignHUD.Instance.IsReaderOpen, 10, "player free to interact");
+
+            Vector3 Down() => manifest.TargetPosition - mouse.BodyCam.transform.position;
+            var pitch = typeof(MouseMovement).GetField("xRotation", AnyMember);
+            var yaw = typeof(MouseMovement).GetField("yRotation", AnyMember);
+            void Aim()
+            {
+                var angles = Quaternion.LookRotation(Down()).eulerAngles;
+                pitch.SetValue(mouse, angles.x);
+                yaw.SetValue(mouse, angles.y);
+            }
+            Aim();
+            yield return new WaitForSeconds(.5f);
+            Aim();
+            yield return null;
+            Assert.That(Down().normalized.y, Is.LessThan(-.6f), "The page must be steeply below the eye");
+            foreach (var hit in Physics.RaycastAll(mouse.BodyCam.transform.position, Down(), Down().magnitude,
+                Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                Assert.That(hit.collider.transform.IsChildOf(hostPlayer.transform) || manifest.OwnsCollider(hit.collider), Is.True,
+                    "Something else is in the way: " + hit.collider.name);
+
+            var problems = new List<string>();
+            if (!manifest.InReach(player, mission.settings.interactionRange)) problems.Add("server reach");
+            var focus = typeof(InteractionManager).GetField("currentInteractable", AnyMember);
+            // The sheet of paper lies on top of the objective itself.
+            if (focus.GetValue(hostPlayer.GetComponent<InteractionManager>()) is not CampaignInteractable { fileId: CampaignFileId.FactoryManifest })
+                problems.Add("prompt under the crosshair");
+
+            var weapons = hostPlayer.GetComponent<WeaponManager>();
+            var gun = weapons.GetWeapon(weapons.CurrentWeaponIndex);
+            yield return Wait(() => !gun.IsEquipPresentationActive && !hostPlayer.GetComponent<WeaponFireHandler>().IsServerEquipping
+                && hostPlayer.GetComponent<PlayerMovement>().TryGetLatestFireReference(out _, out _), 15, "weapon ready");
+            var target = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            try
+            {
+                target.transform.position = mouse.BodyCam.transform.position + Down().normalized * .8f;
+                target.transform.localScale = Vector3.one * .3f;
+                var shot = target.AddComponent<ShotTarget>();
+                Physics.SyncTransforms();
+                int before = gun.CurrentAmmo;
+                typeof(Weapon).GetMethod("FireBullet", AnyMember).Invoke(gun, null);
+                yield return Wait(() => gun.CurrentAmmo < before, 5, "accepted shot");
+                if (shot.Hits == 0) problems.Add("bullet");
+            }
+            finally { Object.Destroy(target); }
+            Assert.That(problems, Is.Empty, "Blocked by the operator's own body");
+            Assert.That(recoilErrors, Is.Empty, string.Join("\n", recoilErrors));
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator FailedAttemptRetriesThenTankAndEndingRunOnHost()
+        {
+            yield return StartFactoryHost();
+            var mission = CampaignMissionController.Instance;
+            var player = hostPlayer.GetComponent<PlayerHealth>();
+            object Call(string name, params object[] args) => typeof(CampaignMissionController).GetMethod(name, AnyMember).Invoke(mission, args);
+
+            // Progress made after the checkpoint is lost with the failed attempt.
+            ulong opening = mission.State.completed;
+            uint revision = mission.State.revision;
+            mission.State.completed |= CampaignState.Bit(CampaignObjectiveId.FactoryManifest);
+            mission.RegisterTeamDowned(player);
+            Call("SetPhase", CampaignPhase.Failed);
+            Assert.That(mission.RunSummary.result, Is.EqualTo(CampaignPhase.Failed));
+            Assert.That(mission.RunSummary.rosterSize, Is.EqualTo(1));
+            Assert.That(mission.RunSummary.teamDowns, Is.EqualTo(1));
+            Assert.That(mission.RunSummary.members, Has.Length.EqualTo(1));
+            mission.RequestRetry();
+            yield return Wait(() => mission.State.phase == CampaignPhase.Exploring, 5, "checkpoint retry");
+            Assert.That(mission.State.completed, Is.EqualTo(opening));
+            Assert.That(mission.State.teamDownedCount, Is.Zero);
+            Assert.That(mission.State.revision, Is.GreaterThan(revision));
+            Assert.That(mission.RunSummary, Is.Null);
+            yield return Wait(() => player.CanUseCombat, 5, "restored player");
+
+            // Every step before the case is done: the Tank is staged, tracked and its death confirmed.
+            foreach (var id in new[] { CampaignObjectiveId.FactoryManifest, CampaignObjectiveId.FactoryShipping,
+                CampaignObjectiveId.FactoryIsolate, CampaignObjectiveId.FactoryBackup, CampaignObjectiveId.FactoryGenerator })
+                mission.State.completed |= CampaignState.Bit(id);
+            typeof(CampaignMissionController).GetField("readingUntil", AnyMember).SetValue(mission, mission.Now);
+            yield return Wait(() => mission.State.tankStage == CampaignTankStage.Active, 70, "campaign Tank");
+            var target = new object[] { null };
+            Assert.That(typeof(CampaignMissionController).GetMethod("TryGetTankTarget", AnyMember).Invoke(mission, target), Is.True);
+            var tank = ((NetworkObject)target[0]).GetComponent<EnemyHealth>();
+            tank.TakeDamage(tank.CurrentHealth + tank.MaxHealth);
+            yield return Wait(() => mission.State.factoryTankDefeated, 5, "Tank defeat");
+            Assert.That(mission.State.tankStage, Is.EqualTo(CampaignTankStage.Resolved));
+
+            // The closing report blocks input until it ends, and the finished campaign cannot be continued.
+            var finished = typeof(CampaignMissionController).GetProperty("EndingFinished", AnyMember);
+            Call("SetPhase", CampaignPhase.Completed);
+            Assert.That(mission.RunSummary.result, Is.EqualTo(CampaignPhase.Completed));
+            Assert.That(File.Exists(CampaignCheckpoint.SavePath), Is.False);
+            yield return null;
+            Assert.That(InputManager.CinematicInputBlocked, Is.True);
+            Assert.That(finished.GetValue(mission), Is.False);
+            yield return Wait(() => (bool)finished.GetValue(mission), 25, "closing report");
+            Assert.That(InputManager.CinematicInputBlocked, Is.False);
+            Assert.That(recoilErrors, Is.Empty, string.Join("\n", recoilErrors));
         }
 
         [UnityTest, Timeout(600000)]
@@ -232,13 +413,12 @@ namespace FPS.Tests.Weapons.PlayMode
             if (weapons.CurrentWeaponIndex != vandalSlot) weapons.RequestEquipWeaponServerRpc(vandalSlot);
             yield return Wait(() => weapons.CurrentWeaponIndex == vandalSlot, 10, "equip Vandal");
             var vandal = weapons.GetWeapon(vandalSlot);
-            Assert.That(vandal.Data.recoilPattern.useStabilityCurves, Is.True);
 
             var fire = typeof(Weapon).GetMethod("FireBullet", AnyMember);
             var isEquipping = typeof(Weapon).GetMethod("IsEquipping", AnyMember);
             var permission = typeof(Weapon).GetMethod("HasCombatPermission", AnyMember);
             var blocked = typeof(Weapon).GetField("combatInputBlocked", AnyMember);
-            var serverState = typeof(WeaponFireHandler).GetMethod("GetCurrentServerState", AnyMember);
+            var serverState = typeof(ServerWeaponSlots).GetMethod("GetCurrentServerState", AnyMember);
             Assert.That(fire, Is.Not.Null);
             Assert.That(isEquipping, Is.Not.Null);
             Assert.That(permission, Is.Not.Null);
@@ -261,7 +441,7 @@ namespace FPS.Tests.Weapons.PlayMode
                     yield return null;
                 }
             }
-            var state = (WeaponServerState)serverState.Invoke(fireHandler, new object[] { false });
+            var state = (WeaponServerState)serverState.Invoke(fireHandler.Slots, new object[] { false });
             var movement = instance.GetComponent<PlayerMovement>();
             string Diagnostics() => $"ammo {ammoBefore}->{vandal.CurrentAmmo}, fireSequence={typeof(Weapon).GetField("fireSequence", AnyMember)?.GetValue(vandal)}, "
                 + $"pending={typeof(Weapon).GetField("pendingServerShots", AnyMember)?.GetValue(vandal)}, "
@@ -279,6 +459,46 @@ namespace FPS.Tests.Weapons.PlayMode
             yield return Wait(() => vandal.PredictedStability.Equals(state.Stability), 5,
                 "owner prediction to equal the server stability");
             Assert.That(recoilErrors, Is.Empty, string.Join("\n", recoilErrors));
+
+            // The crosshair is a fixed centre mark: firing must not open or move it. The sights must follow the round's line.
+            yield return new WaitForSeconds(2f);
+            var cross = ((GameObject)typeof(HUDManager).GetField("crosshairRoot", AnyMember).GetValue(HUDManager.Instance)).transform;
+            var rest = new List<Vector2>();
+            foreach (RectTransform arm in cross) rest.Add(arm.anchoredPosition);
+            float widestGap = 0f, furthest = 0f;
+            for (int i = 0; i < Shots; i++)
+            {
+                fire.Invoke(vandal, null);
+                float until = Time.time + vandal.Data.FireInterval;
+                while (Time.time < until)
+                {
+                    yield return null;
+                    widestGap = Mathf.Max(widestGap, mouse.RecoilSeparation.x);
+                    for (int a = 0; a < rest.Count; a++)
+                        furthest = Mathf.Max(furthest, (((RectTransform)cross.GetChild(a)).anchoredPosition - rest[a]).magnitude);
+                }
+            }
+            Debug.Log($"[Recoil check] widest gap {widestGap:0.00} deg, crosshair moved {furthest:0.00} px");
+            Assert.That(widestGap, Is.GreaterThan(1f), "the spray should open a gap between view and round");
+            Assert.That(furthest, Is.Zero, "the crosshair must stay still while firing");
+            var blend = typeof(WeaponAim).GetProperty(nameof(WeaponAim.Blend));
+            for (float until = Time.time + .25f; Time.time < until;) { blend.SetValue(vandal.Aim, 1f); yield return null; }
+            Assert.That(mouse.RecoilSeparation.magnitude, Is.LessThan(.1f), "aiming mid-burst must put the sights on the round's line");
+        }
+
+        [UnityTest, Timeout(600000)]
+        public IEnumerator RouteStillGuidesAPlayerStandingOnAWeaponTable()
+        {
+            yield return StartFactoryHost();
+            var goal = CampaignMissionController.Instance.Objective(CampaignObjectiveId.FactoryCase);
+            // Where the host stood for 30 s on 2026-12-23 while the HUD said "Route unavailable".
+            var table = new Vector3(121.5f, 1.07f, 104.4f);
+            var path = typeof(CampaignHudRoute).GetMethod("TryGuidancePath", AnyMember);
+            var args = new object[] { table, goal.TargetPosition, goal, null };
+            Assert.That(path.Invoke(CampaignHUD.Instance.Route, args), Is.True);
+            Assert.That(((Vector3[])args[3])[0].y, Is.LessThan(table.y - .6f), "the route starts on the floor beside the table");
+            args[0] = table + Vector3.up * 3f;
+            Assert.That(path.Invoke(CampaignHUD.Instance.Route, args), Is.False, "a storey above is not a table");
         }
 
         [UnityTearDown]

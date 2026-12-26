@@ -386,11 +386,11 @@ MonoBehaviour:
   m_GameObject: {fileID: 7884621743398387674}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: bd2736e81f6b74e4587decc075a04761, type: 3}
+  m_Script: {fileID: 11500000, guid: bd4a354c378068447a1628e0758aa14d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.ReaderHintView
-  action: {fileID: 4415104057348468628}
-  holdFill: {fileID: 4552077641404719079}
+  m_EditorClassIdentifier: FPS::FPS.UiParts
+  label: {fileID: 4415104057348468628}
+  fill: {fileID: 4552077641404719079}
 --- !u!222 &3329161397760894469
 CanvasRenderer:
   m_ObjectHideFlags: 0
@@ -450,11 +450,11 @@ MonoBehaviour:
     m_SelectOnRight: {fileID: 0}
   m_Transition: 1
   m_Colors:
-    m_NormalColor: {r: 1, g: 1, b: 1, a: 1}
-    m_HighlightedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_PressedColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 1}
+    m_NormalColor: {r: 0.08870588, g: 0.0907451, b: 0.0907451, a: 0.94}
+    m_HighlightedColor: {r: 0.37746274, g: 0.28682745, b: 0.16329804, a: 1}
+    m_PressedColor: {r: 0.3957647, g: 0.40486273, b: 0.40486273, a: 1}
     m_SelectedColor: {r: 0.9607843, g: 0.9607843, b: 0.9607843, a: 1}
-    m_DisabledColor: {r: 0.78431374, g: 0.78431374, b: 0.78431374, a: 0.5019608}
+    m_DisabledColor: {r: 0.08870588, g: 0.0907451, b: 0.0907451, a: 0.55}
     m_ColorMultiplier: 1
     m_FadeDuration: 0.1
   m_SpriteState:

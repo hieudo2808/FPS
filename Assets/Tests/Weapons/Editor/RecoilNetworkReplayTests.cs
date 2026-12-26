@@ -21,7 +21,6 @@ namespace FPS.Tests.Weapons.Editor
             var data = AssetDatabase.LoadAssetAtPath<WeaponData>(VandalData);
             Assert.That(data, Is.Not.Null);
             Assert.That(data.recoilPattern, Is.Not.Null);
-            Assert.That(data.recoilPattern.useStabilityCurves, Is.True);
             Assert.That(data.magazineSize, Is.GreaterThanOrEqualTo(Shots));
             return data;
         }
@@ -52,16 +51,68 @@ namespace FPS.Tests.Weapons.Editor
             Assert.That(WeaponFireClock.EstimateRemoteTick(3000, 3010, 150, 60, 0, 0, 0), Is.EqualTo(3004));
         }
 
-        [TestCase(-3, 0, false)]
-        [TestCase(-2, 0, true)]
-        [TestCase(9, 0, true)]
-        [TestCase(10, 0, false)]
-        [TestCase(15, 0.5, true)]
-        [TestCase(16, 0.5, false)]
-        public void RemoteFireTimeBoundaries(int age, double rtt, bool expected)
+        [TestCase(2757, 2769, 287, 2763)] // Two-process captures: first shot after loading, real round trip 33 ms.
+        [TestCase(2728, 2740, 260, 2734)]
+        public void HitchedRoundTripDoesNotSendTheFirstShotAhead(int server, int local, int rtt, int received)
         {
-            Assert.That(LagCompensationManager.TryResolveRewindTime(20, 1200, 1200 - age, 60, rtt, out _),
+            Assert.That(received - WeaponFireClock.EstimateRemoteTick(server, local, (ulong)rtt, 60, .05, 1d / 60, 0), Is.LessThan(-2));
+            ulong filtered = new RoundTripFilter().Add((ulong)rtt);
+            Assert.That(received - WeaponFireClock.EstimateRemoteTick(server, local, filtered, 60, .05, 1d / 60, 0), Is.InRange(-2, 9));
+        }
+
+        [Test]
+        public void RoundTripFilterIgnoresOneHitchAndKeepsRealLatency()
+        {
+            var filter = new RoundTripFilter();
+            Assert.That(filter.Add(240), Is.EqualTo(190), "Unproven");
+            Assert.That(filter.Add(240), Is.EqualTo(190), "A repeated reading is not a new sample");
+            filter.Add(250);
+            Assert.That(filter.Add(245), Is.EqualTo(240), "Three samples agree on a slow link");
+            Assert.That(filter.Add(720), Is.EqualTo(245), "One hitch");
+        }
+
+        [TestCase(2509, 2520, 249, 2526, 218)] // Two-process captures: first shot after the opening, 200 ms added.
+        [TestCase(2514, 2524, 267, 2531, 212)]
+        public void SlowLinkKeepsTheFirstShot(int server, int local, int rtt, int received, int serverRtt)
+        {
+            var probed = new RoundTripFilter();
+            foreach (int probe in new[] { serverRtt, serverRtt + 7, rtt }) probed.Add((ulong)probe);
+            foreach (ulong used in new[] { probed.Add((ulong)rtt), new RoundTripFilter().Add((ulong)rtt) })
+            {
+                int estimate = WeaponFireClock.EstimateRemoteTick(server, local, used, 60, .05, 1d / 60, 0);
+                Assert.That(LagCompensationManager.TryResolveRewindTime(received / 60d, received, estimate, 60,
+                    serverRtt / 1000d, out _), Is.True, $"{used} ms, {received - estimate} ticks old");
+            }
+        }
+
+        [Test]
+        public void ProbesBeforeControlTimeTheFirstShotOnA320MsLink()
+        {
+            // Modelled from the captures above: the cap alone looks back too little here, the probes do not.
+            int Age(ulong used) => 2522 - WeaponFireClock.EstimateRemoteTick(2500, 2514, used, 60, .05, 1d / 60, 0);
+            const int window = 11; // 320 ms / 2 + 30 ms
+            var filter = new RoundTripFilter();
+            Assert.That(Age(filter.Add(335)), Is.GreaterThan(window));
+            filter.Add(320);
+            Assert.That(Age(filter.Add(328)), Is.LessThanOrEqualTo(window));
+        }
+
+        [TestCase(-61, 0, false, 0)]
+        [TestCase(-60, 0, true, 0)]
+        [TestCase(-3, 0, true, 0)]
+        [TestCase(9, 0, true, 9)]
+        [TestCase(10, 0, true, 9)]     // Late, but it looks back no further than the window.
+        [TestCase(38, 0.149, true, 9)] // Relay capture of 23 Dec 2026: the host threw this one away.
+        [TestCase(15, 0.5, true, 15)]
+        [TestCase(16, 0.5, true, 15)]
+        [TestCase(60, 9, true, 15)]    // Whatever the client claims, never past 250 ms.
+        [TestCase(61, 0.5, false, 0)]
+        [TestCase(int.MaxValue, 0, false, 0)]
+        public void LateShotsCountButNeverLookBackPastTheWindow(int age, double rtt, bool expected, int ticksBack)
+        {
+            Assert.That(LagCompensationManager.TryResolveRewindTime(20, 1200, 1200 - age, 60, rtt, out double rewind),
                 Is.EqualTo(expected));
+            Assert.That(20 - rewind, Is.EqualTo(ticksBack / 60d).Within(1e-9));
         }
 
         [Test]
@@ -70,13 +121,15 @@ namespace FPS.Tests.Weapons.Editor
             var data = LoadVandal();
             var server = new WeaponServerState();
             server.EnsureInitialized(1, data);
-            Assert.True(server.TryConsumeFire(data, 1, 1, true));
+            Assert.True(server.TryConsumeFire(data, 1, 1));
             double due = server.NextAllowedFireTime;
-            Assert.False(WeaponFireClock.CanWait(1, due, data.FireInterval));
-            Assert.True(WeaponFireClock.CanWait(due - .002893, due, data.FireInterval));
-            Assert.False(server.TryConsumeFire(data, due - .002893, 2, true));
-            Assert.True(server.TryConsumeFire(data, due, 2, true));
-            Assert.False(server.TryConsumeFire(data, due + 1, 2, true));
+            Assert.False(WeaponFireClock.CanWait(due - .26, due));
+            Assert.True(WeaponFireClock.CanWait(due - .24, due));
+            Assert.True(WeaponFireClock.CanWait(due - .002893, due));
+            Assert.False(WeaponFireClock.CanWait(due, due));
+            Assert.False(server.TryConsumeFire(data, due - .002893, 2));
+            Assert.True(server.TryConsumeFire(data, due, 2));
+            Assert.False(server.TryConsumeFire(data, due + 1, 2));
             Assert.That(server.MagazineAmmo, Is.EqualTo(data.magazineSize - 2));
         }
 
@@ -124,7 +177,7 @@ namespace FPS.Tests.Weapons.Editor
                 double now = 1.0 + (i - 1) * interval;
                 var context = Context(i);
                 prediction.Fire(profile, interval, i, now, context, Seed(i), predict: true, continuousAuto: true);
-                Assert.That(server.TryConsumeFire(data, now, i, true, context, Seed(i), continuousAuto: true), Is.True, "shot " + i);
+                Assert.That(server.TryConsumeFire(data, now, i, context, Seed(i), continuousAuto: true), Is.True, "shot " + i);
                 server.RecordFireResult(i);
                 history.Add(server.Stability);
 

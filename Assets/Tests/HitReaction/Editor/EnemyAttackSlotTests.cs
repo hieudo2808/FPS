@@ -23,7 +23,7 @@ namespace FPS.Tests
         [TestCase(602UL, 601UL)]
         public void ReliefFollowsTheHitActorAndExpiresWhenPressureClears(ulong hit, ulong other)
         {
-            var measure = typeof(AttackSlotManager).GetMethod("MeasureRelief", BindingFlags.Static | BindingFlags.NonPublic);
+            var measure = typeof(AttackRelief).GetMethod("MeasureRelief", BindingFlags.Static | BindingFlags.NonPublic);
             float Relief(ActorPressureSnapshot actor, float teammateHp, bool tank = false) =>
                 (float)measure.Invoke(null, new object[] { actor, teammateHp, tank });
             var pressure = new DirectorPressure();
@@ -110,6 +110,9 @@ namespace FPS.Tests
             difficultyObject.AddComponent<NetworkObject>();
             var difficulty = difficultyObject.AddComponent<DifficultyManager>();
             typeof(DifficultyManager).GetMethod("Awake", Private).Invoke(difficulty, null);
+            var profile = UnityEditor.AssetDatabase.LoadAssetAtPath<StaticDifficultyProfileAsset>(
+                "Assets/FPS/Features/AI/Content/Difficulty/StaticDifficulty_Hard.asset");
+            typeof(DifficultyManager).GetField("profileOverrides", Private).SetValue(difficulty, new[] { profile });
             difficulty.CurrentDifficulty = new NetworkVariable<DifficultyLevel>(DifficultyLevel.Hard);
 
             object limit = typeof(AttackSlotManager).GetMethod("GetAttackLimit", Private).Invoke(manager, null);

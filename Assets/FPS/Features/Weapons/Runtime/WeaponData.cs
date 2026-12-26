@@ -1,29 +1,13 @@
-using UnityEngine;
 using UnityEngine.Serialization;
+using UnityEngine;
 
 namespace FPS
 {
     public enum FireMode { Single, Burst, Auto }
+
+    public enum AmmoType { Pistol, Rifle, HeavyRifle, Sniper, Shell, Belt }
+
     public enum ReloadMode { Magazine, PerShell }
-
-    /// <summary>One foley sound placed on a weapon animation: the clip starts this many seconds into it.</summary>
-    [System.Serializable]
-    public struct WeaponSoundCue
-    {
-        [Min(0f)] public float time;
-        public AudioClip clip;
-        [Range(0f, 1f)] public float volume;
-        [Tooltip("Play this insert cue for the local owner when the reload credits ammo.")]
-        public bool atAmmoCommit;
-
-        public WeaponSoundCue(float time, AudioClip clip, float volume)
-        {
-            this.time = time;
-            this.clip = clip;
-            this.volume = volume;
-            atAmmoCommit = false;
-        }
-    }
 
     [CreateAssetMenu(menuName = "FPS/WeaponData")]
     public class WeaponData : ScriptableObject
@@ -39,15 +23,10 @@ namespace FPS
         public LayerMask hitMask = Physics.DefaultRaycastLayers;
         [Min(0.01f)] public float bulletSpeed = 200f;
         [FormerlySerializedAs("fireRate")]
-        [SerializeField, HideInInspector, Min(0.001f)] private float bakedFireInterval = 0.1f;
+        [SerializeField, Min(0.001f), Tooltip("Seconds between two shots.")] private float bakedFireInterval = 0.1f;
         [Min(0.01f)] public float bulletLiveTime = 5f;
-        public int burstCount = 3;
         public FireMode fireMode = FireMode.Single;
         [Min(1)] public int projectileCount = 1;
-        [Min(0f), Tooltip("Fallback hip-fire cone half-angle in degrees. Ignored when the recoil pattern uses stability curves.")]
-        public float hipSpreadAngle;
-        [Min(0f), Tooltip("Fallback cone half-angle in degrees for weapons that support aim. Ignored when the recoil pattern uses stability curves.")]
-        public float aimedSpreadAngle;
         [Min(0f)] public float falloffStartDistance = 100f;
         [Min(0f)] public float falloffEndDistance = 100f;
         [Range(0f, 1f)] public float minimumDamageMultiplier = 1f;
@@ -61,13 +40,7 @@ namespace FPS
         public int fireLoopEndFrame;
 
         public float FireInterval => Mathf.Max(0.001f, bakedFireInterval);
-        public float RoundsPerSecond => 1f / FireInterval;
         public float MaximumTravelDistance => Mathf.Max(0.01f, bulletSpeed) * Mathf.Max(0.01f, bulletLiveTime);
-
-        public float GetSpreadAngle(bool aimed)
-        {
-            return Mathf.Max(0f, supportsAim && aimed ? aimedSpreadAngle : hipSpreadAngle);
-        }
 
         public float EvaluateDamageMultiplier(float distance)
         {
@@ -90,32 +63,38 @@ namespace FPS
         }
 
         [Header("Ammo")]
+        public AmmoType ammoType;
         public int magazineSize = 30;
         public int totalAmmo = 120;
         [Min(0), Tooltip("Reserve capacity. Zero uses the starting reserve (Total Ammo minus Magazine Size). Never lower than the starting reserve.")]
         public int maxReserveAmmo;
         public int ReserveCapacity => Mathf.Max(maxReserveAmmo, Mathf.Max(0, totalAmmo - Mathf.Max(0, magazineSize)));
+        /// <summary>Pack size that fills a whole reserve; a 30 pack is 15% of the reserve of whatever weapon takes it.</summary>
+        public const int FullReservePackSize = 200;
+        public int PackRounds(int packSize) => packSize <= 0 ? 0 : Mathf.Max(1, Mathf.CeilToInt(ReserveCapacity * packSize / (float)FullReservePackSize));
+        public string AmmoLabel => ammoType switch
+        {
+            AmmoType.Pistol => "Pistol",
+            AmmoType.Rifle => "Rifle",
+            AmmoType.HeavyRifle => "Heavy rifle",
+            AmmoType.Sniper => "Sniper",
+            AmmoType.Shell => "Shotgun",
+            _ => "Machine gun"
+        };
+        /// <summary>The reserve after a swap to another weapon: the same share of its capacity, never more.</summary>
+        public int ConvertReserve(int reserve, WeaponData from) => from == null || from == this || from.ReserveCapacity <= 0
+            ? reserve : (int)((long)reserve * ReserveCapacity / from.ReserveCapacity);
         [Tooltip("Magazine fills at once; PerShell inserts one round and repeats Reload until full.")]
         public ReloadMode reloadMode = ReloadMode.Magazine;
-        [Min(0)]
-        [Tooltip("Magazine reload only: source-clip frame at which the new magazine is seated and ammo is committed. This is a frame number, not seconds.")]
-        public int reloadAmmoCommitFrame;
-        [Min(0)]
-        [Tooltip("First source-clip frame of the per-shell insert loop, as shown in Unity's Animation window.")]
-        public int reloadLoopStartFrame;
-        [Min(0)]
-        [Tooltip("Frame that rewinds per-shell Reload back to Reload Loop Start Frame.")]
-        public int reloadLoopEndFrame;
-
         [Tooltip("Normalized start/end of the insert cycle in the third-person Reload clips. Authored separately from the first-person clip.")]
         public Vector2 thirdPersonReloadInsertRange = new Vector2(0.1f, 0.32f);
 
         [FormerlySerializedAs("reloadTime")]
-        [SerializeField, HideInInspector, Min(0f)] private float bakedReloadDuration = 1.5f;
-        [SerializeField, HideInInspector, Min(0f)] private float bakedReloadAmmoCommitDuration = 1.5f;
-        [SerializeField, HideInInspector, Min(0f)] private float bakedPerShellOpeningDuration;
-        [SerializeField, HideInInspector, Min(0f)] private float bakedPerShellInterval = 0.25f;
-        [SerializeField, HideInInspector, Min(0f)] private float bakedPerShellClosingDuration;
+        [SerializeField, Min(0f), Tooltip("Seconds the weapon is locked while reloading.")] private float bakedReloadDuration = 1.5f;
+        [SerializeField, Min(0f), Tooltip("Magazine reload only: seconds until the new magazine counts. Match it to the frame where the magazine is seated.")] private float bakedReloadAmmoCommitDuration = 1.5f;
+        [SerializeField, Min(0f), Tooltip("Per-shell reload only: seconds before the first insert.")] private float bakedPerShellOpeningDuration;
+        [SerializeField, Min(0f), Tooltip("Per-shell reload only: seconds for each inserted round.")] private float bakedPerShellInterval = 0.25f;
+        [SerializeField, Min(0f), Tooltip("Per-shell reload only: seconds after the last insert.")] private float bakedPerShellClosingDuration;
 
         public float ReloadDuration => Mathf.Max(0f, bakedReloadDuration);
         public float ReloadAmmoCommitDuration => Mathf.Clamp(
@@ -143,7 +122,7 @@ namespace FPS
         [Tooltip("Animator layer name used by the shared first-person arms controller.")]
         public string firstPersonAnimatorLayer;
         [FormerlySerializedAs("equipTime")]
-        [SerializeField, HideInInspector, Min(0f)] private float bakedEquipDuration = 0.75f;
+        [SerializeField, Min(0f), Tooltip("Seconds the weapon is locked while it is drawn.")] private float bakedEquipDuration = 0.75f;
 
         public float EquipDuration => Mathf.Max(0f, bakedEquipDuration);
 
@@ -180,8 +159,6 @@ namespace FPS
             falloffStartDistance = Mathf.Clamp(falloffStartDistance, 0f, maximumTravelDistance);
             falloffEndDistance = Mathf.Clamp(falloffEndDistance, falloffStartDistance, maximumTravelDistance);
             minimumDamageMultiplier = Mathf.Clamp01(minimumDamageMultiplier);
-            hipSpreadAngle = Mathf.Max(0f, hipSpreadAngle);
-            aimedSpreadAngle = Mathf.Max(0f, aimedSpreadAngle);
             aimTransitionDuration = Mathf.Max(0.01f, aimTransitionDuration);
             aimedSensitivityMultiplier = Mathf.Clamp(aimedSensitivityMultiplier, 0.01f, 1f);
             maxConcurrentSurfaceImpacts = Mathf.Max(1, maxConcurrentSurfaceImpacts);
@@ -215,5 +192,16 @@ namespace FPS
         public SoundEvent surfaceImpactSound;
         [Min(1), Tooltip("Per weapon/client cap. Oldest cosmetic impacts are removed first.")]
         public int maxConcurrentSurfaceImpacts = 64;
+    }
+
+    /// <summary>One foley sound placed on a weapon animation: the clip starts this many seconds into it.</summary>
+    [System.Serializable]
+    public struct WeaponSoundCue
+    {
+        [Min(0f)] public float time;
+        public AudioClip clip;
+        [Range(0f, 1f)] public float volume;
+        [Tooltip("Play this insert cue for the local owner when the reload credits ammo.")]
+        public bool atAmmoCommit;
     }
 }

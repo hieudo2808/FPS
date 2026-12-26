@@ -67,6 +67,5 @@ namespace FPS
             }
         }
 
-        public float NearbyRange => nearbyRange;
     }
 }

@@ -41,9 +41,7 @@ MonoBehaviour:
       l\xF4 h\xE0ng v\xE0 ni\xEAm phong ri\xEAng. Gi\u1EEF k\xEDn ki\u1EC7n T9-17
       cho t\u1EDBi khi ho\xE0n t\u1EA5t c\u1EA3 hai b\u01B0\u1EDBc ki\u1EC3m tra.
       Ghi v\xE0o s\u1ED5 ca m\u1ECDi ch\u1EC9 th\u1ECB b\u1ECF qua quy tr\xECnh."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 3
     order: 1
   - id: 2
@@ -73,9 +71,7 @@ MonoBehaviour:
       phong, gi\u1EEF n\xF3 trong kho l\u1EA1nh nh\xE0 m\xE1y c\xF9ng h\u1ED3 s\u01A1
       giao h\xE0ng. Kh\xF4ng \u0111\u01B0\u1EE3c \u0111\u1ED5i s\u1ED1 ni\xEAm phong
       hay \u0111\u1ECBa ch\u1EC9 qua \u0111i\u1EC7n tho\u1EA1i."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 4
     order: 2
   - id: 3
@@ -107,9 +103,7 @@ MonoBehaviour:
       ph\u1EE5 l\u1EE5c c\xF9ng bi\xEAn nh\u1EADn g\u1ED1c. Nh\xE0 th\u1EA7u y\xEAu
       c\u1EA7u ch\u1EC9 tr\u1EA3 m\u1EABu. An ninh ch\u01B0a cho ph\xE9p t\xE1ch
       h\u1ED3 s\u01A1 ch\u1EE9ng minh."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 6
     order: 3
   - id: 4
@@ -138,9 +132,7 @@ MonoBehaviour:
       qua qu\u1EA7y n\xE0y. \u2014 M. Hale: gi\u1EEF s\u1ED5 c\xF4ng khai c\xF9ng
       ph\u1EE5 l\u1EE5c k\u1EF9 thu\u1EADt. Nh\xE0 th\u1EA7u ch\u1EC9 h\u1ECFi l\u1EA5y
       s\u1ED5 c\xF4ng khai."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 8
     order: 4
   - id: 5
@@ -172,9 +164,7 @@ MonoBehaviour:
       **B\xE1c s\u0129 Adrian Cole** v\u1EC1 vi\u1EC7c ng\u1EEBng cho ph\u01A1i nhi\u1EC5m
       th\xEAm. Ban qu\u1EA3n l\xFD ch\u01B0a k\xFD. Y\xEAu c\u1EA7u li\xEAn h\u1EC7
       th\xE2n nh\xE2n \u0111\u01B0\u1EE3c gi\u1EEF t\u1EA1i qu\u1EA7y."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 5
   - id: 6
@@ -203,9 +193,7 @@ MonoBehaviour:
       ca \u0111\xEAm. **Th\u1EBB ra v\xE0o B2** d\xF9ng cho chuy\u1EBFn 03:50 \u0111\u01B0\u1EE3c
       gi\u1EEF k\xE8m b\u1EA3n sao n\xE0y \u0111\u1EC3 ch\u1EDD th\u1EA9m tra. \u2014
       M. Hale, an ninh."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 13
     order: 6
   - id: 7
@@ -235,9 +223,7 @@ MonoBehaviour:
       m\xE1y l\u01B0u tr\u1EEF, ch\u1EA1y b\u1EB1ng m\u1EA1ch **DATA**. L\u1EC7nh
       b\u1EA3o to\xE0n c\u1EE7a an ninh: c\u1EA5m x\xF3a ho\u1EB7c d\xF9ng b\u1EA3n
       xu\u1EA5t thay cho b\u1EA3n g\u1ED1c."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 16
     order: 7
   - id: 8
@@ -268,9 +254,7 @@ MonoBehaviour:
       t\u1EEB ch\u1ED1i c\u1EA5u h\xECnh \u0111\xE3 ch\u1ECDn v\xE0 h\u1ED3 s\u01A1
       v\u1EABn nguy\xEAn v\u1EB9n. N\u1EBFu b\u1ECB gi\xE1n \u0111o\u1EA1n, ki\u1EC3m
       tra v\u1ECB tr\xED c\xF4ng t\u1EAFc tr\u01B0\u1EDBc khi tin \u0111\xE8n b\xE1o."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 17
     order: 8
   - id: 9
@@ -305,9 +289,7 @@ MonoBehaviour:
       k\xFD. Ch\u01B0a r\xF5 s\u1ED1 ph\u1EADn b\u1EC7nh nh\xE2n sau nh\u1EEFng l\u1EA7n
       chuy\u1EC3n \u0111\xE3 ghi nh\u1EADn. L\u01B0u gi\u1EEF: an ninh ni\xEAm gi\u1EEF
       b\u1EA3n g\u1ED1c \u0111\u1EC3 ch\u1EDD th\u1EA9m tra \u0111\u1ED9c l\u1EADp."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 18
     order: 9
   - id: 10
@@ -334,9 +316,7 @@ MonoBehaviour:
       kh\xF4ng ph\u1EA3i h\u1ED9p n\u1EE9t n\u1EAFp. N\xF3i v\u1EDBi Ben anh ch\u01B0a
       qu\xEAn tr\u1EADn th\u1EE9 b\u1EA3y. Anh s\u1EBD v\u1EC1 khi h\u1ECD cho chi\u1EBFc
       xe cu\u1ED1i qua."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 10
   - id: 11
@@ -364,9 +344,7 @@ MonoBehaviour:
       kh\xF4ng c\xF3 ng\u01B0\u1EDDi thay, ghi \u0111\xFAng gi\u1EDD r\u1EDDi ca.
       Ch\xFAng ta kh\xF4ng k\xFD th\xEAm m\u1ED9t ca \u0111\u1EE7 gi\u1EDD m\xE0
       ch\u1EB3ng ai th\u1EF1c s\u1EF1 l\xE0m."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 11
   - id: 12
@@ -393,9 +371,7 @@ MonoBehaviour:
       \u0111\u01B0\u1EE3c ki\u1EC3m tra m\u1EABu. N\u1EBFu kh\xE1ch g\u1EEDi v\u1EADn
       \u0111\u01A1n thay th\u1EBF, gi\u1EEF c\u1EA3 hai. M\xE3 cu\u1ED9c g\u1ECDi
       \u0111\xE3 ghi: C-0417."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 12
   - id: 13
@@ -423,9 +399,7 @@ MonoBehaviour:
       tra. Gia \u0111\xECnh kh\xF4ng n\xEAn ph\u1EA3i \u0111\u1ECDc l\u1EA1i c\xF9ng
       m\u1ED9t c\xE1i t\xEAn m\u1ED7i l\u1EA7n ai \u0111\xF3 chuy\u1EC3n m\u1ED9t
       t\u1EADp h\u1ED3 s\u01A1."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 13
   - id: 14
@@ -450,9 +424,7 @@ MonoBehaviour:
       sau. Con kh\xF4ng c\u1EA7n gi\u1EA3i th\xEDch v\xEC sao l\u1EE1 cu\u1ED9c g\u1ECDi.
       Ch\u1EC9 c\u1EA7n nh\u1EDD ai n\xF3i cho nh\xE0 m\xECnh bi\u1EBFt gi\u1EDD
       con \u1EDF ph\xF2ng n\xE0o. Y\xEAu con, Anna."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 14
   - id: 15
@@ -478,9 +450,7 @@ MonoBehaviour:
       \u0111\u1EA9y xe qua ng\u01B0\u1EE1ng c\u1EEDa m\u1EDF n\u1EEDa ch\u1EEBng.
       \u0110\u1EC3 phi\u1EBFu t\u1EA1i b\u1EA3ng \u0111\u1EC3 ca sau bi\u1EBFt th\u1EE9
       g\xEC th\u1EF1c s\u1EF1 \u0111\u01B0\u1EE3c s\u1EEDa."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 15
   - id: 16
@@ -508,9 +478,7 @@ MonoBehaviour:
       ca sau nghe \u0111\u01B0\u1EE3c, gi\u1EEF c\u1EA3 hai m\u1ED1c gi\u1EDD. Xin
       \u0111\u1EEBng k\xFD t\xEAn t\xF4i d\u01B0\u1EDBi b\xE1o c\xE1o t\xF4i kh\xF4ng
       vi\u1EBFt."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 16
   - id: 17
@@ -538,9 +506,7 @@ MonoBehaviour:
       \u0111\xF3 ch\u1EC9 ti\u1EC7n giao nh\u1EADn, kh\xF4ng \u0111\u01B0\u1EE3c
       thay d\u1EEF li\u1EC7u g\u1ED1c ho\u1EB7c tr\u1EDF th\xE0nh b\u1EA3n duy nh\u1EA5t
       cho ng\u01B0\u1EDDi v\u1EADn h\xE0nh ti\u1EBFp theo."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 17
   - id: 18
@@ -575,9 +541,7 @@ MonoBehaviour:
       ti\u1EBFp: c\xF3 th\u1EC3 x\u1EED l\xFD ch\u1EE9ng nh\u1EADn sau thu h\u1ED3i.
       \u0110\u1EEBng \u0111\u01B0a th\u1EA3o lu\u1EADn l\xEAn k\xEAnh s\u1EF1 c\u1ED1
       c\xF4ng khai tr\u01B0\u1EDBc khi kh\xE1ch xem g\xF3i."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 18
   - id: 19
@@ -605,9 +569,7 @@ MonoBehaviour:
       sau n\xE0y cho chu\u1ED7i ho\xE0n h\u1EA3o kh\xF4ng gi\xE1n \u0111o\u1EA1n,
       so v\u1EDBi gi\u1EA5y. Phi\u1EBFu gi\u1EA5y h\xF4m qua \u0111\u01B0\u1EE3c
       k\u1EB9p v\xE0o thi\u1EBFt b\u1ECB."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 19
   - id: 20
@@ -636,9 +598,7 @@ MonoBehaviour:
       t\u1EEB ch\u1ED1i v\xEC cho l\xE0 ch\u1EADm tr\u1EC5 kh\xF4ng c\u1EA7n thi\u1EBFt.
       \u0110\xE1nh gi\xE1 v\u1EABn m\u1EDF. Tr\u1EA1ng th\xE1i: m\u1EDF. Bu\u1ED5i
       di\u1EC5n t\u1EADp sau: \u0111\xE3 x\xF3a kh\u1ECFi l\u1ECBch."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 20
   - id: 21
@@ -667,9 +627,7 @@ MonoBehaviour:
       t\xEAn c\xF9ng c\xE1c con s\u1ED1. Ch\xFAng t\xF4i l\xE0m vi\u1EC7c b\xEAn
       h\u1ECD; h\u1ECD ch\u01B0a bao gi\u1EDD ch\u1EC9 l\xE0 m\u1ED9t chuy\u1EBFn
       h\xE0ng. H\u1EBFt \u0111o\u1EA1n kh\xF4i ph\u1EE5c."
-    audio: {fileID: 0}
     icon: {fileID: 21300000, guid: ade96b887907c0647b6f3687d46eda81, type: 3}
-    preview: {fileID: 0}
     autoDiscoverAfter: 0
     order: 21
   keyItems:
@@ -2265,9 +2223,13 @@ MonoBehaviour:
       (6/6).
     section: Power
     progressVerb: "Applying\u2026"
-    question: Select one
+    question: Keep safety online. Total load 6 or less.
     secondaryQuestion: Select one
-    choices: []
+    choices:
+    - Safety
+    - Test rig
+    - Data
+    - Freight lift
     secondaryChoices: []
     file: 8
   - id: 18
@@ -2434,3 +2396,65 @@ MonoBehaviour:
     english: secure the lab case
   - id: 46
     english: finish the current objective
+  - id: 47
+    english: Door blocked. Move fully inside.
+  - id: 48
+    english: Eliminate the Tank
+  - id: 49
+    english: Tank incoming
+  - id: 50
+    english: Evade the Tank
+  - id: 51
+    english: Prepare for extraction
+  - id: 52
+    english: Defense in progress
+  - id: 53
+    english: Reach the hospital road
+  - id: 54
+    english: Board with the squad
+  - id: 55
+    english: Hold formation
+  - id: 56
+    english: Reach the facility
+  - id: 57
+    english: Campaign complete
+  - id: 58
+    english: Mission failed
+  - id: 59
+    english: Survive anywhere
+  - id: 60
+    english: Waiting for a safe landing
+  - id: 61
+    english: "Clear doorway \xB7 Auto-transfer in {0:0}s"
+  - id: 62
+    english: Move fully inside
+  - id: 63
+    english: Auto-transfer in {0:0}s
+  - id: 64
+    english: Opening hospital gate
+  - id: 65
+    english: Closing elevator doors
+  - id: 66
+    english: Closing gate
+  - id: 67
+    english: Descending to B2
+  - id: 68
+    english: Transferring squad
+  - id: 69
+    english: Waiting for players
+  - id: 70
+    english: Keep safety online; total load cannot exceed 6.
+  - id: 71
+    english: Mark an intake time and a transfer finding to continue
+  - id: 72
+    english: Mark one line to continue
+  - id: 73
+    english: Select an entry to continue
+  - id: 74
+    english: Recorded by squad
+  - id: 75
+    english: "Recording the source document\u2026"
+  - id: 76
+    english: Saved to journal
+  - id: 77
+    english: 'Release rejected: {0} do not match the manifest.'

@@ -28,37 +28,28 @@ namespace FPS
         private int openedFrame = -1;
         public bool IsOpen => gameObject.activeSelf;
 
-        private void Awake()
-        {
-            confirmButton?.onClick.AddListener(Confirm);
-            cancelButton?.onClick.AddListener(Cancel);
-        }
-
         public void Show(LeaveConfirmCopy copy, Action onConfirm, Action onCancel,
             Selectable opener = null, string cancelText = "Cancel")
         {
             focus.Push(opener);
-            if (title != null) title.text = copy.Title;
-            if (body != null) body.text = copy.Body;
-            if (confirmLabel != null) confirmLabel.text = copy.Confirm;
-            if (cancelLabel != null) cancelLabel.text = cancelText;
-            if (cancelHint != null) cancelHint.Text = copy.Hint;
-            if (warningIcon != null) warningIcon.enabled = copy.Destructive;
-            if (confirmOutline != null)
-            {
-                confirmOutline.color = copy.Destructive ? MenuTheme.Danger : MenuTheme.Muted;
-                if (confirmButton.TryGetComponent<SurvivalMenuItem>(out var action))
-                    action.Tone = copy.Destructive ? MenuTone.Danger : MenuTone.Normal;
-            }
+            title.text = copy.Title;
+            body.text = copy.Body;
+            confirmLabel.text = copy.Confirm;
+            cancelLabel.text = cancelText;
+            cancelHint.Text = copy.Hint;
+            warningIcon.enabled = copy.Destructive;
+            confirmOutline.color = copy.Destructive ? MenuTheme.Danger : MenuTheme.Muted;
+            if (confirmButton.TryGetComponent<SurvivalMenuItem>(out var action))
+                action.Tone = copy.Destructive ? MenuTone.Danger : MenuTone.Normal;
             confirmed = onConfirm; cancelled = onCancel;
             openedFrame = Time.frameCount;
             gameObject.SetActive(true);
-            if (cancelButton != null) EventSystem.current?.SetSelectedGameObject(cancelButton.gameObject);
+            EventSystem.current?.SetSelectedGameObject(cancelButton.gameObject);
         }
 
         public void SetBody(string value)
         {
-            if (body != null) body.text = value;
+            body.text = value;
         }
 
         private void LateUpdate()

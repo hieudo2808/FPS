@@ -1,6 +1,7 @@
 using System.Linq;
 using NUnit.Framework;
 using UnityEditor;
+using UnityEditor.Animations;
 using UnityEditor.SceneManagement;
 using UnityEngine;
 using UnityEngine.SceneManagement;
@@ -43,26 +44,34 @@ namespace FPS.Tests
             Assert.That(network.doors.Length, Is.GreaterThanOrEqualTo(31), "Asylum Door_V* and Laboratory DoorDoubleOpen doors");
         }
 
+        // Samples each leaf's authored opening clip (Animator state "Opening") at amount 0 (closed) .. 1 (open).
+        private static void Pose(InteriorDoor door, float amount)
+        {
+            foreach (var leaf in door.leafAnimators)
+            {
+                var controller = (AnimatorController)leaf.runtimeAnimatorController;
+                var clip = (AnimationClip)controller.layers[0].stateMachine.states.Single(s => s.state.name == "Opening").state.motion;
+                clip.SampleAnimation(leaf.gameObject, Mathf.Clamp01(amount) * clip.length);
+            }
+        }
+
         [Test]
         public void LeavesMoveAndAreNotStaticBatched()
         {
             const StaticEditorFlags frozen = StaticEditorFlags.BatchingStatic | StaticEditorFlags.OccludeeStatic | StaticEditorFlags.OccluderStatic;
             foreach (var door in network.doors)
             {
-                Assert.That(door.leaves, Is.Not.Empty, door.name);
-                foreach (var leaf in door.leaves)
+                Assert.That(door.leafAnimators, Is.Not.Empty, door.name);
+                Assert.That(door.leafAnimators, Has.None.Null, door.name);
+                var closed = new System.Collections.Generic.List<(Vector3 position, Quaternion rotation)>();
+                Pose(door, 0f);
+                foreach (var leaf in door.leafAnimators) closed.Add((leaf.transform.localPosition, leaf.transform.localRotation));
+                Pose(door, 1f);
+                for (int i = 0; i < door.leafAnimators.Length; i++)
                 {
-                    Assert.IsNotNull(leaf.motion, door.name);
-                    Assert.IsTrue(leaf.motion.legacy, door.name + " needs a Legacy clip for SampleAnimation without an Animator in builds");
-                    Assert.That(leaf.motion.length, Is.GreaterThan(0f), door.name);
-                    Assert.That(leaf.motion.length, Is.EqualTo(door.leaves[0].motion.length), door.name);
-                }
-                door.Apply(1f);
-                foreach (var leaf in door.leaves)
-                {
-                    Assert.That(leaf.transform, Is.Not.Null, door.name);
+                    var leaf = door.leafAnimators[i];
                     Assert.That(leaf.transform.IsChildOf(door.transform), door.name + ": a leaf outside the door does not carry its prompt");
-                    bool moves = Vector3.Distance(leaf.closedPosition, leaf.transform.localPosition) > .5f || Quaternion.Angle(leaf.closedRotation, leaf.transform.localRotation) > 45f;
+                    bool moves = Vector3.Distance(closed[i].position, leaf.transform.localPosition) > .5f || Quaternion.Angle(closed[i].rotation, leaf.transform.localRotation) > 45f;
                     Assert.That(moves, door.name + ": closed and open poses are the same");
                     foreach (var t in leaf.transform.GetComponentsInChildren<Transform>(true))
                         Assert.That(GameObjectUtility.GetStaticEditorFlags(t.gameObject) & frozen, Is.EqualTo((StaticEditorFlags)0), $"{door.name}/{t.name} is static and will not move");
@@ -77,22 +86,17 @@ namespace FPS.Tests
         {
             foreach (var door in network.doors)
             {
-                door.Apply(0f);
-                foreach (var leaf in door.leaves)
-                {
-                    Assert.That(Vector3.Distance(leaf.transform.localPosition, leaf.closedPosition), Is.LessThan(.002f), door.name);
-                    Assert.That(Quaternion.Angle(leaf.transform.localRotation, leaf.closedRotation), Is.LessThan(.15f), door.name);
-                }
+                Pose(door, 0f);
                 Physics.SyncTransforms();
                 door.Doorway(out var center, out var half, out var rotation);
-                var bounds = door.leaves.SelectMany(l => l.transform.GetComponentsInChildren<Renderer>(true)).Select(r => r.bounds).ToArray();
+                var bounds = door.leafAnimators.SelectMany(l => l.transform.GetComponentsInChildren<Renderer>(true)).Select(r => r.bounds).ToArray();
                 Assert.That(bounds, Is.Not.Empty, door.name);
                 var b = bounds[0]; foreach (var x in bounds) b.Encapsulate(x);
                 // The closed leaves cover the doorway centre and most of its width.
                 Assert.That(Vector2.Distance(new Vector2(b.center.x, b.center.z), new Vector2(center.x, center.z)), Is.LessThan(.35f), door.name + " closed leaf is off the doorway");
                 float width = Mathf.Max(half.x, half.z) * 2f, covered = Mathf.Max(b.size.x, b.size.z);
                 Assert.That(covered, Is.GreaterThan(width * .85f), door.name + " closed leaf leaves a gap");
-                door.Apply(1f);
+                Pose(door, 1f);
             }
         }
     }

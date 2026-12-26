@@ -19,6 +19,11 @@ ModelImporter:
       assembly: UnityEngine.CoreModule
       name: TP_Core_Eye_MI
     second: {fileID: 2100000, guid: f4196ecf63d573a48b6a660a272186fc, type: 2}
+  - first:
+      type: UnityEngine:Material
+      assembly: UnityEngine.CoreModule
+      name: TP_Core_Eye_MI.001
+    second: {fileID: 2100000, guid: f4196ecf63d573a48b6a660a272186fc, type: 2}
   materials:
     materialImportMode: 2
     materialName: 0

@@ -1,7 +1,6 @@
 using TMPro;
 using UnityEngine;
 using UnityEngine.EventSystems;
-using UnityEngine.UI;
 
 namespace FPS
 {
@@ -53,13 +52,12 @@ namespace FPS
 
         private void RenderReconnect()
         {
-            if (label == null) return;
             float grace = sessions.Settings.ReconnectGraceSeconds;
             int left = Mathf.Max(0, Mathf.CeilToInt(grace - (float)(Time.realtimeSinceStartupAsDouble - sessions.ReconnectStartedAt)));
             if (left == lastSecondShown) return;
             lastSecondShown = left;
             string muted = ColorUtility.ToHtmlStringRGB(SelectedUiTheme.Current.Muted);
-            string key = InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName("Pause") : "Esc";
+            string key = SurvivalHotbar.Key("Pause", "Esc");
             label.text = $"Connection to the host lost\n<color=#{muted}>Reconnecting… {left / 60}:{left % 60:00}</color>"
                 + $"\n<size=70%><color=#{muted}>[{key}]  Return to menu</color></size>";
         }
@@ -74,7 +72,7 @@ namespace FPS
 
         private void ShowOverlay()
         {
-            if (overlay == null || overlay.activeSelf) return;
+            if (overlay.activeSelf) return;
             previousSelection = EventSystem.current?.currentSelectedGameObject;
             EventSystem.current?.SetSelectedGameObject(null);
             overlay.SetActive(true);
@@ -83,7 +81,7 @@ namespace FPS
 
         private void HideOverlay()
         {
-            if (overlay == null || !overlay.activeSelf) return;
+            if (!overlay.activeSelf) return;
             overlay.SetActive(false);
             if (previousSelection != null && previousSelection.activeInHierarchy && EventSystem.current != null)
                 EventSystem.current.SetSelectedGameObject(previousSelection);
@@ -92,7 +90,7 @@ namespace FPS
 
         private void Update()
         {
-            if (overlay == null || !overlay.activeSelf || !reconnecting) return;
+            if (!overlay.activeSelf || !reconnecting) return;
             RenderReconnect();
             if (InputManager.MenuBackPressed) sessions.CancelReconnect();
         }

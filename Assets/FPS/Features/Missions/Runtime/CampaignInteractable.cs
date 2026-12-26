@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -23,9 +25,7 @@ namespace FPS
         [Tooltip("Reference camera pose for this monitor. Narrow displays can move it back to fit the glass.")]
         public Transform screenShot;
         [Min(0)] public float screenOverscan;
-        public bool showPanel;
         [TextArea] public string hint;
-        public CampaignObjectiveId ObjectiveId => objectiveId;
         [Tooltip("Factory objectives: authored point light (CampaignTargetLight, range 3, intensity 1.4, disabled) "
             + "lit while this objective is tracked and the local player is within 10 m.")]
         [SerializeField] private Light presentationLight;
@@ -51,7 +51,6 @@ namespace FPS
         public string TargetLabel => documentOnly || string.IsNullOrWhiteSpace(Definition?.targetLabel)
             ? Title : Definition.targetLabel;
         public string Instructions => Definition?.instructions ?? document;
-        public string Hint => Definition?.hint ?? hint;
         public string[] Choices => Definition?.choices ?? choices;
         public string[] SecondaryChoices => Definition?.secondaryChoices ?? secondaryChoices;
         public bool CanInteract => CampaignMissionController.Instance != null
@@ -70,7 +69,6 @@ namespace FPS
                 || CampaignRules.CanReadComparisonSource(CampaignMissionController.Instance?.State, objectiveId);
         public Vector3 TargetPosition => interactionBody != null ? interactionBody.bounds.center
             : interactionPoint != null ? interactionPoint.position : transform.position;
-        public Vector3 Point => TargetPosition;
         private static string Key => SurvivalHotbar.Key("Interact", "F");
         public string GetInteractText() => documentOnly
             ? $"[{Key}] Read {InteractionPromptView.Sentence(Title ?? "document")}"
@@ -127,14 +125,14 @@ namespace FPS
             if (actor == null || !actor.CanUseCombat) return false;
             Vector3 eye = PlayerVisibilityController.Eye(actor.transform);
             // The crosshair may rest on any face of a wide body (a desk, a panel), so its nearest face counts as well as its centre.
-            return Reaches(eye, TargetPosition, range)
-                || interactionBody != null && Reaches(eye, interactionBody.ClosestPointOnBounds(eye), range);
+            return Reaches(actor.transform, eye, TargetPosition, range)
+                || interactionBody != null && Reaches(actor.transform, eye, interactionBody.ClosestPointOnBounds(eye), range);
         }
 
-        private bool Reaches(Vector3 eye, Vector3 point, float range)
+        private bool Reaches(Transform actor, Vector3 eye, Vector3 point, float range)
         {
             if (Vector3.Distance(eye, point) > range) return false;
-            if (!Physics.Linecast(eye, point, out RaycastHit hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)) return true;
+            if (!PlayerSight.Linecast(eye, point, actor, out RaycastHit hit)) return true;
             return OwnsCollider(hit.collider);
         }
 
@@ -183,5 +181,52 @@ namespace FPS
 
         public bool OwnsCollider(Collider collider) => collider == interactionBody || collider.transform == transform
             || collider.transform.IsChildOf(transform) || transform.IsChildOf(collider.transform);
+    }
+
+    /// <summary>Local presentation selection; never completes or changes an authoritative objective.</summary>
+    public static class CampaignObjectiveSelection
+    {
+        public static bool CanTrack(CampaignState state, CampaignObjectiveId id) => state != null
+            && state.phase == CampaignPhase.Exploring && id != CampaignObjectiveId.None
+            && (CampaignRules.CanUse(state, id) == CampaignResult.Accepted || CampaignRules.CanReadComparisonSource(state, id));
+
+        public static bool CanInspect(CampaignState state, CampaignObjectiveId id) => state != null
+            && state.phase == CampaignPhase.Exploring && id != CampaignObjectiveId.None
+            && CampaignRules.ChapterOf(id) == state.chapter
+            && CampaignRules.CanUse(state, id) != CampaignResult.AlreadyDone;
+
+        public static CampaignObjectiveId Resolve(CampaignState state, IReadOnlyList<CampaignObjectiveId> orderedIds,
+            CampaignObjectiveId current, Func<CampaignObjectiveId, float?> routeLength)
+        {
+            if (CanTrack(state, current) && Contains(orderedIds, current)) return current;
+            var continuation = current switch
+            {
+                CampaignObjectiveId.FactoryIsolate => CampaignObjectiveId.FactoryBackup,
+                CampaignObjectiveId.FactoryBackup => CampaignObjectiveId.FactoryGenerator,
+                CampaignObjectiveId.FactoryManifest => CampaignObjectiveId.FactoryShipping,
+                _ => CampaignObjectiveId.None
+            };
+            if (CanTrack(state, continuation) && Contains(orderedIds, continuation)) return continuation;
+            if (state?.chapter == CampaignChapter.Factory)
+            {
+                var recent = CampaignRules.FactoryNext(state, state.lastFactoryBranch);
+                if (CanTrack(state, recent) && Contains(orderedIds, recent)) return recent;
+            }
+            var fallback = CampaignObjectiveId.None;
+            var nearest = CampaignObjectiveId.None;
+            float shortest = float.PositiveInfinity;
+            foreach (var id in orderedIds)
+            {
+                if (!CanTrack(state, id)) continue;
+                if (fallback == CampaignObjectiveId.None) fallback = id;
+                float? distance = routeLength?.Invoke(id);
+                if (!distance.HasValue || float.IsNaN(distance.Value) || distance.Value < 0 || distance.Value >= shortest) continue;
+                nearest = id; shortest = distance.Value;
+            }
+            return nearest != CampaignObjectiveId.None ? nearest : fallback;
+        }
+
+        private static bool Contains(IReadOnlyList<CampaignObjectiveId> ids, CampaignObjectiveId id)
+        { for (int i = 0; i < ids.Count; i++) if (ids[i] == id) return true; return false; }
     }
 }

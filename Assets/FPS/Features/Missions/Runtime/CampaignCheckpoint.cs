@@ -1,78 +1,10 @@
 using System;
 using System.Collections.Generic;
 using System.IO;
-using Unity.Collections;
 using UnityEngine;
 
 namespace FPS
 {
-    [Serializable]
-    public sealed class CampaignWeaponSave
-    {
-        public byte slot;
-        public string definition;
-        public int magazine;
-        public int reserve;
-        public static CampaignWeaponSave Capture(WeaponRuntimeSnapshot s) => new() { slot = s.slotIndex, definition = s.definitionId.ToString(), magazine = s.magazineAmmo, reserve = s.reserveAmmo };
-        public WeaponRuntimeSnapshot Restore() => new() { slotIndex = slot, definitionId = new FixedString64Bytes(definition ?? ""), magazineAmmo = magazine, reserveAmmo = reserve, nextAllowedFireTime = -1, reloadAmmoCommitTime = -1, reloadCompleteTime = -1, equipCompleteTime = -1 };
-    }
-    [Serializable]
-    public sealed class CampaignPlayerSave
-    {
-        public ulong playerId;
-        public List<string> ammoClaims = new();
-        public string unityPlayerId;
-        public Vector3 position;
-        public Quaternion rotation;
-        public float health;
-        public float infection;
-        public PlayerLifeState lifeState;
-        public byte equipped;
-        public int medicine;
-        public byte survivalInventoryVersion;
-        public int fragCount, incendiaryCount, medkitCount, antidoteCount;
-        public ThrowableKind selectedThrowable;
-        public byte chapter;
-        public double lifeStateDeadline;
-        public PrimaryWeaponId primary;
-        public CampaignWeaponSave first;
-        public CampaignWeaponSave second;
-        public static CampaignPlayerSave Capture(PlayerHealth p)
-        {
-            return Capture(p.CaptureRuntimeSnapshot());
-        }
-        public static CampaignPlayerSave Capture(PlayerRuntimeSnapshot s) => Capture(s, null);
-
-        internal static CampaignPlayerSave Capture(PlayerRuntimeSnapshot s, string verifiedOwner)
-        {
-            // Checkpoints cannot resume a live revive deadline after a party timeout.
-            if (s.lifeState == PlayerLifeState.Downed) { s.lifeState = PlayerLifeState.Dead; s.lifeStateDeadline = 0; }
-            return new() { playerId = s.sessionPlayerId.Value, unityPlayerId = verifiedOwner, position = s.position, rotation = s.rotation,
-                health = s.health, infection = s.infection, lifeState = s.lifeState, equipped = s.equippedWeaponSlot,
-                lifeStateDeadline = s.lifeStateDeadline,
-                survivalInventoryVersion = s.survivalInventoryVersion, fragCount = s.fragCount,
-                incendiaryCount = s.incendiaryCount, medkitCount = s.medkitCount, antidoteCount = s.antidoteCount,
-                selectedThrowable = s.selectedThrowable,
-                primary = s.primaryWeaponId, medicine = s.medicineCount, chapter = s.campaignChapter, first = CampaignWeaponSave.Capture(s.weaponSlot0), second = CampaignWeaponSave.Capture(s.weaponSlot1) };
-        }
-        public PlayerRuntimeSnapshot Restore(SessionPlayerId id)
-        {
-            var s = PlayerRuntimeSnapshot.CreateDefault(id, position, rotation);
-            s.sceneName = new FixedString64Bytes("GameScene"); s.health = health; s.infection = infection;
-            s.lifeState = lifeState; s.primaryWeaponId = primary; s.equippedWeaponSlot = equipped;
-            s.weaponSlot0 = first.Restore(); s.weaponSlot1 = second.Restore(); s.medicineCount = medicine;
-            s.campaignChapter = chapter;
-            s.medkitCount = medicine;
-            if (survivalInventoryVersion > 0)
-            {
-                s.fragCount = fragCount; s.incendiaryCount = incendiaryCount;
-                s.medkitCount = medkitCount; s.antidoteCount = antidoteCount;
-                s.selectedThrowable = selectedThrowable;
-            }
-            s.lifeStateDeadline = lifeStateDeadline;
-            return s;
-        }
-    }
     [Serializable]
     public sealed class CampaignCheckpoint
     {

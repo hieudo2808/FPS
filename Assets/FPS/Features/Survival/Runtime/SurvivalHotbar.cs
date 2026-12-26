@@ -15,7 +15,6 @@ namespace FPS
         [SerializeField] private Hint throwHint, confirmThrowHint, cancelThrowHint, switchHint, medkitHint, antidoteHint;
         [SerializeField] private TMP_Text prompt;
         [SerializeField] private TMP_Text grenadeHeader;
-        [SerializeField] private GrenadeAimGuide grenadeGuide;
         private SurvivalInventory inventory;
         private InputManager input;
         private bool dirty = true, wasUsing, wasHolding;
@@ -40,7 +39,6 @@ namespace FPS
             if (inventory == value) return;
             if (inventory != null) inventory.InventoryChanged -= MarkDirty;
             inventory = value;
-            if (grenadeGuide != null) grenadeGuide.Bind(inventory);
             foreach (var ring in rings) ring.fillAmount = 0;
             if (inventory != null) inventory.InventoryChanged += MarkDirty;
             dirty = true;

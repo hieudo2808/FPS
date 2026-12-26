@@ -17,14 +17,10 @@ namespace FPS
         /// <summary>Reference spacing for <see cref="DirectorInput.TeamSeparation01"/> (V3 eq. 25).</summary>
         public const float TeamSeparationReferenceMetres = 15f;
         /// <summary>Raised on the server once per committed Relax boundary, with both evaluators' proposals.</summary>
-        public event System.Action<AdaptiveEvaluationTrace> EvaluationCompleted;
-        public AdaptiveEvaluationTrace LastEvaluationTrace { get; private set; }
-        public bool HasEvaluationTrace { get; private set; }
         private double nextPressureSample;
         private bool pressureDirty, needsFreshWindow;
         private double idleStart = double.NaN;
         private int fighters;
-        internal bool HasActiveRescuer { get; private set; }
         internal int LocalThreats(PlayerHealth actor)
         {
             foreach (var sample in actorPressure)
@@ -45,18 +41,20 @@ namespace FPS
         public bool AdaptiveSpawningBlocked => RunState != DirectorRunState.Active
             || adaptiveStateMachine.Phase == DirectorPhase.Relax
             || adaptiveDecision.ProtectWeakestPlayer;
-        public bool AdaptiveSpecialGateOpen => !AdaptiveSpawningBlocked && adaptiveDecision.SpecialGateOpen;
+        public bool AdaptiveSpecialGateOpen => !AdaptiveSpawningBlocked && (adaptiveDecision.SpecialGateOpen || SpecialOverdue);
+        private bool SpecialOverdue => adaptiveStateMachine.Phase is DirectorPhase.Combat or DirectorPhase.Peak
+            && Time.time >= overdueRetryAt && SpecialInfectedRegistry.Instance != null && SpecialInfectedRegistry.Instance.SpecialOverdue;
         public IReadOnlyList<ActorPressureSnapshot> ActorPressure => actorPressure;
         public int DirectorServerTick => NetworkManager.Singleton != null && NetworkManager.Singleton.IsListening
             ? NetworkManager.Singleton.ServerTime.Tick : (int)(GetDirectorTime() * NetworkGameplayPolicy.SimulationHz);
 
-        public void RecordDirectorDamage(ulong id, double time, float damage, float maxHealth)
+        public void RecordDirectorDamage(ulong id, float damage, float maxHealth)
         {
             pressure.RecordDamage(id, GetDirectorTime(), damage, maxHealth);
             pressureDirty = true;
         }
-        public void RecordDirectorShot(ulong id, double time) => pressure.RecordShot(id, GetDirectorTime());
-        public void RecordDirectorDown(ulong id, double time)
+        public void RecordDirectorShot(ulong id) => pressure.RecordShot(id, GetDirectorTime());
+        public void RecordDirectorDown(ulong id)
         {
             pressure.RecordDown(id, GetDirectorTime());
             pressureDirty = true;
@@ -84,7 +82,7 @@ namespace FPS
             if (now >= nextPressureSample || pressureDirty)
             {
                 SampleActorPressure(now, !suspended);
-                nextPressureSample = now + resolvedDirectorPolicy.PressureSampleIntervalSeconds;
+                nextPressureSample = now + adaptiveDirectorPolicy.PressureSampleIntervalSeconds;
                 pressureDirty = false;
             }
             bool noActors = pressureInput.ParticipantCount == 0;
@@ -124,9 +122,8 @@ namespace FPS
             bool protect = false, recoverySafe = true;
             float recentDown = -1f;
             fighters = 0;
-            HasActiveRescuer = false;
             bool busy = false;
-            float threatRadius = resolvedDirectorPolicy.PressureThreatRadiusMetres;
+            float threatRadius = adaptiveDirectorPolicy.PressureThreatRadiusMetres;
             float threatRadiusSquared = threatRadius * threatRadius;
             var network = NetworkManager.Singleton;
             var sessions = NetworkGameManager.Instance;
@@ -148,7 +145,6 @@ namespace FPS
                     bool participating = CombatRoster.IsParticipating(health);
                     if (!participating) continue;
                     bool aiding = CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsAiding(client.ClientId);
-                    HasActiveRescuer |= aiding;
                     if (health.CanUseCombat && !aiding) fighters++;
                     float age = pressure.SecondsSinceDown(health.StablePlayerId.Value, now);
                     if (age >= 0 && (recentDown < 0 || age < recentDown)) recentDown = age;
@@ -180,7 +176,7 @@ namespace FPS
             pressureInput = new DirectorInput(actorPressure.Count > 0 ? weakest : 0,
                 TeamSeparation01(actorPositions, TeamSeparationReferenceMetres), (float)(now - idleStart), recentDown,
                 ZombiesAlive, team, protect, recoverySafe, actorPressure.Count);
-            intensity = team;
+            Intensity = team;
             TrackWindowRoster(rosterSignature, actorPressure.Count);
         }
 
@@ -222,7 +218,7 @@ namespace FPS
 
         private void CancelAdaptiveWindow()
         {
-            DirectorTrace.Receiver?.Invoke($"cancel,{DirectorServerTick},{evaluatorMode},{actuationProfile},{adaptiveDifficultyMultiplier:F3}");
+            DirectorTrace.Receiver?.Invoke($"cancel,{DirectorServerTick},{adaptiveDifficultyMultiplier:F3}");
             ResetWindowRoster();
             NetworkGameManager.Instance?.AdaptiveMetrics?.ResetEncounter(DirectorServerTick);
             pressure.Reset();
@@ -249,29 +245,27 @@ namespace FPS
             DifficultyLevel level = DifficultyManager.Instance != null
                 ? DifficultyManager.Instance.CurrentDifficulty.Value : DifficultyLevel.Medium;
             float before = adaptiveDifficultyMultiplier;
-            adaptiveDifficultyEvaluator.GetBounds(level, out float min, out float max);
+            adaptiveDifficultyPolicy.GetBounds(level, out float min, out float max);
             bool rosterChanged = rosterChangedInWindow;
             bool allowIncrease = relaxEntryReason != DirectorDecisionReason.Protection && !rosterChanged;
 
-            // One snapshot, two proposals, one commit (V3 §6). Both start from the committed multiplier.
-            adaptiveDifficultyEvaluator.SyncMultiplier(before);
-            DynamicDifficultyEvaluation legacy = adaptiveDifficultyEvaluator.Evaluate(level, samples, true);
             PressureEvaluation pressureProposal = pressureDifficultyController.Propose(before, samples, allowIncrease, min, max);
-            float committed = SelectMultiplier(evaluatorMode, before, legacy, pressureProposal, min, max, allowIncrease);
-            adaptiveDifficultyEvaluator.SyncMultiplier(committed);
-
-            adaptiveDifficultyMultiplier = committed;
+            adaptiveDifficultyMultiplier = pressureProposal.Multiplier;
             SetAdaptiveState(adaptiveStateMachine.Phase, adaptiveDifficultyMultiplier);
+#if FPS_ADAPTIVE_LOG && DEVELOPMENT_BUILD
+            int? boundary = metrics.PendingBoundaryTick;
+#endif
             metrics.CompleteBoundary();
             ResetWindowRoster();
 
-            var trace = new AdaptiveEvaluationTrace(++evaluationSequence, sealedThroughTick, evaluatorMode,
-                relaxEntryReason, samples.Count, rosterChanged, allowIncrease, before, legacy, pressureProposal, committed);
-            DirectorTrace.Receiver?.Invoke($"evaluation,{sealedThroughTick},{evaluatorMode},{actuationProfile},{trace}");
-            LastEvaluationTrace = trace;
-            HasEvaluationTrace = true;
+            var trace = new AdaptiveEvaluationTrace(++evaluationSequence, sealedThroughTick,
+                relaxEntryReason, samples.Count, rosterChanged, allowIncrease, before, pressureProposal);
+            DirectorTrace.Receiver?.Invoke($"evaluation,{sealedThroughTick},{trace}");
+#if FPS_ADAPTIVE_LOG && DEVELOPMENT_BUILD
+            Record("evaluation", new { boundary, trace, level, min, max, pressureProposal,
+                samples, playerPressure = samples.ConvertAll(pressureDifficultyController.PlayerPressure) });
+#endif
             GameLog.Info(() => trace.ToString());
-            EvaluationCompleted?.Invoke(trace);
         }
 
         /// <summary>Why a Relax reached the cap (V3 §11 watchdog). Observation only: the cap itself
@@ -298,33 +292,39 @@ namespace FPS
             int alive = ZombiesAlive;
             GameLog.Warning(() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
                 "[Director] Relax capped after {0:0.0} s: {1} (alive {2}, participants {3}, intensity {4:0})",
-                relaxSeconds, reason, alive, actorPressure.Count, intensity));
+                relaxSeconds, reason, alive, actorPressure.Count, Intensity));
+        }
+    }
+
+    /// <summary>One record per Relax boundary: what the pressure controller read and the multiplier it set.</summary>
+    public readonly struct AdaptiveEvaluationTrace
+    {
+        public readonly int Sequence;
+        public readonly int ServerTick;
+        public readonly DirectorDecisionReason RelaxReason;
+        public readonly int Players;
+        public readonly bool RosterChanged;
+        public readonly bool AllowIncrease;
+        public readonly float Before;
+        public readonly PressureEvaluation Pressure;
+
+        public AdaptiveEvaluationTrace(int sequence, int serverTick, DirectorDecisionReason relaxReason, int players,
+            bool rosterChanged, bool allowIncrease, float before, PressureEvaluation pressure)
+        {
+            Sequence = sequence;
+            ServerTick = serverTick;
+            RelaxReason = relaxReason;
+            Players = players;
+            RosterChanged = rosterChanged;
+            AllowIncrease = allowIncrease;
+            Before = before;
+            Pressure = pressure;
         }
 
-        /// <summary>The single commit point. Pressure modes without an eligible player keep the multiplier,
-        /// except for a legacy Distress decrease (downs or heavy damage with little exposure).</summary>
-        public static float SelectMultiplier(DifficultyEvaluatorMode mode, float before,
-            DynamicDifficultyEvaluation legacy, PressureEvaluation pressure, float min, float max, bool allowIncrease)
-        {
-            float committed;
-            switch (mode)
-            {
-                case DifficultyEvaluatorMode.Fixed:
-                    committed = 1f;
-                    break;
-                case DifficultyEvaluatorMode.Pressure:
-                case DifficultyEvaluatorMode.PressureRaw:
-                    committed = pressure.Valid ? pressure.Multiplier
-                        : legacy.HasEvidence && !legacy.HasPerformanceScore && legacy.Multiplier < before ? legacy.Multiplier
-                        : before;
-                    break;
-                default:
-                    committed = legacy.Multiplier;
-                    break;
-            }
-            if (!float.IsFinite(committed)) committed = before;
-            if (!allowIncrease) committed = Mathf.Min(committed, Mathf.Max(before, min));
-            return Mathf.Clamp(committed, min, max);
-        }
+        public override string ToString() => string.Format(System.Globalization.CultureInfo.InvariantCulture,
+            "[DDA #{0} tick {1}] relax={2} players={3} rosterChanged={4} allowIncrease={5} m {6:0.000} -> {7:0.000} | " +
+            "pressure {8:0.000}, EWMA {9:0.000}, eligible {10}",
+            Sequence, ServerTick, RelaxReason, Players, RosterChanged, AllowIncrease, Before, Pressure.Multiplier,
+            Pressure.TeamPressure, Pressure.SmoothedPressure, Pressure.EligiblePlayers);
     }
 }

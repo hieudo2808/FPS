@@ -8,18 +8,13 @@ namespace FPS
     public class PickupItem : NetworkBehaviour, IInteractable
     {
         [Header("Pickup Settings")]
-        [SerializeField] private PickupType pickupType = PickupType.Ammo;
-        [SerializeField] private int ammoAmount = 30;
-        [SerializeField, Tooltip("Primary ammo works with every primary. Secondary ammo stays separate.")]
-        private WeaponData ammoWeapon;
-        [SerializeField] private float healthAmount = 25f;
+        [SerializeField] private PickupType pickupType = PickupType.Weapon;
         [SerializeField] private PrimaryWeaponId primaryWeaponId = PrimaryWeaponId.Vandal;
-        [SerializeField] private string displayName = "Ammo Box";
+        [SerializeField] private string displayName = "Item";
         [SerializeField, Min(1)] private byte itemAmount = 1;
 
         [Header("After Pickup")]
         [SerializeField, Tooltip("Weapon rack, never consumed.")] private bool reusable;
-        [SerializeField] private float despawnDelay = 0f;
 
         private bool canInteract = true;
         public bool CanInteract => canInteract;
@@ -27,7 +22,6 @@ namespace FPS
         public PickupType Type => pickupType;
         public byte ItemAmount => itemAmount;
         public PrimaryWeaponId PrimaryWeapon => primaryWeaponId;
-        public WeaponData AmmoWeapon => ammoWeapon;
 
         public string GetInteractText() => GetInteractText(WeaponManager.LocalInstance);
 
@@ -37,15 +31,9 @@ namespace FPS
 
             return pickupType switch
             {
-                PickupType.Ammo   => $"[{interactKey}] {(ammoWeapon != null ? ammoWeapon.weaponName : "UNCONFIGURED")} AMMO +{ammoAmount}",
-                PickupType.Health => $"[{interactKey}] Pick up {displayName} (+{healthAmount} HP)",
                 PickupType.Weapon when reusable => $"[{interactKey}] Take {GetWeaponDisplayName(weapons)}",
                 PickupType.Weapon => $"[{interactKey}] Pick up {GetWeaponDisplayName(weapons)}",
-                PickupType.FragGrenade => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
-                PickupType.IncendiaryGrenade => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
-                PickupType.Medkit => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
-                PickupType.Antidote => $"[{interactKey}] Pick up {displayName} (+{itemAmount})",
-                _                 => $"[{interactKey}] Pick up {displayName}"
+                _ => $"[{interactKey}] Pick up {displayName} (+{itemAmount})"
             };
         }
 
@@ -75,7 +63,7 @@ namespace FPS
             if (actor == null || !actor.CanUseCombat || interactorObject.GetComponent<SurvivalInventory>()?.IsUsingItem == true)
                 return PickupResultCode.InvalidPlayer;
             if (!CanApply(interactorObject))
-                return pickupType == PickupType.Ammo ? PickupResultCode.AmmoUnavailable : PickupResultCode.InventoryFull;
+                return PickupResultCode.InventoryFull;
 
             // Mark one-use pickups unavailable before mutating inventory on the server.
             if (!IsReusable)
@@ -88,30 +76,15 @@ namespace FPS
             }
 
             PickupFeedbackClientRpc();
-            PlayerHealth playerHealth = interactorObject.GetComponent<PlayerHealth>();
-            NetworkGameManager.Instance?.Telemetry?.RecordPickup(
-                playerHealth != null ? playerHealth.StablePlayerId : default,
-                NetworkManager != null && NetworkManager.IsListening ? NetworkManager.ServerTime.Tick : 0);
 
             if (!IsReusable)
-            {
-                if (despawnDelay <= 0f)
-                    DespawnItem();
-                else
-                    Invoke(nameof(DespawnItem), despawnDelay);
-            }
+                DespawnItem();
 
             return PickupResultCode.Accepted;
         }
 
         private bool CanApply(NetworkObject player)
         {
-            if (pickupType == PickupType.Health)
-            {
-                PlayerHealth health = player.GetComponent<PlayerHealth>();
-                return health != null && !health.IsDead && health.CurrentHealth < health.MaxHealth;
-            }
-
             if (pickupType == PickupType.Weapon)
             {
                 WeaponManager manager = player.GetComponent<WeaponManager>();
@@ -121,64 +94,12 @@ namespace FPS
                     && candidate.GetComponent<Weapon>()?.Data != null;
             }
 
-            if (SurvivalRules.Capacity(pickupType) > 0)
-                return player.GetComponent<SurvivalInventory>()?.CanAdd(pickupType, itemAmount) == true;
-
-            WeaponFireHandler fireHandler = player.GetComponent<WeaponFireHandler>();
-            return pickupType == PickupType.Ammo && fireHandler != null && fireHandler.CanReceiveAmmoServer(ammoWeapon, ammoAmount);
+            return player.GetComponent<SurvivalInventory>()?.CanAdd(pickupType, itemAmount) == true;
         }
 
-        private bool ApplyPickup(NetworkObject player)
-        {
-            switch (pickupType)
-            {
-                case PickupType.Ammo:
-                    return GiveAmmo(player);
-                case PickupType.Health:
-                    return GiveHealth(player);
-                case PickupType.Weapon:
-                    return GiveWeapon(player);
-                case PickupType.FragGrenade:
-                    return GiveInventory(player, PickupType.FragGrenade);
-                case PickupType.IncendiaryGrenade:
-                    return GiveInventory(player, PickupType.IncendiaryGrenade);
-                case PickupType.Medkit:
-                    return GiveInventory(player, PickupType.Medkit);
-                case PickupType.Antidote:
-                    return GiveInventory(player, PickupType.Antidote);
-                default:
-                    return false;
-            }
-        }
-
-        private bool GiveAmmo(NetworkObject player)
-        {
-            return player.GetComponent<WeaponFireHandler>()?.AddReserveAmmoServer(ammoWeapon, ammoAmount) == true;
-        }
-
-        private bool GiveHealth(NetworkObject player)
-        {
-            PlayerHealth health = player.GetComponent<PlayerHealth>();
-            if (health == null || health.IsDead || health.CurrentHealth >= health.MaxHealth)
-                return false;
-
-            health.Heal(healthAmount);
-            return true;
-        }
-
-        private bool GiveWeapon(NetworkObject player)
-        {
-            WeaponManager manager = player.GetComponent<WeaponManager>();
-            return manager != null
-                && manager.TryPickUpPrimaryServer(primaryWeaponId);
-        }
-
-        private bool GiveInventory(NetworkObject player, PickupType type)
-        {
-            SurvivalInventory inventory = player.GetComponent<SurvivalInventory>();
-            if (inventory == null) return false;
-            return inventory.TryAdd(type, itemAmount);
-        }
+        private bool ApplyPickup(NetworkObject player) => pickupType == PickupType.Weapon
+            ? player.GetComponent<WeaponManager>()?.TryPickUpPrimaryServer(primaryWeaponId) == true
+            : player.GetComponent<SurvivalInventory>()?.TryAdd(pickupType, itemAmount) == true;
 
         [ClientRpc]
         private void PickupFeedbackClientRpc()

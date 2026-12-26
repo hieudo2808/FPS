@@ -6,132 +6,8 @@ namespace FPS.Tests
 {
     public sealed class AdaptiveEvidenceTests
     {
-        private static PlayerPerformanceSample Strong(ulong id) =>
-            PlayerPerformanceSample.Create(id, 1, 0, 0, .4f, 20, 8, 0);
-
-        private static PlayerPerformanceSample Down(ulong id, float exposure = 0) =>
-            PlayerPerformanceSample.Create(id, 0, .3f, 1f / 3f, 0, 0, 0, 1, exposure);
-
-        [TestCase(0f)]
-        [TestCase(20f)]
-        public void DownWithoutKills_IsEvidenceToDecreaseDifficulty(float exposure)
-        {
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            Assert.That(evaluator.CurrentMultiplier, Is.EqualTo(1f));
-
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { Down(1, exposure) }, true);
-            Assert.That(result.Multiplier, Is.EqualTo(.95f).Within(.00001f));
-            Assert.That(result.HasEvidence, Is.True);
-            Assert.That(result.HasPerformanceScore, Is.False);
-            Assert.That(result.Updated, Is.True);
-            Assert.That(evaluator.CurrentMultiplier, Is.EqualTo(result.Multiplier));
-        }
-
-        [Test]
-        public void OneDistressedWithoutPerformanceEvidence_DoesNotCapStrongTeammates()
-        {
-            var strongOnly = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var strong = new[] { Strong(2), Strong(3), Strong(4) };
-            var strongResult = strongOnly.Evaluate(DifficultyLevel.Medium, strong, true);
-            Assert.That(strongResult.Multiplier, Is.GreaterThan(1f));
-
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var result = evaluator.Evaluate(DifficultyLevel.Medium,
-                new[] { Down(1), Strong(2), Strong(3), Strong(4) }, true);
-            Assert.That(result.Multiplier, Is.EqualTo(strongResult.Multiplier).Within(.00001f));
-            Assert.That(result.HasEvidence, Is.True);
-            Assert.That(result.HasPerformanceScore, Is.True);
-        }
-
-        [Test]
-        public void TwentyShotsAndEightKills_ProvidePerformanceEvidence()
-        {
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { Strong(1) }, true);
-
-            Assert.That(result.HasEvidence, Is.True);
-            Assert.That(result.HasPerformanceScore, Is.True);
-            Assert.That(result.Multiplier, Is.GreaterThan(1f));
-        }
-
-        [TestCase(19, 8)]
-        [TestCase(20, 7)]
-        [TestCase(0, 0)]
-        [TestCase(20, 1)]
-        public void InsufficientPerformanceWithoutDistress_Holds(int shots, int kills)
-        {
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var sample = PlayerPerformanceSample.Create(1, 1, 0, 0, 1, shots, kills, 0);
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { sample }, true);
-
-            Assert.That(result.Multiplier, Is.EqualTo(1f));
-            Assert.That(result.HasEvidence, Is.False);
-            Assert.That(result.HasPerformanceScore, Is.False);
-            Assert.That(result.Updated, Is.False);
-        }
-
-        [Test]
-        public void OffBoundary_NeverCommitsEvenDistress()
-        {
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { Down(1) }, false);
-
-            Assert.That(result.Multiplier, Is.EqualTo(1f));
-            Assert.That(evaluator.CurrentMultiplier, Is.EqualTo(1f));
-            Assert.That(result.HasEvidence, Is.False);
-            Assert.That(result.Updated, Is.False);
-        }
-
-        [TestCase(4.9f, .30f, false, 1f)]
-        [TestCase(5f, .30f, true, .95f)]
-        [TestCase(5f, .299f, false, 1f)]
-        public void CombatExposureAndNormalizedDamageAreBothRequired(
-            float seconds, float damage, bool distress, float expected)
-        {
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var sample = PlayerPerformanceSample.Create(1, 0, .1f, 0, 0, 0, 0, 0, seconds, damage);
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { sample }, true);
-
-            Assert.That(result.Multiplier, Is.EqualTo(expected).Within(.00001f));
-            Assert.That(result.HasEvidence, Is.EqualTo(distress));
-            Assert.That(result.HasPerformanceScore, Is.False);
-            Assert.That(result.Updated, Is.EqualTo(distress));
-        }
-
-        [TestCase(DifficultyLevel.Easy, .7f)]
-        [TestCase(DifficultyLevel.Medium, .85f)]
-        [TestCase(DifficultyLevel.Hard, .9f)]
-        [TestCase(DifficultyLevel.Pandemonium, .95f)]
-        public void RepeatedDistressRespectsTierFloor(DifficultyLevel tier, float floor)
-        {
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var samples = new[] { Down(1) };
-            for (int i = 0; i < 30; i++)
-            {
-                var result = evaluator.Evaluate(tier, samples, true);
-                Assert.That(result.Multiplier, Is.GreaterThanOrEqualTo(floor));
-            }
-
-            Assert.That(evaluator.CurrentMultiplier, Is.EqualTo(floor).Within(.00001f));
-            Assert.That(evaluator.Evaluate(tier, samples, true).Updated, Is.False);
-        }
-
-        [TestCase(float.NaN)]
-        [TestCase(float.PositiveInfinity)]
-        public void InvalidEvidenceCannotPoisonMultiplier(float invalid)
-        {
-            var evaluator = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-            var sample = PlayerPerformanceSample.Create(1, invalid, 0, 0, 1, 20, 8, 0);
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { sample }, true);
-
-            Assert.That(result.Multiplier, Is.EqualTo(1f));
-            Assert.That(result.HasEvidence, Is.False);
-            Assert.That(result.HasPerformanceScore, Is.False);
-            Assert.That(result.Updated, Is.False);
-        }
-
         [TestCase(DifficultyLevel.Easy, .85f, .55f, .8f, 2, 2.3f, .5f, .03f, false)]
-        [TestCase(DifficultyLevel.Medium, 1f, .85f, .95f, 3, 1.595f, .7f, .08f, false)]
+        [TestCase(DifficultyLevel.Medium, 1f, 1f, 1f, 3, 1.4f, .8f, .12f, false)]
         [TestCase(DifficultyLevel.Hard, 1.1f, 1.15f, 1.1f, 4, 1.285f, .9f, .14f, true)]
         [TestCase(DifficultyLevel.Pandemonium, 1.15f, 1.5f, 1.25f, 5, 1.06f, 1.1f, .22f, true)]
         public void TierBalance_AssetsAndDefaultsMatchApprovedValues(
@@ -144,7 +20,6 @@ namespace FPS.Tests
                 maxConcurrentAttackers = attackers, spawnIntervalMultiplier = interval,
                 maxAliveMultiplier = alive, specialSpawnChance = special, enableRubberBanding = rubber
             };
-            Assert.That(StaticDifficultyProfiles.Get(tier), Is.EqualTo(expected));
             var asset = AssetDatabase.LoadAssetAtPath<StaticDifficultyProfileAsset>(
                 $"Assets/FPS/Features/AI/Content/Difficulty/StaticDifficulty_{tier}.asset");
             Assert.That(asset, Is.Not.Null);
@@ -152,8 +27,11 @@ namespace FPS.Tests
             Assert.That(asset.Stats, Is.EqualTo(expected));
         }
 
+        private static DifficultyStats TierStats(DifficultyLevel tier) => AssetDatabase.LoadAssetAtPath<StaticDifficultyProfileAsset>(
+            $"Assets/FPS/Features/AI/Content/Difficulty/StaticDifficulty_{tier}.asset").Stats;
+
         [TestCase(DifficultyLevel.Easy, .7f, 1f, .35f)]
-        [TestCase(DifficultyLevel.Medium, .85f, 1.1f, .55f)]
+        [TestCase(DifficultyLevel.Medium, .85f, 1.1f, .625f)]
         [TestCase(DifficultyLevel.Hard, .9f, 1.1f, .75f)]
         [TestCase(DifficultyLevel.Pandemonium, .95f, 1.1f, .95f)]
         public void TierBalance_AllPartySizesMeetDemandAndStayAboveCombatFloor(
@@ -162,7 +40,7 @@ namespace FPS.Tests
             var profile = AssetDatabase.LoadAssetAtPath<EnemyScalingProfile>(
                 "Assets/FPS/Features/AI/EnemyScalingProfile.asset");
             Assert.That(profile, Is.Not.Null);
-            var stats = StaticDifficultyProfiles.Get(tier);
+            var stats = TierStats(tier);
             var controller = new SpawnController();
             // The DDA starts at m = 1 clamped into the tier envelope and Relax recovery drifts back to it.
             float center = Mathf.Clamp(1f, min, max);
@@ -193,29 +71,27 @@ namespace FPS.Tests
         [Test]
         public void TierBalance_EnvelopesAndPartyCurveMatchAuthoringDefaults()
         {
-            var asset = AssetDatabase.LoadAssetAtPath<AdaptiveDifficultyPolicyAsset>(
+            var asset = AssetDatabase.LoadAssetAtPath<DynamicDifficultyPolicy>(
                 "Assets/FPS/Features/AI/Content/Difficulty/AdaptiveDifficultyPolicy.asset");
             var profile = AssetDatabase.LoadAssetAtPath<EnemyScalingProfile>(
                 "Assets/FPS/Features/AI/EnemyScalingProfile.asset");
             Assert.That(asset, Is.Not.Null);
             Assert.That(profile, Is.Not.Null);
-            var freshPolicy = ScriptableObject.CreateInstance<AdaptiveDifficultyPolicyAsset>();
+            Assert.That(JsonUtility.ToJson(asset.Pressure), Is.EqualTo(JsonUtility.ToJson(new PressureDifficultyPolicy())));
+            var freshPolicy = ScriptableObject.CreateInstance<DynamicDifficultyPolicy>();
             var freshProfile = ScriptableObject.CreateInstance<EnemyScalingProfile>();
             var freshStatic = ScriptableObject.CreateInstance<StaticDifficultyProfileAsset>();
             try
             {
-                var authored = new DynamicDifficultyEvaluator(asset.ToPolicy());
-                var defaults = new DynamicDifficultyEvaluator(DynamicDifficultyPolicy.Default);
-                var inspectorDefaults = new DynamicDifficultyEvaluator(freshPolicy.ToPolicy());
                 float[] expectedMin = { .7f, .85f, .9f, .95f };
                 float[] expectedMax = { 1f, 1.1f, 1.1f, 1.1f };
                 float[] expectedPressure = { 1f, 1.48f, 1.765f, 1.95f };
                 for (int i = 0; i < 4; i++)
                 {
                     var tier = (DifficultyLevel)i;
-                    foreach (var evaluator in new[] { authored, defaults, inspectorDefaults })
+                    foreach (var policy in new[] { asset, freshPolicy })
                     {
-                        evaluator.GetBounds(tier, out float min, out float max);
+                        policy.GetBounds(tier, out float min, out float max);
                         Assert.That(min, Is.EqualTo(expectedMin[i]));
                         Assert.That(max, Is.EqualTo(expectedMax[i]));
                         Assert.That(min, Is.GreaterThanOrEqualTo(.6f));
@@ -226,11 +102,11 @@ namespace FPS.Tests
                     if (i < 3)
                     {
                         // An easier tier at its DDA ceiling stays below the next tier's nominal load
-                        // (legacy actuation: HP and spawn rate both scale with m), and the next tier
+                        // (only the spawn rate scales with m), and the next tier
                         // eased to its floor stays above this tier's nominal load.
-                        var easier = StaticDifficultyProfiles.Get(tier);
-                        var harder = StaticDifficultyProfiles.Get((DifficultyLevel)(i + 1));
-                        float Load(DifficultyStats s, float m) => s.hpMultiplier * m * m / s.spawnIntervalMultiplier;
+                        var easier = TierStats(tier);
+                        var harder = TierStats((DifficultyLevel)(i + 1));
+                        float Load(DifficultyStats s, float m) => s.hpMultiplier * m / s.spawnIntervalMultiplier;
                         float easierNominal = Mathf.Clamp(1f, expectedMin[i], expectedMax[i]);
                         float harderNominal = Mathf.Clamp(1f, expectedMin[i + 1], expectedMax[i + 1]);
                         Assert.That(Load(easier, expectedMax[i]), Is.LessThanOrEqualTo(Load(harder, harderNominal) + 1e-5f));
@@ -238,7 +114,7 @@ namespace FPS.Tests
                     }
                 }
                 Assert.That(freshStatic.Difficulty, Is.EqualTo(DifficultyLevel.Medium));
-                Assert.That(freshStatic.Stats, Is.EqualTo(StaticDifficultyProfiles.Get(DifficultyLevel.Medium)));
+                Assert.That(freshStatic.Stats, Is.EqualTo(DifficultyStats.Medium));
             }
             finally
             {
@@ -253,8 +129,8 @@ namespace FPS.Tests
         {
             for (int i = 0; i < 3; i++)
             {
-                var easier = StaticDifficultyProfiles.Get((DifficultyLevel)i);
-                var harder = StaticDifficultyProfiles.Get((DifficultyLevel)(i + 1));
+                var easier = TierStats((DifficultyLevel)i);
+                var harder = TierStats((DifficultyLevel)(i + 1));
                 Assert.That(easier.hpMultiplier, Is.LessThanOrEqualTo(harder.hpMultiplier));
                 Assert.That(easier.damageMultiplier, Is.LessThanOrEqualTo(harder.damageMultiplier));
                 Assert.That(easier.speedMultiplier, Is.LessThanOrEqualTo(harder.speedMultiplier));

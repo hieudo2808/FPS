@@ -22,8 +22,8 @@ namespace FPS.Tests.SettingsAccess
         [Test]
         public void DefaultsAndRangesMatchTheDisplayControls()
         {
-            Assert.That(SettingsManager.DefaultFieldOfView, Is.EqualTo(60f));
-            Assert.That(SettingsManager.NormalizeFieldOfView(float.NaN), Is.EqualTo(60f));
+            Assert.That(SettingsManager.DefaultFieldOfView, Is.EqualTo(70f));
+            Assert.That(SettingsManager.NormalizeFieldOfView(float.NaN), Is.EqualTo(70f));
             Assert.That(SettingsManager.NormalizeFieldOfView(40f), Is.EqualTo(50f));
             Assert.That(SettingsManager.NormalizeFieldOfView(100f), Is.EqualTo(90f));
             Assert.That(SettingsManager.NormalizeBrightness(float.NaN), Is.Zero);
@@ -110,12 +110,29 @@ namespace FPS.Tests.SettingsAccess
             var ui = new SerializedObject(prefab.GetComponent<SettingsUI>());
             string[] fields =
             {
-                "accessibilityTabButton", "accessibilityPanel", "resolutionDropdown", "windowModeDropdown",
-                "fieldOfViewSlider", "brightnessSlider", "reduceMotionToggle", "highContrastToggle",
-                "displayConfirm", "settingsShell", "hudOpacitySlider"
+                "qualityDropdown", "resolutionDropdown", "windowModeDropdown", "displayConfirm", "settingsShell",
+                "bindingsScroll", "rebindStatusText", "resetDefaultsButton"
             };
             foreach (string field in fields)
                 Assert.That(ui.FindProperty(field).objectReferenceValue, Is.Not.Null, field);
+            var tabs = ui.FindProperty("tabs");
+            Assert.That(tabs.arraySize, Is.EqualTo(4));
+            for (int index = 0; index < tabs.arraySize; index++)
+                foreach (string field in new[] { "button", "panel", "selectionRule", "activeFill", "label" })
+                    Assert.That(tabs.GetArrayElementAtIndex(index).FindPropertyRelative(field).objectReferenceValue, Is.Not.Null, field);
+
+            // Every setting has exactly one row, and its control reaches that row from the Inspector.
+            var settingRows = prefab.GetComponentsInChildren<SettingRow>(true);
+            Assert.That(System.Array.ConvertAll(settingRows, row => row.Setting),
+                Is.EquivalentTo(System.Enum.GetValues(typeof(SettingId))));
+            foreach (var row in settingRows)
+            {
+                UnityEngine.Events.UnityEventBase changed = row.Slider != null
+                    ? row.Slider.onValueChanged : row.GetComponentInChildren<Toggle>(true).onValueChanged;
+                Assert.That(changed.GetPersistentEventCount(), Is.EqualTo(1), row.name);
+                Assert.That(changed.GetPersistentTarget(0), Is.SameAs(row), row.name);
+                Assert.That(changed.GetPersistentMethodName(0), Is.EqualTo(nameof(SettingRow.Apply)), row.name);
+            }
             var rows = ui.FindProperty("keybindRows");
             Assert.That(rows.arraySize, Is.EqualTo(23));
             for (int index = 0; index < rows.arraySize; index++)

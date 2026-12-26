@@ -342,9 +342,9 @@ MonoBehaviour:
   m_GameObject: {fileID: 9178457289357401063}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: 00de708a5883fb8499fcf945a4c05080, type: 3}
+  m_Script: {fileID: 11500000, guid: bd4a354c378068447a1628e0758aa14d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.TeamInventoryGroupView
+  m_EditorClassIdentifier: FPS::FPS.UiParts
   layout: {fileID: 4258095502755106538}
   label: {fileID: 3791423769326577779}
-  count: {fileID: 7790506396539648288}
+  status: {fileID: 7790506396539648288}

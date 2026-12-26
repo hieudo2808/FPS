@@ -103,7 +103,7 @@ namespace FPS
             if (spawned && state != null)
             {
                 var gate = state.partyGate;
-                gameplay = $" gate={gate.insideCount}/{gate.eligibleCount} wait={gate.reason} tank={state.tankStage}";
+                gameplay = $" gate={gate.insideCount}/{gate.eligibleCount} wait={gate.reason} tank={state.tankStage} tankWait={state.tankWaitReason}";
                 if (player.TryGetComponent<WeaponFireHandler>(out var handler))
                 {
                     var shot = handler.DiagnosticOwnerState;

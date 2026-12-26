@@ -1,4 +1,3 @@
-using System;
 using System.Reflection;
 using NUnit.Framework;
 using UnityEngine;
@@ -11,26 +10,23 @@ namespace FPS.Tests
         private const BindingFlags PrivateInstance = BindingFlags.NonPublic | BindingFlags.Instance;
 
         [Test]
-        public void WaypointToggleSurvivesOverlayUntilDamageOrManualDismissal()
+        public void WaypointsStartOnAndOnlyTheKeyHidesThem()
         {
             var root = new GameObject("Inactive waypoint HUD test");
             root.SetActive(false);
             try
             {
                 var hud = root.AddComponent<CampaignHUD>();
-                hud.ToggleObjectiveWaypoints();
                 Assert.That(hud.ObjectiveWaypointsVisible, Is.True);
-                hud.ToggleObjectiveWaypoints();
-                Assert.That(hud.ObjectiveWaypointsVisible, Is.False);
-                hud.ToggleObjectiveWaypoints();
                 typeof(CampaignHUD).GetMethod("OnDamageReceived", PrivateInstance).Invoke(hud,
                     new object[] { 1f, Vector3.zero, false, DamageType.Melee });
-                Assert.That(hud.ObjectiveWaypointsVisible, Is.False);
-                hud.ShowObjectiveWaypoints();
-                typeof(CampaignHUD).GetMethod("ResetNavigation", PrivateInstance).Invoke(hud, new object[] { false });
-                Assert.That(hud.ObjectiveWaypointsVisible, Is.True, "Opening an overlay must preserve the active marker.");
-                typeof(CampaignHUD).GetMethod("ResetNavigation", PrivateInstance).Invoke(hud, new object[] { true });
-                Assert.That(hud.ObjectiveWaypointsVisible, Is.False, "Leaving the campaign must clear old markers.");
+                Assert.That(hud.ObjectiveWaypointsVisible, Is.True, "A hit must not hide the way to the objective.");
+                var reset = typeof(CampaignHudWaypoint).GetMethod("ResetNavigation", PrivateInstance);
+                reset.Invoke(hud.Waypoint, null);
+                Assert.That(hud.ObjectiveWaypointsVisible, Is.True);
+                hud.ToggleObjectiveWaypoints();
+                reset.Invoke(hud.Waypoint, null);
+                Assert.That(hud.ObjectiveWaypointsVisible, Is.False, "The player's choice survives a revive or a retry.");
             }
             finally { Object.DestroyImmediate(root); }
         }
@@ -40,7 +36,7 @@ namespace FPS.Tests
         [TestCase(0f, "Service fuse\n13 m")]
         public void DestinationLabelUsesTheActualNameAndDirectDistance(float height, string expected)
         {
-            var format = typeof(CampaignHUD).GetMethod("DestinationLabel", BindingFlags.NonPublic | BindingFlags.Static);
+            var format = typeof(CampaignHudWaypoint).GetMethod("DestinationLabel", BindingFlags.NonPublic | BindingFlags.Static);
             Assert.That(format.Invoke(null, new object[] { "Service fuse", new Vector3(3, height, 12), Vector3.zero }), Is.EqualTo(expected));
         }
 
@@ -50,7 +46,7 @@ namespace FPS.Tests
         {
             var catalog = UnityEditor.AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(
                 "Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset");
-            var title = typeof(CampaignHUD).GetMethod("TrackerTitle", BindingFlags.NonPublic | BindingFlags.Static);
+            var title = typeof(CampaignHudTrackerPanel).GetMethod("TrackerTitle", BindingFlags.NonPublic | BindingFlags.Static);
             var state = new CampaignState { chapter = chapter, phase = CampaignPhase.Exploring };
             Assert.That((string)title.Invoke(null, new object[] { state, catalog }), Does.Not.Contain(identity));
             state.completed |= CampaignState.Bit(objective);
@@ -71,6 +67,7 @@ namespace FPS.Tests
             try
             {
                 var hud = root.AddComponent<CampaignHUD>();
+                typeof(CampaignHUD).GetField("tracker", PrivateInstance).SetValue(hud, root.transform);
                 var camera = cameraObject.AddComponent<Camera>();
                 camera.enabled = false;
                 camera.targetTexture = texture;
@@ -80,32 +77,28 @@ namespace FPS.Tests
                 marker.SetParent(root.transform, false);
                 var arrow = new GameObject("Edge arrow", typeof(RectTransform)).GetComponent<RectTransform>();
                 arrow.SetParent(marker, false);
-                var branchType = typeof(CampaignHUD).GetNestedType("FactoryBranchHud", BindingFlags.NonPublic);
-                var branch = Activator.CreateInstance(branchType, true);
-                branchType.GetField("target").SetValue(branch, target);
-                branchType.GetField("marker").SetValue(branch, marker);
-                branchType.GetField("arrow").SetValue(branch, arrow);
-                var project = typeof(CampaignHUD).GetMethod("ProjectFactoryDestination", PrivateInstance);
+                var branch = new FactoryBranchHud { target = target, marker = marker, arrow = arrow };
+                var project = typeof(CampaignHudFactoryMarkers).GetMethod("ProjectFactoryDestination", PrivateInstance);
                 float scale = height / 1080f;
                 var bounds = new Rect(0, 0, width, height);
                 var args = new object[] { branch, camera, bounds, scale, Vector2.zero, default(Rect) };
 
-                Assert.That(project.Invoke(hud, args), Is.True);
+                Assert.That(project.Invoke(hud.FactoryMarkers, args), Is.True);
                 Assert.That(marker.gameObject.activeSelf, Is.True);
                 Assert.That(arrow.gameObject.activeSelf, Is.True);
-                Assert.That((bool)branchType.GetField("atEdge").GetValue(branch), Is.True);
+                Assert.That(branch.atEdge, Is.True);
                 var first = (Vector2)args[4];
                 Assert.That(first.x, Is.GreaterThan(width * .5f));
                 var occupied = new Rect(first - Vector2.one * (39 * scale), Vector2.one * (78 * scale));
                 args[5] = occupied;
-                Assert.That(project.Invoke(hud, args), Is.True, "The second branch needs its own visible marker.");
+                Assert.That(project.Invoke(hud.FactoryMarkers, args), Is.True, "The second branch needs its own visible marker.");
                 var second = (Vector2)args[4];
                 var footprint = new Rect(second - Vector2.one * (39 * scale), Vector2.one * (78 * scale));
                 Assert.That(footprint.Overlaps(occupied), Is.False);
                 Assert.That(second.x, Is.EqualTo(first.x).Within(.1f), "Avoidance should slide along the same screen edge.");
 
                 target.enabled = false;
-                Assert.That(project.Invoke(hud, args), Is.False);
+                Assert.That(project.Invoke(hud.FactoryMarkers, args), Is.False);
                 Assert.That(marker.gameObject.activeSelf, Is.False);
             }
             finally

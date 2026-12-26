@@ -25,7 +25,7 @@ namespace FPS.Tests
             preview = EditorSceneManager.OpenPreviewScene(GameScenePath);
             insertion = preview.GetRootGameObjects()
                 .SelectMany(root => root.GetComponentsInChildren<HelicopterInsertionRappel>(true)).Single();
-            director = Find("Factory Insertion Timeline").GetComponent<PlayableDirector>();
+            director = Find("CampaignSystems/FactoryNavigation/Factory Insertion Timeline").GetComponent<PlayableDirector>();
             markers = Enumerable.Range(1, 4).Select(i => Find(Factory + "Gameplay/SpawnPoints/InsertionSpawn_" + i)).ToArray();
             ropeTargets.Clear();
             for (int count = 1; count <= 4; count++)
@@ -151,7 +151,7 @@ namespace FPS.Tests
         public void CabinInteriorUsesTheDarkMaterialUntilTheDoorCloses(int count)
         {
             Cast(count);
-            var materials = insertion.doorModel.GetComponentsInChildren<Renderer>(true)
+            var materials = insertion.GetComponentsInChildren<Renderer>(true)
                 .SelectMany(renderer => renderer.sharedMaterials.Select((material, slot) => (renderer, material, slot)))
                 .Where(entry => entry.material != null && (entry.material.name == "Interior" || entry.material.name == "Cabin")).ToArray();
             Assert.That(materials, Is.Not.Empty);

@@ -1,56 +1,29 @@
-using TMPro;
-using UnityEngine;
-using UnityEngine.UI;
-using UnityEngine.EventSystems;
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using TMPro;
+using UnityEngine;
+using UnityEngine.EventSystems;
+using UnityEngine.InputSystem;
+using UnityEngine.UI;
 
 namespace FPS
 {
-    public partial class SettingsUI : MonoBehaviour
+    /// <summary>
+    /// Settings screen: tabs, key bindings, display mode with a revert countdown, and Reset.
+    /// Sliders and toggles are <see cref="SettingRow"/>s; add one to a panel and it is picked up here.
+    /// </summary>
+    public sealed class SettingsUI : MonoBehaviour
     {
-        private const string GraphicsQualityKey = "GraphicsQuality";
-        private static Color ActiveTabTextColor => MenuTheme.Text;
-        private static Color InactiveTabTextColor => MenuTheme.Muted;
+        private const string IdleRebindText = "Select a binding, then press a new key. Esc cancels. Scroll for more.";
 
         [Serializable]
-        private struct TabVisuals
+        private struct Tab
         {
-            public GameObject selectionRule;
-            public GameObject activeFill;
-            public TextMeshProUGUI label;
+            public Button button;
+            public GameObject panel, selectionRule, activeFill;
+            public TMP_Text label;
         }
-
-        [Header("Tabs")]
-        [SerializeField] private Button audioTabButton;
-        [SerializeField] private Button graphicsTabButton;
-        [SerializeField] private Button inputTabButton;
-        [SerializeField] private TabVisuals audioTabVisuals;
-        [SerializeField] private TabVisuals graphicsTabVisuals;
-        [SerializeField] private TabVisuals inputTabVisuals;
-        [SerializeField] private TabVisuals accessibilityTabVisuals;
-
-        [Header("Tab Panels")]
-        [SerializeField] private GameObject audioPanel;
-        [SerializeField] private GameObject graphicsPanel;
-        [SerializeField] private GameObject inputPanel;
-
-        [Header("Audio Settings")]
-        [SerializeField] private Slider masterVolumeSlider;
-        [SerializeField] private Slider musicVolumeSlider;
-        [SerializeField] private Slider sfxVolumeSlider;
-        [SerializeField] private TextMeshProUGUI masterVolumeValueText;
-        [SerializeField] private TextMeshProUGUI musicVolumeValueText;
-        [SerializeField] private TextMeshProUGUI sfxVolumeValueText;
-
-        [Header("Graphics Settings")]
-        [SerializeField] private TMP_Dropdown qualityDropdown;
-
-        [Header("Mouse Settings")]
-        [SerializeField] private Slider sensitivitySlider;
-        [SerializeField] private TextMeshProUGUI sensitivityValueText;
-        [SerializeField] private Slider hudOpacitySlider;
-        [SerializeField] private TextMeshProUGUI hudOpacityValueText;
 
         [Serializable]
         private struct BindingRow
@@ -58,75 +31,108 @@ namespace FPS
             public Button button;
             public string action, part;
             public string Part => string.IsNullOrEmpty(part) ? null : part;
+            public TMP_Text Label => button.GetComponentInChildren<TextMeshProUGUI>(true);
+            public void Refresh() => Label.text = InputManager.Instance.GetBindingDisplayName(action, Part);
         }
+
+        [Tooltip("In Q / E order. Each button's On Click calls SwitchTab with its panel.")]
+        [SerializeField] private Tab[] tabs;
 
         [Header("Keybindings")]
         [SerializeField] private BindingRow[] keybindRows;
         [SerializeField] private ScrollRect bindingsScroll;
-        private GameObject lastBindingSelection;
         [SerializeField] private TextMeshProUGUI rebindStatusText;
+
+        [Header("Display")]
+        [SerializeField] private TMP_Dropdown qualityDropdown;
+        [SerializeField] private TMP_Dropdown resolutionDropdown;
+        [SerializeField] private TMP_Dropdown windowModeDropdown;
+        [SerializeField] private CanvasGroup settingsShell;
+        [SerializeField] private ConfirmDialogView displayConfirm;
 
         [Header("Footer")]
         [SerializeField] private Button resetDefaultsButton;
 
-        private string actionToRebind = null;
-        private string partToRebind;
+        private SettingRow[] rows;
+        private GameObject lastSelection;
         private readonly FocusMemory rebindFocus = new();
-        private TextMeshProUGUI currentRebindText = null;
-        private bool initialized;
-        private float? pendingMouseSensitivity;
-        private int backBlockedThroughFrame = -1;
-        public bool BlocksBack => actionToRebind != null || displayPending || DropdownOpen || Time.frameCount <= backBlockedThroughFrame;
+        private BindingRow? rebinding;
+        private List<Resolution> resolutions;
+        private bool initialized, displayPending;
+        private float displayDeadline;
+        private int secondsRemaining, backBlockedThroughFrame = -1;
+        private (int width, int height, DisplayWindowMode mode) previousDisplay;
+
+        public bool BlocksBack => rebinding.HasValue || displayPending || Time.frameCount <= backBlockedThroughFrame
+            || qualityDropdown.IsExpanded || resolutionDropdown.IsExpanded || windowModeDropdown.IsExpanded;
 
         private void Start()
         {
-            InitializeUi();
+            rows = GetComponentsInChildren<SettingRow>(true);
+            qualityDropdown.ClearOptions();
+            qualityDropdown.AddOptions(QualitySettings.names.ToList());
+            foreach (var row in keybindRows)
+                row.button.onClick.AddListener(() => StartRebinding(row));
             initialized = true;
+            Open();
         }
 
         private void OnEnable()
         {
-            if (initialized)
-                InitializeUi();
+            if (initialized) Open();
         }
 
-        private void InitializeUi()
+        private void Open()
         {
-            UnregisterRuntimeListeners();
-            SwitchTab(audioPanel);
-            InitializeAudioSettings();
-            InitializeGraphicsSettings();
-            InitializeDisplayAndAccessibility();
-            InitializeAudioSlider(hudOpacitySlider, hudOpacityValueText, HudSkin.PanelOpacity, HudSkin.SetPanelOpacity);
-            InitializeMouseSettings();
-            InitializeKeybindings();
+            SwitchTab(tabs[0].panel);
+            foreach (var row in rows) row.Refresh();
+            if (InputManager.Instance != null)
+                foreach (var row in keybindRows) row.Refresh();
+            rebindStatusText.text = IdleRebindText;
 
-            if (rebindStatusText != null)
+            var settings = SettingsManager.Instance;
+            if (settings == null) return;
+            settings.HighContrastChanged += RefreshTabs;
+            resolutions = DisplayModes.Collect(Screen.resolutions, Screen.currentResolution,
+                settings.ResolutionWidth, settings.ResolutionHeight);
+            resolutionDropdown.ClearOptions();
+            resolutionDropdown.AddOptions(resolutions.Select(r => $"{r.width} × {r.height}").ToList());
+            RefreshDisplay();
+        }
+
+        private void OnDisable()
+        {
+            if (rebinding.HasValue) InputManager.Instance?.CancelInteractiveRebind();
+            CloseDisplayPreview(keep: false);
+            if (SettingsManager.HasInstance)
             {
-                rebindStatusText.text = IdleRebindText;
+                SettingsManager.Instance.HighContrastChanged -= RefreshTabs;
+                SettingsManager.Instance.SaveMouseSensitivity();
             }
+            PlayerPrefs.Save();
         }
 
-        private void UnregisterRuntimeListeners()
+        private void Update()
         {
-            UnregisterDisplayAndAccessibility();
-            foreach (var row in keybindRows) row.button?.onClick.RemoveAllListeners();
-            masterVolumeSlider?.onValueChanged.RemoveAllListeners();
-            musicVolumeSlider?.onValueChanged.RemoveAllListeners();
-            sfxVolumeSlider?.onValueChanged.RemoveAllListeners();
-            qualityDropdown?.onValueChanged.RemoveAllListeners();
-            sensitivitySlider?.onValueChanged.RemoveAllListeners();
-            hudOpacitySlider?.onValueChanged.RemoveAllListeners();
+            UpdateDisplayCountdown();
+            // Q / E switch tabs (shown in the hint bar). Never while rebinding or typing.
+            var keyboard = Keyboard.current;
+            if (keyboard == null || BlocksBack) return;
+            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
+            if (selected != null && selected.GetComponent<TMP_InputField>() != null) return;
+            int step = keyboard.qKey.wasPressedThisFrame ? -1 : keyboard.eKey.wasPressedThisFrame ? 1 : 0;
+            if (step == 0) return;
+            int current = Mathf.Max(0, Array.FindIndex(tabs, tab => tab.panel.activeSelf));
+            SwitchTab(tabs[(current + step + tabs.Length) % tabs.Length].panel);
         }
-
-        private const string IdleRebindText = "Select a binding, then press a new key. Esc cancels. Scroll for more.";
 
         private void LateUpdate()
         {
+            // Keep the focused binding inside the scroll view.
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            if (selected == lastBindingSelection) return;
-            lastBindingSelection = selected;
-            if (bindingsScroll == null || !bindingsScroll.isActiveAndEnabled || selected == null
+            if (selected == lastSelection) return;
+            lastSelection = selected;
+            if (!bindingsScroll.isActiveAndEnabled || selected == null
                 || !selected.transform.IsChildOf(bindingsScroll.content)) return;
             Canvas.ForceUpdateCanvases();
             var bounds = RectTransformUtility.CalculateRelativeRectTransformBounds(bindingsScroll.viewport, selected.transform);
@@ -138,311 +144,130 @@ namespace FPS
             bindingsScroll.StopMovement(); bindingsScroll.content.anchoredPosition = position;
         }
 
-        private void Update()
-        {
-            // Q / E switch tabs (shown in the hint bar). Never while rebinding or typing.
-            var keyboard = UnityEngine.InputSystem.Keyboard.current;
-            UpdateDisplayCountdown();
-            if (keyboard == null || BlocksBack) return;
-            var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            if (selected != null && selected.GetComponent<TMP_InputField>() != null) return;
-            int step = keyboard.qKey.wasPressedThisFrame ? -1 : keyboard.eKey.wasPressedThisFrame ? 1 : 0;
-            if (step == 0) return;
-            var panels = new[] { audioPanel, graphicsPanel, inputPanel, accessibilityPanel };
-            int current = System.Array.FindIndex(panels, p => p != null && p.activeSelf);
-            SwitchTab(panels[((current < 0 ? 0 : current) + step + panels.Length) % panels.Length]);
-        }
-
         public void SwitchTab(GameObject targetPanel)
         {
-            if (displayPending || actionToRebind != null) return;
+            if (displayPending || rebinding.HasValue) return;
             var selected = EventSystem.current?.currentSelectedGameObject;
             bool moveFocus = selected != null && selected.transform.IsChildOf(transform);
-            if (audioPanel != null) audioPanel.SetActive(audioPanel == targetPanel);
-            if (graphicsPanel != null) graphicsPanel.SetActive(graphicsPanel == targetPanel);
-            if (inputPanel != null) inputPanel.SetActive(inputPanel == targetPanel);
+            foreach (var tab in tabs) tab.panel.SetActive(tab.panel == targetPanel);
+            RefreshTabs();
+            if (moveFocus) FocusMemory.Select(Array.Find(tabs, tab => tab.panel == targetPanel).button);
+        }
 
-            SetTabSelected(audioTabVisuals, audioPanel == targetPanel);
-            SetTabSelected(graphicsTabVisuals, graphicsPanel == targetPanel);
-            if (accessibilityPanel != null) accessibilityPanel.SetActive(accessibilityPanel == targetPanel);
-            SetTabSelected(inputTabVisuals, inputPanel == targetPanel);
-            SetTabSelected(accessibilityTabVisuals, accessibilityPanel == targetPanel);
-            if (moveFocus)
+        private void RefreshTabs(bool _ = false)
+        {
+            foreach (var tab in tabs)
             {
-                FocusMemory.Select(targetPanel == audioPanel ? audioTabButton :
-                    targetPanel == graphicsPanel ? graphicsTabButton :
-                    targetPanel == inputPanel ? inputTabButton : accessibilityTabButton);
+                bool active = tab.panel.activeSelf;
+                tab.selectionRule.SetActive(active);
+                tab.activeFill.SetActive(active);
+                tab.label.color = active ? MenuTheme.Text : MenuTheme.Muted;
             }
-        }
-
-        private static void SetTabSelected(TabVisuals tab, bool selected)
-        {
-            if (tab.selectionRule != null) tab.selectionRule.SetActive(selected);
-            if (tab.activeFill != null) tab.activeFill.SetActive(selected);
-            if (tab.label != null) tab.label.color = selected ? ActiveTabTextColor : InactiveTabTextColor;
-        }
-
-        private void InitializeAudioSettings()
-        {
-            InitializeAudioSlider(masterVolumeSlider, masterVolumeValueText,
-                AudioManager.ReadVolume(AudioManager.MasterVolumeKey),
-                val => ApplyAudioValue(AudioManager.MasterVolumeKey, val, audio => audio.SetMasterVolume(val)));
-
-            InitializeAudioSlider(musicVolumeSlider, musicVolumeValueText,
-                AudioManager.ReadVolume(AudioManager.MusicVolumeKey),
-                val => ApplyAudioValue(AudioManager.MusicVolumeKey, val, audio => audio.SetMusicVolume(val)));
-
-            InitializeAudioSlider(sfxVolumeSlider, sfxVolumeValueText,
-                AudioManager.ReadVolume(AudioManager.SfxVolumeKey),
-                val => ApplyAudioValue(AudioManager.SfxVolumeKey, val, audio => audio.SetSFXVolume(val)));
-        }
-
-        private void ApplyAudioValue(string key, float value, Action<AudioManager> apply)
-        {
-            if (AudioManager.Instance != null)
-            {
-                apply(AudioManager.Instance);
-                return;
-            }
-
-            AudioManager.WriteVolume(key, value);
-            PlayerPrefs.Save();
-        }
-
-        private void InitializeAudioSlider(Slider slider, TextMeshProUGUI valueText, float initialValue, Action<float> onChanged)
-        {
-            if (slider == null) return;
-
-            slider.SetValueWithoutNotify(initialValue);
-            UpdateValueText(valueText, initialValue);
-
-            slider.onValueChanged.AddListener((val) =>
-            {
-                onChanged?.Invoke(val);
-                UpdateValueText(valueText, val);
-            });
-        }
-
-        private void UpdateValueText(TextMeshProUGUI target, float val)
-        {
-            if (target != null)
-            {
-                target.text = $"{Mathf.RoundToInt(Mathf.Clamp01(val) * 100f)}%";
-            }
-        }
-
-        private void InitializeGraphicsSettings()
-        {
-            if (qualityDropdown != null)
-            {
-                qualityDropdown.ClearOptions();
-                var options = new List<string>(QualitySettings.names);
-                qualityDropdown.AddOptions(options);
-
-                int savedQuality = PlayerPrefs.GetInt(GraphicsQualityKey, QualitySettings.GetQualityLevel());
-                int currentQuality = SettingsManager.Instance != null ? SettingsManager.Instance.GraphicsQuality : savedQuality;
-                currentQuality = Mathf.Clamp(currentQuality, 0, Mathf.Max(0, options.Count - 1));
-                qualityDropdown.SetValueWithoutNotify(currentQuality);
-                qualityDropdown.RefreshShownValue();
-
-                qualityDropdown.onValueChanged.AddListener((val) =>
-                {
-                    if (SettingsManager.Instance != null)
-                    {
-                        SettingsManager.Instance.SetGraphicsQuality(val);
-                    }
-                    else
-                    {
-                        PlayerPrefs.SetInt(GraphicsQualityKey, val);
-                        PlayerPrefs.Save();
-                        QualitySettings.SetQualityLevel(val, true);
-                    }
-                });
-            }
-        }
-
-        private void InitializeMouseSettings()
-        {
-            if (sensitivitySlider != null)
-            {
-                sensitivitySlider.minValue = SettingsManager.MinMouseSensitivity;
-                sensitivitySlider.maxValue = SettingsManager.MaxMouseSensitivity;
-                sensitivitySlider.wholeNumbers = false;
-                float sensitivity = SettingsManager.Instance != null
-                    ? SettingsManager.Instance.MouseSensitivity
-                    : SettingsManager.ReadMouseSensitivity();
-
-                sensitivitySlider.SetValueWithoutNotify(sensitivity);
-                UpdateSensitivityText(sensitivity);
-
-                sensitivitySlider.onValueChanged.AddListener(value => ApplyMouseSensitivity(value, persist: false));
-            }
-        }
-
-        private void ApplyMouseSensitivity(float value, bool persist)
-        {
-            float calibrated = SettingsManager.NormalizeSensitivity(value);
-            var settings = SettingsManager.Instance;
-            if (settings != null)
-                settings.SetMouseSensitivity(calibrated, persist);
-            else if (persist)
-                SettingsManager.WriteMouseSensitivity(calibrated);
-            pendingMouseSensitivity = settings == null && !persist ? calibrated : null;
-
-            sensitivitySlider?.SetValueWithoutNotify(calibrated);
-            UpdateSensitivityText(calibrated);
-        }
-
-        private void UpdateSensitivityText(float val)
-        {
-            if (sensitivityValueText != null)
-            {
-                sensitivityValueText.text = val.ToString("F2");
-            }
-        }
-
-        private void InitializeKeybindings()
-        {
-            foreach (var row in keybindRows)
-                SetupRebindButton(row.button, row.action, row.Part);
-        }
-
-        private void SetupRebindButton(Button btn, string actionName, string partName = null)
-        {
-            if (btn == null || InputManager.Instance == null) return;
-
-            var txt = btn.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (txt != null)
-                txt.text = InputManager.Instance.GetBindingDisplayName(actionName, partName);
-
-            btn.onClick.AddListener(() => StartRebinding(actionName, partName, btn, txt));
-        }
-
-        private void RefreshKeybindingText(Button btn, string actionName, string partName = null)
-        {
-            if (btn == null || InputManager.Instance == null) return;
-
-            TextMeshProUGUI txt = btn.GetComponentInChildren<TextMeshProUGUI>(true);
-            if (txt != null)
-                txt.text = InputManager.Instance.GetBindingDisplayName(actionName, partName);
         }
 
         public void ResetDefaults()
         {
-            if (AudioManager.Instance != null)
-                AudioManager.Instance.ResetToDefault();
-            else
-            {
-                AudioManager.WriteVolume(AudioManager.MasterVolumeKey, AudioManager.DefaultVolume);
-                AudioManager.WriteVolume(AudioManager.MusicVolumeKey, AudioManager.DefaultVolume);
-                AudioManager.WriteVolume(AudioManager.SfxVolumeKey, AudioManager.DefaultVolume);
-            }
-
-            int defaultQuality = Mathf.Clamp(SettingsManager.DefaultGraphicsQuality,
-                0, Mathf.Max(0, QualitySettings.names.Length - 1));
-            if (SettingsManager.Instance != null)
-            {
-                SettingsManager.Instance.SetGraphicsQuality(defaultQuality);
-            }
-            else if (QualitySettings.names.Length > 0)
-            {
-                PlayerPrefs.SetInt(GraphicsQualityKey, defaultQuality);
-                QualitySettings.SetQualityLevel(defaultQuality, true);
-            }
-
-            if (qualityDropdown != null)
-            {
-                qualityDropdown.SetValueWithoutNotify(defaultQuality);
-                qualityDropdown.RefreshShownValue();
-            }
-
-            ApplyMouseSensitivity(SettingsManager.DefaultMouseSensitivity, persist: true);
-
-            SetSliderWithoutNotify(masterVolumeSlider, masterVolumeValueText, AudioManager.DefaultVolume);
-            SetSliderWithoutNotify(musicVolumeSlider, musicVolumeValueText, AudioManager.DefaultVolume);
-            SetSliderWithoutNotify(sfxVolumeSlider, sfxVolumeValueText, AudioManager.DefaultVolume);
-            HudSkin.SetPanelOpacity(1f);
-            SetSliderWithoutNotify(hudOpacitySlider, hudOpacityValueText, 1f);
-
+            foreach (var row in rows) row.ResetToDefault();
             if (InputManager.Instance != null)
             {
                 InputManager.Instance.ResetBindingsToDefault();
+                foreach (var row in keybindRows) row.Refresh();
             }
+            rebindStatusText.text = "Defaults restored.";
 
-            foreach (var row in keybindRows)
-                RefreshKeybindingText(row.button, row.action, row.Part);
-            ResetDisplayAndAccessibility();
-
-            if (rebindStatusText != null)
+            if (SettingsManager.HasInstance)
             {
-                rebindStatusText.text = "Defaults restored.";
+                SettingsManager.Instance.SaveMouseSensitivity();
+                SetQuality(SettingsManager.DefaultGraphicsQuality);
+                Resolution desktop = Screen.currentResolution;
+                if (desktop.width > 0 && desktop.height > 0)
+                    PreviewDisplay(desktop.width, desktop.height, DisplayWindowMode.Borderless, resetDefaultsButton);
+                RefreshDisplay();
             }
-
             PlayerPrefs.Save();
         }
 
-        private void SetSliderWithoutNotify(Slider slider, TextMeshProUGUI valueText, float value)
+        private void StartRebinding(BindingRow row)
         {
-            if (slider != null)
-            {
-                slider.SetValueWithoutNotify(value);
-            }
-
-            UpdateValueText(valueText, value);
-        }
-
-        private void StartRebinding(string actionName, string partName, Button btn, TextMeshProUGUI txt)
-        {
-            if (BlocksBack) return;
-
-            rebindFocus.Push(btn);
-            actionToRebind = actionName;
-            partToRebind = partName;
-            currentRebindText = txt;
-
-            if (txt != null) txt.text = "Press a key...";
-            if (rebindStatusText != null) rebindStatusText.text = "Press a key. ESC cancels.";
-
-            InputManager.Instance.StartInteractiveRebind(actionName, partName, CompleteRebind, conflict =>
-            {
-                if (rebindStatusText != null) rebindStatusText.text = $"Key is already bound to {conflict}.";
-            });
+            if (BlocksBack || InputManager.Instance == null) return;
+            rebindFocus.Push(row.button);
+            rebinding = row;
+            row.Label.text = "Press a key...";
+            rebindStatusText.text = "Press a key. ESC cancels.";
+            InputManager.Instance.StartInteractiveRebind(row.action, row.Part, CompleteRebind,
+                conflict => rebindStatusText.text = $"Key is already bound to {conflict}.");
         }
 
         private void CompleteRebind(bool accepted)
         {
             backBlockedThroughFrame = Time.frameCount + 1;
-            if (currentRebindText != null && InputManager.Instance != null)
-                currentRebindText.text = InputManager.Instance.GetBindingDisplayName(actionToRebind, partToRebind);
-
-            actionToRebind = partToRebind = null;
-            currentRebindText = null;
-            rebindFocus.Restore(inputTabButton);
-            if (rebindStatusText != null) rebindStatusText.text = accepted ? IdleRebindText : "Rebind cancelled.";
+            if (InputManager.Instance != null) rebinding?.Refresh();
+            rebinding = null;
+            rebindFocus.Restore(Array.Find(tabs, tab => tab.panel.activeSelf).button);
+            rebindStatusText.text = accepted ? IdleRebindText : "Rebind cancelled.";
         }
 
-        private void OnDisable()
+        // The three dropdowns call these from On Value Changed.
+        public void SetQuality(int level) => SettingsManager.Instance?.SetGraphicsQuality(level);
+
+        public void SetResolution(int index) => PreviewDisplay(resolutions[index].width, resolutions[index].height,
+            SettingsManager.Instance.WindowMode, resolutionDropdown);
+
+        public void SetWindowMode(int mode) => PreviewDisplay(SettingsManager.Instance.ResolutionWidth,
+            SettingsManager.Instance.ResolutionHeight, (DisplayWindowMode)mode, windowModeDropdown);
+
+        private void PreviewDisplay(int width, int height, DisplayWindowMode mode, Selectable opener)
         {
-            UnregisterRuntimeListeners();
-            // Lưu thiết lập khi đóng bảng Settings
-            var settings = SettingsManager.HasInstance ? SettingsManager.Instance : null;
-            if (settings != null)
+            var settings = SettingsManager.Instance;
+            var current = (settings.ResolutionWidth, settings.ResolutionHeight, settings.WindowMode);
+            if (displayPending || current == (width, height, mode)) return;
+
+            previousDisplay = current;
+            displayPending = true;
+            displayDeadline = Time.unscaledTime + DisplayModes.ConfirmSeconds;
+            secondsRemaining = (int)DisplayModes.ConfirmSeconds;
+            settings.SetDisplay(width, height, mode);
+            settingsShell.interactable = settingsShell.blocksRaycasts = false;
+            displayConfirm.Show(LeaveConfirmCopy.ForDisplay(CountdownText()),
+                () => CloseDisplayPreview(keep: true), () => CloseDisplayPreview(keep: false), opener, "Revert");
+        }
+
+        private void UpdateDisplayCountdown()
+        {
+            if (!displayPending) return;
+            int remaining = DisplayModes.SecondsRemaining(displayDeadline, Time.unscaledTime);
+            if (remaining <= 0) displayConfirm.Cancel();
+            else if (secondsRemaining != remaining)
             {
-                if (pendingMouseSensitivity.HasValue)
-                    settings.SetMouseSensitivity(pendingMouseSensitivity.Value, persist: false);
-                settings.SaveMouseSensitivity();
+                secondsRemaining = remaining;
+                displayConfirm.SetBody(CountdownText());
             }
-            else if (pendingMouseSensitivity.HasValue)
-            {
-                SettingsManager.WriteMouseSensitivity(pendingMouseSensitivity.Value);
-            }
-            pendingMouseSensitivity = null;
-            if (AudioManager.Instance != null)
-            {
-                AudioManager.Instance.SaveSettings();
-            }
-            if (actionToRebind != null) InputManager.Instance?.CancelInteractiveRebind();
-            if (displayPending) CloseDisplayPreview(keep: false);
+        }
+
+        private string CountdownText() => $"Reverting in {secondsRemaining}";
+
+        private void CloseDisplayPreview(bool keep)
+        {
+            if (!displayPending) return;
+            displayPending = false;
+            backBlockedThroughFrame = Time.frameCount + 1;
+            settingsShell.interactable = settingsShell.blocksRaycasts = true;
+            displayConfirm.gameObject.SetActive(false);
+            if (!SettingsManager.HasInstance) return;
+            if (keep) SettingsManager.Instance.SaveDisplay();
+            else SettingsManager.Instance.SetDisplay(previousDisplay.width, previousDisplay.height, previousDisplay.mode);
+            RefreshDisplay();
+        }
+
+        private void RefreshDisplay()
+        {
+            var settings = SettingsManager.Instance;
+            qualityDropdown.SetValueWithoutNotify(settings.GraphicsQuality);
+            resolutionDropdown.SetValueWithoutNotify(Mathf.Max(0, resolutions.FindIndex(
+                r => r.width == settings.ResolutionWidth && r.height == settings.ResolutionHeight)));
+            windowModeDropdown.SetValueWithoutNotify((int)settings.WindowMode);
+            foreach (var dropdown in new[] { qualityDropdown, resolutionDropdown, windowModeDropdown })
+                dropdown.RefreshShownValue();
         }
     }
 }

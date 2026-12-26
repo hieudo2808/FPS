@@ -5,68 +5,6 @@ using UnityEngine;
 
 namespace FPS
 {
-    public enum PlayerLifeState : byte
-    {
-        Alive,
-        Downed,
-        Dead,
-        Spectating
-    }
-
-    public struct WeaponRuntimeSnapshot : INetworkSerializable, IEquatable<WeaponRuntimeSnapshot>
-    {
-        public byte slotIndex;
-        public FixedString64Bytes definitionId;
-        public int magazineAmmo;
-        public int reserveAmmo;
-        public double nextAllowedFireTime;
-        public double reloadAmmoCommitTime;
-        public double reloadCompleteTime;
-        public WeaponReloadTimeline reloadTimeline;
-        public double equipCompleteTime;
-        public ushort lastAcceptedFireSequence;
-        public bool hasAcceptedFireSequence;
-        public WeaponStability stability;
-        public ushort resolvedFireSequence;
-        public bool hasResolvedFireSequence;
-
-        public bool Equals(WeaponRuntimeSnapshot other)
-        {
-            return slotIndex == other.slotIndex
-                && definitionId.Equals(other.definitionId)
-                && magazineAmmo == other.magazineAmmo
-                && reserveAmmo == other.reserveAmmo
-                && nextAllowedFireTime.Equals(other.nextAllowedFireTime)
-                && reloadAmmoCommitTime.Equals(other.reloadAmmoCommitTime)
-                && reloadCompleteTime.Equals(other.reloadCompleteTime)
-                && reloadTimeline.Equals(other.reloadTimeline)
-                && equipCompleteTime.Equals(other.equipCompleteTime)
-                && lastAcceptedFireSequence == other.lastAcceptedFireSequence
-                && hasAcceptedFireSequence == other.hasAcceptedFireSequence
-                && stability.Equals(other.stability)
-                && resolvedFireSequence == other.resolvedFireSequence
-                && hasResolvedFireSequence == other.hasResolvedFireSequence;
-        }
-
-        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
-        {
-            serializer.SerializeValue(ref slotIndex);
-            serializer.SerializeValue(ref definitionId);
-            serializer.SerializeValue(ref magazineAmmo);
-            serializer.SerializeValue(ref reserveAmmo);
-            serializer.SerializeValue(ref nextAllowedFireTime);
-            serializer.SerializeValue(ref reloadAmmoCommitTime);
-            serializer.SerializeValue(ref reloadCompleteTime);
-            serializer.SerializeValue(ref reloadTimeline);
-            serializer.SerializeValue(ref equipCompleteTime);
-            serializer.SerializeValue(ref lastAcceptedFireSequence);
-            serializer.SerializeValue(ref hasAcceptedFireSequence);
-            serializer.SerializeValue(ref stability);
-            serializer.SerializeValue(ref resolvedFireSequence);
-            serializer.SerializeValue(ref hasResolvedFireSequence);
-        }
-    }
-
     public struct PlayerRuntimeSnapshot : INetworkSerializable
     {
         public ushort schemaVersion;
@@ -145,6 +83,60 @@ namespace FPS
             serializer.SerializeValue(ref medkitCount);
             serializer.SerializeValue(ref antidoteCount);
             serializer.SerializeValue(ref selectedThrowable);
+        }
+    }
+
+    public struct WeaponRuntimeSnapshot : INetworkSerializable, IEquatable<WeaponRuntimeSnapshot>
+    {
+        public byte slotIndex;
+        public FixedString64Bytes definitionId;
+        public int magazineAmmo;
+        public int reserveAmmo;
+        public double nextAllowedFireTime;
+        public double reloadAmmoCommitTime;
+        public double reloadCompleteTime;
+        public WeaponReloadTimeline reloadTimeline;
+        public double equipCompleteTime;
+        public ushort lastAcceptedFireSequence;
+        public bool hasAcceptedFireSequence;
+        public WeaponStability stability;
+        public ushort resolvedFireSequence;
+        public bool hasResolvedFireSequence;
+
+        public bool Equals(WeaponRuntimeSnapshot other)
+        {
+            return slotIndex == other.slotIndex
+                && definitionId.Equals(other.definitionId)
+                && magazineAmmo == other.magazineAmmo
+                && reserveAmmo == other.reserveAmmo
+                && nextAllowedFireTime.Equals(other.nextAllowedFireTime)
+                && reloadAmmoCommitTime.Equals(other.reloadAmmoCommitTime)
+                && reloadCompleteTime.Equals(other.reloadCompleteTime)
+                && reloadTimeline.Equals(other.reloadTimeline)
+                && equipCompleteTime.Equals(other.equipCompleteTime)
+                && lastAcceptedFireSequence == other.lastAcceptedFireSequence
+                && hasAcceptedFireSequence == other.hasAcceptedFireSequence
+                && stability.Equals(other.stability)
+                && resolvedFireSequence == other.resolvedFireSequence
+                && hasResolvedFireSequence == other.hasResolvedFireSequence;
+        }
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref slotIndex);
+            serializer.SerializeValue(ref definitionId);
+            serializer.SerializeValue(ref magazineAmmo);
+            serializer.SerializeValue(ref reserveAmmo);
+            serializer.SerializeValue(ref nextAllowedFireTime);
+            serializer.SerializeValue(ref reloadAmmoCommitTime);
+            serializer.SerializeValue(ref reloadCompleteTime);
+            serializer.SerializeValue(ref reloadTimeline);
+            serializer.SerializeValue(ref equipCompleteTime);
+            serializer.SerializeValue(ref lastAcceptedFireSequence);
+            serializer.SerializeValue(ref hasAcceptedFireSequence);
+            serializer.SerializeValue(ref stability);
+            serializer.SerializeValue(ref resolvedFireSequence);
+            serializer.SerializeValue(ref hasResolvedFireSequence);
         }
     }
 }

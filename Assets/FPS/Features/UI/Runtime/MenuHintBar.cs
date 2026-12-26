@@ -19,7 +19,7 @@ namespace FPS
         public void SetStatus(string value, bool danger = false)
         {
             status = value;
-            if (description != null) description.color = danger ? MenuTheme.Danger : MenuTheme.Muted;
+            description.color = danger ? MenuTheme.Danger : MenuTheme.Muted;
             Refresh();
         }
 
@@ -28,7 +28,6 @@ namespace FPS
 
         private void Refresh()
         {
-            if (description == null) return;
             string value = string.IsNullOrEmpty(status) ? Describe() : status;
             if (description.text != value) description.text = value ?? string.Empty;
         }

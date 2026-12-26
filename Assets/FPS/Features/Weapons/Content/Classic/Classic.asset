@@ -34,13 +34,11 @@ MonoBehaviour:
   restartFireAnimationPerShot: 1
   fireLoopStartFrame: 0
   fireLoopEndFrame: 0
+  ammoType: 0
   magazineSize: 12
   totalAmmo: 156
   maxReserveAmmo: 0
   reloadMode: 0
-  reloadAmmoCommitFrame: 54
-  reloadLoopStartFrame: 0
-  reloadLoopEndFrame: 0
   thirdPersonReloadInsertRange: {x: 0.1, y: 0.32}
   bakedReloadDuration: 1.75
   bakedReloadAmmoCommitDuration: 0.8999999

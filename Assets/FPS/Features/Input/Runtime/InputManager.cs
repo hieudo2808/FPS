@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -37,9 +36,9 @@ namespace FPS
 
         [SerializeField] private InputActionAsset inputActionsAsset;
 
-        private InputActionAsset actionAsset;
-        private InputActionMap gameplayMap;
-        private readonly Dictionary<string, InputAction> actions = new(StringComparer.Ordinal);
+        // Not serialized: a script reload in the Editor must clone the asset again, not keep a map without its state.
+        [NonSerialized] private InputActionAsset actionAsset;
+        [NonSerialized] private InputActionMap gameplayMap;
         private InputActionRebindingExtensions.RebindingOperation activeRebind;
         private bool promptUsesGamepad;
         private bool grenadeOwnsCombatInput;
@@ -53,16 +52,11 @@ namespace FPS
 
         private void Awake()
         {
-            if (Instance != null && Instance != this)
+            // Editor tests may create a second facade; only the running game keeps one.
+            if (Instance != null && Instance != this && Application.isPlaying)
             {
-                // Keep the runtime singleton strict, but allow isolated editor
-                // tests to create a fresh facade without receiving a destroyed
-                // component whose action map was never initialized.
-                if (Application.isPlaying)
-                {
-                    Destroy(gameObject);
-                    return;
-                }
+                Destroy(gameObject);
+                return;
             }
 
             if (Instance == null)
@@ -77,9 +71,9 @@ namespace FPS
 
         private void OnEnable()
         {
-            if (gameplayMap == null || actionAsset == null)
+            if (gameplayMap == null)
                 InitializeActions();
-            EnableGameplayMapSafely();
+            if (actionAsset != null) actionAsset.Enable();
             InputSystem.onActionChange -= OnPromptActionChange;
             InputSystem.onActionChange += OnPromptActionChange;
         }
@@ -88,13 +82,13 @@ namespace FPS
         {
             InputSystem.onActionChange -= OnPromptActionChange;
             CancelInteractiveRebind();
-            DisableGameplayMapSafely();
+            if (actionAsset != null) actionAsset.Disable();
         }
 
         private void OnDestroy()
         {
             CancelInteractiveRebind();
-            DisableGameplayMapSafely();
+            if (actionAsset != null) actionAsset.Disable();
             if (actionAsset != null)
             {
                 if (Application.isPlaying)
@@ -119,54 +113,12 @@ namespace FPS
             }
             actionAsset = Instantiate(inputActionsAsset);
             gameplayMap = actionAsset.FindActionMap("Gameplay", throwIfNotFound: false);
-            if (gameplayMap == null)
-                return;
-
-            actions.Clear();
-            foreach (InputAction action in gameplayMap.actions)
-                actions[action.name] = action;
-
             LoadBindingOverrides();
-            EnableGameplayMapSafely();
+            actionAsset.Enable();
         }
 
-        private void EnableGameplayMapSafely()
-        {
-            // A map cloned from an input-actions asset must belong to the
-            // current asset state before Enable() is called. During domain
-            // reload/ExecuteAlways, Unity can briefly expose the old map and
-            // produce "Map must be contained in state" / out-of-range errors.
-            if (actionAsset == null || gameplayMap == null || gameplayMap.asset != actionAsset)
-                return;
-            try { actionAsset.Enable(); }
-            catch (InvalidOperationException)
-            {
-                // The next enable/domain-reload pass will recreate the map.
-                gameplayMap = null;
-            }
-        }
-
-        private void DisableGameplayMapSafely()
-        {
-            if (actionAsset == null || gameplayMap == null || gameplayMap.asset != actionAsset)
-                return;
-            try { actionAsset.Disable(); }
-            catch (InvalidOperationException) { }
-        }
-
-        private InputAction GetAction(string actionName)
-        {
-            if (string.IsNullOrEmpty(actionName))
-                return null;
-
-            if (actions.TryGetValue(actionName, out InputAction action))
-                return action;
-
-            action = gameplayMap?.FindAction(actionName, throwIfNotFound: false);
-            if (action != null)
-                actions[actionName] = action;
-            return action;
-        }
+        private InputAction GetAction(string actionName) =>
+            string.IsNullOrEmpty(actionName) ? null : gameplayMap?.FindAction(actionName);
 
         private bool IsPressed(string actionName)
         {
@@ -189,8 +141,6 @@ namespace FPS
                 ? Vector2.zero
                 : GetAction("Move")?.ReadValue<Vector2>() ?? Vector2.zero;
         }
-
-        public Vector2 GetLookDelta() => GetLookDelta(out _);
 
         public Vector2 GetLookDelta(out bool fromStick)
         {
@@ -233,7 +183,6 @@ namespace FPS
         private bool GrenadeBlocksWeapon => grenadeOwnsCombatInput || grenadeInputReleasedFrame == Time.frameCount;
         public bool GetFireInput() => !GameplayInputBlocked && readerClosedFrame != Time.frameCount && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && IsPressed("Fire");
         public bool GetFireInputDown() => !GameplayInputBlocked && readerClosedFrame != Time.frameCount && !GrenadeBlocksWeapon && !fireBlockedUntilRelease && WasPressedThisFrame("Fire");
-        public bool GetReloadInputDown() => !GameplayInputBlocked && !GrenadeBlocksWeapon && WasPressedThisFrame("Reload");
         public bool GetReloadInput() => !GameplayInputBlocked && !GrenadeBlocksWeapon && IsPressed("Reload");
         public bool GetInspectInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Inspect");
         // Raw held state is intentional: Weapon owns the gameplay-block check
@@ -245,10 +194,7 @@ namespace FPS
         public bool GetWeapon1InputDown() => !GameplayInputBlocked && WasPressedThisFrame("Weapon1");
         public bool GetWeapon2InputDown() => !GameplayInputBlocked && WasPressedThisFrame("Weapon2");
         public bool GetInteractInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Interact");
-        public bool GetInteractInput() => !GameplayInputBlocked && IsPressed("Interact");
-        public bool GetInteractInputUp() => WasReleasedThisFrame("Interact");
         public bool GetTrackInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Track");
-        public bool GetTrackInput() => !GameplayInputBlocked && IsPressed("Track");
         public bool GetJumpInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Jump");
         public bool GetGrenadeInputDown() => !GameplayInputBlocked && WasPressedThisFrame("Grenade");
         public bool GetCycleGrenadeInputDown() => !GameplayInputBlocked && WasPressedThisFrame("CycleGrenade");
@@ -261,8 +207,6 @@ namespace FPS
         // Escape stays available for menus in scenes opened without the gameplay action map.
         internal static bool MenuBackPressed => Keyboard.current?.escapeKey.wasPressedThisFrame == true
             || Instance?.GetPauseInputDown() == true;
-
-        public bool GetReadKeyDataInputDown() => WasPressedThisFrame("ReadKeyData");
 
         public string GetBindingDisplayName(string actionName, string partName = null)
         {
@@ -321,9 +265,6 @@ namespace FPS
             promptUsesGamepad = gamepad;
             PromptBindingsChanged?.Invoke();
         }
-
-        public bool StartInteractiveRebind(string actionName, Action<bool> completed) =>
-            StartInteractiveRebind(actionName, null, completed);
 
         public bool StartInteractiveRebind(string actionName, string partName, Action<bool> completed,
             Action<string> conflict = null)
@@ -438,9 +379,6 @@ namespace FPS
 
         private void LoadBindingOverrides()
         {
-            if (actionAsset == null || !PlayerPrefs.HasKey(BindingOverridesKey))
-                return;
-
             string json = PlayerPrefs.GetString(BindingOverridesKey, string.Empty);
             if (!string.IsNullOrEmpty(json))
                 actionAsset.LoadBindingOverridesFromJson(json);

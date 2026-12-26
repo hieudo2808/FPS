@@ -149,8 +149,7 @@ namespace FPS.Tests
             Vector3 front = Vector3.ProjectOnPlane(hospital.entryDoor.transform.position-start,Vector3.up).normalized;
             var dest = lab.arrivals[0].rotation*Vector3.forward;
             var align = lab.arrivals[0].rotation*Quaternion.Inverse(Quaternion.LookRotation(front));
-            var pose = (Pose)typeof(CampaignMissionController).GetMethod("CabinArrival",BindingFlags.Static|BindingFlags.NonPublic)
-                .Invoke(null,new object[]{new Pose(start+Vector3.right*.4f,Quaternion.LookRotation(front)),start,stop,align});
+            var pose = CampaignTransfer.CabinArrival(new Pose(start+Vector3.right*.4f,Quaternion.LookRotation(front)),start,stop,align);
             Assert.That(Vector3.Distance(pose.position,stop),Is.EqualTo(.4f).Within(.001f));
             Assert.Greater(Vector3.Dot(pose.forward,dest),.999f);
             foreach (var door in new[]{hospital.entryDoor,arrival})
@@ -431,8 +430,6 @@ namespace FPS.Tests
                 }
                 var director = (UnityEngine.Playables.PlayableDirector)typeof(CampaignMissionController).GetField("endingDirector",Private).GetValue(mission);
                 var lens = director.GetComponentInChildren<Camera>(true);
-                var sample = typeof(CampaignMissionController).GetMethod("EvaluateEnding", Private);
-                var stop = typeof(CampaignMissionController).GetMethod("StopEnding", Private);
                 double duration = director.playableAsset.duration;
                 Assert.That(duration, Is.EqualTo(15).Within(.01));
                 try
@@ -440,7 +437,7 @@ namespace FPS.Tests
                     Vector3 factory = default, hospital = default;
                     for (int second = 0; second < 15; second++)
                     {
-                        sample.Invoke(mission, new object[] { (float)second, duration });
+                        mission.Ending.Evaluate(second, duration);
                         Assert.IsTrue(lens.isActiveAndEnabled);
                         if (second >= 3)
                         {
@@ -454,11 +451,11 @@ namespace FPS.Tests
                     }
                     Assert.Greater(Vector3.Distance(factory, hospital), 150);
                     // A late peer must land on the same shot without playing the preceding frames.
-                    stop.Invoke(mission, null);
-                    sample.Invoke(mission, new object[] { 12f, duration });
+                    mission.Ending.Stop();
+                    mission.Ending.Evaluate(12f, duration);
                     Assert.Less(Vector3.Distance(hospital, lens.transform.position), .001f);
                 }
-                finally { stop.Invoke(mission, null); }
+                finally { mission.Ending.Stop(); }
                 Assert.IsFalse(lens.isActiveAndEnabled);
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }

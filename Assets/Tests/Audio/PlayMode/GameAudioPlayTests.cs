@@ -1,17 +1,25 @@
+#if UNITY_EDITOR
 using System.Collections;
 using System.Linq;
-using System.Reflection;
+using System.Net;
+using System.Net.Sockets;
 using NUnit.Framework;
+using Unity.Netcode;
+using Unity.Netcode.Transports.UTP;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.TestTools;
 using Object = UnityEngine.Object;
 
 namespace FPS.Tests
 {
-    /// <summary>The voice pool and the footstep pacing, without networking.</summary>
+    /// <summary>The voice pool, the footstep pacing and the pain line on a local host.</summary>
     public sealed class GameAudioPlayTests
     {
-        GameObject listener, ground, walker;
+        const string CorePath = "Assets/FPS/Features/Audio/Content/Prefabs/CoreServices.prefab";
+
+        GameObject core, listener, ground, walker;
+        NetworkManager host;
         SoundEvent sound;
         PlayerVoiceSet voice;
 
@@ -28,6 +36,7 @@ namespace FPS.Tests
         [SetUp]
         public void SetUp()
         {
+            core = CreateVoicePool();
             listener = new GameObject("Listener", typeof(AudioListener));
             sound = ScriptableObject.CreateInstance<SoundEvent>();
             sound.name = "Test_Tone";
@@ -39,12 +48,47 @@ namespace FPS.Tests
             sound.maxVoices = 2;
         }
 
-        [TearDown]
-        public void TearDown()
+        [UnityTearDown]
+        public IEnumerator TearDown()
         {
-            foreach (var go in new[] { listener, ground, walker }) if (go != null) Object.Destroy(go);
+            if (host != null)
+            {
+                host.Shutdown();
+                yield return null;
+                Object.Destroy(host.gameObject);
+            }
+            foreach (var go in new[] { core, listener, ground, walker }) if (go != null) Object.Destroy(go);
             Object.Destroy(sound);
             if (voice != null) Object.Destroy(voice);
+            yield return null; // the voice pool unregisters before the next test adds its own
+        }
+
+        // GameAudio plays only through the pool authored on CoreServices, and an empty test scene has none.
+        // The prefab's settings services are left out: they would apply and save the player's own settings.
+        static GameObject CreateVoicePool()
+        {
+            var prefab = AssetDatabase.LoadAssetAtPath<GameObject>(CorePath);
+            Assert.That(prefab, Is.Not.Null, CorePath);
+            var inactive = new GameObject("Inactive parent");
+            inactive.SetActive(false);
+            var pool = Object.Instantiate(prefab, inactive.transform);
+            foreach (var service in pool.GetComponents<MonoBehaviour>())
+                if (service.GetType().Name != "GameAudioHost") Object.DestroyImmediate(service);
+            pool.transform.SetParent(null);
+            Object.Destroy(inactive);
+            return pool;
+        }
+
+        void StartHost()
+        {
+            var managerObject = new GameObject("Hurt test host");
+            var transport = managerObject.AddComponent<UnityTransport>();
+            ushort port;
+            using (var socket = new UdpClient(0)) port = (ushort)((IPEndPoint)socket.Client.LocalEndPoint).Port;
+            transport.SetConnectionData("127.0.0.1", port, "127.0.0.1");
+            host = managerObject.AddComponent<NetworkManager>();
+            host.NetworkConfig = new NetworkConfig { NetworkTransport = transport, EnableSceneManagement = false };
+            Assert.That(host.StartHost(), Is.True);
         }
 
         static AudioSource SourcePlaying(AudioClip clip)
@@ -53,27 +97,41 @@ namespace FPS.Tests
         [UnityTest]
         public IEnumerator HurtIgnoresInitialHealthHealingCooldownAndLethalDamage()
         {
+            Assert.That(NetworkManager.Singleton == null, Is.True, "Run in a menu-free PlayMode test scene.");
+            StartHost();
             walker = new GameObject("Hurt test");
+            var player = walker.AddComponent<NetworkObject>();
+            var health = walker.AddComponent<PlayerHealth>();
             var audio = walker.AddComponent<PlayerAudio>();
             voice = ScriptableObject.CreateInstance<PlayerVoiceSet>();
             voice.hurt = sound;
             audio.Configure(voice, null, null, null);
-            var changed = typeof(PlayerAudio).GetMethod("OnHealthChanged", BindingFlags.Instance | BindingFlags.NonPublic);
-            void Health(float value) => changed.Invoke(audio, new object[] { value, 100f });
             int before = GameAudio.CountOf(sound.name);
-            Health(100f);
-            Health(110f);
-            Health(109f);
+            player.SpawnAsPlayerObject(host.LocalClientId);
+            health.TakeDamage(1f);
+            health.Heal(1f);
+            yield return null;
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth));
             Assert.That(GameAudio.CountOf(sound.name), Is.EqualTo(before), "Spawn, healing and tiny damage are silent");
-            Health(99f);
+            health.TakeInfectionDamage(10f);
+            yield return null;
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 10f));
+            Assert.That(GameAudio.CountOf(sound.name), Is.EqualTo(before), "Infection drain is silent");
+            health.TakeDamage(10f);
+            yield return null;
             Assert.That(GameAudio.CountOf(sound.name), Is.EqualTo(before + 1));
-            Health(89f);
+            health.TakeDamage(10f);
+            yield return null;
+            Assert.That(health.CurrentHealth, Is.EqualTo(health.MaxHealth - 30f));
             Assert.That(GameAudio.CountOf(sound.name), Is.EqualTo(before + 1), "Per-player cooldown");
             yield return new WaitForSeconds(0.85f);
-            Health(79f);
+            health.TakeDamage(10f);
+            yield return null;
             Assert.That(GameAudio.CountOf(sound.name), Is.EqualTo(before + 2));
             yield return new WaitForSeconds(0.85f);
-            Health(0f);
+            health.TakeDamage(health.CurrentHealth);
+            yield return null;
+            Assert.That(health.IsDead, Is.True);
             Assert.That(GameAudio.CountOf(sound.name), Is.EqualTo(before + 2), "Lethal damage leaves room for Downed/Death");
         }
 
@@ -149,3 +207,4 @@ namespace FPS.Tests
         }
     }
 }
+#endif

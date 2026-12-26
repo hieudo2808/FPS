@@ -2,6 +2,8 @@ using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 
+[assembly: System.Runtime.CompilerServices.InternalsVisibleTo("FPS.QaAudio.Tests.Editor")]
+
 namespace FPS
 {
     public class AudioManager : Singleton<AudioManager>
@@ -32,17 +34,11 @@ namespace FPS
         private void Start()
         {
             EnsureFallbackAudioListener();
-            if (musicSource == null)
-            {
-                Debug.LogError("[AudioManager] Assign musicSource on the CoreServices prefab.", this);
-                enabled = false;
-                return;
-            }
             GameAudio.EnsureRunning();
 
-            SetMasterVolume(GetMasterVolume());
-            SetMusicVolume(GetMusicVolume());
-            SetSFXVolume(GetSFXVolume());
+            SetMasterVolume(ReadVolume(MasterVolumeKey));
+            SetMusicVolume(ReadVolume(MusicVolumeKey));
+            SetSFXVolume(ReadVolume(SfxVolumeKey));
 
             SceneManager.sceneLoaded += HandleSceneLoaded;
             UpdateMusicForScene(SceneManager.GetActiveScene().name);
@@ -50,8 +46,10 @@ namespace FPS
 
         private void EnsureFallbackAudioListener()
         {
-            if (fallbackAudioListener != null)
-                fallbackAudioListener.enabled = true;
+            // Only listen from the fallback when no scene camera already does (two listeners warn and double the audio).
+            foreach (var other in FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                if (other != fallbackAudioListener && other.enabled) { fallbackAudioListener.enabled = false; return; }
+            fallbackAudioListener.enabled = true;
         }
 
         protected override void OnDestroy()
@@ -62,6 +60,7 @@ namespace FPS
 
         private void HandleSceneLoaded(Scene scene, LoadSceneMode mode)
         {
+            EnsureFallbackAudioListener();
             if (mode == LoadSceneMode.Single)
                 UpdateMusicForScene(scene.name);
         }
@@ -69,10 +68,9 @@ namespace FPS
         // Nhạc nền chỉ chạy ở menu/lobby; vào gameplay thì dừng để nhường ambience/SFX.
         private void UpdateMusicForScene(string sceneName)
         {
-            if (musicSource == null) return;
 
             bool wantsMusic = sceneName == "MainMenu" || sceneName == "LobbyScene";
-            if (wantsMusic && menuMusic != null)
+            if (wantsMusic)
             {
                 if (musicSource.clip != menuMusic || !musicSource.isPlaying)
                 {
@@ -89,7 +87,7 @@ namespace FPS
         private bool TrySetMixerParameter(string parameter, float value)
         {
             // AudioMixer.SetFloat logs an error when the parameter is not exposed.
-            return audioMixer != null && audioMixer.GetFloat(parameter, out _)
+            return audioMixer.GetFloat(parameter, out _)
                 && audioMixer.SetFloat(parameter, value);
         }
 
@@ -143,22 +141,6 @@ namespace FPS
             float position = NormalizeVolume(value);
             PlayerPrefs.SetFloat(key + VolumePreferenceVersion, position);
             return position;
-        }
-
-        public float GetSFXVolume() => ReadVolume(SfxVolumeKey);
-        public float GetMusicVolume() => ReadVolume(MusicVolumeKey);
-        public float GetMasterVolume() => ReadVolume(MasterVolumeKey);
-
-        public void ResetToDefault()
-        {
-            SetSFXVolume(DefaultVolume);
-            SetMusicVolume(DefaultVolume);
-            SetMasterVolume(DefaultVolume);
-        }
-
-        public void SaveSettings()
-        {
-            PlayerPrefs.Save();
         }
     }
 }

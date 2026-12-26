@@ -4,19 +4,12 @@ using UnityEngine.AI;
 
 namespace FPS
 {
-    internal enum SpawnResult { Pending, Selected, DeferredOverload, NoGeometry }
-    internal readonly struct SpawnPlan
-    {
-        public readonly DirectorSpawnAnchor Anchor;
-        public readonly Vector3 Position, Lane;
-        public readonly PlayerHealth Target;
-        public readonly float Seconds;
-        public SpawnPlan(DirectorSpawnAnchor anchor, Vector3 position, Vector3 lane, PlayerHealth target, float seconds)
-        { Anchor = anchor; Position = position; Lane = lane; Target = target; Seconds = seconds; }
-    }
-
     public sealed partial class DirectorSpawnService
     {
+        // A shorter run than this gives no time to turn round and aim.
+        private const float ComfortableArrivalSeconds = 9f;
+        // A lane used recently is less likely to be used again.
+        private const float LaneMemorySeconds = 20f;
         private readonly Vector3[] route = new Vector3[128];
         private readonly List<PlayerHealth> roster = new(4);
         private readonly List<PlayerHealth> previousRoster = new(4);
@@ -94,7 +87,7 @@ namespace FPS
             return false;
         }
 
-        private void Score(DirectorSpawnAnchor anchor, Vector3 point, int preferred)
+        private void Score(DirectorSpawnAnchor anchor, Vector3 point)
         {
             float shortest = float.PositiveInfinity, bestCost = float.PositiveInfinity;
             SpawnPlan choice = default;
@@ -112,7 +105,7 @@ namespace FPS
                 var profile = PlayerProfiler.Instance?.GetProfileByTransform(actor.transform);
                 int crowd = AIDirector.Instance?.LocalThreats(actor) ?? 0;
                 float cost = eta + Mathf.Min(2, .55f * (crowd + approaching[i]))
-                    - .5f * (profile?.recentCombat.Advantage(Time.time) ?? 0) - (preferred >= 0 && profile?.playerIndex == preferred ? .25f : 0);
+                    - .5f * (profile?.recentCombat.Advantage(Time.time) ?? 0);
                 if (cost >= bestCost) continue;
                 bestCost = cost;
                 choice = new SpawnPlan(anchor, point, lane, actor, eta);
@@ -123,9 +116,10 @@ namespace FPS
             int index = roster.IndexOf(choice.Target);
             float score = bestCost - choice.Seconds + .4f * assigned[index]
                 + .08f * Mathf.Max(0, choice.Seconds - 12f)
-                + (roster.Count > 1 ? .4f * Mathf.Max(0, 6f - choice.Seconds) : 0f) + Random.value / anchor.SelectionWeight;
+                + Mathf.Max(0, ComfortableArrivalSeconds - choice.Seconds) + Random.value / anchor.SelectionWeight;
             for (int k = 0; k < Mathf.Min(recentCount, recent.Length); k++)
-                if (Time.time - recent[k].time < 3 && (recent[k].lane - choice.Lane).sqrMagnitude <= 9) score += 1.5f;
+                if ((recent[k].lane - choice.Lane).sqrMagnitude <= 9)
+                    score += 1.5f * Mathf.Max(0, 1 - (Time.time - recent[k].time) / LaneMemorySeconds);
             if (haveBest && score >= bestScore) return;
             bestScore = score; best = choice; haveBest = true; plannedAt = Time.time;
         }
@@ -136,7 +130,7 @@ namespace FPS
             return a;
         }
 
-        internal SpawnResult Plan(DirectorSpawnAnchorType types, out SpawnPlan result, int preferred = -1)
+        internal SpawnResult Plan(DirectorSpawnAnchorType types, out SpawnPlan result)
         {
             result = default;
             var campaign = CampaignMissionController.Instance;
@@ -176,7 +170,7 @@ namespace FPS
                 if (pathsUsed + roster.Count > 4) return SpawnResult.Pending;
                 var anchor = anchors[(first + stride * cursor++) % anchors.Count];
                 if (anchor == null || (anchor.AnchorTypes & types) == 0 || !CheckSite(anchor, out var point)) continue;
-                Score(anchor, point, preferred);
+                Score(anchor, point);
                 if (evaluatedSites >= 6 || relocating && haveBest) break;
             }
             if (!relocating && haveBest && pathsUsed >= 4) { cursor = anchors.Count; return SpawnResult.Pending; }

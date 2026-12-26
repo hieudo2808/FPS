@@ -48,28 +48,17 @@ namespace FPS
             tipLabel.text = nextTip;
             SetStatus(LoadingStatus);
             content.SetActive(true);
+            Cursor.visible = false;
             enabled = true;
             BlockNavigation();
         }
 
         /// <summary>Shows the session's loading stage next to the spinner.</summary>
-        public void SetStatus(string status)
-        {
-            if (statusLabel == null || statusLabel.text == status) return;
-            statusLabel.text = status;
-            // The status group is pinned to the bottom-right corner. Widen it leftward for longer text,
-            // so the spinner stays beside the words instead of under them.
-            if (statusLabel.transform.parent is not RectTransform group) return;
-            if (authoredStatusWidth < 0f) authoredStatusWidth = group.rect.width;
-            float spinnerColumn = authoredStatusWidth - statusLabel.rectTransform.rect.width;
-            float needed = statusLabel.GetPreferredValues(status).x + spinnerColumn;
-            group.SetSizeWithCurrentAnchors(RectTransform.Axis.Horizontal, Mathf.Max(authoredStatusWidth, needed));
-        }
-
-        private float authoredStatusWidth = -1f;
+        public void SetStatus(string status) => statusLabel.text = status;
 
         public void Hide()
         {
+            if (IsVisible) Cursor.visible = true;
             content.SetActive(false);
             RestoreNavigation();
             enabled = false;

@@ -68,7 +68,10 @@ namespace FPS.Tests.IpCredits
                 var stowed = AddChild(root, "Stowed").AddComponent<Image>();
                 Set(hud, "weaponIcon", equipped);
                 Set(hud, "unusedWeaponIcon", stowed);
-                var update = typeof(HUDManager).GetMethod("UpdateWeaponVisuals", InstancePrivate);
+                Set(hud, "equippedWeaponFade", AddChild(root, "Fade").AddComponent<Image>());
+                foreach (var label in new[] { "weaponNameText", "unusedWeaponNameText", "primaryKeyLabel", "secondaryKeyLabel" })
+                    Set(hud, label, AddChild(root, label).AddComponent(typeof(HUDManager).GetField("weaponNameText", InstancePrivate).FieldType));
+                var update = typeof(HudWeaponPanel).GetMethod("UpdateWeaponVisuals", InstancePrivate);
 
                 var first = AddChild(root, "Sidearm").AddComponent<Weapon>();
                 var second = AddChild(root, "Marksman").AddComponent<Weapon>();
@@ -77,15 +80,15 @@ namespace FPS.Tests.IpCredits
 
                 var classic = Resources.Load<Sprite>("HudSkin/Selected/Classic");
                 var warden = Resources.Load<Sprite>("HudSkin/Selected/Warden");
-                Set(hud, "currentWeapon", first);
-                Set(hud, "unusedWeapon", second);
-                update.Invoke(hud, null);
+                Set(hud.Weapons, "currentWeapon", first);
+                Set(hud.Weapons, "unusedWeapon", second);
+                update.Invoke(hud.Weapons, null);
                 Assert.That(equipped.sprite, Is.SameAs(classic));
                 Assert.That(stowed.sprite, Is.SameAs(warden));
 
-                Set(hud, "currentWeapon", second);
-                Set(hud, "unusedWeapon", first);
-                update.Invoke(hud, null);
+                Set(hud.Weapons, "currentWeapon", second);
+                Set(hud.Weapons, "unusedWeapon", first);
+                update.Invoke(hud.Weapons, null);
                 Assert.That(equipped.sprite, Is.SameAs(warden));
                 Assert.That(stowed.sprite, Is.SameAs(classic));
             }
@@ -121,10 +124,6 @@ namespace FPS.Tests.IpCredits
                 InteractionPromptView.Parse((string)prompt.Invoke(pickup, new object[] { manager }), out _, out var pickupLabel);
                 Assert.That(pickupLabel, Is.EqualTo("Pick up " + label));
 
-                Set(pickup, "pickupType", PickupType.Ammo);
-                Set(pickup, "ammoWeapon", LoadWeapon(key));
-                InteractionPromptView.Parse(pickup.GetInteractText(), out _, out var ammoLabel);
-                Assert.That(ammoLabel, Does.StartWith(label + " AMMO"));
             }
             finally
             {

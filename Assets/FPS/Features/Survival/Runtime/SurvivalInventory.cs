@@ -15,6 +15,7 @@ namespace FPS
         private readonly NetworkVariable<GrenadeThrowState> throwState = new();
         private readonly NetworkVariable<bool> grenadeAiming = new();
         private bool ownerAiming, waitingForAim, waitingForThrow;
+        private float grenadeRaisedAt;
         private uint ownerAimRequest, ownerThrowRequest;
         private readonly RaycastHit[] grenadeCastHits = new RaycastHit[16];
         private Vector3 pendingThrowDirection;
@@ -45,6 +46,7 @@ namespace FPS
         public bool IsBusy => IsUsingItem || IsThrowing;
         public bool IsGrenadeAiming => IsOwner ? ownerAiming : grenadeAiming.Value;
         public bool BlocksWeapon => IsBusy || (IsServer ? grenadeAiming.Value : IsGrenadeAiming) || (IsOwner && waitingForThrow);
+        internal bool IsGrenadeRaised => Time.time >= grenadeRaisedAt;
         internal bool OwnsGrenadeCombatInput => ownerAiming || waitingForThrow || IsThrowing;
         internal bool ShowsHeldGrenade => IsGrenadeAiming || (IsOwner && waitingForThrow);
         internal bool IsBeforeGrenadeRelease => IsThrowing && ServerNow < ThrowState.ReleaseAt;
@@ -136,6 +138,7 @@ namespace FPS
             if (!IsSpawned || !IsOwner || ownerAiming == active) return;
             if (active && (!CanAct() || IsBusy || waitingForThrow || projectilePrefab == null || ThrowableCount == 0)) return;
             ownerAiming = active;
+            grenadeRaisedAt = Time.time + (throwDefinition != null ? throwDefinition.raiseDuration : 0f);
             waitingForAim = true;
             ownerAimRequest = NextRequest();
             SetGrenadeAimServerRpc(active, ownerAimRequest);
@@ -258,8 +261,6 @@ namespace FPS
             return target == this || ((target.transform.position - transform.position).sqrMagnitude <= 9f
                 && SurvivalDamage.HasLineOfSight(transform.position + Vector3.up, target.transform.position + Vector3.up, transform, target.transform));
         }
-        public void CancelUse() { if (IsOwner && IsSpawned) CancelUseServerRpc(); }
-        [ServerRpc] private void CancelUseServerRpc() => CancelUseServer();
         public void CancelUseServer()
         {
             if (!IsServer) return;
@@ -311,7 +312,7 @@ namespace FPS
             throwReleased = false;
         }
         [ClientRpc] private void ThrowFeedbackClientRpc() { GetComponent<SurvivalPresentation>()?.PlayThrow(); }
-        [ClientRpc] private void CompleteUseClientRpc(Vector3 point, ConsumableKind kind) => SurvivalEffects.Medical(point, kind);
+        [ClientRpc] private void CompleteUseClientRpc(Vector3 point, ConsumableKind kind) => SurvivalEffects.Medical(point);
         public void Capture(ref PlayerRuntimeSnapshot snapshot)
         {
             snapshot.survivalInventoryVersion = 2;
@@ -332,6 +333,49 @@ namespace FPS
             MedkitCount.Value = Mathf.Max(0, snapshot.medkitCount);
             AntidoteCount.Value = Mathf.Max(0, snapshot.antidoteCount);
             SelectedThrowable.Value = snapshot.selectedThrowable == ThrowableKind.Incendiary ? ThrowableKind.Incendiary : ThrowableKind.Frag;
+        }
+    }
+
+    // One replicated value keeps kind and all action timestamps coherent on remote peers.
+    public struct GrenadeThrowState : INetworkSerializable, IEquatable<GrenadeThrowState>
+    {
+        public bool Active;
+        public uint Sequence;
+        public ThrowableKind Kind;
+        public double StartedAt, ReleaseAt, EndsAt;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref Active);
+            serializer.SerializeValue(ref Sequence);
+            serializer.SerializeValue(ref Kind);
+            serializer.SerializeValue(ref StartedAt);
+            serializer.SerializeValue(ref ReleaseAt);
+            serializer.SerializeValue(ref EndsAt);
+        }
+
+        public bool Equals(GrenadeThrowState other) => Active == other.Active && Sequence == other.Sequence
+            && Kind == other.Kind && StartedAt == other.StartedAt && ReleaseAt == other.ReleaseAt && EndsAt == other.EndsAt;
+    }
+
+    public static class SurvivalRules
+    {
+        public static bool IsNewer(uint sequence, uint previous) => unchecked((int)(sequence - previous)) > 0;
+        public static int Capacity(PickupType kind) => kind switch
+        {
+            PickupType.FragGrenade or PickupType.IncendiaryGrenade => int.MaxValue,
+            PickupType.Medkit or PickupType.Antidote => int.MaxValue,
+            _ => 0
+        };
+        public static bool CanAdd(PickupType type, int count, int amount) => count >= 0 && amount > 0 && amount <= Capacity(type) - count;
+        public static float FragDamage(float distance) => distance > 4f || !float.IsFinite(distance) ? 0f : Mathf.Lerp(100f, 25f, Mathf.Clamp01(distance / 4f));
+        public static float UseDuration(ConsumableKind kind, bool self) => kind == ConsumableKind.Medkit ? (self ? 4f : 2.5f) : (self ? 5f : 3f);
+        public static bool ValidThrowDirection(Vector3 direction, Vector3 forward)
+        {
+            if (!float.IsFinite(direction.x) || !float.IsFinite(direction.y) || !float.IsFinite(direction.z) || direction.sqrMagnitude < .5f || direction.sqrMagnitude > 1.5f) return false;
+            // Allow near-vertical pitch. Yaw must agree with the server movement heading.
+            Vector3 planar = Vector3.ProjectOnPlane(direction, Vector3.up);
+            return planar.sqrMagnitude < .02f || Vector3.Dot(planar.normalized, Vector3.ProjectOnPlane(forward, Vector3.up).normalized) >= -.25f;
         }
     }
 }

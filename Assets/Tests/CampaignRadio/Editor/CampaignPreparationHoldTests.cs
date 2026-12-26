@@ -24,22 +24,23 @@ namespace FPS.Tests
             Assert.That((byte)CampaignResult.AmmoUnavailable, Is.EqualTo(11));
             Assert.That((byte)CampaignResult.MissingSelection, Is.EqualTo(12));
             Assert.That((byte)CampaignResult.OutsidePreparation, Is.EqualTo(13));
-            Assert.That(Enum.GetValues(typeof(CampaignResult)).Cast<CampaignResult>().Max(v => (byte)v), Is.EqualTo(13));
+            Assert.That((byte)CampaignResult.InterruptedByDamage, Is.EqualTo(14));
+            Assert.That((byte)CampaignResult.InterruptedByShot, Is.EqualTo(15));
+            Assert.That(Enum.GetValues(typeof(CampaignResult)).Cast<CampaignResult>().Max(v => (byte)v), Is.EqualTo(15));
         }
 
         [Test]
         public void MessageNamesTheAreaAndColoursOnlyTheActionWithTheAccent()
         {
             var accent = new Color32(233, 166, 76, 255);
-            string text = CampaignHUD.OutsidePreparationMessage(accent);
+            string text = CampaignHudInteraction.OutsidePreparationMessage(accent);
             Assert.That(text, Is.EqualTo("Not in the preparation area. <color=#E9A64C>Step closer and try again.</color>"));
             Assert.That(Regex.Matches(text, "<[^>]+>").Count, Is.EqualTo(2), "one colour span, no other rich-text tags");
-            Assert.That(CampaignTextHighlight.StripRichText(text), Is.EqualTo("Not in the preparation area. Step closer and try again."));
 
             var theme = SelectedUiTheme.Current;
             Assert.That(theme, Is.Not.Null);
             StringAssert.Contains("<color=#" + ColorUtility.ToHtmlStringRGB(theme.Accent) + ">Step closer",
-                CampaignHUD.OutsidePreparationMessage(theme.Accent));
+                CampaignHudInteraction.OutsidePreparationMessage(theme.Accent));
         }
     }
 }

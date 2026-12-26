@@ -1,6 +1,6 @@
 using Unity.Netcode;
-using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine;
 
 namespace FPS
 {
@@ -9,7 +9,10 @@ namespace FPS
     {
         private const float MouseDegreesPerUnit = 0.07f;
         private const float DamageShakeSeconds = .18f;
+        private const float FullArmsTurnRate = 200f;
         private static readonly int AnimBobWeight = Animator.StringToHash("BobWeight");
+        private static readonly int AnimTurnX = Animator.StringToHash("TurnX");
+        private static readonly int AnimTurnY = Animator.StringToHash("TurnY");
 
         [Header("Rotation Limits")]
         [SerializeField] private float minRotationX = -90f;
@@ -20,8 +23,8 @@ namespace FPS
         [SerializeField] private Camera weaponCam;
 
         [Header("Head Bob")]
+        [Tooltip("Moves the first-person arms only. The camera stays still.")]
         [SerializeField] private Animator headBobAnimator;
-        [SerializeField] private bool enableHeadBob = true;
 
         private float xRotation = 0f;
         private float yRotation = 0f;
@@ -32,6 +35,7 @@ namespace FPS
         private PlayerMovement playerMovement;
         private PlayerHealth playerHealth;
         private WeaponManager weaponManager;
+        private Vector2 lookRate;
         private Vector2 cosmeticRecoil;
         private Vector2 damageTiltPeak;
         private float damageTiltStart = float.NegativeInfinity;
@@ -40,20 +44,17 @@ namespace FPS
         private bool lookConstrained;
         private float constraintYaw, constraintHalfYaw, constraintMinPitch, constraintMaxPitch;
         private Vector3 lookOffset;
+        public Vector2 RecoilSeparation => recoilController != null ? recoilController.CameraSeparation : Vector2.zero;
         public Vector3 AimDirection => transform.TransformDirection(Quaternion.Euler(xRotation, 0f, 0f) * Vector3.forward);
 
         public static MouseMovement LocalInstance { get; private set; }
 
         public float Sensitivity => mouseSensitivity;
-        public float MinSensitivity => SettingsManager.MinMouseSensitivity;
-        public float MaxSensitivity => SettingsManager.MaxMouseSensitivity;
         public float YRotation => yRotation;
         internal void SetCampaignYaw(float yaw) => yRotation = yaw;
         public float XRotation => xRotation;
-        public float LookSensitivityMultiplier => lookSensitivityMultiplier;
 
         public Camera BodyCam => bodyCam;
-        public bool LookConstrained => lookConstrained;
 
         /// <summary>
         /// Limit the look while lying down: yaw within <paramref name="halfYaw"/> of <paramref name="centerYaw"/>,
@@ -206,8 +207,10 @@ namespace FPS
 
             if (UiStateStack.LeavingGameplay || InputManager.GameplayInputBlocked)
             {
-                Cursor.visible = true;
-                Cursor.lockState = CursorLockMode.None;
+                // A cutscene blocks input too, but only an open menu needs the pointer.
+                bool pointer = UiStateStack.LeavingGameplay || !InputManager.CinematicInputBlocked || UiStateStack.Top != UiScreen.Gameplay;
+                Cursor.visible = pointer;
+                Cursor.lockState = pointer ? CursorLockMode.None : CursorLockMode.Locked;
                 return;
             }
 
@@ -231,6 +234,7 @@ namespace FPS
             Vector2 rotationDelta = fromStick
                 ? StickLookDelta(lookDelta, Time.deltaTime) * lookSensitivityMultiplier
                 : lookDelta * (mouseSensitivity * MouseDegreesPerUnit * lookSensitivityMultiplier);
+            lookRate = rotationDelta / Mathf.Max(Time.deltaTime, 0.0001f);
             float mouseX = rotationDelta.x;
             float mouseY = rotationDelta.y;
 
@@ -262,7 +266,6 @@ namespace FPS
             return new Vector2(beforePitch - xRotation, yawOffset);
         }
 
-        public void SetCosmeticRecoil(float pitch) => SetCosmeticRecoil(new Vector2(pitch, 0));
         public void SetCosmeticRecoil(Vector2 offset) => cosmeticRecoil = offset;
 
         /// <summary>Starts a short cosmetic hit reaction in the direction of the impact.</summary>
@@ -278,7 +281,7 @@ namespace FPS
         {
             if (!shakeOnDamage || elapsed >= DamageShakeSeconds) return 0f;
             float fade = 1f - elapsed / DamageShakeSeconds;
-            return 3f * fade * Mathf.Sin(elapsed * 12f * 2f * Mathf.PI);
+            return 1.2f * fade * Mathf.Sin(elapsed * 12f * 2f * Mathf.PI);
         }
 
         private void LateUpdate()
@@ -294,27 +297,32 @@ namespace FPS
         {
             if (headBobAnimator == null || !headBobAnimator.isActiveAndEnabled) return;
 
-            float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
-            bool isAlive = playerHealth == null || playerHealth.LifeState == PlayerLifeState.Alive;
-            bool active = enableHeadBob && motionScale > 0f && isAlive && !lookConstrained && !InputManager.GameplayInputBlocked
-                && playerMovement != null && playerMovement.IsGrounded && playerMovement.PlanarSpeed >= 0.15f;
+            Vector2 turn = Vector2.ClampMagnitude(lookRate / FullArmsTurnRate, 1f);
+            lookRate = Vector2.zero;
 
-            float target = 0f;
-            if (active)
+            float motionScale = SettingsManager.HasInstance ? SettingsManager.Instance.MotionScale : 1f;
+            float bobScale = SettingsManager.HasInstance ? SettingsManager.Instance.HeadBob : SettingsManager.DefaultHeadBob;
+            bool isAlive = playerHealth == null || playerHealth.LifeState == PlayerLifeState.Alive;
+            bool moving = playerMovement != null && playerMovement.IsGrounded && playerMovement.PlanarSpeed >= 0.15f;
+
+            float strength = 0f;
+            float bob = 0f;
+            if (isAlive && !lookConstrained && !InputManager.GameplayInputBlocked)
             {
                 Weapon activeWeapon = weaponManager != null && weaponManager.CurrentWeapon != null
                     ? weaponManager.CurrentWeapon.GetComponent<Weapon>()
                     : null;
-                bool scoped = activeWeapon != null && activeWeapon.IsAiming && activeWeapon.Data != null && activeWeapon.Data.showScopeOverlay;
-                if (!scoped)
-                {
-                    float aim = activeWeapon != null ? activeWeapon.AimBlend : 0f;
-                    float speedNorm = Mathf.Clamp01(playerMovement.PlanarSpeed / Mathf.Max(0.1f, playerMovement.MaxMoveSpeed));
-                    target = (playerMovement.IsSprinting && aim < 0.25f ? 1f : speedNorm * 0.5f) * Mathf.Lerp(1f, 0.15f, aim) * motionScale;
-                }
+                float aim = activeWeapon != null ? activeWeapon.AimBlend : 0f;
+                strength = Mathf.Lerp(1f, 0.15f, aim) * motionScale * bobScale;
+                if (moving)
+                    bob = playerMovement.IsSprinting && aim < 0.25f
+                        ? 1f
+                        : Mathf.Clamp01(playerMovement.PlanarSpeed / Mathf.Max(0.1f, playerMovement.MaxMoveSpeed));
             }
 
-            headBobAnimator.SetFloat(AnimBobWeight, target, 0.1f, Time.deltaTime);
+            headBobAnimator.SetFloat(AnimBobWeight, bob * strength, 0.1f, Time.deltaTime);
+            headBobAnimator.SetFloat(AnimTurnX, turn.x * strength, 0.1f, Time.deltaTime);
+            headBobAnimator.SetFloat(AnimTurnY, turn.y * strength, 0.1f, Time.deltaTime);
         }
 
         private void ApplyLookConstraint()
@@ -373,17 +381,6 @@ namespace FPS
             mouseSensitivity = SettingsManager.NormalizeSensitivity(newSensitivity);
         }
 
-        public void SetSensitivityNormalized(float normalized01)
-        {
-            float newSens = Mathf.Lerp(MinSensitivity, MaxSensitivity, normalized01);
-            SetSensitivity(newSens);
-        }
-
-        public float GetSensitivityNormalized()
-        {
-            return Mathf.InverseLerp(MinSensitivity, MaxSensitivity, mouseSensitivity);
-        }
-
         private void SubscribeToSettings()
         {
             if (!IsOwner || subscribedToSettings)
@@ -409,5 +406,49 @@ namespace FPS
             SettingsManager.Instance.OnSensitivityChanged -= ApplySettingsSensitivity;
             subscribedToSettings = false;
         }
+    }
+
+    /// <summary>
+    /// SA plan A4: the camera leans away from a hit and recovers. A hit from the left rolls the head right,
+    /// from behind pitches it forward (down), from the front back (up). Presentation only: aim uses the
+    /// gameplay pitch and yaw, never this offset.
+    /// </summary>
+    public static class DamageTilt
+    {
+        public const float RollDegrees = 2.5f;
+        public const float PitchDegrees = 1.25f;
+        public const float MaxDegrees = 3.5f;
+        public const float AttackSeconds = .05f;
+        public const float RecoverSeconds = .35f;
+        public const float HeavyStrength = 1.5f;
+
+        /// <summary>
+        /// Peak offset in degrees: x is pitch (positive looks up, like weapon recoil), y is camera roll
+        /// (positive tilts the view left). A hit without a source only nods the head up.
+        /// </summary>
+        public static Vector2 Peak(Vector3 right, Vector3 forward, Vector3 toSource, bool hasSource, float strength = 1f)
+        {
+            toSource.y = 0f;
+            if (!hasSource || toSource.sqrMagnitude < .0001f)
+                return new Vector2(PitchDegrees * strength, 0f);
+            Vector3 direction = toSource.normalized;
+            float side = Vector3.Dot(right.normalized, direction);
+            float front = Vector3.Dot(forward.normalized, direction);
+            var peak = new Vector2(front * PitchDegrees, side * RollDegrees) * strength;
+            return Vector2.ClampMagnitude(peak, MaxDegrees);
+        }
+
+        /// <summary>0 → 1 over a short attack, then eases back to 0 (fast at first, settling slowly).</summary>
+        public static float Envelope(float elapsed)
+        {
+            if (elapsed < 0f) return 0f;
+            if (elapsed < AttackSeconds) return elapsed / AttackSeconds;
+            float t = (elapsed - AttackSeconds) / RecoverSeconds;
+            return t >= 1f ? 0f : (1f - t) * (1f - t);
+        }
+
+        /// <summary>A normal bite (about a tenth of max health) is 1; a heavy blow (30 % or more) is 1.5.</summary>
+        public static float Strength(float amount, float maxHealth) =>
+            maxHealth <= 0f ? 1f : Mathf.Lerp(1f, HeavyStrength, Mathf.InverseLerp(.12f, .3f, amount / maxHealth));
     }
 }

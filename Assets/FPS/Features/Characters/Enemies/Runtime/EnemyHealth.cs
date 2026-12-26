@@ -12,7 +12,6 @@ namespace FPS
 
         [Header("Death Settings")]
         [SerializeField] private float destroyDelay = 3f;
-        [SerializeField] private bool usePooling = true;
 
         // FIX 2: NetworkVariable để client biết HP hiện tại
         // Cần cho health bar UI, hit feedback, death visual, v.v.
@@ -35,9 +34,7 @@ namespace FPS
             NetworkVariableWritePermission.Server
         );
 
-        private EnemyAI enemyAI;
         private float originalMaxHealth;
-        private DamageInfo lastDamageInfo;
         private float localCurrentHealth;
         private bool localIsDead;
 
@@ -56,15 +53,8 @@ namespace FPS
         public bool IsDead => HasBoundNetworkState ? isDead.Value : localIsDead;
         public float PartyHealthScale { get; private set; } = 1f;
 
-        // Event để UI hoặc các script khác subscribe
-        public event System.Action<float, float> OnHealthChanged; // (current, max)
         public event System.Action<DamageInfo> OnDamageApplied;
-        public event System.Action OnDied;
         public event System.Action OnDeathServer;
-
-        // ==========================================
-        // INITIALIZATION
-        // ==========================================
 
         // FIX 3: Start() chỉ cache component, KHÔNG init state network
         // Tránh race condition với OnNetworkSpawn
@@ -73,14 +63,10 @@ namespace FPS
             originalMaxHealth = maxHealth;
             localCurrentHealth = maxHealth;
             localIsDead = false;
-            enemyAI = GetComponent<EnemyAI>();
         }
 
         public override void OnNetworkSpawn()
         {
-            // Subscribe để update UI/visual trên tất cả client
-            currentHealth.OnValueChanged += HandleHealthChanged;
-            networkMaxHealth.OnValueChanged += HandleMaxHealthChanged;
             isDead.OnValueChanged += HandleDeathChanged;
 
             // FIX 3: Chỉ server khởi tạo state
@@ -90,57 +76,23 @@ namespace FPS
                 currentHealth.Value = maxHealth;
                 isDead.Value = false;
             }
-
-            OnHealthChanged?.Invoke(CurrentHealth, MaxHealth);
         }
 
         public override void OnNetworkDespawn()
         {
-            currentHealth.OnValueChanged -= HandleHealthChanged;
-            networkMaxHealth.OnValueChanged -= HandleMaxHealthChanged;
             isDead.OnValueChanged -= HandleDeathChanged;
             PartyHealthScale = 1f;
         }
 
-        // ==========================================
-        // HEALTH CHANGE CALLBACKS (chạy trên tất cả client)
-        // ==========================================
-
-        private void HandleHealthChanged(float previous, float current)
-        {
-            OnHealthChanged?.Invoke(current, MaxHealth);
-        }
-
-        private void HandleMaxHealthChanged(float previous, float current)
-        {
-            OnHealthChanged?.Invoke(CurrentHealth, current);
-        }
-
         private void HandleDeathChanged(bool previous, bool current)
         {
-            if (current && !previous)
-            {
-                // Trigger visual death trên tất cả client
-                OnDied?.Invoke();
-                HandleDeathVisual();
-            }
-        }
-
-        private void HandleDeathVisual()
-        {
             // Disable collider trên tất cả client để không block raycast
-            Collider col = GetComponent<Collider>();
-            if (col != null)
+            if (current && !previous && TryGetComponent<Collider>(out var col))
                 col.enabled = false;
-
-            // Trigger animation die, ragdoll, v.v. ở đây nếu cần
         }
 
-        // ==========================================
         // DAMAGE: Only server-authoritative gameplay code may call TakeDamage.
         // WeaponFireHandler.RequestFireServerRpc validates the shot and looks up damage from WeaponData.
-        // ==========================================
-
         // Gọi trực tiếp từ server-side code (EnemyAI, trap, explosion, v.v.)
         public void TakeDamage(float damage)
         {
@@ -153,7 +105,6 @@ namespace FPS
             if (!CanMutateAuthoritativeState) return;
             if (IsDead || damageInfo.amount <= 0f) return;
 
-            lastDamageInfo = damageInfo;
             TakeDamageInternal(damageInfo);
         }
 
@@ -168,31 +119,12 @@ namespace FPS
             var source = PlayerProfiler.Instance?.GetProfileByClientId(damageInfo.attackerClientId);
             if (source != null && (damageInfo.attackerSessionId == 0 || source.stablePlayerId.Value == damageInfo.attackerSessionId))
                 source.recentCombat.Credit(Time.time, appliedDamage);
-            OnDamageApplied?.Invoke(CopyWithAmount(damageInfo, appliedDamage));
-            GameLog.Info(() => $"[EnemyHealth] {gameObject.name} took {appliedDamage} damage. HP: {CurrentHealth}/{MaxHealth}");
+            damageInfo.amount = appliedDamage;
+            OnDamageApplied?.Invoke(damageInfo);
 
             if (CurrentHealth <= 0f)
                 Die();
         }
-
-        private static DamageInfo CopyWithAmount(DamageInfo source, float amount)
-        {
-            return new DamageInfo(
-                amount,
-                source.attackerClientId,
-                source.attackerPlayerIndex,
-                source.hitPoint,
-                source.isHeadshot,
-                source.reactionTime,
-                source.damageType,
-                source.hitZone,
-                source.damageMultiplier,
-                source.sourcePosition, source.attackerSessionId, source.commonMelee);
-        }
-
-        // ==========================================
-        // SET MAX HEALTH — FIX 1: Chỉ server được scale HP
-        // ==========================================
 
         internal void SetPartyHealthScale(float partyHealthScale)
         {
@@ -209,15 +141,9 @@ namespace FPS
                 networkMaxHealth.Value = maxHealth;
 
             SetCurrentHealth(maxHealth);
-            if (!HasBoundNetworkState)
-                OnHealthChanged?.Invoke(localCurrentHealth, maxHealth);
 
             GameLog.Info(() => $"[EnemyHealth] {gameObject.name} maxHealth scaled to {MaxHealth}");
         }
-
-        // ==========================================
-        // DEATH
-        // ==========================================
 
         private void Die()
         {
@@ -229,56 +155,21 @@ namespace FPS
 
             OnDeathServer?.Invoke();
             AIDirector.Instance?.OnZombieDied();
-            PlayerProfiler.Instance?.ReportKill(lastDamageInfo, transform.position);
 
-            NetworkObject netObj = GetComponent<NetworkObject>();
-            if (netObj != null && netObj.IsSpawned)
-            {
-                StartCoroutine(DespawnRoutine(netObj, destroyDelay));
-            }
-            else if (CanUseLocalPooling())
-            {
-                Invoke(nameof(ReturnToPool), destroyDelay);
-            }
-            else
-            {
-                Destroy(gameObject, destroyDelay);
-            }
+            StartCoroutine(LeaveAfterDeath());
         }
 
-        // FIX 4: Check đầy đủ trước khi Despawn để tránh crash
-        private IEnumerator DespawnRoutine(NetworkObject netObj, float delay)
+        private IEnumerator LeaveAfterDeath()
         {
-            yield return new WaitForSeconds(delay);
+            bool networked = IsSpawned;
+            yield return new WaitForSeconds(destroyDelay);
+            // Something else may have despawned the body during the delay.
+            if (networked && !IsSpawned) yield break;
 
-            // Object có thể đã bị destroy hoặc despawn từ nơi khác
-            if (this == null || netObj == null) yield break;
-            if (!netObj.IsSpawned) yield break;
-            if (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsServer) yield break;
-
-            if (usePooling && ZombiePoolManager.HasInstance)
-            {
-                ZombiePoolManager.Instance.ReturnZombie(gameObject);
-            }
-            else if (NetworkManager.Singleton.IsListening)
-            {
-                netObj.Despawn(true);
-            }
-            else
-            {
-                Destroy(gameObject);
-            }
+            if (ZombiePoolManager.HasInstance) ZombiePoolManager.Instance.ReturnZombie(gameObject);
+            else if (networked) NetworkObject.Despawn(true);
+            else Destroy(gameObject);
         }
-
-        private void ReturnToPool()
-        {
-            if (ZombiePoolManager.HasInstance)
-                ZombiePoolManager.Instance.ReturnZombie(gameObject);
-        }
-
-        // ==========================================
-        // UTILITY
-        // ==========================================
 
         public void ResetHealth()
         {
@@ -290,22 +181,6 @@ namespace FPS
             if (HasBoundNetworkState)
                 networkMaxHealth.Value = maxHealth;
             SetCurrentHealth(maxHealth);
-            CancelInvoke();
-        }
-
-        public void Heal(float amount)
-        {
-            if (!CanMutateAuthoritativeState) return;
-            if (IsDead) return;
-
-            SetCurrentHealth(Mathf.Min(CurrentHealth + amount, MaxHealth));
-        }
-
-        private bool CanUseLocalPooling()
-        {
-            return usePooling
-                && (NetworkManager.Singleton == null || !NetworkManager.Singleton.IsListening)
-                && ZombiePoolManager.HasInstance;
         }
 
         private void SetCurrentHealth(float value)

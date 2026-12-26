@@ -7,8 +7,10 @@ namespace FPS
     {
         public const string LayerName = "Grenade Throw";
         public const string StateName = "Throw";
+        public const string RaiseStateName = "Raise";
         public AnimationClip firstPersonClip;
         public AnimationClip thirdPersonClip;
+        [Min(.05f)] public float raiseDuration = .6f;
         [Min(.05f)] public float releaseTime = 1f / 3f;
         [Min(.1f)] public float duration = 1.25f;
         [Min(.01f)] public float blendIn = .08f;

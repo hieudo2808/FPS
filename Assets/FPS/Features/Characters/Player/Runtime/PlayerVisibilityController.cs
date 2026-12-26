@@ -11,30 +11,6 @@ namespace FPS
         GenericPathBound = 2
     }
 
-    [Serializable]
-    public sealed class ThirdPersonWeaponPresentation
-    {
-        [SerializeField] private WeaponData weaponData;
-        [SerializeField] private GameObject weaponObject;
-        [SerializeField] private Transform muzzlePoint;
-        [SerializeField] private RuntimeAnimatorController characterController;
-        [Tooltip(
-            "Select how the character Animator evaluates this weapon's clips. "
-            + "Generic Path Bound deliberately clears the Avatar so direct "
-            + "Transform curves can animate auxiliary weapon bones and hands.")]
-        [SerializeField] private ThirdPersonCharacterRigMode characterRigMode;
-        [Tooltip(
-            "Avatar restored for Authored Avatar mode. Keep this authored per "
-            + "presentation so switching away from a Generic weapon is deterministic.")]
-        [SerializeField] private Avatar characterAvatar;
-        public WeaponData WeaponData => weaponData;
-        public GameObject WeaponObject => weaponObject;
-        public Transform MuzzlePoint => muzzlePoint;
-        public RuntimeAnimatorController CharacterController => characterController;
-        public ThirdPersonCharacterRigMode CharacterRigMode => characterRigMode;
-        public Avatar CharacterAvatar => characterAvatar;
-    }
-
     public class PlayerVisibilityController : NetworkBehaviour
     {
         [Header("References")]
@@ -64,7 +40,6 @@ namespace FPS
             var camera = actor.GetComponent<MouseMovement>()?.BodyCam;
             return camera != null ? camera.transform.position : actor.position + Vector3.up * 1.6f;
         }
-        public GameObject[] FirstPersonWeaponSlots => firstPersonWeaponSlots;
         public GameObject[] ThirdPersonWeaponSlots => thirdPersonWeaponSlots;
         public ThirdPersonWeaponPresentation[] ThirdPersonWeaponPresentations => thirdPersonWeaponPresentations;
 
@@ -80,23 +55,13 @@ namespace FPS
             if (string.IsNullOrWhiteSpace(triggerName)) return;
             if (triggerName == "Reload" || triggerName == "Equip") SetThirdPersonAiming(false);
 
-            Animator animator = GetThirdPersonWeaponAnimator(GetCurrentWeaponIndex());
-            if (animator == null) return;
-
-            if (triggerName == "Reload" || triggerName == "Equip") ResetAnimatorTriggerIfPresent(animator, "Fire");
-            if (triggerName == "Reload") ResetAnimatorTriggerIfPresent(animator, "ReloadComplete");
-            if (triggerName == "Equip") ResetAnimatorTriggerIfPresent(animator, "EquipComplete");
-
-            int parameterHash = Animator.StringToHash(triggerName);
-            if (!HasParameter(animator, parameterHash, AnimatorControllerParameterType.Trigger)) return;
-            animator.ResetTrigger(parameterHash);
-            animator.SetTrigger(parameterHash);
+            AnimatorParameters.TriggerIfPresent(GetThirdPersonWeaponAnimator(GetCurrentWeaponIndex()), triggerName);
         }
 
         public void SetThirdPersonWeaponAnimationFloat(string parameterName, float value)
         {
             if (string.IsNullOrWhiteSpace(parameterName)) return;
-            SetAnimatorFloatIfPresent(GetThirdPersonWeaponAnimator(GetCurrentWeaponIndex()), parameterName, value);
+            AnimatorParameters.SetFloat(GetThirdPersonWeaponAnimator(GetCurrentWeaponIndex()), parameterName, value);
         }
 
         public void SetThirdPersonAiming(bool aiming)
@@ -200,8 +165,8 @@ namespace FPS
         private void ApplyThirdPersonAiming()
         {
             if (weaponManager == null) weaponManager = GetComponent<WeaponManager>();
-            SetAnimatorBoolIfPresent(weaponManager != null ? weaponManager.CharacterAnimation : null, "Aiming", thirdPersonAiming);
-            SetAnimatorBoolIfPresent(GetThirdPersonWeaponAnimator(GetCurrentWeaponIndex()), "Aiming", thirdPersonAiming);
+            AnimatorParameters.SetBool(weaponManager != null ? weaponManager.CharacterAnimation : null, "Aiming", thirdPersonAiming);
+            AnimatorParameters.SetBool(GetThirdPersonWeaponAnimator(GetCurrentWeaponIndex()), "Aiming", thirdPersonAiming);
         }
 
         private void ApplyCharacterAnimationProfile(ThirdPersonWeaponPresentation presentation)
@@ -232,32 +197,6 @@ namespace FPS
             }
         }
 
-        private static bool HasParameter(Animator animator, int hash, AnimatorControllerParameterType type)
-        {
-            if (animator == null || !animator.isActiveAndEnabled || animator.runtimeAnimatorController == null) return false;
-            foreach (AnimatorControllerParameter p in animator.parameters)
-                if (p.nameHash == hash && p.type == type) return true;
-            return false;
-        }
-
-        private static void ResetAnimatorTriggerIfPresent(Animator animator, string triggerName)
-        {
-            int hash = Animator.StringToHash(triggerName);
-            if (HasParameter(animator, hash, AnimatorControllerParameterType.Trigger)) animator.ResetTrigger(hash);
-        }
-
-        private static void SetAnimatorBoolIfPresent(Animator animator, string parameterName, bool value)
-        {
-            int hash = Animator.StringToHash(parameterName);
-            if (HasParameter(animator, hash, AnimatorControllerParameterType.Bool)) animator.SetBool(hash, value);
-        }
-
-        private static void SetAnimatorFloatIfPresent(Animator animator, string parameterName, float value)
-        {
-            int hash = Animator.StringToHash(parameterName);
-            if (HasParameter(animator, hash, AnimatorControllerParameterType.Float)) animator.SetFloat(hash, value);
-        }
-
         private static void SetGroupVisible(GameObject target, bool visible)
         {
             if (target == null) return;
@@ -269,5 +208,29 @@ namespace FPS
         {
             if (target != null) target.SetActive(visible);
         }
+    }
+
+    [Serializable]
+    public sealed class ThirdPersonWeaponPresentation
+    {
+        [SerializeField] private WeaponData weaponData;
+        [SerializeField] private GameObject weaponObject;
+        [SerializeField] private Transform muzzlePoint;
+        [SerializeField] private RuntimeAnimatorController characterController;
+        [Tooltip(
+            "Select how the character Animator evaluates this weapon's clips. "
+            + "Generic Path Bound deliberately clears the Avatar so direct "
+            + "Transform curves can animate auxiliary weapon bones and hands.")]
+        [SerializeField] private ThirdPersonCharacterRigMode characterRigMode;
+        [Tooltip(
+            "Avatar restored for Authored Avatar mode. Keep this authored per "
+            + "presentation so switching away from a Generic weapon is deterministic.")]
+        [SerializeField] private Avatar characterAvatar;
+        public WeaponData WeaponData => weaponData;
+        public GameObject WeaponObject => weaponObject;
+        public Transform MuzzlePoint => muzzlePoint;
+        public RuntimeAnimatorController CharacterController => characterController;
+        public ThirdPersonCharacterRigMode CharacterRigMode => characterRigMode;
+        public Avatar CharacterAvatar => characterAvatar;
     }
 }

@@ -52,6 +52,7 @@ namespace FPS.Tests
                 screen.Show();
                 Assert.That(label.text, Is.EqualTo(LoadingScreen.LoadingStatus));
                 screen.SetStatus(LoadingScreen.WaitingForSquadStatus);
+                LayoutRebuilder.ForceRebuildLayoutImmediate(group);
                 label.ForceMeshUpdate();
                 Assert.That(label.text, Is.EqualTo(LoadingScreen.WaitingForSquadStatus));
                 Assert.That(label.textInfo.lineCount, Is.EqualTo(1), "The waiting status must stay on one line.");
@@ -61,6 +62,7 @@ namespace FPS.Tests
                 screen.Hide();
                 screen.Show();
                 Assert.That(label.text, Is.EqualTo(LoadingScreen.LoadingStatus));
+                LayoutRebuilder.ForceRebuildLayoutImmediate(group);
                 Assert.That(group.rect.width, Is.EqualTo(authoredWidth).Within(.01f));
             }
             finally

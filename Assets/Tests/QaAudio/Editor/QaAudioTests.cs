@@ -33,21 +33,17 @@ namespace FPS.Tests.QaAudio
         }
 
         [Test]
-        public void Cough_UsesTheEmittedStageAndFallsBackToLegacy()
+        public void Cough_UsesTheEmittedStage()
         {
             var infection = InactiveObject().AddComponent<PlayerInfectionController>();
             var critical = Clip("critical");
             var sepsis = Clip("sepsis");
-            var legacy = Clip("legacy");
             Assign(infection, "criticalCoughSound", critical);
             Assign(infection, "sepsisCoughSound", sepsis);
-            Assign(infection, "coughSound", legacy);
             Assert.That(infection.ResolveCoughClip(InfectionStage.Critical), Is.SameAs(critical));
             Assert.That(infection.ResolveCoughClip(InfectionStage.Sepsis), Is.SameAs(sepsis));
             Assert.That(infection.ResolveCoughClip(InfectionStage.None), Is.Null);
             Assign(infection, "sepsisCoughSound", null);
-            Assert.That(infection.ResolveCoughClip(InfectionStage.Sepsis), Is.SameAs(legacy));
-            Assign(infection, "coughSound", null);
             Assert.That(infection.ResolveCoughClip(InfectionStage.Sepsis), Is.Null);
         }
 

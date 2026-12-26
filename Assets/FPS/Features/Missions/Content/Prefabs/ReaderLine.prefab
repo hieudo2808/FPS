@@ -147,8 +147,8 @@ MonoBehaviour:
   m_GameObject: {fileID: 398583477062275666}
   m_Enabled: 1
   m_EditorHideFlags: 0
-  m_Script: {fileID: 11500000, guid: ef52f649d8c6ecf4e944b26a6e906c98, type: 3}
+  m_Script: {fileID: 11500000, guid: bd4a354c378068447a1628e0758aa14d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.ReaderLineView
-  text: {fileID: 1329874507155779629}
-  outlineMaterial: {fileID: 2100000, guid: 84cfc06fa55804447aa5fbf16725d0d7, type: 2}
+  m_EditorClassIdentifier: FPS::FPS.UiParts
+  label: {fileID: 1329874507155779629}
+  outline: {fileID: 2100000, guid: 84cfc06fa55804447aa5fbf16725d0d7, type: 2}

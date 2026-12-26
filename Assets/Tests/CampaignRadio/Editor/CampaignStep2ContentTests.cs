@@ -33,7 +33,7 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void TextHighlight_FormatsKeywordsIdempotentlyAndStripsCleanly()
+        public void TextHighlight_FormatsKeywordsIdempotently()
         {
             var theme = ScriptableObject.CreateInstance<SelectedUiTheme>();
             try
@@ -42,7 +42,6 @@ namespace FPS.Tests
                 string formatted = CampaignTextHighlight.Format("Check **AL-04 / K6** and watch for Tank.", theme);
                 Assert.That(formatted, Does.Contain($"<color=#{accentHex}>AL-04 / K6</color>"));
                 Assert.That(formatted, Does.Contain($"<color=#{dangerHex}>Tank</color>"));
-                Assert.That(CampaignTextHighlight.StripRichText(formatted), Is.EqualTo("Check AL-04 / K6 and watch for Tank."));
 
                 // Idempotent when applied twice
                 string twice = CampaignTextHighlight.Format(formatted, theme);

@@ -13792,8 +13792,8 @@ NavMeshAgent:
   m_Enabled: 1
   m_AgentTypeID: 0
   m_Radius: 0.8
-  m_Speed: 3.5
-  m_Acceleration: 8
+  m_Speed: 4.75
+  m_Acceleration: 14
   avoidancePriority: 50
   m_AngularSpeed: 120
   m_StoppingDistance: 2
@@ -13856,11 +13856,11 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.SI_Tank
   ShowTopMostFoldoutHeaderGroup: 1
-  hitBloodVfx: {fileID: 4398956779515065408}
   agent: {fileID: 0}
   animator: {fileID: 0}
   detectionRange: 20
   attackRange: 2.5
+  attackStartRange: 2.2
   attackDamage: 10
   attackCooldown: 1.5
   attackDelay: 0.5
@@ -13870,11 +13870,11 @@ MonoBehaviour:
   runSpeed: 5
   rotationSpeed: 10
   pathRefreshInterval: 0.15
-  destinationRepathDistance: 0.75
+  destinationRepathDistance: 0.3
   locomotionCalibration:
-    clipStrideSpeed: 3.5
+    clipStrideSpeed: 3.1
     minimumPlaybackRate: 0.75
-    maximumPlaybackRate: 1.35
+    maximumPlaybackRate: 1.7
     stationarySpeedThreshold: 0.05
   attackSound: {fileID: 0}
   deathSound: {fileID: 0}
@@ -13886,12 +13886,11 @@ MonoBehaviour:
   targetSwitchCooldown: 2
   maxTargetDistance: 30
   spatialAudio: {fileID: 1754569221344725259}
+  hitBloodVfx: {fileID: 4398956779515065408}
   specialType: 5
   abilityCooldown: 3
-  allowedInSoloMode: 1
   specialHPMultiplier: 1
   scalingProfile: {fileID: 11400000, guid: a71739baab611864e9dffaa534f3b5eb, type: 2}
-  healthPerPlayer: 2500
   heavySwingDamage: 50
   heavySwingKnockbackForce: 8
   heavySwingWindup: 0.8
@@ -13904,7 +13903,6 @@ MonoBehaviour:
   slamWindup: 1.2
   staggerDamageFraction: 0.15
   staggerWindow: 3
-  staggerDuration: 1.8
   staggerImmunityDuration: 5
   allowAuthoredMiniBossEncounter: 0
   audioProfile: {fileID: 11400000, guid: 17a6fb7bd068b8e45b956332446e8ffe, type: 2}

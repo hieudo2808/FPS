@@ -8,7 +8,6 @@ namespace FPS
     public partial class AIDirector : NetworkBehaviour
     {
         public static AIDirector Instance { get; private set; }
-        public event System.Action CountersChanged;
 
         [Header("Spawn Settings")]
         [SerializeField] private float baseSpawnInterval = 2f;
@@ -16,15 +15,9 @@ namespace FPS
         [SerializeField] private float spawnIntervalMin = 0.5f;
         [SerializeField] private EnemyScalingProfile enemyScalingProfile;
 
-        [Header("Special Infected")]
-        [SerializeField] private bool enableSpecialInfected = true;
-
-        [Header("Smart Spawning")]
-        [SerializeField] private bool useSmartSpawning = true;
-
         [Header("Adaptive Director")]
-        [SerializeField] private AdaptiveDirectorPolicyAsset adaptiveDirectorPolicy;
-        [SerializeField] private AdaptiveDifficultyPolicyAsset adaptiveDifficultyPolicy;
+        [SerializeField] private DirectorPolicy adaptiveDirectorPolicy;
+        [SerializeField] private DynamicDifficultyPolicy adaptiveDifficultyPolicy;
 
         private NetworkVariable<GamePhase> networkPhase = new NetworkVariable<GamePhase>(
             GamePhase.BUILD, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server
@@ -44,7 +37,6 @@ namespace FPS
         private NetworkVariable<float> networkAdaptiveMultiplier = new NetworkVariable<float>(
             1f, NetworkVariableReadPermission.Everyone, NetworkVariableWritePermission.Server);
 
-        private float intensity;
         private float spawnTimer;
         private int spawnRequestPlayerCount = 1;
         private bool hasSpawnRequestPlayerCount;
@@ -58,13 +50,8 @@ namespace FPS
         private int localZombiesAlive;
         private int localTotalKills;
         private DirectorPhase localAdaptivePhase = DirectorPhase.Calm;
-        private DirectorPolicy resolvedDirectorPolicy;
-        private DynamicDifficultyPolicy resolvedDifficultyPolicy;
         private DirectorStateMachine adaptiveStateMachine;
-        private DynamicDifficultyEvaluator adaptiveDifficultyEvaluator;
         private PressureDifficultyController pressureDifficultyController;
-        private DifficultyEvaluatorMode evaluatorMode = DifficultyEvaluatorMode.Legacy;
-        private DifficultyActuationProfile actuationProfile = DifficultyActuationProfile.Legacy;
         private readonly SpawnController adaptiveSpawnController = new SpawnController();
         private DirectorDecision adaptiveDecision;
         private float adaptiveDifficultyMultiplier = 1f;
@@ -74,17 +61,12 @@ namespace FPS
             && NetworkManager.Singleton.IsListening;
 
         public GamePhase CurrentPhase => HasBoundNetworkState ? networkPhase.Value : localPhase;
-        public float Intensity => intensity;
+        public float Intensity { get; private set; }
         public int ZombiesAlive => HasBoundNetworkState ? networkZombiesAlive.Value : localZombiesAlive;
         public int TotalKills => HasBoundNetworkState ? networkTotalKills.Value : localTotalKills;
         public float AdaptiveDifficultyMultiplier => HasBoundNetworkState
             ? networkAdaptiveMultiplier.Value
             : adaptiveDifficultyMultiplier;
-        /// <summary>Multiplier for new-enemy HP and damage: 1 under spawn-rate-only actuation.</summary>
-        public float AdaptiveEnemyStatMultiplier => actuationProfile == DifficultyActuationProfile.SpawnRateOnly
-            ? 1f : AdaptiveDifficultyMultiplier;
-        public DifficultyActuationProfile ActuationProfile => actuationProfile;
-        public DifficultyEvaluatorMode EvaluatorMode => evaluatorMode;
         public DirectorPhase AdaptivePhase => HasBoundNetworkState
             ? networkAdaptivePhase.Value
             : localAdaptivePhase;
@@ -132,22 +114,17 @@ namespace FPS
 
         public override void OnNetworkSpawn()
         {
-            networkZombiesAlive.OnValueChanged += OnCountersChanged;
-            networkTotalKills.OnValueChanged += OnCountersChanged;
             EnsureSpawnEventSubscriptions();
-            CountersChanged?.Invoke();
         }
 
-        public override void OnNetworkDespawn()
-        {
-            networkZombiesAlive.OnValueChanged -= OnCountersChanged;
-            networkTotalKills.OnValueChanged -= OnCountersChanged;
-        }
 
         private void Update()
         {
             if (!CanRunServerLogic() || GameplayClock.IsPaused) return;
             UpdateOperatingContext();
+#if FPS_ADAPTIVE_LOG && DEVELOPMENT_BUILD
+            if (RunState != DirectorRunState.Active) CaptureDirector();
+#endif
             if (RunState != DirectorRunState.Active) { ResetSpawnRequestSnapshot(); idleStart = double.NaN; return; }
             EnsureSpawnEventSubscriptions();
             UpdateAdaptiveDirector();
@@ -156,7 +133,7 @@ namespace FPS
 
         /// <param name="sustainUntilExpiry">Keep pressure on until the request expires (the
         /// campaign finale): Peak then Combat, with Relax only through Protection.</param>
-        public void RequestCrescendo(string reason, float minimumDurationSeconds, bool sustainUntilExpiry = false)
+        public void RequestCrescendo(float minimumDurationSeconds, bool sustainUntilExpiry = false)
         {
             if (!CanRunServerLogic())
                 return;
@@ -165,13 +142,16 @@ namespace FPS
             double expiresAt = GetDirectorTime() + Mathf.Max(1f, minimumDurationSeconds);
             forcedCrescendoUntil = System.Math.Max(forcedCrescendoUntil, expiresAt);
             adaptiveStateMachine.RequestCrescendo(expiresAt, sustainUntilExpiry);
+#if FPS_ADAPTIVE_LOG && DEVELOPMENT_BUILD
+            Record("crescendo", new { minimumDurationSeconds, sustainUntilExpiry, expiresAt });
+#endif
         }
 
         public void EndCampaignEncounter()
         {
             if (!CanRunServerLogic()) return;
             forcedCrescendoUntil = 0;
-            intensity = 0;
+            Intensity = 0;
             CancelAdaptiveWindow();
             adaptiveStateMachine.End();
             needsFreshWindow = true;
@@ -204,12 +184,12 @@ namespace FPS
             float relaxSeconds = adaptiveStateMachine.PhaseElapsedSeconds + Time.deltaTime;
             DirectorStepResult result = adaptiveStateMachine.Advance(
                 Time.deltaTime,
-                BuildDirectorInput(), RunState, GetDirectorTime());
+                pressureInput, RunState, GetDirectorTime());
             adaptiveDecision = result.Decision;
             DecisionReason = result.Reason;
             SetAdaptiveState(result.Phase, adaptiveDifficultyMultiplier);
-            if (wasRelax && result.PhaseChanged && resolvedDirectorPolicy.MaxRelaxSeconds > 0f
-                && relaxSeconds >= resolvedDirectorPolicy.MaxRelaxSeconds)
+            if (wasRelax && result.PhaseChanged && adaptiveDirectorPolicy.MaxRelaxSeconds > 0f
+                && relaxSeconds >= adaptiveDirectorPolicy.MaxRelaxSeconds)
                 ReportCappedRelax(relaxSeconds);
 
             if (result.PhaseChanged)
@@ -223,12 +203,12 @@ namespace FPS
                 return;
 
             relaxEntryReason = result.Reason;
-            var metrics = NetworkGameManager.Instance?.AdaptiveMetrics;
-            metrics?.RequestBoundary(DirectorServerTick);
+            NetworkGameManager.Instance?.AdaptiveMetrics?.RequestBoundary(DirectorServerTick);
         }
 
+        private const float OverdueRetrySeconds = 8f;
         private bool planning, specialRequest, expanded, retried;
-        private float retryAt;
+        private float retryAt, overdueRetryAt;
 
         private void SpawnCampaignWave(SpawnDecision decision)
         {
@@ -240,8 +220,8 @@ namespace FPS
             if (!planning)
             {
                 planning = true;
-                specialRequest = decision.SpawnSpecial && CurrentPhase == GamePhase.PEAK
-                    && SpecialInfectedRegistry.Instance != null && SpecialInfectedRegistry.Instance.CanSpawnSpecial(CurrentPhase);
+                specialRequest = (decision.SpawnSpecial && CurrentPhase == GamePhase.PEAK || SpecialOverdue)
+                    && SpecialInfectedRegistry.Instance != null && SpecialInfectedRegistry.Instance.CanSpawnSpecial();
             }
             var types = DirectorSpawnService.ResolveAnchorTypes(campaign.IsFinale, specialRequest);
             if (expanded) types |= specialRequest ? CurrentSpawnAnchorTypes : DirectorSpawnAnchorType.Horde | DirectorSpawnAnchorType.Finale;
@@ -250,15 +230,19 @@ namespace FPS
             DirectorTrace.Receiver?.Invoke($"plan,{DirectorServerTick},{types.ToString().Replace(", ", "+")},{result},{retried},{(System.Diagnostics.Stopwatch.GetTimestamp() - began) * 1000000d / System.Diagnostics.Stopwatch.Frequency:F1}");
             if (result == SpawnResult.Pending) return;
             if (result == SpawnResult.NoGeometry && !expanded) { expanded = true; return; }
-            if (result == SpawnResult.NoGeometry && specialRequest) { specialRequest = expanded = false; return; }
+            if (result == SpawnResult.NoGeometry && specialRequest)
+            { specialRequest = expanded = false; overdueRetryAt = Time.time + OverdueRetrySeconds; return; }
             if (result == SpawnResult.DeferredOverload && !specialRequest && !retried)
             { retried = true; retryAt = Time.time + .5f; return; }
             if (result == SpawnResult.Selected)
             {
-                float stat = AdaptiveEnemyStatMultiplier;
-                bool spawned = specialRequest ? SpawnSpecialAt(plan.Position)
-                    : ZombieFactory.Instance.SpawnAt(plan.Position, Quaternion.identity, stat, 1f, stat, plan.Target) != null;
+                bool spawned = specialRequest ? SpecialInfectedRegistry.Instance.SpawnSpecial(plan.Position) != null
+                    : ZombieFactory.Instance.SpawnAt(plan.Position, plan.Target) != null;
                 if (spawned) service.Commit(plan);
+                else if (specialRequest) overdueRetryAt = Time.time + OverdueRetrySeconds; // Let ordinary waves through meanwhile.
+#if FPS_ADAPTIVE_LOG && DEVELOPMENT_BUILD
+                Record("spawnResult", new { spawned, specialRequest, target = plan.Target?.OwnerClientId, ZombiesAlive });
+#endif
             }
             spawnTimer = 0;
             ResetSpawnRequestSnapshot();
@@ -284,40 +268,26 @@ namespace FPS
                 playerCount,
                 baseSpawnInterval,
                 spawnIntervalMin,
-                enableSpecialInfected,
+                true,
                 UnityEngine.Random.value,
-                enemyScalingProfile,
-                actuationProfile == DifficultyActuationProfile.SpawnRateOnly);
+                enemyScalingProfile);
+#if FPS_ADAPTIVE_LOG && DEVELOPMENT_BUILD
+            CaptureDirector(decision, playerCount);
+#endif
 
-            if (!decision.CanSpawn)
+            // Packs left behind keep the count at its cap for most of Factory, so an overdue special may go one over it.
+            bool overCap = !decision.CanSpawn && SpecialOverdue && CampaignMissionController.Instance != null
+                && SpecialInfectedRegistry.Instance.CanSpawnSpecial() && (!planning || specialRequest);
+            if (!decision.CanSpawn && !overCap)
             {
                 ResetSpawnRequestSnapshot();
                 return;
             }
 
-
             spawnTimer += Time.deltaTime;
             float capacity = pressureInput.ParticipantCount > 0 ? Mathf.Max(1, playerCount) / (float)Mathf.Max(1, fighters) : 1;
             if (spawnTimer < decision.IntervalSeconds * Mathf.Max(1, capacity)) return;
-            if (CampaignMissionController.Instance != null)
-            { SpawnCampaignWave(decision); return; }
-
-            spawnTimer = 0f;
-            ResetSpawnRequestSnapshot();
-            if (decision.SpawnSpecial && TrySpawnSpecial())
-                return;
-
-            float statMultiplier = actuationProfile == DifficultyActuationProfile.SpawnRateOnly
-                ? 1f : adaptiveDifficultyMultiplier;
-            GameObject zombie = useSmartSpawning
-                ? ZombieFactory.Instance.SpawnZombieAtSmartPosition(
-                    statMultiplier,
-                    1f,
-                    statMultiplier)
-                : ZombieFactory.Instance.SpawnZombieAtRandomPoint(
-                    statMultiplier,
-                    1f,
-                    statMultiplier);
+            SpawnCampaignWave(decision);
         }
 
         private int GetOrCaptureSpawnRequestPlayerCount()
@@ -347,36 +317,20 @@ namespace FPS
             hasSpawnRequestPlayerCount = false;
         }
 
-        private DirectorInput BuildDirectorInput()
-        {
-            return pressureInput;
-        }
-
         private void InitializeAdaptiveSystems()
         {
             if (adaptiveStateMachine == null)
             {
-                resolvedDirectorPolicy = adaptiveDirectorPolicy != null
-                    ? adaptiveDirectorPolicy.ToPolicy()
-                    : DirectorPolicy.Default;
-                pressure = new DirectorPressure(resolvedDirectorPolicy);
-                adaptiveStateMachine = new DirectorStateMachine(resolvedDirectorPolicy);
+                if (adaptiveDirectorPolicy == null) adaptiveDirectorPolicy = DirectorPolicy.Default;
+                pressure = new DirectorPressure(adaptiveDirectorPolicy);
+                adaptiveStateMachine = new DirectorStateMachine(adaptiveDirectorPolicy);
                 adaptiveDecision = adaptiveStateMachine.GetDecision();
             }
 
-            if (adaptiveDifficultyEvaluator == null)
+            if (pressureDifficultyController == null)
             {
-                resolvedDifficultyPolicy = adaptiveDifficultyPolicy != null
-                    ? adaptiveDifficultyPolicy.ToPolicy()
-                    : DynamicDifficultyPolicy.Default;
-                adaptiveDifficultyEvaluator = new DynamicDifficultyEvaluator(resolvedDifficultyPolicy);
-                evaluatorMode = adaptiveDifficultyPolicy != null ? adaptiveDifficultyPolicy.ActiveEvaluator : DifficultyEvaluatorMode.Legacy;
-                actuationProfile = adaptiveDifficultyPolicy != null ? adaptiveDifficultyPolicy.Actuation : DifficultyActuationProfile.Legacy;
-                PressureDifficultyPolicy pressurePolicy = adaptiveDifficultyPolicy != null
-                    ? adaptiveDifficultyPolicy.ToPressurePolicy() : PressureDifficultyPolicy.Default;
-                // Mode C is the same controller without smoothing.
-                if (evaluatorMode == DifficultyEvaluatorMode.PressureRaw) pressurePolicy = pressurePolicy.WithAlpha(1f);
-                pressureDifficultyController = new PressureDifficultyController(pressurePolicy);
+                if (adaptiveDifficultyPolicy == null) adaptiveDifficultyPolicy = DynamicDifficultyPolicy.Default;
+                pressureDifficultyController = new PressureDifficultyController(adaptiveDifficultyPolicy.Pressure);
             }
         }
 
@@ -391,51 +345,6 @@ namespace FPS
                 default:
                     return GamePhase.BUILD;
             }
-        }
-
-        private bool TrySpawnSpecial()
-        {
-            if (CurrentPhase != GamePhase.PEAK
-                || SpecialInfectedRegistry.Instance == null
-                || !SpecialInfectedRegistry.Instance.CanSpawnSpecial(CurrentPhase))
-                return false;
-
-            if (!TryGetSpecialSpawnPosition(out Vector3 pos))
-                return false;
-
-            return SpawnSpecialAt(pos);
-        }
-
-        private bool SpawnSpecialAt(Vector3 pos)
-        {
-            if (SpecialInfectedRegistry.Instance == null) return false;
-            GameObject special = SpecialInfectedRegistry.Instance.SpawnSpecial(pos, CurrentPhase);
-
-            if (special != null)
-            {
-                var netObj = special.GetComponent<Unity.Netcode.NetworkObject>();
-                if (netObj != null && !netObj.IsSpawned)
-                    netObj.Spawn(true);
-
-                return true;
-            }
-
-            return false;
-        }
-
-        private bool TryGetSpecialSpawnPosition(out Vector3 position)
-        {
-            position = Vector3.zero;
-
-            var service = DirectorSpawnService.Instance;
-            if (service != null
-                && ((CampaignMissionController.Instance != null && service.TryGetCampaignSpawnPosition(special: true, out position))
-                    || service.TryGetSpawnPosition(DirectorSpawnAnchorType.Special | CurrentSpawnAnchorTypes, out position)))
-            {
-                return true;
-            }
-
-            return false;
         }
 
         public void OnZombieDied()
@@ -456,6 +365,9 @@ namespace FPS
             lastCountedSpawnedEnemy = enemy;
             lastCountedSpawnFrame = Time.frameCount;
             SetZombiesAlive(ZombiesAlive + 1);
+#if FPS_ADAPTIVE_LOG && DEVELOPMENT_BUILD
+            Record("spawn", new { enemy = enemy.name, ZombiesAlive, AdaptivePhase, AdaptiveDifficultyMultiplier });
+#endif
         }
 
         private void EnsureSpawnEventSubscriptions()
@@ -492,7 +404,7 @@ namespace FPS
         {
             return DifficultyManager.Instance != null
                 ? DifficultyManager.Instance.GetCurrentStats()
-                : StaticDifficultyProfiles.Get(DifficultyLevel.Medium);
+                : DifficultyStats.Medium;
         }
 
         private bool CanRunServerLogic()
@@ -519,16 +431,16 @@ namespace FPS
         {
             if (HasBoundNetworkState)
                 networkZombiesAlive.Value = value;
-            else if (localZombiesAlive != value)
-            { localZombiesAlive = value; CountersChanged?.Invoke(); }
+            else
+                localZombiesAlive = value;
         }
 
         private void SetTotalKills(int value)
         {
             if (HasBoundNetworkState)
                 networkTotalKills.Value = value;
-            else if (localTotalKills != value)
-            { localTotalKills = value; CountersChanged?.Invoke(); }
+            else
+                localTotalKills = value;
         }
 
         private void SetAdaptiveState(DirectorPhase phase, float multiplier)
@@ -536,7 +448,7 @@ namespace FPS
             if (HasBoundNetworkState)
             {
                 networkAdaptivePhase.Value = phase;
-                networkAdaptiveMultiplier.Value = ClampReplicatedMultiplier(multiplier, resolvedDifficultyPolicy);
+                networkAdaptiveMultiplier.Value = ClampReplicatedMultiplier(multiplier, adaptiveDifficultyPolicy);
             }
             else
             {
@@ -549,10 +461,17 @@ namespace FPS
         {
             return Mathf.Clamp(multiplier, policy.GlobalMinMultiplier, policy.GlobalMaxMultiplier);
         }
+    }
 
-        private void OnCountersChanged(int previousValue, int newValue)
-        {
-            CountersChanged?.Invoke();
-        }
+    // Optional development capture. An absent receiver avoids even formatting the event.
+    internal static class DirectorTrace
+    {
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static System.Action<string> Receiver { get; set; }
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        private static void Reset() => Receiver = null;
+#else
+        internal static System.Action<string> Receiver => null;
+#endif
     }
 }

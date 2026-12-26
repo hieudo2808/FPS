@@ -12,6 +12,7 @@ namespace FPS
         private SurvivalInventory survivalInventory;
         private MouseMovement mouseMovement;
         private InputManager grenadeInput;
+        private bool throwQueued;
 
         internal static Vector3 GrenadeAimDirection(MouseMovement look, Transform player)
             => look != null ? look.AimDirection : player.forward;
@@ -30,12 +31,14 @@ namespace FPS
                 input.UpdateGrenadeInputRelease();
                 survivalInventory.UpdateGrenadeAimOwner();
                 bool wasAiming = survivalInventory.IsGrenadeAiming;
+                // A click while the grenade is still coming up throws it as soon as it is in the hand.
+                throwQueued = wasAiming && (throwQueued || input.GetGrenadeConfirmDown());
                 if (input.GetCycleGrenadeInputDown()) survivalInventory.CycleThrowable();
                 if (input.GetGrenadeInputDown()) survivalInventory.SetGrenadeAim(!wasAiming);
                 else if (wasAiming)
                 {
                     if (input.GetGrenadeCancelDown()) survivalInventory.SetGrenadeAim(false);
-                    else if (input.GetGrenadeConfirmDown())
+                    else if (throwQueued && survivalInventory.IsGrenadeRaised)
                     {
                         mouseMovement ??= GetComponent<MouseMovement>();
                         survivalInventory.RequestThrow(GrenadeAimDirection(mouseMovement, transform));

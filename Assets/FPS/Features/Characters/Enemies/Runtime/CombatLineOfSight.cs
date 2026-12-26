@@ -1,3 +1,4 @@
+using System;
 using UnityEngine;
 
 namespace FPS
@@ -79,5 +80,39 @@ namespace FPS
 
             return true;
         }
+    }
+
+    /// <summary>
+    /// Rays that start at a player's eye and pass through that player's own body. Unity keeps the CharacterController's
+    /// physics shape shorter than its height, so a tall character's eye is above it and a steep look down hits the head.
+    /// </summary>
+    public static class PlayerSight
+    {
+        private static RaycastHit[] hits = new RaycastHit[32];
+
+        public static bool Raycast(Vector3 origin, Vector3 direction, Transform self, out RaycastHit hit, float distance,
+            int mask = Physics.DefaultRaycastLayers, QueryTriggerInteraction triggers = QueryTriggerInteraction.Ignore)
+        {
+            if (!Physics.Raycast(origin, direction, out hit, distance, mask, triggers)) return false;
+            if (!IsOwn(hit, self)) return true;
+
+            int count;
+            while ((count = Physics.RaycastNonAlloc(origin, direction, hits, distance, mask, triggers)) == hits.Length)
+                Array.Resize(ref hits, hits.Length * 2);
+            hit = default;
+            bool found = false;
+            for (int i = 0; i < count; i++)
+            {
+                if (IsOwn(hits[i], self) || found && hits[i].distance >= hit.distance) continue;
+                hit = hits[i];
+                found = true;
+            }
+            return found;
+        }
+
+        public static bool Linecast(Vector3 from, Vector3 to, Transform self, out RaycastHit hit) =>
+            Raycast(from, to - from, self, out hit, Vector3.Distance(from, to));
+
+        private static bool IsOwn(RaycastHit hit, Transform self) => self != null && hit.collider.transform.IsChildOf(self);
     }
 }

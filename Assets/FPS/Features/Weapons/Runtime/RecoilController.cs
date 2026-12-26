@@ -6,6 +6,8 @@ namespace FPS
     [DefaultExecutionOrder(-300)]
     public class RecoilController : NetworkBehaviour
     {
+        private const float SightsRealign = 30f;
+
         private RecoilPattern currentPattern;
         private Weapon boundWeapon;
         private Vector2 currentRecoil, targetRecoil, recoverableRecoil;
@@ -13,6 +15,9 @@ namespace FPS
         private MouseMovement mouseMovement;
         private double popStart;
         private float popAmount;
+
+        /// <summary>Degrees (up, right) the next round leaves away from the view, because the view climbs less than the gun.</summary>
+        public Vector2 CameraSeparation => cameraSeparation;
 
         private void Awake() => mouseMovement = GetComponentInParent<MouseMovement>();
 
@@ -35,6 +40,8 @@ namespace FPS
             cameraSeparation = new Vector2(
                 AdvanceCameraSeparation(currentRecoil.x, smooth.x, recoverableRecoil.x, applied.x, cameraSeparation.x, cameraFollow.x),
                 AdvanceCameraSeparation(currentRecoil.y, smooth.y, recoverableRecoil.y, applied.y, cameraSeparation.y, cameraFollow.y));
+            // The sights sit at the view centre, so aiming mid-burst brings the view back onto the round's line.
+            cameraSeparation *= Mathf.Exp(-SightsRealign * boundWeapon.AimBlend * Time.deltaTime);
             currentRecoil = smooth;
             recoverableRecoil += applied;
 
@@ -46,9 +53,7 @@ namespace FPS
             mouseMovement.SetCosmeticRecoil(pop * motionScale - cameraSeparation);
         }
 
-        public void Bind(Weapon weapon, bool aimed) => Bind(weapon, aimed, 0);
-
-        public void Bind(Weapon weapon, bool aimed, uint shotSeed)
+        public void Bind(Weapon weapon, bool aimed)
         {
             if (!IsOwner || weapon == null) return;
             if (boundWeapon != weapon) Clear();
@@ -56,8 +61,8 @@ namespace FPS
             currentPattern = weapon.Data.recoilPattern;
             cameraFollow = aimed ? currentPattern.adsCameraRecoilFollow : currentPattern.cameraRecoilFollow;
             // Port adaptation: the extracted crosshair-alpha keys weight new hip pitch kicks by index.
-            if (!aimed && currentPattern.hipPitchCameraFollow != null && currentPattern.hipPitchCameraFollow.Length > 0)
-                cameraFollow.x *= currentPattern.Evaluate(currentPattern.hipPitchCameraFollow, weapon.PredictedStability.index);
+            if (!aimed && currentPattern.hipPitchCameraFollow.length > 0)
+                cameraFollow.x *= currentPattern.hipPitchCameraFollow.Evaluate(weapon.PredictedStability.index);
             popStart = Time.timeAsDouble;
             popAmount = currentPattern.cameraPop * (aimed ? 0.5f : 1f);
         }
@@ -72,7 +77,7 @@ namespace FPS
             if (mouseMovement != null)
             {
                 mouseMovement.ApplyRecoil(-recoverableRecoil.x, -recoverableRecoil.y);
-                mouseMovement.SetCosmeticRecoil(0f);
+                mouseMovement.SetCosmeticRecoil(Vector2.zero);
             }
             boundWeapon = null;
             currentPattern = null;

@@ -1,6 +1,6 @@
-using System.Collections;
 using System.Collections.Generic;
-using Unity.Netcode;
+using System.Collections;
+using System;
 using UnityEngine;
 
 namespace FPS
@@ -46,17 +46,12 @@ namespace FPS
         private readonly SpecialEscapePlanner escapePlanner = new();
         private ScreamerState screamerState = ScreamerState.DetectTeam;
         private bool isScreaming;
-        private bool currentDestinationHidden;
-        private float stateStartedAt;
         private float nextPlanTime;
         private Vector3 currentDestination;
         private Vector3 recentDestination;
         private EnemyMotionLockHandle screamMotionLock;
         private Coroutine screamRoutine;
 
-        public bool IsScreaming => isScreaming;
-        public bool IsAbilityReady => abilityReady;
-        public ScreamerState CurrentScreamerState => screamerState;
         public override bool TryGetPressureThreat(out Transform target)
         {
             target = null;
@@ -73,8 +68,6 @@ namespace FPS
             base.ResetAI();
             screamerState = ScreamerState.DetectTeam;
             isScreaming = false;
-            currentDestinationHidden = false;
-            stateStartedAt = 0f;
             nextPlanTime = 0f;
             currentDestination = Vector3.zero;
             recentDestination = Vector3.zero;
@@ -101,22 +94,31 @@ namespace FPS
             if (!abilityReady || !TryGetLivingTeam(out IReadOnlyList<PlayerProfile> observers))
                 return;
 
-            float detectionSqr = detectionDistance * detectionDistance;
-            bool detected = false;
+            float nearestSqr = float.PositiveInfinity;
+            Vector3 nearest = default;
             for (int i = 0; i < observers.Count; i++)
             {
                 PlayerProfile profile = observers[i];
-                if (!IsLivingObserver(profile))
+                if (!InfectorPrey.IsLiving(profile))
                     continue;
-                if ((profile.playerTransform.position - transform.position).sqrMagnitude <= detectionSqr)
-                {
-                    detected = true;
-                    break;
-                }
+                float sqr = (profile.playerTransform.position - transform.position).sqrMagnitude;
+                if (sqr >= nearestSqr)
+                    continue;
+                nearestSqr = sqr;
+                nearest = profile.playerTransform.position;
             }
 
-            if (!detected)
+            if (nearestSqr > detectionDistance * detectionDistance)
+            {
+                // The director spawns up to 110 m away. Standing there it is never met, and holds back every later special.
+                if (nearestSqr < float.PositiveInfinity && Time.time >= nextPlanTime)
+                {
+                    nextPlanTime = Time.time + PlannerInterval;
+                    ResumeAgentMotion();
+                    TrySubmitAgentDestination(nearest);
+                }
                 return;
+            }
 
             EnterEscapeState(ScreamerState.SeekCover);
         }
@@ -124,10 +126,8 @@ namespace FPS
         private void EnterEscapeState(ScreamerState nextState)
         {
             screamerState = nextState;
-            stateStartedAt = Time.time;
             nextPlanTime = 0f;
             currentDestination = Vector3.zero;
-            currentDestinationHidden = false;
             PlanEscape(true);
         }
 
@@ -147,8 +147,15 @@ namespace FPS
                 || !agent.hasPath
                 || agent.pathStatus != UnityEngine.AI.NavMeshPathStatus.PathComplete;
 
-            if (!destinationReached && (pathFailed || Time.time >= nextPlanTime))
-                PlanEscape(false);
+            // Keep the chosen cover while it is still cover. A fresh plan starts from wherever it stands now, so
+            // planning again on the way moved the goal ahead of it forever: it ran off the map and never screamed.
+            if (!destinationReached && Time.time >= nextPlanTime)
+            {
+                nextPlanTime = Time.time + PlannerInterval;
+                if (pathFailed || SpecialEscapePlanner.IsVisibleToAnyLivingPlayer(
+                        currentDestination + Vector3.up * 0.9f, PlayerProfiler.Instance.AllProfiles, visibilityMask))
+                    PlanEscape(true);
+            }
 
             if (!destinationReached)
                 return;
@@ -185,7 +192,7 @@ namespace FPS
             int count = 0;
             for (int i = 0; i < observers.Count; i++)
             {
-                if (!IsLivingObserver(observers[i]))
+                if (!InfectorPrey.IsLiving(observers[i]))
                     continue;
                 teamCenter += observers[i].playerTransform.position;
                 count++;
@@ -208,7 +215,6 @@ namespace FPS
 
             recentDestination = currentDestination;
             currentDestination = plan.Destination;
-            currentDestinationHidden = plan.FullyHidden;
             ResumeAgentMotion();
             TrySubmitAgentDestination(currentDestination);
         }
@@ -239,28 +245,13 @@ namespace FPS
             if (this == null || screamerState == ScreamerState.Dead)
                 yield break;
 
-            RequestReinforcements();
+            AIDirector.Instance?.RequestCrescendo(12f);
             ReleaseMotionLock(screamMotionLock);
             screamMotionLock = default;
             isScreaming = false;
             screamRoutine = null;
             SetSpecialAbilityReplicated(false);
             EnterEscapeState(ScreamerState.Relocate);
-        }
-
-        private void RequestReinforcements()
-        {
-            if (AIDirector.Instance != null)
-            {
-                AIDirector.Instance.RequestCrescendo("Screamer call", 12f);
-                return;
-            }
-
-            if (ZombieFactory.Instance == null)
-                return;
-            int count = 4 + EnemyScalingResolver.ClampPlayerCount(CapturedSpawnPlayerCount);
-            for (int i = 0; i < count; i++)
-                ZombieFactory.Instance.SpawnZombieAtFairPressurePosition();
         }
 
         private void CancelScream()
@@ -324,20 +315,20 @@ namespace FPS
                 return false;
             for (int i = 0; i < observers.Count; i++)
             {
-                if (IsLivingObserver(observers[i]))
+                if (InfectorPrey.IsLiving(observers[i]))
                     return true;
             }
             return false;
         }
+    }
 
-        private static bool IsLivingObserver(PlayerProfile profile)
+    public static class SpecialThreatSignal
+    {
+        public static event Action<Vector3, float> Raised;
+
+        public static void Raise(Vector3 worldPosition, float durationSeconds)
         {
-            if (profile?.playerTransform == null || !profile.playerTransform.gameObject.activeInHierarchy)
-                return false;
-            PlayerHealth health = profile.cachedHealth;
-            if (health == null)
-                profile.playerTransform.TryGetComponent(out health);
-            return health != null && !health.IsDead && health.LifeState == PlayerLifeState.Alive;
+            Raised?.Invoke(worldPosition, Mathf.Max(0.1f, durationSeconds));
         }
     }
 }

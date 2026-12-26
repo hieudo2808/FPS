@@ -72,15 +72,12 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void FootstepsAndSlider()
+        public void Footsteps()
         {
             Assert.That(AudioRules.StrideLength(1f), Is.EqualTo(1.5f));
             Assert.That(AudioRules.StrideLength(8f), Is.EqualTo(2.4f));
             Assert.That(AudioRules.FootstepVolume(6f), Is.EqualTo(1f));
             Assert.That(AudioRules.FootstepVolume(1f), Is.LessThan(0.5f));
-            Assert.That(AudioRules.SliderToDb(0f), Is.EqualTo(-80f));
-            Assert.That(AudioRules.SliderToDb(1f), Is.EqualTo(0f));
-            Assert.That(AudioRules.SliderToDb(0.5f), Is.EqualTo(-12.04f).Within(0.01f));
         }
     }
 }

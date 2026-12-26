@@ -17,7 +17,7 @@ namespace FPS.Tests
             float expectedStart,
             bool expectedWindup)
         {
-            var (normalizedStart, playWindup) = SI_Tank.SlamPresentation(
+            var (normalizedStart, playWindup) = TankAttacks.SlamPresentation(
                 elapsedSeconds, TankSlamDuration, TankSlamWindup);
 
             Assert.That(normalizedStart, Is.EqualTo(expectedStart).Within(0.000001f));

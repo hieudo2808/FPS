@@ -57,6 +57,7 @@ namespace Unity.Services.Multiplayer
         NetworkMetadata m_NetworkMetadata;
         NetworkState m_State = NetworkState.Stopped;
         bool m_IsMigrating;
+        bool m_CheckingMembership; // project patch, see OnSessionChanged
 
         public IClientSessionNetwork ClientNetwork => this;
         public IHostSessionNetwork HostNetwork => this;
@@ -133,10 +134,33 @@ namespace Unity.Services.Multiplayer
         {
             Logger.LogCallVerbose(k_EnclosingTypeName);
 
+            // Project patch (Tools/MP2/Membership.ps1): the local lobby copy can briefly miss this player.
+            // Ask the service once before closing a running network; a real removal or a failed check still closes it.
             if (State == NetworkState.Started && !m_Session.IsMember && !m_Session.IsServer)
             {
-                await ResetAsync();
-                return;
+                if (m_CheckingMembership) return;
+                m_CheckingMembership = true;
+                bool isMember;
+                try
+                {
+                    await m_Session.RefreshAsync();
+                    isMember = m_Session.IsMember;
+                }
+                catch (SessionException)
+                {
+                    isMember = false;
+                }
+                finally
+                {
+                    m_CheckingMembership = false;
+                }
+
+                if (State != NetworkState.Started) return;
+                if (!isMember)
+                {
+                    await ResetAsync();
+                    return;
+                }
             }
 
             if (!m_Session.IsHost)

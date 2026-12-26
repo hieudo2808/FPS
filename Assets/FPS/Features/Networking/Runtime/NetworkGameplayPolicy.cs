@@ -1,3 +1,5 @@
+using UnityEngine;
+
 namespace FPS
 {
     public static class NetworkGameplayPolicy
@@ -7,15 +9,10 @@ namespace FPS
         public const int HitboxHistoryHz = 30;
 
         public const float HitboxHistorySeconds = 0.35f;
-        public const float MaxRewindSeconds = 0.25f;
         public const float WarmupSeconds = 5f;
-        public const float RespawnSeconds = 5f;
 
         public const float InputSilenceSeconds = 0.1f;
         public const float OwnerHardSnapDistance = 2f;
-        public const int MaxFutureInputTicks = 2;
-        public const int MaxPastInputTicks = SimulationHz;
-        public const float RewindJitterMarginSeconds = 0.15f;
 
         public const int StateSendEveryNTicks = SimulationHz / SnapshotHz;
         public const int MaxRepeatedInputTicks = (int)(SimulationHz * InputSilenceSeconds);
@@ -24,5 +21,33 @@ namespace FPS
         {
             return repeatedTicks > maxRepeatedTicks;
         }
+    }
+
+    public static class NetworkHardeningRuntime
+    {
+        private static NetworkHardeningConfig current;
+        public static NetworkHardeningConfig Current => current != null ? current : (current = ScriptableObject.CreateInstance<NetworkHardeningConfig>());
+
+        public static void Apply(NetworkHardeningConfig config) => current = config;
+        public static void Reset() => current = null;
+    }
+
+    public static class NetworkSequence
+    {
+        public static bool IsNewer(uint incoming, uint previous)
+        {
+            return incoming != previous && unchecked((int)(incoming - previous)) > 0;
+        }
+
+        public static bool IsNewer(ushort incoming, ushort previous)
+        {
+            return incoming != previous && unchecked((short)(incoming - previous)) > 0;
+        }
+    }
+
+    public static class NetworkProtocol
+    {
+        public const ushort Version = 26;
+        public const ushort SnapshotSchemaVersion = 13;
     }
 }

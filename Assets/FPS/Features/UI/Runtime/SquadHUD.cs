@@ -135,7 +135,11 @@ namespace FPS
                         label = "Down " + seconds + "s";
                         color = Theme.Danger;
                         break;
-                    case PlayerLifeState.Dead: label = "Dead"; color = Theme.Danger; break;
+                    case PlayerLifeState.Dead:
+                        int wait = Mathf.CeilToInt((float)(row.player.LifeStateDeadline - campaign.Now));
+                        label = wait > 0 && CampaignRules.CanReturnDead(campaign.State) ? "Dead · back in " + wait + "s" : "Dead";
+                        color = Theme.Danger;
+                        break;
                     case PlayerLifeState.Spectating: label = "Spectating"; color = Theme.Muted; break;
                     default: label = ""; break;
                 }

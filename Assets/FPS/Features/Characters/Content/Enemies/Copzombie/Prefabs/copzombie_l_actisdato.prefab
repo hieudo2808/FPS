@@ -10333,9 +10333,9 @@ NavMeshAgent:
   m_GameObject: {fileID: 1713370626851855570}
   m_Enabled: 1
   m_AgentTypeID: 0
-  m_Radius: 1
-  m_Speed: 3.5
-  m_Acceleration: 8
+  m_Radius: 0.6
+  m_Speed: 5.5
+  m_Acceleration: 24
   avoidancePriority: 50
   m_AngularSpeed: 120
   m_StoppingDistance: 0
@@ -10385,25 +10385,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  hitBloodVfx: {fileID: 8175258126959630213}
   agent: {fileID: 3115439981577570086}
   animator: {fileID: 1333662887015938069}
   detectionRange: 20
   attackRange: 2.5
+  attackStartRange: 2.2
   attackDamage: 10
   attackCooldown: 1.5
-  attackDelay: 0.5
-  minimumAttackImpactDelay: 0.65
-  attackActionLockDuration: 0.9
+  attackDelay: 0.45
+  minimumAttackImpactDelay: 0.45
+  attackActionLockDuration: 0.85
   attackHitArcDegrees: 130
-  runSpeed: 5
-  rotationSpeed: 5
+  runSpeed: 5.5
+  rotationSpeed: 10
   pathRefreshInterval: 0.15
-  destinationRepathDistance: 0.75
+  destinationRepathDistance: 0.3
   locomotionCalibration:
-    clipStrideSpeed: 5
+    clipStrideSpeed: 3.05
     minimumPlaybackRate: 0.75
-    maximumPlaybackRate: 1.35
+    maximumPlaybackRate: 2.25
     stationarySpeedThreshold: 0.05
   attackSound: {fileID: 0}
   deathSound: {fileID: 0}
@@ -10415,6 +10415,7 @@ MonoBehaviour:
   targetSwitchCooldown: 2
   maxTargetDistance: 30
   spatialAudio: {fileID: 1039736097080875313}
+  hitBloodVfx: {fileID: 8175258126959630213}
 --- !u!95 &1333662887015938069
 Animator:
   serializedVersion: 7

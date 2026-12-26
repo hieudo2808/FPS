@@ -16,7 +16,6 @@ namespace FPS
         [SerializeField] private TextMeshProUGUI interactPromptText;
 
         [Header("Debug")]
-        [SerializeField] private bool showDebugRay = false;
 
         private IInteractable currentInteractable;
         private SurvivalPickupPresentation currentPickupPresentation;
@@ -106,7 +105,7 @@ namespace FPS
         {
             if (playerCamera == null) return null;
             Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
-            if (!Physics.Raycast(ray, out RaycastHit hit, interactRange, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+            if (!PlayerSight.Raycast(ray.origin, ray.direction, transform, out RaycastHit hit, interactRange))
                 return null;
             SurvivalInventory target = hit.collider.GetComponentInParent<SurvivalInventory>();
             return target != null && target != survivalInventory ? target : null;
@@ -118,9 +117,6 @@ namespace FPS
 
             Ray ray = playerCamera.ViewportPointToRay(new Vector3(0.5f, 0.5f, 0f));
 
-            if (showDebugRay)
-                Debug.DrawRay(ray.origin, ray.direction * interactRange, Color.yellow);
-
             int mask = effectiveInteractableMask != 0
                 ? effectiveInteractableMask
                 : Physics.DefaultRaycastLayers;
@@ -128,11 +124,12 @@ namespace FPS
             Collider focus = null;
             // A longer pickup ray must not extend doors, terminals or revive reach.
             ray.origin = playerCamera.transform.position;
-            if (Physics.Raycast(ray, out RaycastHit hit, Mathf.Max(interactRange, PickupRange), mask))
+            if (PlayerSight.Raycast(ray.origin, ray.direction, transform, out RaycastHit hit, Mathf.Max(interactRange, PickupRange), mask,
+                QueryTriggerInteraction.UseGlobal))
             {
                 // A preparation volume must not mask a physical lift panel behind its boundary.
                 if (hit.collider.isTrigger && hit.collider.GetComponentInParent<IInteractable>() == null)
-                    Physics.Raycast(ray, out hit, Mathf.Max(interactRange, PickupRange), mask, QueryTriggerInteraction.Ignore);
+                    PlayerSight.Raycast(ray.origin, ray.direction, transform, out hit, Mathf.Max(interactRange, PickupRange), mask);
                 target = hit.collider != null ? EligibleTarget(hit.collider, ray.origin, false) : null;
                 if (hit.distance > interactRange && target is not (PickupItem or CampaignSupply or CampaignSupplyOption))
                     target = null;
@@ -199,7 +196,7 @@ namespace FPS
             if (!target.CanInteract && !(target is ILockedInteractable locked && locked.CanInspect)) return null;
             // Nearby aim assistance still skips items that cannot be taken.
             if (pickupsOnly && PickupDoesNotFit(target)) return null;
-            if (pickup && !PickupReachable(origin, hit, ((Component)target).transform, PickupRange, requireLineOfSight))
+            if (pickup && !PickupReachable(transform, origin, hit, ((Component)target).transform, PickupRange, requireLineOfSight))
                 return null;
             return target;
         }
@@ -337,7 +334,7 @@ namespace FPS
                 var point = PickupPoint(eye, collider);
                 if ((point - eye).sqrMagnitude > allowedRange * allowedRange) continue;
                 inRange = true;
-                if (requireLineOfSight && !VisiblePickupPoint(eye, point, pickup.transform)) continue;
+                if (requireLineOfSight && !VisiblePickupPoint(transform, eye, point, pickup.transform)) continue;
                 reusable = pickup.IsReusable;
                 return pickup.TryClaimServer(GetComponent<NetworkObject>());
             }
@@ -350,16 +347,16 @@ namespace FPS
             hit is BoxCollider or SphereCollider or CapsuleCollider or MeshCollider { convex: true }
                 ? hit.ClosestPoint(eye) : hit.bounds.center;
 
-        internal static bool PickupReachable(Vector3 eye, Collider hit, Transform item, float range, bool checkSight)
+        internal static bool PickupReachable(Transform actor, Vector3 eye, Collider hit, Transform item, float range, bool checkSight)
         {
             var point = PickupPoint(eye, hit);
             return (point - eye).sqrMagnitude <= range * range
-                && (!checkSight || VisiblePickupPoint(eye, point, item));
+                && (!checkSight || VisiblePickupPoint(actor, eye, point, item));
         }
 
-        private static bool VisiblePickupPoint(Vector3 origin, Vector3 point, Transform item)
+        private static bool VisiblePickupPoint(Transform actor, Vector3 origin, Vector3 point, Transform item)
         {
-            return !Physics.Linecast(origin, point, out var hit, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore)
+            return !PlayerSight.Linecast(origin, point, actor, out var hit)
                 || hit.collider.transform.IsChildOf(item);
         }
 
@@ -410,10 +407,4 @@ namespace FPS
         }
     }
 }
-
-
-
-
-
-
 

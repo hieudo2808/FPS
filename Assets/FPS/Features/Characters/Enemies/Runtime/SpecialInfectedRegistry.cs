@@ -1,34 +1,10 @@
 using System.Collections.Generic;
+using System.Linq;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace FPS
 {
-    [System.Serializable]
-    public enum SpecialImplementationState
-    {
-        FrameworkOnly,
-        Playable
-    }
-
-    [System.Serializable]
-    public class SpecialInfectedData
-    {
-        public string displayName;
-        public SpecialType type;
-        public GameObject prefab;
-        public SpecialImplementationState implementationState = SpecialImplementationState.FrameworkOnly;
-        public bool allowedInSolo = true;
-        public float spawnWeight = 5f;
-        public float cooldown = 60f;
-
-        [HideInInspector]
-        public float lastSpawnTime = -999f;
-
-        public bool IsReady => Time.time - lastSpawnTime >= cooldown;
-        public bool IsPlayable => implementationState == SpecialImplementationState.Playable;
-    }
-
     public class SpecialInfectedRegistry : MonoBehaviour
     {
         public static SpecialInfectedRegistry Instance { get; private set; }
@@ -39,11 +15,12 @@ namespace FPS
 
         [Header("Spawn Settings")]
         [SerializeField] private float minTimeBetweenSpecials = 30f;
+        [Tooltip("Without a special for this long, the next wave outside Relax is one. Peak alone is too short to rely on.")]
+        [SerializeField] private float maxTimeBetweenSpecials = 90f;
         [SerializeField] private int maxSpecialsAlive = 2;
 
         private float lastSpecialSpawnTime;
         private List<GameObject> aliveSpecials = new List<GameObject>();
-        private readonly List<PlayerTeamHealthSnapshot> teamHealthSnapshots = new List<PlayerTeamHealthSnapshot>(4);
         private float lastAliveCleanupTime = -999f;
         [SerializeField] private float aliveCleanupInterval = 0.5f;
 
@@ -52,6 +29,7 @@ namespace FPS
             if (Instance == null)
             {
                 Instance = this;
+                lastSpecialSpawnTime = Time.time;
             }
             else
             {
@@ -87,81 +65,51 @@ namespace FPS
             }
         }
 
-        public bool CanSpawnSpecial(GamePhase phase = GamePhase.PEAK)
+        public bool SpecialOverdue => Time.time - lastSpecialSpawnTime >= maxTimeBetweenSpecials;
+
+        public bool CanSpawnSpecial()
         {
             if (AdaptiveGateClosed()) return false;
-            if (phase != GamePhase.PEAK)
-                return false;
             if (Time.time - lastSpecialSpawnTime < minTimeBetweenSpecials)
                 return false;
 
             if (aliveSpecials.Count >= maxSpecialsAlive)
                 return false;
 
-            return GetRemainingBudget(phase) > 0 && HasImplementedSpecial(phase);
+            return AvailableSpecials().Any();
         }
 
-        public bool HasImplementedSpecial(GamePhase phase = GamePhase.PEAK)
+        private IEnumerable<SpecialInfectedData> AvailableSpecials()
         {
-            if (phase != GamePhase.PEAK)
-                return false;
-            int playerCount = PlayerProfiler.Instance?.PlayerCount ?? 1;
-            
-            foreach (var special in specialTypes)
-            {
-                if (!IsPlayableSpecial(special))
-                    continue;
-                
-                if (playerCount == 1 && !special.allowedInSolo)
-                    continue;
-                
-                if (special.IsReady)
-                {
-                    if (GetSpecialCost(special.type) <= GetRemainingBudget(phase)
-                        && !HasReachedTypeCap(special.type)
-                        && PassesSpawnRules(special))
-                        return true;
-                }
-            }
-            
-            return false;
+            var campaign = CampaignMissionController.Instance;
+            bool solo = (PlayerProfiler.Instance?.PlayerCount ?? 1) == 1;
+            return specialTypes.Where(special =>
+                (campaign == null || campaign.AllowsSpecial(special.type.ToString()))
+                && IsPlayableSpecial(special)
+                && (!solo || special.allowedInSolo)
+                && special.IsReady
+                && GetSpecialCost(special.type) <= GetRemainingBudget()
+                && !HasReachedTypeCap(special.type)
+                && PassesSpawnRules(special));
         }
 
-        public SpecialInfectedData GetRandomSpecial(GamePhase phase = GamePhase.PEAK)
+        public SpecialInfectedData GetRandomSpecial()
         {
-            if (phase != GamePhase.PEAK)
-                return null;
-            int playerCount = PlayerProfiler.Instance?.PlayerCount ?? 1;
-            List<SpecialInfectedData> available = new List<SpecialInfectedData>();
-            float totalWeight = 0f;
-            
-            foreach (var special in specialTypes)
-            {
-                if (CampaignMissionController.Instance != null && !CampaignMissionController.Instance.AllowsSpecial(special.type.ToString()))
-                    continue;
-                if (!IsPlayableSpecial(special))
-                    continue;
-                
-                if (playerCount == 1 && !special.allowedInSolo)
-                    continue;
-                
-                if (!special.IsReady)
-                    continue;
-
-                if (GetSpecialCost(special.type) > GetRemainingBudget(phase)
-                    || HasReachedTypeCap(special.type))
-                    continue;
-
-                if (!PassesSpawnRules(special))
-                    continue;
-
-                available.Add(special);
-                totalWeight += special.spawnWeight;
-            }
-            
+            List<SpecialInfectedData> available = AvailableSpecials().ToList();
             if (available.Count == 0)
                 return null;
-            
+
+            // Never the same type twice in a row while another one is allowed.
+            if (available.Count > 1)
+            {
+                SpecialInfectedData latest = available[0];
+                foreach (var special in available)
+                    if (special.lastSpawnTime > latest.lastSpawnTime) latest = special;
+                if (latest.lastSpawnTime > 0f) available.Remove(latest);
+            }
+
+            float totalWeight = 0f;
+            foreach (var special in available) totalWeight += special.spawnWeight;
             float random = Random.Range(0, totalWeight);
             float cumulative = 0f;
             
@@ -175,13 +123,11 @@ namespace FPS
             return available[0];
         }
 
-        public GameObject SpawnSpecial(Vector3 position, GamePhase phase = GamePhase.PEAK)
+        public GameObject SpawnSpecial(Vector3 position)
         {
-            if (AdaptiveGateClosed() || !CanSpawnSpecial(phase)) return null;
-            if (phase != GamePhase.PEAK)
-                return null;
+            if (!CanSpawnSpecial()) return null;
 
-            var data = GetRandomSpecial(phase);
+            var data = GetRandomSpecial();
             if (data == null)
                 return null;
             
@@ -214,14 +160,12 @@ namespace FPS
         {
             // Authored story beats bypass optional budgets and first respect protection and other specials.
             // Once the caller escalates to relaxed, only physical validity remains: the beat is mandatory.
-            if (!relaxed && AIDirector.Instance != null && AIDirector.Instance.AdaptiveSpawningBlocked) return null;
+            if (!relaxed && (HasLivingSpecial || AIDirector.Instance != null && AIDirector.Instance.AdaptiveSpawningBlocked)) return null;
             var campaign = CampaignMissionController.Instance;
             if (campaign == null || !campaign.IsSpawned || !campaign.IsServer || campaign.ActivePlayerCount == 0
                 || campaign.State.phase is CampaignPhase.Insertion or CampaignPhase.Transitioning or CampaignPhase.Completed or CampaignPhase.Failed
-                || campaign.State.tankStage != CampaignTankStage.Pending || DirectorSpawnService.Instance == null) return null;
-            if (relaxed ? !DirectorSpawnService.Instance.IsRelaxedTankPositionValid(position)
-                : HasLivingSpecial || !DirectorSpawnService.HasTankArenaClearance(position)
-                    || !DirectorSpawnService.Instance.ValidateCampaignSpecialPosition(position, true)) return null;
+                || campaign.State.tankStage != CampaignTankStage.Pending || DirectorSpawnService.Instance == null
+                || !DirectorSpawnService.Instance.IsTankPositionValid(position)) return null;
             var data = specialTypes.Find(entry => entry != null && entry.type == SpecialType.Tank && IsPlayableSpecial(entry));
             if (data == null || data.prefab.GetComponent<NetworkObject>() == null || data.prefab.GetComponent<EnemyHealth>() == null) return null;
             // Story encounters intentionally bypass random weight, peak budget and optional-health cooldown rules.
@@ -248,17 +192,7 @@ namespace FPS
             return special;
         }
 
-        public int AliveSpecialCount => aliveSpecials.Count;
-
-        public static int GetPhaseBudget(GamePhase phase)
-        {
-            return phase switch
-            {
-                GamePhase.BUILD => 0,
-                GamePhase.PEAK => 4,
-                _ => 0
-            };
-        }
+        private const int Budget = 4;
 
         public static int GetSpecialCost(SpecialType type)
         {
@@ -271,7 +205,7 @@ namespace FPS
             };
         }
 
-        public int GetRemainingBudget(GamePhase phase)
+        public int GetRemainingBudget()
         {
             int spent = 0;
             for (int i = aliveSpecials.Count - 1; i >= 0; i--)
@@ -287,19 +221,18 @@ namespace FPS
                 if (brain != null)
                     spent += GetSpecialCost(brain.Type);
             }
-            return Mathf.Max(0, GetPhaseBudget(phase) - spent);
+            return Mathf.Max(0, Budget - spent);
         }
 
+        /// <summary>One of each type at a time, so a Screamer in hiding does not hold back an Infector.</summary>
         private bool HasReachedTypeCap(SpecialType type)
         {
-            int cap = type == SpecialType.Infector ? 1 : int.MaxValue;
-            int count = 0;
             for (int i = 0; i < aliveSpecials.Count; i++)
             {
                 SpecialInfectedBase brain = aliveSpecials[i] != null
                     ? aliveSpecials[i].GetComponent<SpecialInfectedBase>()
                     : null;
-                if (brain != null && brain.Type == type && ++count >= cap)
+                if (brain != null && brain.Type == type)
                     return true;
             }
             return false;
@@ -317,56 +250,7 @@ namespace FPS
             IReadOnlyList<PlayerProfile> profiles = PlayerProfiler.Instance != null
                 ? PlayerProfiler.Instance.AllProfiles
                 : null;
-            BuildTeamHealthSnapshot(profiles);
-            return specialBrain.ShouldSpawnForTeam(profiles, teamHealthSnapshots);
-        }
-
-        private void BuildTeamHealthSnapshot(IReadOnlyList<PlayerProfile> profiles)
-        {
-            teamHealthSnapshots.Clear();
-            NetworkManager manager = NetworkManager.Singleton;
-            if (manager != null && manager.IsListening)
-            {
-                foreach (NetworkClient client in manager.ConnectedClientsList)
-                {
-                    PlayerHealth health = client.PlayerObject != null
-                        ? client.PlayerObject.GetComponent<PlayerHealth>()
-                        : null;
-                    if (health == null)
-                    {
-                        teamHealthSnapshots.Clear();
-                        return;
-                    }
-
-                    bool isDownOrDead = health.IsDead || health.LifeState != PlayerLifeState.Alive;
-                    teamHealthSnapshots.Add(new PlayerTeamHealthSnapshot(
-                        health.CurrentHealth,
-                        health.MaxHealth,
-                        isDownOrDead));
-                }
-
-                return;
-            }
-
-            if (profiles == null)
-                return;
-
-            for (int i = 0; i < profiles.Count; i++)
-            {
-                PlayerProfile profile = profiles[i];
-                PlayerHealth health = profile?.cachedHealth;
-                if (profile?.playerTransform == null || health == null)
-                {
-                    teamHealthSnapshots.Clear();
-                    return;
-                }
-
-                bool isDownOrDead = health.IsDead || health.LifeState != PlayerLifeState.Alive;
-                teamHealthSnapshots.Add(new PlayerTeamHealthSnapshot(
-                    health.CurrentHealth,
-                    health.MaxHealth,
-                    isDownOrDead));
-            }
+            return specialBrain.ShouldSpawnForTeam(profiles);
         }
 
         private static bool IsPlayableSpecial(SpecialInfectedData special)
@@ -375,5 +259,30 @@ namespace FPS
                 && special.IsPlayable
                 && special.prefab != null;
         }
+    }
+
+    [System.Serializable]
+    public enum SpecialImplementationState
+    {
+        FrameworkOnly,
+        Playable
+    }
+
+    [System.Serializable]
+    public class SpecialInfectedData
+    {
+        public string displayName;
+        public SpecialType type;
+        public GameObject prefab;
+        public SpecialImplementationState implementationState = SpecialImplementationState.FrameworkOnly;
+        public bool allowedInSolo = true;
+        public float spawnWeight = 5f;
+        public float cooldown = 60f;
+
+        [HideInInspector]
+        public float lastSpawnTime = -999f;
+
+        public bool IsReady => Time.time - lastSpawnTime >= cooldown;
+        public bool IsPlayable => implementationState == SpecialImplementationState.Playable;
     }
 }

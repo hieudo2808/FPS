@@ -406,14 +406,14 @@ MonoBehaviour:
   m_EditorHideFlags: 0
   m_Script: {fileID: 11500000, guid: bd4a354c378068447a1628e0758aa14d, type: 3}
   m_Name: 
-  m_EditorClassIdentifier: FPS::FPS.TeamInventoryRowView
+  m_EditorClassIdentifier: FPS::FPS.UiParts
   button: {fileID: 4493464928702837377}
   layout: {fileID: 8034666485012165227}
-  selectionFrame: {fileID: 9166076986163314985}
+  frame: {fileID: 9166076986163314985}
   icon: {fileID: 3644367626725570191}
   label: {fileID: 4024484533559705444}
   status: {fileID: 7030608312510260853}
-  newTag: {fileID: 6102809453551468165}
+  badge: {fileID: 6102809453551468165}
 --- !u!1 &6102809453551468165
 GameObject:
   m_ObjectHideFlags: 0

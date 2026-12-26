@@ -20,7 +20,7 @@ namespace FPS.Tests.CampaignRadio.Editor
         [TestCase("default", "Another", "Another", "default")]
         public void SelectProfileUsesValidCachedOrStableProfile(string stored, string callsign, string cached, string expected)
         {
-            var select = typeof(NetworkGameManager).GetMethod("SelectAuthenticationProfile", NonPublicStatic);
+            var select = typeof(OnlineSignIn).GetMethod("SelectAuthenticationProfile", NonPublicStatic);
             int probes = 0;
             Func<string, bool> hasToken = profile =>
             {
@@ -216,8 +216,7 @@ namespace FPS.Tests.CampaignRadio.Editor
         public void ResumeWaitsForUnverifiedParticipantsButAllowsSpectators(
             PlayerLifeState lifeState, string verifiedOwner, bool expected)
         {
-            var isPending = typeof(CampaignMissionController).GetMethod("IsCampaignOwnerPending", NonPublicStatic);
-            Assert.That(isPending.Invoke(null, new object[] { lifeState, verifiedOwner }), Is.EqualTo(expected));
+            Assert.That(CampaignSaves.IsCampaignOwnerPending(lifeState, verifiedOwner), Is.EqualTo(expected));
         }
 
         private static CampaignCheckpoint CreateCheckpoint(params CampaignPlayerSave[] players)

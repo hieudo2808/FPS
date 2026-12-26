@@ -26,6 +26,7 @@ namespace FPS
         public AudioMixerGroup enemiesGroup;
         public AudioMixerGroup playerGroup;
         public AudioMixerGroup ambienceGroup;
+        public AudioMixerGroup worldGroup;
         public AudioMixerGroup uiGroup;
         public AudioMixerGroup sfxFallbackGroup;
 
@@ -36,6 +37,7 @@ namespace FPS
             AudioBus.Enemies => enemiesGroup != null ? enemiesGroup : sfxFallbackGroup,
             AudioBus.Player => playerGroup != null ? playerGroup : sfxFallbackGroup,
             AudioBus.Ambience => ambienceGroup != null ? ambienceGroup : sfxFallbackGroup,
+            AudioBus.World => worldGroup != null ? worldGroup : sfxFallbackGroup,
             AudioBus.UI => uiGroup != null ? uiGroup : sfxFallbackGroup,
             _ => sfxFallbackGroup
         };

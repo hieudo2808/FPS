@@ -8,14 +8,14 @@ namespace FPS.Tests
     public sealed class DirectorPolicyAssetTests
     {
         private const string DirectorPolicyPath = "Assets/FPS/Features/AI/Content/AdaptiveDirectorPolicy.asset";
-        private AdaptiveDirectorPolicyAsset directorAsset;
-        private AdaptiveDifficultyPolicyAsset difficultyAsset;
+        private DirectorPolicy directorAsset;
+        private DynamicDifficultyPolicy difficultyAsset;
 
         [SetUp]
         public void CreatePolicies()
         {
-            directorAsset = ScriptableObject.CreateInstance<AdaptiveDirectorPolicyAsset>();
-            difficultyAsset = ScriptableObject.CreateInstance<AdaptiveDifficultyPolicyAsset>();
+            directorAsset = ScriptableObject.CreateInstance<DirectorPolicy>();
+            difficultyAsset = ScriptableObject.CreateInstance<DynamicDifficultyPolicy>();
         }
 
         [TearDown]
@@ -26,30 +26,18 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void FreshDirectorAssetMatchesCodeDefault()
-        {
-            Assert.That(directorAsset.ToPolicy(), Is.EqualTo(DirectorPolicy.Default));
-        }
-
-        [Test]
-        public void FreshDifficultyAssetMatchesCodeDefault()
-        {
-            Assert.That(difficultyAsset.ToPolicy(), Is.EqualTo(DynamicDifficultyPolicy.Default));
-        }
-
-        [Test]
         public void AuthoredDirectorAssetMatchesCodeDefault()
         {
-            var asset = AssetDatabase.LoadAssetAtPath<AdaptiveDirectorPolicyAsset>(DirectorPolicyPath);
+            var asset = AssetDatabase.LoadAssetAtPath<DirectorPolicy>(DirectorPolicyPath);
             Assert.That(asset, Is.Not.Null);
-            Assert.That(asset.ToPolicy(), Is.EqualTo(DirectorPolicy.Default));
+            Assert.That(JsonUtility.ToJson(asset), Is.EqualTo(JsonUtility.ToJson(directorAsset)));
         }
 
         [Test]
         public void CalmDecisionUsesConfiguredSpawnRate()
         {
-            SetFloat(directorAsset, "calmSpawnRateMultiplier", 0.25f);
-            var machine = new DirectorStateMachine(directorAsset.ToPolicy());
+            SetFloat(directorAsset, "CalmSpawnRateMultiplier", 0.25f);
+            var machine = new DirectorStateMachine(directorAsset);
             var result = machine.Advance(0f, SafeInput());
             Assert.That(result.Phase, Is.EqualTo(DirectorPhase.Calm));
             Assert.That(result.Decision.SpawnRateMultiplier, Is.EqualTo(0.25f));
@@ -58,8 +46,8 @@ namespace FPS.Tests
         [Test]
         public void BuildUpUsesConfiguredTimeToReachMaxIdleDelay()
         {
-            SetFloat(directorAsset, "idleSecondsForMaxBuildUpDelay", 10f);
-            var machine = new DirectorStateMachine(directorAsset.ToPolicy());
+            SetFloat(directorAsset, "IdleSecondsForMaxBuildUpDelay", 10f);
+            var machine = new DirectorStateMachine(directorAsset);
             var input = new DirectorInput(1f, 0f, 10f, -1f, 0, 0f);
             machine.Advance(3f, input);
             Assert.That(machine.Advance(18f, input).Phase, Is.EqualTo(DirectorPhase.BuildUp));
@@ -69,9 +57,9 @@ namespace FPS.Tests
         [Test]
         public void RelaxUsesConfiguredContinuousRecoveryHold()
         {
-            SetFloat(directorAsset, "relaxDurationSeconds", 0f);
-            SetFloat(directorAsset, "relaxRecoveryHoldSeconds", 4f);
-            var machine = new DirectorStateMachine(directorAsset.ToPolicy());
+            SetFloat(directorAsset, "RelaxDurationSeconds", 0f);
+            SetFloat(directorAsset, "RelaxRecoveryHoldSeconds", 4f);
+            var machine = new DirectorStateMachine(directorAsset);
             machine.Advance(0f, new DirectorInput(1f, 0f, 0f, -1f, 0, 0f, protectionRequired: true));
             Assert.That(machine.Phase, Is.EqualTo(DirectorPhase.Relax));
             Assert.That(machine.GetDecision().SpawnRateMultiplier, Is.Zero);
@@ -86,9 +74,9 @@ namespace FPS.Tests
         [Test]
         public void SnapshotAndStateMachineUseSameRecoveryIntensityLimit()
         {
-            SetFloat(directorAsset, "relaxDurationSeconds", 0f);
-            SetFloat(directorAsset, "relaxRecoveryIntensityMax", 15f);
-            DirectorPolicy policy = directorAsset.ToPolicy();
+            SetFloat(directorAsset, "RelaxDurationSeconds", 0f);
+            SetFloat(directorAsset, "RelaxRecoveryIntensityMax", 15f);
+            DirectorPolicy policy = directorAsset;
             var pressure = new DirectorPressure(policy);
             var sample = pressure.Sample(1, 0, 1f, 2, downed: false, participating: true);
             Assert.That(sample.RecoverySafe, Is.False);
@@ -104,8 +92,8 @@ namespace FPS.Tests
         [Test]
         public void PressureUsesConfiguredThreatWeight()
         {
-            SetFloat(directorAsset, "pressureThreatWeight", 12f);
-            var pressure = new DirectorPressure(directorAsset.ToPolicy());
+            SetFloat(directorAsset, "PressureThreatWeight", 12f);
+            var pressure = new DirectorPressure(directorAsset);
             var sample = pressure.Sample(1, 0, 1f, 2, downed: false, participating: true);
             Assert.That(sample.Intensity, Is.EqualTo(24f));
         }
@@ -113,8 +101,8 @@ namespace FPS.Tests
         [Test]
         public void PressureUsesConfiguredDamageWindow()
         {
-            SetFloat(directorAsset, "pressureDamageWindowSeconds", 1f);
-            var pressure = new DirectorPressure(directorAsset.ToPolicy());
+            SetFloat(directorAsset, "PressureDamageWindowSeconds", 1f);
+            var pressure = new DirectorPressure(directorAsset);
             pressure.RecordDamage(1, 0, 25f, 100f);
             Assert.That(pressure.Sample(1, 1, 1f, 0, downed: false, participating: true).Damage3Seconds,
                 Is.EqualTo(0.25f));
@@ -125,57 +113,20 @@ namespace FPS.Tests
         [Test]
         public void PressureProtectionUsesConfiguredWeakestHealthFloor()
         {
-            SetFloat(directorAsset, "weakestHealthFloor01", 0.4f);
-            var pressure = new DirectorPressure(directorAsset.ToPolicy());
+            SetFloat(directorAsset, "WeakestHealthFloor01", 0.4f);
+            var pressure = new DirectorPressure(directorAsset);
             var sample = pressure.Sample(1, 0, 0.35f, 1, downed: false, participating: true);
             Assert.That(sample.Protect, Is.True);
         }
 
         [Test]
-        public void DistressUsesConfiguredEvidenceAndDrop()
+        public void MediumBoundsUseConfiguredEnvelope()
         {
-            SetFloat(difficultyAsset, "distressMinExposureSeconds", 4f);
-            SetFloat(difficultyAsset, "distressMinDamageMaxHealth", 0.2f);
-            SetFloat(difficultyAsset, "distressTargetDrop", 0.08f);
-            DynamicDifficultyPolicy policy = difficultyAsset.ToPolicy();
-            var sample = PlayerPerformanceSample.Create(1, 0f, 0.2f, 0f, 0f, 0, 0,
-                downedCount: 0, combatExposureSeconds: 4f, cumulativeDamageMaxHealth: 0.2f);
-            var evaluator = new DynamicDifficultyEvaluator(policy);
-
-            Assert.That(sample.HasDistress, Is.False);
-            Assert.That(sample.Classify(policy), Is.EqualTo(PerformanceEvidence.Distress));
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { sample }, true);
-            Assert.That(result.HasEvidence, Is.True);
-            Assert.That(result.HasPerformanceScore, Is.False);
-            Assert.That(result.Multiplier, Is.EqualTo(0.92f).Within(0.0001f));
-        }
-
-        [TestCase(false)]
-        [TestCase(true)]
-        public void HeldEvaluationUsesConfiguredNeutralScore(bool relaxBoundary)
-        {
-            SetFloat(difficultyAsset, "neutralScore", 0.4f);
-            var evaluator = new DynamicDifficultyEvaluator(difficultyAsset.ToPolicy());
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, null, relaxBoundary);
-            Assert.That(result.HasEvidence, Is.False);
-            Assert.That(result.Updated, Is.False);
-            Assert.That(result.TeamPerformanceScore, Is.EqualTo(0.4f));
-        }
-
-        [TestCase(false, 0.95f)]
-        [TestCase(true, 1.05f)]
-        public void MediumEvaluationUsesConfiguredEnvelope(bool strong, float expected)
-        {
-            SetFloat(difficultyAsset, "mediumMinMultiplier", 0.95f);
-            SetFloat(difficultyAsset, "mediumMaxMultiplier", 1.05f);
-            var evaluator = new DynamicDifficultyEvaluator(difficultyAsset.ToPolicy());
-            float positive = strong ? 1f : 0f;
-            var sample = PlayerPerformanceSample.Create(1, positive, 1f - positive,
-                1f - positive, positive, 20, 8, 0);
-
-            var result = evaluator.Evaluate(DifficultyLevel.Medium, new[] { sample }, true);
-            Assert.That(result.TargetMultiplier, Is.EqualTo(expected));
-            Assert.That(result.Multiplier, Is.EqualTo(expected));
+            SetFloat(difficultyAsset, "MediumMinMultiplier", 0.95f);
+            SetFloat(difficultyAsset, "MediumMaxMultiplier", 1.05f);
+            difficultyAsset.GetBounds(DifficultyLevel.Medium, out float min, out float max);
+            Assert.That(min, Is.EqualTo(0.95f));
+            Assert.That(max, Is.EqualTo(1.05f));
         }
 
         [TestCase(0.7f, 0.8f)]
@@ -183,12 +134,12 @@ namespace FPS.Tests
         [TestCase(1.4f, 1.2f)]
         public void ReplicationClampUsesConfiguredGlobalBounds(float multiplier, float expected)
         {
-            SetFloat(difficultyAsset, "globalMinMultiplier", 0.8f);
-            SetFloat(difficultyAsset, "globalMaxMultiplier", 1.2f);
+            SetFloat(difficultyAsset, "GlobalMinMultiplier", 0.8f);
+            SetFloat(difficultyAsset, "GlobalMaxMultiplier", 1.2f);
             var clamp = typeof(AIDirector).GetMethod("ClampReplicatedMultiplier",
                 BindingFlags.Static | BindingFlags.NonPublic);
             Assert.That(clamp, Is.Not.Null);
-            Assert.That(clamp.Invoke(null, new object[] { multiplier, difficultyAsset.ToPolicy() }),
+            Assert.That(clamp.Invoke(null, new object[] { multiplier, difficultyAsset }),
                 Is.EqualTo(expected));
         }
 
@@ -196,7 +147,7 @@ namespace FPS.Tests
 
         private static void SetFloat(ScriptableObject asset, string fieldName, float value)
         {
-            var field = asset.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.NonPublic);
+            var field = asset.GetType().GetField(fieldName, BindingFlags.Instance | BindingFlags.Public);
             Assert.That(field, Is.Not.Null, fieldName);
             field.SetValue(asset, value);
         }

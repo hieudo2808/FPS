@@ -1,4 +1,3 @@
-using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -11,24 +10,15 @@ namespace FPS
     [DisallowMultipleComponent]
     public sealed class InteriorDoor : MonoBehaviour, INetworkInteractable
     {
-        [Serializable]
-        public struct Leaf
-        {
-            public Transform transform;
-            public AnimationClip motion;
-            [HideInInspector] public Vector3 closedPosition;
-            [HideInInspector] public Quaternion closedRotation;
-        }
-
-        [Tooltip("Each clip animates its own leaf from closed to open.")]
-        public Leaf[] leaves;
+        [Tooltip("Each leaf's Animator (Closed / Opening / Open / Closing states, bool \"Open\").")]
+        public Animator[] leafAnimators;
         [Tooltip("Local box the closed leaves fill. Closing waits while a player or zombie stands in it; a zombie at it pushes the door open.")]
         public Vector3 doorwayCenter, doorwaySize = new(1.1f, 2.1f, 0.5f);
         public AudioClip openClip, closeClip;
         [Range(0f, 1f)] public float volume = .55f;
 
-        private float openAmount = 1f;
-        private bool shownOpen = true;
+        private static readonly int OpenParam = Animator.StringToHash("Open");
+        private bool shownOpen;
 
         public InteriorDoorNetwork Network => InteriorDoorNetwork.Instance;
         public bool IsOpen => Network == null || Network.IsOpen(this);
@@ -81,18 +71,8 @@ namespace FPS
             {
                 shownOpen = open;
                 SurvivalEffects.PlayOneShot(open ? openClip : closeClip, transform.TransformPoint(doorwayCenter), volume);
+                foreach (var leaf in leafAnimators) leaf.SetBool(OpenParam, open);
             }
-            float target = open ? 1f : 0f;
-            if (Mathf.Approximately(openAmount, target)) return;
-            openAmount = Mathf.MoveTowards(openAmount, target, Time.deltaTime / leaves[0].motion.length);
-            Apply(openAmount);
-        }
-
-        /// <summary>Poses every leaf between closed (0) and open (1).</summary>
-        public void Apply(float amount)
-        {
-            foreach (var leaf in leaves)
-                leaf.motion.SampleAnimation(leaf.transform.gameObject, Mathf.Clamp01(amount) * leaf.motion.length);
         }
 
         private void OnDrawGizmosSelected()

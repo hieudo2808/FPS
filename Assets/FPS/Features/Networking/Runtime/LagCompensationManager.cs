@@ -5,32 +5,6 @@ using UnityEngine;
 
 namespace FPS
 {
-    public readonly struct LagCompensatedHit
-    {
-        public readonly HitboxSegment segment;
-        public readonly IDamageable damageTarget;
-        public readonly Vector3 point;
-        public readonly float distance;
-        public readonly HitboxZone zone;
-        public readonly float damageMultiplier;
-
-        public LagCompensatedHit(
-            HitboxSegment segment,
-            IDamageable damageTarget,
-            Vector3 point,
-            float distance,
-            HitboxZone zone,
-            float damageMultiplier)
-        {
-            this.segment = segment;
-            this.damageTarget = damageTarget;
-            this.point = point;
-            this.distance = distance;
-            this.zone = zone;
-            this.damageMultiplier = damageMultiplier;
-        }
-    }
-
     public class LagCompensationManager : NetworkBehaviour
     {
         public static LagCompensationManager Instance { get; private set; }
@@ -92,21 +66,8 @@ namespace FPS
             return Time.timeAsDouble;
         }
 
-        public static double ResolveRewindTime(double serverReceiveTime, double clientShotLocalTime)
-        {
-            if (clientShotLocalTime <= 0.0)
-                return serverReceiveTime;
-
-            double minTime = serverReceiveTime - NetworkHardeningRuntime.Current.MaxRewindSeconds;
-            if (clientShotLocalTime < minTime)
-                return minTime;
-
-            if (clientShotLocalTime > serverReceiveTime)
-                return serverReceiveTime;
-
-            return clientShotLocalTime;
-        }
-
+        // The client's tick only says how far to look back. A late packet or a client clock that NGO stepped
+        // keeps its shot, but the look-back never passes the window, whatever the client claims.
         public static bool TryResolveRewindTime(
             double serverReceiveTime,
             int serverReceiveTick,
@@ -119,9 +80,9 @@ namespace FPS
             if (tickRate <= 0)
                 return false;
 
-            int ticksOld = serverReceiveTick - clientEstimatedServerTick;
+            long ticksOld = (long)serverReceiveTick - clientEstimatedServerTick;
             NetworkHardeningConfig settings = NetworkHardeningRuntime.Current;
-            if (ticksOld < -settings.MaxFutureInputTicks)
+            if (Math.Abs(ticksOld) > settings.MaxPastInputTicks)
                 return false;
 
             if (ticksOld <= 0)
@@ -135,12 +96,6 @@ namespace FPS
                 Math.Max(0.15, settings.RewindJitterMarginSeconds),
                 Math.Max(0.0, roundTripSeconds) * 0.5 + settings.RewindJitterMarginSeconds);
             double allowedRewind = Math.Min(settings.MaxRewindSeconds, rttAwareLimit);
-            // The configured rewind window is a hard bound.  A whole-tick
-            // tolerance would admit a shot one tick older than maxRewind
-            // (for example 16 ticks at 60 Hz ~= 266.7 ms for a 250 ms cap).
-            if (ageSeconds > allowedRewind + 1e-9)
-                return false;
-
             rewindTime = serverReceiveTime - Math.Min(ageSeconds, allowedRewind);
             return true;
         }
@@ -161,6 +116,7 @@ namespace FPS
             Ray ray = new Ray(origin, direction.normalized);
             float bestDistance = Mathf.Min(maxDistance, blockingDistance);
             bool found = false;
+            HitboxSnapshot struck = null;
 
             for (int i = Targets.Count - 1; i >= 0; i--)
             {
@@ -191,6 +147,7 @@ namespace FPS
 
                     bestDistance = distance;
                     found = true;
+                    struck = snapshot;
                     hit = new LagCompensatedHit(
                         segment.segment,
                         segment.damageTarget,
@@ -201,7 +158,33 @@ namespace FPS
                 }
             }
 
+            if (found && hit.zone == HitboxZone.Body)
+                hit = PartInside(struck, ray, layerMask, hit);
             return found;
+        }
+
+        // The same rule as HitboxSegment.Struck, against recorded bounds: the body box is met before the parts inside it.
+        private static LagCompensatedHit PartInside(
+            HitboxSnapshot snapshot, Ray ray, int layerMask, LagCompensatedHit body)
+        {
+            float nearest = float.PositiveInfinity;
+            HitboxSegmentSnapshot part = default;
+            for (int s = 0; s < snapshot.count; s++)
+            {
+                HitboxSegmentSnapshot segment = snapshot.segments[s];
+                if (segment.zone == HitboxZone.Body || segment.damageTarget != body.damageTarget
+                    || (layerMask & (1 << segment.layer)) == 0
+                    || !segment.bounds.IntersectRay(ray, out float distance) || distance >= nearest)
+                    continue;
+                nearest = distance;
+                part = segment;
+            }
+
+            // Distance and point stay those of the body, so cover and range are judged as before.
+            return nearest < float.PositiveInfinity
+                ? new LagCompensatedHit(part.segment, body.damageTarget, body.point, body.distance,
+                    part.zone, part.damageMultiplier)
+                : body;
         }
     }
 }

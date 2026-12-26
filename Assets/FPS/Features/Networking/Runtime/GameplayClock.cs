@@ -4,6 +4,25 @@ using UnityEngine;
 
 namespace FPS
 {
+    /// <summary>
+    /// Gameplay deadlines share a server-authoritative pause offset. Transport, ticks and
+    /// lag-compensation history continue to use the original network clock.
+    /// </summary>
+    public static class GameplayClock
+    {
+        public static bool IsPaused => NetworkMatchStateManager.Instance != null
+            && NetworkMatchStateManager.Instance.GameplayPaused;
+
+        public static double Now(NetworkManager manager = null)
+        {
+            manager ??= NetworkManager.Singleton;
+            if (manager == null || !manager.IsListening) return Time.timeAsDouble;
+            var match = NetworkMatchStateManager.Instance;
+            return match != null && match.IsSpawned && match.NetworkManager == manager
+                ? match.GameplayNow : manager.ServerTime.Time;
+        }
+    }
+
     /// <summary>A pauseable timeline expressed in server-time seconds.</summary>
     public struct GameplayClockState : INetworkSerializable, IEquatable<GameplayClockState>
     {
@@ -33,24 +52,5 @@ namespace FPS
             && pausedAt.Equals(other.pausedAt) && pausedSeconds.Equals(other.pausedSeconds);
         public override bool Equals(object value) => value is GameplayClockState other && Equals(other);
         public override int GetHashCode() => HashCode.Combine(paused, pausedAt, pausedSeconds);
-    }
-
-    /// <summary>
-    /// Gameplay deadlines share a server-authoritative pause offset. Transport, ticks and
-    /// lag-compensation history continue to use the original network clock.
-    /// </summary>
-    public static class GameplayClock
-    {
-        public static bool IsPaused => NetworkMatchStateManager.Instance != null
-            && NetworkMatchStateManager.Instance.GameplayPaused;
-
-        public static double Now(NetworkManager manager = null)
-        {
-            manager ??= NetworkManager.Singleton;
-            if (manager == null || !manager.IsListening) return Time.timeAsDouble;
-            var match = NetworkMatchStateManager.Instance;
-            return match != null && match.IsSpawned && match.NetworkManager == manager
-                ? match.GameplayNow : manager.ServerTime.Time;
-        }
     }
 }

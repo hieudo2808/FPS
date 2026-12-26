@@ -1,35 +1,11 @@
-using System;
 using System.Collections.Generic;
 using System.Security.Cryptography;
 using System.Text;
+using System;
+using Unity.Netcode;
 
 namespace FPS
 {
-    public readonly struct SessionCredentials
-    {
-        public readonly SessionPlayerId PlayerId;
-        public readonly string ReconnectToken;
-
-        public SessionCredentials(SessionPlayerId playerId, string reconnectToken)
-        {
-            PlayerId = playerId;
-            ReconnectToken = reconnectToken;
-        }
-    }
-
-    public sealed class PlayerSessionRecord
-    {
-        public SessionPlayerId PlayerId { get; internal set; }
-        public string UnityPlayerId { get; internal set; }
-        internal string VerifiedCampaignOwner { get; set; }
-        public ulong ClientId { get; internal set; }
-        public PlayerCharacterId CharacterId { get; internal set; } = PlayerCharacterId.Clove;
-        public bool IsConnected { get; internal set; }
-        public double ReservationExpiresAt { get; internal set; }
-        public PlayerRuntimeSnapshot Snapshot { get; internal set; }
-        internal byte[] TokenHash { get; set; }
-    }
-
     public sealed class PlayerSessionRegistry
     {
         private readonly Dictionary<ulong, PlayerSessionRecord> byStableId = new();
@@ -44,7 +20,6 @@ namespace FPS
         }
 
         public int Count => byStableId.Count;
-        public int ConnectedCount => byClientId.Count;
 
         public bool TryRegisterNew(
             string unityPlayerId,
@@ -287,6 +262,49 @@ namespace FPS
                 difference |= actualHash[i] ^ expectedHash[i];
 
             return difference == 0;
+        }
+    }
+
+    public sealed class PlayerSessionRecord
+    {
+        public SessionPlayerId PlayerId { get; internal set; }
+        public string UnityPlayerId { get; internal set; }
+        internal string VerifiedCampaignOwner { get; set; }
+        public ulong ClientId { get; internal set; }
+        public PlayerCharacterId CharacterId { get; internal set; } = PlayerCharacterId.Clove;
+        public bool IsConnected { get; internal set; }
+        public double ReservationExpiresAt { get; internal set; }
+        public PlayerRuntimeSnapshot Snapshot { get; internal set; }
+        internal byte[] TokenHash { get; set; }
+    }
+
+    [Serializable]
+    public struct SessionPlayerId : INetworkSerializable, IEquatable<SessionPlayerId>
+    {
+        public ulong Value;
+
+        public SessionPlayerId(ulong value) => Value = value;
+        public bool IsValid => Value != 0;
+        public bool Equals(SessionPlayerId other) => Value == other.Value;
+        public override bool Equals(object obj) => obj is SessionPlayerId other && Equals(other);
+        public override int GetHashCode() => Value.GetHashCode();
+        public override string ToString() => Value.ToString();
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref Value);
+        }
+    }
+
+    public readonly struct SessionCredentials
+    {
+        public readonly SessionPlayerId PlayerId;
+        public readonly string ReconnectToken;
+
+        public SessionCredentials(SessionPlayerId playerId, string reconnectToken)
+        {
+            PlayerId = playerId;
+            ReconnectToken = reconnectToken;
         }
     }
 }

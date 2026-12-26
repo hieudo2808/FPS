@@ -6,7 +6,6 @@
         "Unity.Networking.Transport",
         "Unity.InputSystem",
         "Unity.TextMeshPro",
-        "UniBT",
         "Unity.Services.Core",
         "Unity.Services.Authentication",
         "Unity.Services.Multiplayer",

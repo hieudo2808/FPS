@@ -1,5 +1,4 @@
 using System.Collections;
-using System.Collections.Generic;
 using UnityEngine;
 
 namespace FPS
@@ -27,32 +26,31 @@ namespace FPS
         [Header("Weapon Data")]
         [SerializeField] private WeaponData weaponData;
 
-        private RecoilController recoilController;
+        private WeaponOwnerLinks links;
+        private WeaponAim aim;
+        private WeaponAnimation animations;
+        private WeaponShotEffects effects;
+        // Created on first use: prefab tooling and tests use weapons whose Awake never ran.
+        private WeaponOwnerLinks Links => links ??= new WeaponOwnerLinks(this);
+        public WeaponAim Aim => aim ??= new WeaponAim(this, Links);
+        private WeaponAnimation Animations => animations ??= new WeaponAnimation(this, Links);
+        private WeaponShotEffects Effects => effects ??= new WeaponShotEffects(this, Links);
+
         private readonly WeaponStabilityPrediction stabilityPrediction = new();
         public WeaponStability PredictedStability => stabilityPrediction.State;
-        public double StabilityTime => cachedFireHandler != null && cachedFireHandler.IsSpawned
-            ? GameplayClock.Now(cachedFireHandler.NetworkManager) : Time.timeAsDouble;
+
+        public double StabilityTime => Links.FireHandler != null && Links.FireHandler.IsSpawned
+            ? GameplayClock.Now(Links.FireHandler.NetworkManager) : Time.timeAsDouble;
 
         public void ReconcileStability(WeaponOwnerState state)
         {
-            if (weaponData == null || weaponData.recoilPattern == null
-                || !weaponData.recoilPattern.useStabilityCurves) return;
+            if (weaponData == null || weaponData.recoilPattern == null) return;
             stabilityPrediction.Reconcile(weaponData.recoilPattern, weaponData.FireInterval,
                 state.stability, state.hasResolvedFireSequence, state.resolvedFireSequence);
             pendingServerShots = stabilityPrediction.PendingCount;
             if (state.hasResolvedFireSequence && !NetworkSequence.IsNewer(fireSequence, state.resolvedFireSequence))
                 fireSequence = state.resolvedFireSequence;
         }
-        private PlayerCombatTelemetry combatTelemetry;
-        private WeaponFireHandler cachedFireHandler;
-        private WeaponManager cachedWeaponManager;
-        private Camera cachedCamera;
-        private PlayerMovement cachedPlayerMovement;
-        private PlayerHealth cachedPlayerHealth;
-        private SurvivalInventory cachedSurvivalInventory;
-        private PlayerInfectionController cachedInfection;
-        private MouseMovement cachedMouseMovement;
-        private Camera cachedWeaponCamera;
         private ushort fireSequence;
 
         [Header("Bullet Tracer")]
@@ -66,33 +64,14 @@ namespace FPS
         private int reservedAmmo;
 
         private bool canShoot = true;
-        private double autoNextFireTime;
+        // When the weapon has cycled. Every way to fire checks it, because server replies and reload cancels reset canShoot.
+        private double nextFireTime;
         private bool continuousAutoFire;
         private bool isReloading = false;
         private bool isOwner = false;
-        private readonly List<AnimatorClipInfo> gunClipInfoBuffer = new List<AnimatorClipInfo>(1);
-        private readonly List<AnimatorClipInfo> armsClipInfoBuffer = new List<AnimatorClipInfo>(1);
-        private readonly Queue<GameObject> liveSurfaceImpacts = new Queue<GameObject>(64);
         private double authoritativeEquipCompleteTime = -1.0;
-        private double authoritativeReloadCompleteTime = -1.0;
-        private WeaponReloadTimeline reloadPresentationTimeline;
         private float nextReloadRequestTime;
-        private bool continuousFirePresentationActive;
         private bool combatInputBlocked;
-        private bool aimPresentationInitialized;
-        private bool scopePresentationVisible;
-        private bool aimRequested;
-        private bool aimBlockedUntilRelease;
-        private float aimBlend;
-        private Transform viewmodelRoot;
-        private bool viewmodelHipPoseCached;
-        private Vector3 hipViewmodelLocalPosition;
-        private Quaternion hipViewmodelLocalRotation;
-        private Vector3 aimedViewmodelLocalPosition;
-        private Quaternion aimedViewmodelLocalRotation;
-        private float unscopedWorldFov = 60f;
-        private float CurrentWorldFov => SettingsManager.HasInstance
-            ? SettingsManager.Instance.FieldOfView : unscopedWorldFov;
         // Fire requests are server-authoritative. Keep a small local reservation
         // so holding the trigger cannot visually overrun the magazine while the
         // acknowledgement is in flight, but do not mutate authoritative ammo
@@ -106,13 +85,17 @@ namespace FPS
         public Transform BulletSpawnPoint => bulletSpawnPoint;
         public Animator FpsArmsAnimator => fpsArmsAnimator;
         public Animator WeaponAnimator => weaponAnimator;
-        public bool IsAiming => scopePresentationVisible;
-        public bool IsAimRequested => aimRequested;
-        public float AimBlend => aimBlend;
+        public bool IsAimRequested => Aim.IsRequested;
+        public float AimBlend => Aim.Blend;
         public bool IsReloading => isReloading;
         public bool IsEquipPresentationActive => IsEquipping();
         public Transform AimSight => aimSight;
         public Transform AimSightEnd => aimSightEnd;
+        internal bool AlignAuthoredSightAxis => alignAuthoredSightAxis;
+        internal Vector3 AimedSightCameraLocalPosition => aimedSightCameraLocalPosition;
+        internal GameObject MuzzleEffect => muzzleEffect;
+        internal ParticleSystem MuzzleTracer => muzzleTracer;
+        internal bool IsOwner => isOwner;
 
         private void Start()
         {
@@ -121,13 +104,13 @@ namespace FPS
                 currentAmmo = 0;
                 reservedAmmo = 0;
                 canShoot = false;
-                ReportCombatTelemetry();
+                NotifyAmmoChanged();
                 return;
             }
 
             currentAmmo  = weaponData.magazineSize;
             reservedAmmo = weaponData.totalAmmo - currentAmmo;
-            ReportCombatTelemetry();
+            NotifyAmmoChanged();
         }
 
         /// <summary>
@@ -140,98 +123,72 @@ namespace FPS
             if (lostOwnership)
             {
                 continuousAutoFire = false;
-                ForceExitAimPresentation();
+                Aim.ForceExit();
             }
             if (isOwner)
             {
-                CacheOwnerDependencies();
+                Aim.RefreshLinks();
                 SetCombatAvailability(HasCombatPermission());
-                aimBlockedUntilRelease = InputManager.Instance != null
-                    && InputManager.Instance.GetAimInput();
-                ConfigureFpLayer();
-                ReportCombatTelemetry();
+                Aim.BlockHeldInput();
+                Animations.ConfigureArmsLayer();
+                NotifyAmmoChanged();
             }
         }
 
         public void BindFirstPersonPresentation(Camera aimCamera, Animator armsAnimator)
         {
             if (aimCamera != null)
-                cachedCamera = aimCamera;
+                Links.BindWorldCamera(aimCamera);
             if (armsAnimator != null)
             {
                 fpsArmsAnimator = armsAnimator;
-                Transform candidateRoot = armsAnimator.transform.parent;
-                if (candidateRoot != null && candidateRoot != viewmodelRoot)
-                {
-                    viewmodelRoot = candidateRoot;
-                    CacheViewmodelHipPose();
-                }
+                Aim.BindViewmodel(armsAnimator.transform.parent);
             }
         }
 
         public void PrepareFirstPersonPresentation(bool playEquip, float normalizedEquipTime = 0f)
         {
-            ConfigureFpLayer(true);
+            Animations.ConfigureArmsLayer(true);
             if (playEquip)
             {
-                InterruptReloadPresentation();
-                PlayEquipAtNormalizedTime(normalizedEquipTime);
+                Animations.InterruptReload();
+                Animations.PlayEquip(normalizedEquipTime);
             }
         }
 
         private void OnEnable()
         {
             continuousAutoFire = false;
-            reloadPresentationTimeline = default;
             canShoot    = weaponData != null;
             isReloading = false;
             pendingServerShots = 0;
-            continuousFirePresentationActive = false;
+            Animations.Reset();
 
             if (isOwner)
             {
-                CacheOwnerDependencies();
+                Aim.RefreshLinks();
                 SetCombatAvailability(HasCombatPermission());
-                aimBlockedUntilRelease = InputManager.Instance != null
-                    && InputManager.Instance.GetAimInput();
+                Aim.BlockHeldInput();
             }
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Camera.onPreCull += LogRenderedSight;
-#endif
         }
-
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-        private float nextSightLogTime;
-
-        // Measures the sight as the weapon camera actually renders it, after every LateUpdate.
-        private void LogRenderedSight(Camera rendering)
-        {
-            if (rendering != cachedWeaponCamera || !isOwner || aimBlend < 1f || aimSight == null
-                || aimSightEnd == null || cachedCamera == null || Time.unscaledTime < nextSightLogTime)
-                return;
-            nextSightLogTime = Time.unscaledTime + 1f;
-            Vector3 rear = cachedCamera.transform.InverseTransformPoint(aimSight.position);
-            Vector3 front = rendering.WorldToViewportPoint(aimSightEnd.position);
-            GameLog.Info(() => $"[ADS] {name} rendered rearSight(cam m)={rear.ToString("F3")} frontPost(viewport)=({front.x:F3},{front.y:F3}) worldFov={cachedCamera.fieldOfView:0.0} weaponFov={rendering.fieldOfView:0.0} frame={Time.frameCount}");
-        }
-#endif
 
         private void OnDisable()
         {
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            Camera.onPreCull -= LogRenderedSight;
-#endif
+            ResetCombat(true);
+            NotifyAmmoChanged();
+        }
+
+        private void ResetCombat(bool ready)
+        {
             continuousAutoFire = false;
             stabilityPrediction.ClearPending();
-            if (recoilController != null) recoilController.Release(this);
-            reloadPresentationTimeline = default;
-            ForceExitAimPresentation();
+            if (Links.Recoil != null) Links.Recoil.Release(this);
+            Aim.ForceExit();
             StopAllCoroutines();
             isReloading = false;
-            canShoot    = true;
+            canShoot = ready;
             pendingServerShots = 0;
-            continuousFirePresentationActive = false;
-            ReportCombatTelemetry();
+            Animations.Reset();
         }
 
         private void Update()
@@ -244,7 +201,7 @@ namespace FPS
                 continuousAutoFire = false;
 
             if (DirectorTrace.Receiver != null && InputManager.Instance?.GetFireInputDown() == true)
-                DirectorTrace.Receiver($"trigger,{cachedFireHandler?.NetworkManager?.ServerTime.Tick},{cachedFireHandler?.OwnerClientId},{canShoot},{IsEquipping()},{isReloading},{HasCombatPermission()},{currentAmmo},{pendingServerShots}");
+                DirectorTrace.Receiver($"trigger,{Links.FireHandler?.NetworkManager?.ServerTime.Tick},{Links.FireHandler?.OwnerClientId},{canShoot},{IsEquipping()},{isReloading},{HasCombatPermission()},{currentAmmo},{pendingServerShots}");
             if (!HasCombatPermission())
             {
                 SetCombatAvailability(false);
@@ -253,11 +210,11 @@ namespace FPS
             if (combatInputBlocked)
                 SetCombatAvailability(true);
 
-            UpdateAimPresentation();
+            Aim.Tick();
 
             if (TryInterruptPerShellReloadWithFire())
             {
-                UpdatePerShellReloadPresentation();
+                Animations.UpdateReload(isReloading);
                 return;
             }
 
@@ -270,7 +227,7 @@ namespace FPS
                 HandleFire();
             }
 
-            UpdatePerShellReloadPresentation();
+            Animations.UpdateReload(isReloading);
         }
 
         private void HandleEmptyTrigger(bool triggerPressed)
@@ -279,7 +236,7 @@ namespace FPS
                 !NetworkMatchStateManager.IsGameplayActive)
                 return;
 
-            if ((ResolveAudio()?.DryFire(weaponData) ?? true) && HUDManager.HasInstance)
+            if ((Links.Audio?.DryFire(weaponData) ?? true) && HUDManager.HasInstance)
                 HUDManager.Instance.ShowEmptyTrigger(this);
         }
 
@@ -291,6 +248,7 @@ namespace FPS
                 || weaponData.reloadMode != ReloadMode.PerShell
                 || IsEquipping()
                 || currentAmmo - pendingServerShots <= 0
+                || StabilityTime < nextFireTime
                 || !NetworkMatchStateManager.IsGameplayActive
                 || InputManager.Instance == null
                 || !InputManager.Instance.GetFireInputDown())
@@ -300,9 +258,9 @@ namespace FPS
             // same reload cancellation atomically with ammo consumption.
             isReloading = false;
             canShoot = true;
-            TriggerAnimation("ReloadComplete");
+            Animations.Trigger("ReloadComplete");
             StartCoroutine(ShootCooldown());
-            ReportCombatTelemetry();
+            NotifyAmmoChanged();
             return true;
         }
 
@@ -311,142 +269,13 @@ namespace FPS
             if (!isOwner || weaponData == null || combatInputBlocked || !HasCombatPermission())
                 return;
 
-            UpdateContinuousFirePresentation();
-            ApplyViewmodelAimPose(Mathf.SmoothStep(0f, 1f, aimBlend));
-        }
-
-        private void UpdateContinuousFirePresentation()
-        {
-            if (weaponData == null || weaponData.restartFireAnimationPerShot)
-                return;
-
-            bool shouldPlay = continuousFirePresentationActive && !isReloading
-                && !combatInputBlocked
-                && HasCombatPermission()
+            Animations.UpdateContinuousFire(!isReloading
                 && !IsEquipping()
                 && currentAmmo - pendingServerShots > 0
                 && NetworkMatchStateManager.IsGameplayActive
                 && InputManager.Instance != null
-                && InputManager.Instance.GetFireInput();
-            int fpLayer = fpsArmsAnimator != null
-                ? fpsArmsAnimator.GetLayerIndex(GetFirstPersonLayerName())
-                : -1;
-            bool gunIsFiring = IsAnimatorInState(weaponAnimator, 0, "Fire");
-            bool handsAreFiring = IsAnimatorInState(fpsArmsAnimator, fpLayer, "Fire");
-
-            if (shouldPlay)
-            {
-                if (!gunIsFiring || !handsAreFiring)
-                    PlayContinuousFireAtStart(fpLayer);
-                continuousFirePresentationActive = true;
-                SynchronizeContinuousFireFromGun(fpLayer);
-                return;
-            }
-
-            if ((continuousFirePresentationActive || gunIsFiring) && weaponAnimator != null)
-                weaponAnimator.Play("Idle", 0, 0f);
-            if ((continuousFirePresentationActive || handsAreFiring) && fpsArmsAnimator != null && fpLayer >= 0)
-                fpsArmsAnimator.Play("Idle", fpLayer, 0f);
-            continuousFirePresentationActive = false;
-        }
-
-        private void PlayContinuousFireAtStart(int fpLayer)
-        {
-            if (weaponAnimator != null)
-                weaponAnimator.Play("Fire", 0, 0f);
-            if (fpsArmsAnimator != null && fpLayer >= 0)
-                fpsArmsAnimator.Play("Fire", fpLayer, 0f);
-            PlayStateAtSourceFrame(
-                weaponAnimator, 0, "Fire", weaponData.fireLoopStartFrame, gunClipInfoBuffer);
-            PlayStateAtSourceFrame(
-                fpsArmsAnimator, fpLayer, "Fire", weaponData.fireLoopStartFrame, armsClipInfoBuffer);
-        }
-
-        private void SynchronizeContinuousFireFromGun(int fpLayer)
-        {
-            if (!TryGetStateClip(weaponAnimator, 0, "Fire", gunClipInfoBuffer,
-                    out AnimatorStateInfo gunState, out AnimationClip gunClip))
-                return;
-            if (!TryGetStateClip(fpsArmsAnimator, fpLayer, "Fire", armsClipInfoBuffer,
-                    out _, out AnimationClip handsClip))
-                return;
-
-            int gunLastFrame = Mathf.Max(1, Mathf.RoundToInt(gunClip.length * gunClip.frameRate));
-            int gunStart = Mathf.Clamp(weaponData.fireLoopStartFrame, 0, gunLastFrame - 1);
-            int gunEnd = weaponData.fireLoopEndFrame > gunStart
-                ? Mathf.Clamp(weaponData.fireLoopEndFrame, gunStart + 1, gunLastFrame)
-                : gunLastFrame;
-            float gunSourceFrame = gunState.normalizedTime * gunLastFrame;
-            if (gunSourceFrame >= gunEnd)
-            {
-                PlayContinuousFireAtStart(fpLayer);
-                return;
-            }
-
-            float phase = Mathf.InverseLerp(gunStart, gunEnd, gunSourceFrame);
-            int handsLastFrame = Mathf.Max(1, Mathf.RoundToInt(handsClip.length * handsClip.frameRate));
-            int handsStart = Mathf.Clamp(weaponData.fireLoopStartFrame, 0, handsLastFrame - 1);
-            int handsEnd = weaponData.fireLoopEndFrame > handsStart
-                ? Mathf.Clamp(weaponData.fireLoopEndFrame, handsStart + 1, handsLastFrame)
-                : handsLastFrame;
-            float handsSourceFrame = Mathf.Lerp(handsStart, handsEnd, phase);
-            fpsArmsAnimator.Play("Fire", fpLayer, handsSourceFrame / handsLastFrame);
-        }
-
-        private void UpdatePerShellReloadPresentation()
-        {
-            if (!reloadPresentationTimeline.IsValid) return;
-            UpdateReloadClockPresentation();
-            if (!isReloading) CompleteReloadPresentation();
-        }
-
-        private static void PlayStateAtSourceFrame(
-            Animator animator,
-            int layer,
-            string stateName,
-            int sourceFrame,
-            List<AnimatorClipInfo> clipBuffer)
-        {
-            if (!TryGetStateClip(animator, layer, stateName, clipBuffer,
-                    out _, out AnimationClip clip))
-                return;
-
-            int lastFrame = Mathf.Max(1, Mathf.RoundToInt(clip.length * clip.frameRate));
-            float normalizedTime = Mathf.Clamp(sourceFrame, 0, lastFrame) / (float)lastFrame;
-            animator.Play(stateName, layer, normalizedTime);
-        }
-
-        private static bool TryGetStateClip(
-            Animator animator,
-            int layer,
-            string stateName,
-            List<AnimatorClipInfo> clipBuffer,
-            out AnimatorStateInfo stateInfo,
-            out AnimationClip clip)
-        {
-            stateInfo = default;
-            clip = null;
-            if (animator == null || layer < 0 || layer >= animator.layerCount)
-                return false;
-
-            stateInfo = animator.GetCurrentAnimatorStateInfo(layer);
-            if (!stateInfo.IsName(stateName))
-                return false;
-
-            clipBuffer.Clear();
-            animator.GetCurrentAnimatorClipInfo(layer, clipBuffer);
-            float greatestWeight = float.MinValue;
-            for (int index = 0; index < clipBuffer.Count; index++)
-            {
-                AnimatorClipInfo candidate = clipBuffer[index];
-                if (candidate.clip != null && candidate.weight > greatestWeight)
-                {
-                    greatestWeight = candidate.weight;
-                    clip = candidate.clip;
-                }
-            }
-
-            return clip != null;
+                && InputManager.Instance.GetFireInput());
+            Aim.ApplyPose(Mathf.SmoothStep(0f, 1f, Aim.Blend));
         }
 
         private void HandleFire()
@@ -472,23 +301,15 @@ namespace FPS
             switch (weaponData.fireMode)
             {
                 case FireMode.Single:
-                    if (InputManager.Instance != null && InputManager.Instance.GetFireInputDown() && canShoot)
+                    if (InputManager.Instance != null && InputManager.Instance.GetFireInputDown()
+                        && canShoot && StabilityTime >= nextFireTime)
                         StartCoroutine(ShootCooldown());
                     break;
 
                 case FireMode.Auto:
                     if (InputManager.Instance != null && InputManager.Instance.GetFireInput()
-                        && canShoot && StabilityTime >= autoNextFireTime)
-                    {
-                        try
-                        {
-                            continuousAutoFire = FireBullet();
-                        }
-                        catch (System.Exception ex)
-                        {
-                            GameLog.Error($"[Weapon] Exception during FireBullet: {ex.Message}\n{ex.StackTrace}");
-                        }
-                    }
+                        && canShoot && StabilityTime >= nextFireTime)
+                        continuousAutoFire = FireBullet();
                     break;
             }
         }
@@ -501,18 +322,8 @@ namespace FPS
                 yield break;
             }
 
-            bool fired = false;
             canShoot = false;
-            try
-            {
-                fired = FireBullet();
-            }
-            catch (System.Exception ex)
-            {
-                GameLog.Error($"[Weapon] Exception during FireBullet: {ex.Message}\n{ex.StackTrace}");
-            }
-
-            if (fired) yield return new WaitForSeconds(weaponData.FireInterval);
+            if (FireBullet()) yield return new WaitForSeconds(weaponData.FireInterval);
             canShoot = !isReloading && !combatInputBlocked;
         }
 
@@ -523,8 +334,8 @@ namespace FPS
             if (IsEquipping() || isReloading) return false;
             if (currentAmmo - pendingServerShots <= 0) return false;
 
-            PlayerMovement movement = cachedFireHandler != null
-                ? cachedFireHandler.GetComponent<PlayerMovement>()
+            PlayerMovement movement = Links.FireHandler != null
+                ? Links.FireHandler.GetComponent<PlayerMovement>()
                 : null;
             if (movement == null || !movement.TryGetLatestFireReference(
                     out uint inputSequence, out int inputTick))
@@ -532,15 +343,15 @@ namespace FPS
                 return false;
             }
 
-            Camera cam = ResolveAimCamera();
+            Camera cam = Links.ResolveActiveWorldCamera();
             if (cam == null) return false;
 
             // The shot keeps the scoped accuracy of the input sample that fired it,
             // then starts lowering the physical scope so the owner can see the
             // weapon/arms Fire (bolt/round) animation without a transform snap.
-            bool aimed = aimRequested;
+            bool aimed = Aim.IsRequested;
             WeaponStabilityContext stabilityContext = movement.StabilityContext;
-            Vector3 shotDirection = cachedMouseMovement != null ? cachedMouseMovement.AimDirection : cam.transform.forward;
+            Vector3 shotDirection = Links.Mouse != null ? Links.Mouse.AimDirection : cam.transform.forward;
             if (movement.TryGetPredictedFireAim(inputSequence, out Vector3 sampledDirection,
                     out bool sampledAim, out WeaponStabilityContext sampledContext))
             {
@@ -552,24 +363,24 @@ namespace FPS
             stabilityContext.aimed = aimed;
             Ray centerRay = new Ray(cam.transform.position, shotDirection);
             ushort sequence = unchecked(++fireSequence);
-            ulong ownerClientId = cachedFireHandler != null ? cachedFireHandler.OwnerClientId : 0;
+            ulong ownerClientId = Links.FireHandler != null ? Links.FireHandler.OwnerClientId : 0;
             byte weaponSlot = (byte)Mathf.Clamp(
-                cachedWeaponManager != null ? cachedWeaponManager.CurrentWeaponIndex : 0,
+                Links.Manager != null ? Links.Manager.CurrentWeaponIndex : 0,
                 0,
                 byte.MaxValue);
-            bool networkRequest = cachedFireHandler != null
-                && cachedFireHandler.IsSpawned
-                && cachedFireHandler.NetworkManager != null
-                && cachedFireHandler.NetworkManager.IsListening;
+            bool networkRequest = Links.FireHandler != null
+                && Links.FireHandler.IsSpawned
+                && Links.FireHandler.NetworkManager != null
+                && Links.FireHandler.NetworkManager.IsListening;
             var profile = weaponData.recoilPattern;
             uint shotSeed = WeaponBallistics.BuildShotSeed(ownerClientId, sequence, weaponSlot);
             double now = StabilityTime;
             bool continuousAuto = weaponData.fireMode == FireMode.Auto && continuousAutoFire;
-            bool host = networkRequest && cachedFireHandler.IsHost;
+            bool host = networkRequest && Links.FireHandler.IsHost;
             float spread = 0f;
             if (networkRequest)
             {
-                DirectorTrace.Receiver?.Invoke($"command,{cachedFireHandler.NetworkManager.ServerTime.Tick},{ownerClientId},{sequence},{inputTick},{inputSequence}");
+                DirectorTrace.Receiver?.Invoke($"command,{Links.FireHandler.NetworkManager.ServerTime.Tick},{ownerClientId},{sequence},{inputTick},{inputSequence}");
                 var command = new FireCommand
                 {
                     sequence = sequence,
@@ -581,333 +392,64 @@ namespace FPS
                 };
                 // Host already receives authoritative ammo and stability synchronously.
                 // Never predict the same shot twice or animate a rejected request.
-                if (host && !cachedFireHandler.TryFireHost(command, out spread, out autoNextFireTime))
+                if (host && !Links.FireHandler.TryFireHost(command, out spread, out nextFireTime))
                     return false;
                 if (!host)
                 {
                     pendingServerShots++;
-                    cachedFireHandler.RequestFireServerRpc(command);
+                    Links.FireHandler.RequestFireServerRpc(command);
                 }
             }
             if (!host)
             {
-                spread = profile != null && profile.useStabilityCurves
+                spread = profile != null
                     ? stabilityPrediction.Fire(profile, weaponData.FireInterval, sequence, now,
                         stabilityContext, shotSeed, networkRequest, continuousAuto)
-                    : weaponData.GetSpreadAngle(aimed);
-                if (weaponData.fireMode == FireMode.Auto)
-                    autoNextFireTime = WeaponFireClock.ShotTime(now, autoNextFireTime,
-                        weaponData.FireInterval, continuousAuto) + weaponData.FireInterval;
+                    : 0f;
+                nextFireTime = WeaponFireClock.ShotTime(now, nextFireTime,
+                    weaponData.FireInterval, continuousAuto) + weaponData.FireInterval;
             }
-            spread *= cachedInfection != null ? cachedInfection.WeaponSwayMultiplier : 1f;
-            if (aimed)
-                GameLog.Info(() => $"[ADS] {name} shot {Vector3.Angle(cam.transform.forward, shotDirection):0.00} deg off the sight frame={Time.frameCount}");
+            spread *= Links.Infection != null ? Links.Infection.WeaponSwayMultiplier : 1f;
             if (aimed && weaponData.exitAimAfterShot)
-                BeginExitAimAfterShot();
+                Aim.LowerAfterShot();
 
-            InterruptReloadPresentation();
-            PlayMuzzleEffect();
-            if (weaponData.restartFireAnimationPerShot)
-                TriggerAnimation("Fire");
-            else if (!continuousFirePresentationActive)
-            {
-                int fpLayer = fpsArmsAnimator != null
-                    ? fpsArmsAnimator.GetLayerIndex(GetFirstPersonLayerName())
-                    : -1;
-                PlayContinuousFireAtStart(fpLayer);
-                continuousFirePresentationActive = true;
-            }
-            if (!weaponData.restartFireAnimationPerShot)
-                cachedWeaponManager?.TriggerAnimation("Fire");
-            ResolveAudio()?.Fire(weaponData);
+            Animations.InterruptReload();
+            Effects.PlayMuzzleEffect();
+            Animations.PlayFire();
+            Links.Audio?.Fire(weaponData);
 
-            if (recoilController != null && profile != null && profile.useStabilityCurves)
-                recoilController.Bind(this, aimed, shotSeed);
-            // Predict the trigger locally. Only confirmed rounds leave tracers and impacts.
-            if (!networkRequest || host)
-                SpawnVisualProjectiles(centerRay.origin, centerRay.direction, shotSeed, aimed, spread);
+            if (Links.Recoil != null && profile != null)
+                Links.Recoil.Bind(this, aimed);
+            // The shot seed is shared, so the shooter's own tracer follows the round the server resolves.
+            Effects.SpawnProjectiles(centerRay.origin, centerRay.direction, shotSeed, spread);
             if (!networkRequest)
             {
                 // Offline/editor fallback has no server to acknowledge the shot.
                 currentAmmo = Mathf.Max(0, currentAmmo - 1);
-                ReportCombatTelemetry();
+                NotifyAmmoChanged();
                 if (HUDManager.HasInstance)
                     HUDManager.Instance.UpdateAmmoInfo();
             }
             return true;
         }
 
-        // The viewmodel is drawn by the weapon camera (its own FOV) but tracers are drawn by the
-        // world camera: re-project so the tracer starts where the player sees the muzzle.
-        public static Vector3 ProjectViewmodelPoint(Camera weaponCamera, Camera worldCamera, Vector3 point)
-        {
-            Vector3 viewport = weaponCamera.WorldToViewportPoint(point);
-            return viewport.z > 0f ? worldCamera.ViewportToWorldPoint(viewport) : point;
-        }
-
-        public void SpawnVisualBullet(Vector3 position, Vector3 direction)
-        {
-            if (weaponData == null || muzzleTracer == null || direction.sqrMagnitude <= 0.0001f) return;
-
-            var emit = new ParticleSystem.EmitParams
-            {
-                position = position,
-                velocity = direction.normalized * Mathf.Max(1f, weaponData.bulletSpeed),
-                startLifetime = Mathf.Max(0.02f, weaponData.bulletLiveTime)
-            };
-            muzzleTracer.Emit(emit, 1);
-        }
-
-        public void SpawnVisualProjectiles(
-            Vector3 aimOrigin,
-            Vector3 aimDirection,
-            ushort shotSequence,
-            ulong ownerClientId,
-            byte weaponSlot,
-            bool aimed, float resolvedSpread = -1f)
-            => SpawnVisualProjectiles(aimOrigin, aimDirection, shotSequence, ownerClientId,
-                weaponSlot, aimed, resolvedSpread, null);
-
         internal void SpawnVisualProjectiles(
             Vector3 aimOrigin,
             Vector3 aimDirection,
             ushort shotSequence,
             ulong ownerClientId,
-            byte weaponSlot,
-            bool aimed, float resolvedSpread, Transform muzzle)
-            => SpawnVisualProjectiles(aimOrigin, aimDirection,
-                WeaponBallistics.BuildShotSeed(ownerClientId, shotSequence, weaponSlot), aimed, resolvedSpread, muzzle);
+            byte weaponSlot, float resolvedSpread, Transform muzzle)
+            => Effects.SpawnProjectiles(aimOrigin, aimDirection,
+                WeaponBallistics.BuildShotSeed(ownerClientId, shotSequence, weaponSlot), resolvedSpread, muzzle);
 
-        private void SpawnVisualProjectiles(Vector3 aimOrigin, Vector3 aimDirection,
-            uint shotSeed, bool aimed, float resolvedSpread, Transform muzzle = null)
-        {
-            if (weaponData == null || weaponData.bulletPrefab == null)
-                return;
-            if (aimDirection.sqrMagnitude <= 0.0001f)
-                return;
-
-            Transform visualOrigin = muzzle != null ? muzzle : bulletSpawnPoint;
-            Vector3 muzzlePosition = visualOrigin != null ? visualOrigin.position : transform.position;
-            if (isOwner && visualOrigin != null && cachedWeaponCamera != null && cachedWeaponCamera.isActiveAndEnabled
-                && cachedCamera != null && visualOrigin.IsChildOf(cachedWeaponCamera.transform))
-                muzzlePosition = ProjectViewmodelPoint(cachedWeaponCamera, cachedCamera, muzzlePosition);
-            float maximumTravelDistance = weaponData.MaximumTravelDistance;
-            if (cachedInfection == null)
-                cachedInfection = GetComponentInParent<PlayerInfectionController>();
-            float spreadAngle = resolvedSpread >= 0f ? resolvedSpread : weaponData.GetSpreadAngle(aimed)
-                * (cachedInfection != null ? cachedInfection.WeaponSwayMultiplier : 1f);
-            int projectileCount = Mathf.Max(1, weaponData.projectileCount);
-            int hitMask = GetVisualHitMask();
-            var impactAudio = new SurfaceImpactAudio();
-
-            for (int projectileIndex = 0; projectileIndex < projectileCount; projectileIndex++)
-            {
-                Vector3 gameplayDirection = WeaponBallistics.GetProjectileDirection(
-                    aimDirection,
-                    spreadAngle,
-                    shotSeed,
-                    projectileIndex);
-                var gameplayRay = new Ray(aimOrigin, gameplayDirection);
-                bool hitFound = Physics.Raycast(
-                    gameplayRay,
-                    out RaycastHit hit,
-                    maximumTravelDistance,
-                    hitMask,
-                    QueryTriggerInteraction.Ignore);
-                Vector3 targetPoint = hitFound
-                    ? hit.point
-                    : gameplayRay.GetPoint(maximumTravelDistance);
-                Vector3 visualDirection = targetPoint - muzzlePosition;
-                if (visualDirection.sqrMagnitude <= 0.0001f)
-                    visualDirection = gameplayDirection;
-
-                SpawnVisualBullet(muzzlePosition, visualDirection.normalized);
-                if (hitFound)
-                {
-                    impactAudio.PlayFirst(weaponData.surfaceImpactSound, hit);
-                    if (weaponData.surfaceImpactPrefab != null && SurfaceImpactAudio.IsWorldSurface(hit.collider))
-                        SpawnSurfaceImpact(hit, shotSeed, projectileIndex);
-                }
-            }
-        }
-
-        private void SpawnSurfaceImpact(RaycastHit hit, uint shotSeed, int projectileIndex)
-        {
-            Vector3 normal = hit.normal.sqrMagnitude > 0.0001f
-                ? hit.normal.normalized
-                : -transform.forward;
-            uint rollSeed = shotSeed + (uint)(projectileIndex * 73);
-            float roll = rollSeed % 360u;
-            Quaternion rotation = Quaternion.LookRotation(normal) *
-                Quaternion.AngleAxis(roll, Vector3.forward);
-            GameObject impact = Instantiate(
-                weaponData.surfaceImpactPrefab,
-                hit.point + normal * 0.003f,
-                rotation);
-            impact.name = $"{weaponData.weaponName}_SurfaceImpact";
-
-            while (liveSurfaceImpacts.Count > 0 && liveSurfaceImpacts.Peek() == null)
-                liveSurfaceImpacts.Dequeue();
-            liveSurfaceImpacts.Enqueue(impact);
-
-            int cap = Mathf.Max(1, weaponData.maxConcurrentSurfaceImpacts);
-            while (liveSurfaceImpacts.Count > cap)
-            {
-                GameObject oldest = liveSurfaceImpacts.Dequeue();
-                if (oldest != null)
-                    Destroy(oldest);
-            }
-        }
-
-        public void PlayMuzzleEffect() => PlayMuzzleEffect(null);
-
-        internal void PlayMuzzleEffect(Transform muzzle)
-        {
-            Transform target = muzzle != null ? muzzle : (muzzleEffect != null ? muzzleEffect.transform : null);
-            if (target == null) return;
-
-            foreach (ParticleSystem particleSystem in target.GetComponentsInChildren<ParticleSystem>(true))
-            {
-                particleSystem.Stop(true, ParticleSystemStopBehavior.StopEmittingAndClear);
-                particleSystem.Play(true);
-            }
-        }
-
-        private void TriggerAnimation(string triggerName)
-        {
-            if (triggerName == "Fire" || triggerName == "Equip" || triggerName == "Inspect")
-                InterruptReloadPresentation();
-            else if (triggerName == "ReloadComplete")
-                reloadPresentationTimeline = default;
-            if (cachedWeaponManager == null)
-                cachedWeaponManager = GetComponentInParent<WeaponManager>();
-
-            // Fire can interrupt Reload before its completion trigger is consumed.
-            // A later Reload must not inherit that trigger and immediately exit.
-            if (triggerName == "Reload" || triggerName == "Equip")
-            {
-                ClearPendingActionTriggers(weaponAnimator, triggerName);
-                ClearPendingActionTriggers(fpsArmsAnimator, triggerName);
-            }
-
-            bool suppressPerShotRestart = triggerName == "Fire"
-                && weaponData != null
-                && !weaponData.restartFireAnimationPerShot;
-            if (weaponAnimator != null
-                && HasAnimatorParameter(weaponAnimator, triggerName, AnimatorControllerParameterType.Trigger)
-                && (!suppressPerShotRestart || !IsAnimatorInState(weaponAnimator, 0, "Fire")))
-                weaponAnimator.SetTrigger(triggerName);
-            if (fpsArmsAnimator == null)
-            {
-                cachedWeaponManager?.TriggerAnimation(triggerName);
-                return;
-            }
-
-            if (fpsArmsAnimator.runtimeAnimatorController != null &&
-                fpsArmsAnimator.runtimeAnimatorController.name == "FPAnim")
-            {
-                ConfigureFpLayer(false);
-                int fpLayer = fpsArmsAnimator.GetLayerIndex(GetFirstPersonLayerName());
-                if (HasAnimatorParameter(fpsArmsAnimator, triggerName, AnimatorControllerParameterType.Trigger)
-                    && (!suppressPerShotRestart || !IsAnimatorInState(fpsArmsAnimator, fpLayer, "Fire")))
-                {
-                    fpsArmsAnimator.ResetTrigger(triggerName);
-                    fpsArmsAnimator.SetTrigger(triggerName);
-                }
-                cachedWeaponManager?.TriggerAnimation(triggerName);
-                return;
-            }
-
-            if (HasAnimatorParameter(fpsArmsAnimator, triggerName, AnimatorControllerParameterType.Trigger))
-                fpsArmsAnimator.SetTrigger(triggerName);
-
-            // Third-person presentation is intentionally independent from the
-            // first-person arms and gun animators, but every accepted action
-            // must begin on the same frame to keep their authored poses aligned.
-            cachedWeaponManager?.TriggerAnimation(triggerName);
-        }
-
-        private static void ClearPendingActionTriggers(Animator animator, string action)
-        {
-            if (animator == null || animator.runtimeAnimatorController == null)
-                return;
-            foreach (var parameter in animator.parameters)
-                if (parameter.type == AnimatorControllerParameterType.Trigger
-                    && (parameter.name == action + "Complete" || parameter.name == "Fire"))
-                    animator.ResetTrigger(parameter.nameHash);
-        }
-
-        private static bool IsAnimatorInState(Animator animator, int layer, string stateName)
-        {
-            if (animator == null || layer < 0 || layer >= animator.layerCount)
-                return false;
-
-            if (animator.GetCurrentAnimatorStateInfo(layer).IsName(stateName))
-                return true;
-            return animator.IsInTransition(layer)
-                && animator.GetNextAnimatorStateInfo(layer).IsName(stateName);
-        }
-
-        private void ConfigureFpLayer(bool playIdle = false)
-        {
-            if (fpsArmsAnimator == null || fpsArmsAnimator.runtimeAnimatorController == null ||
-                !HasAnimatorParameter(fpsArmsAnimator, "ActiveWeaponLayer", AnimatorControllerParameterType.Int))
-                return;
-
-            string selected = GetFirstPersonLayerName();
-            for (int i = 0; i < fpsArmsAnimator.layerCount; i++)
-            {
-                string layerName = fpsArmsAnimator.GetLayerName(i);
-                if (layerName == GrenadeThrowDefinition.LayerName) continue;
-                fpsArmsAnimator.SetLayerWeight(i, i == 0 || layerName == selected ? 1f : 0f);
-            }
-
-            int layer = fpsArmsAnimator.GetLayerIndex(selected);
-            if (layer >= 0 && HasAnimatorParameter(fpsArmsAnimator, "ActiveWeaponLayer", AnimatorControllerParameterType.Int))
-                fpsArmsAnimator.SetInteger("ActiveWeaponLayer", layer);
-            if (playIdle && layer >= 0)
-                fpsArmsAnimator.Play("Idle", layer, 0f);
-        }
-
-        private string GetFirstPersonLayerName()
-        {
-            if (weaponData != null && !string.IsNullOrWhiteSpace(weaponData.firstPersonAnimatorLayer))
-                return weaponData.firstPersonAnimatorLayer;
-            return weaponData != null ? weaponData.name : string.Empty;
-        }
-
-        private static bool HasAnimatorParameter(Animator animator, string name, AnimatorControllerParameterType type)
-        {
-            foreach (var parameter in animator.parameters)
-                if (parameter.name == name && parameter.type == type)
-                    return true;
-            return false;
-        }
-
-        private WeaponAudio ResolveAudio()
-        {
-            if (cachedWeaponManager == null)
-                cachedWeaponManager = GetComponentInParent<WeaponManager>();
-            return cachedWeaponManager != null ? cachedWeaponManager.Audio : null;
-        }
+        public void PlayMuzzleEffect(Transform muzzle = null) => Effects.PlayMuzzleEffect(muzzle);
 
         public void PlayShootSound()
         {
             if (weaponData == null) return;
-            InterruptReloadPresentation();
-            if (weaponData.restartFireAnimationPerShot)
-                TriggerAnimation("Fire");
-            else if (!continuousFirePresentationActive)
-            {
-                int fpLayer = fpsArmsAnimator != null
-                    ? fpsArmsAnimator.GetLayerIndex(GetFirstPersonLayerName())
-                    : -1;
-                PlayContinuousFireAtStart(fpLayer);
-                continuousFirePresentationActive = true;
-            }
-            if (!weaponData.restartFireAnimationPerShot)
-                cachedWeaponManager?.TriggerAnimation("Fire");
-            ResolveAudio()?.Fire(weaponData);
+            Animations.InterruptReload();
+            Animations.PlayFire();
+            Links.Audio?.Fire(weaponData);
         }
 
         private void ReloadWeapon()
@@ -918,33 +460,13 @@ namespace FPS
             if (IsEquipping() || Time.unscaledTime < nextReloadRequestTime) return;
 
             continuousAutoFire = false;
-            ForceExitAimPresentation();
+            Aim.ForceExit();
 
-            if (cachedFireHandler != null && cachedFireHandler.IsSpawned && cachedFireHandler.NetworkManager != null && cachedFireHandler.NetworkManager.IsListening)
+            if (Links.FireHandler != null && Links.FireHandler.IsSpawned && Links.FireHandler.NetworkManager != null && Links.FireHandler.NetworkManager.IsListening)
             {
-                cachedFireHandler.RequestReloadServerRpc();
+                Links.FireHandler.RequestReloadServerRpc();
                 nextReloadRequestTime = Time.unscaledTime + 0.25f;
             }
-        }
-
-        private void CompleteReloadPresentation()
-        {
-            if (reloadPresentationTimeline.ShouldContinueAfterGameplay(weaponData, GetPresentationTime()))
-                return;
-            TriggerAnimation("ReloadComplete");
-        }
-
-        private void InterruptReloadPresentation()
-        {
-            if (reloadPresentationTimeline.IsValid)
-                TriggerAnimation("ReloadComplete");
-        }
-
-        public void AddReserveAmmo(int amount)
-        {
-            if (weaponData == null || amount <= 0 || amount > weaponData.ReserveCapacity - reservedAmmo) return;
-            reservedAmmo += amount;
-            ReportCombatTelemetry();
         }
 
         public void SetLocalAmmoState(int magazineAmmo, int reserveAmmo, bool reloading)
@@ -962,61 +484,54 @@ namespace FPS
             isReloading = reloading;
             if (reloadStarted)
             {
-                ForceExitAimPresentation();
+                Aim.ForceExit();
                 canShoot = false;
                 if (canPresentCombat)
-                    TriggerAnimation("Reload");
+                    Animations.Trigger("Reload");
             }
             else if (reloadFinished)
             {
                 canShoot = true;
                 if (canPresentCombat)
-                    CompleteReloadPresentation();
+                    Animations.CompleteReload();
             }
             // Network reconciliation owns ammo/reload state only.  The local
             // fire gate is owned by ShootCooldown; resetting it here
             // lets every server response bypass the configured fire interval.
             if (ammoCommitted) ReloadAmmoCommitted?.Invoke();
-            ReportCombatTelemetry();
-            if (ammoCommitted) ResolveAudio()?.PlayReloadCommit(weaponData);
+            NotifyAmmoChanged();
+            if (ammoCommitted) Links.Audio?.PlayReloadCommit(weaponData);
         }
 
         public void ApplyAuthoritativePresentation(
             double equipCompleteTime,
             bool reloading,
-            double reloadCompleteTime = -1.0,
             WeaponReloadTimeline reloadTimeline = default)
         {
             if (!HasCombatPermission())
             {
                 SetCombatAvailability(false);
                 authoritativeEquipCompleteTime = -1.0;
-                authoritativeReloadCompleteTime = -1.0;
                 return;
             }
 
             bool changed = System.Math.Abs(authoritativeEquipCompleteTime - equipCompleteTime) > 0.0001;
             authoritativeEquipCompleteTime = equipCompleteTime;
-            authoritativeReloadCompleteTime = reloadCompleteTime;
             if (reloading)
-                reloadPresentationTimeline = reloadTimeline;
-            if (reloading && reloadPresentationTimeline.IsValid && isOwner)
-                UpdateReloadClockPresentation();
+                Animations.SetReloadTimeline(reloadTimeline, applyNow: isOwner);
             double equipStartedAt = equipCompleteTime - (weaponData != null ? weaponData.EquipDuration : 0f);
             double equipVisualEnd = equipStartedAt + (weaponData != null ? weaponData.EquipAnimationDuration : 0f);
             if (!gameObject.activeInHierarchy || equipCompleteTime < 0d
-                || GetPresentationTime() >= equipVisualEnd || !changed)
+                || Links.PresentationTime >= equipVisualEnd || !changed)
                 return;
 
-            ForceExitAimPresentation();
-            if (cachedWeaponManager == null)
-                cachedWeaponManager = GetComponentInParent<WeaponManager>();
-            cachedWeaponManager?.TriggerAnimation("Equip");
+            Aim.ForceExit();
+            Links.Manager?.TriggerAnimation("Equip");
             double duration = weaponData != null ? System.Math.Max(0.0001, weaponData.EquipAnimationDuration) : 0.0001;
             double startedAt = equipCompleteTime - (weaponData != null ? weaponData.EquipDuration : 0f);
-            float normalized = Mathf.Clamp01((float)((GetPresentationTime() - startedAt) / duration));
+            float normalized = Mathf.Clamp01((float)((Links.PresentationTime - startedAt) / duration));
             PrepareFirstPersonPresentation(true, normalized);
-            ResolveAudio()?.Equip(weaponData, (float)(GetPresentationTime() - startedAt));
+            Links.Audio?.Equip(weaponData, (float)(Links.PresentationTime - startedAt));
         }
 
         public bool TryPlayInspect()
@@ -1025,92 +540,26 @@ namespace FPS
                 || isReloading || IsEquipping())
                 return false;
 
-            ForceExitAimPresentation();
-            TriggerAnimation("Inspect");
+            Aim.ForceExit();
+            Animations.Trigger("Inspect");
             return true;
         }
 
         private bool IsEquipping()
         {
-            return authoritativeEquipCompleteTime >= 0.0 && GetPresentationTime() < authoritativeEquipCompleteTime;
+            return authoritativeEquipCompleteTime >= 0.0 && Links.PresentationTime < authoritativeEquipCompleteTime;
         }
 
-        private double GetPresentationTime()
-        {
-            return GameplayClock.Now(cachedFireHandler != null ? cachedFireHandler.NetworkManager : null);
-        }
-
-        private void PlayEquipAtNormalizedTime(float normalizedTime)
-        {
-            ConfigureFpLayer(false);
-            int layer = fpsArmsAnimator != null ? fpsArmsAnimator.GetLayerIndex(GetFirstPersonLayerName()) : -1;
-            if (layer >= 0)
-                fpsArmsAnimator.Play("Equip", layer, Mathf.Clamp01(normalizedTime));
-            if (weaponAnimator != null && weaponAnimator.runtimeAnimatorController != null)
-                weaponAnimator.Play("Equip", 0, Mathf.Clamp01(normalizedTime));
-        }
-
-        private void UpdateReloadClockPresentation()
-        {
-            float normalized = reloadPresentationTimeline.NormalizedTime(weaponData, GetPresentationTime(), false);
-            SetReloadMotionTime(weaponAnimator, normalized);
-            SetReloadMotionTime(fpsArmsAnimator, normalized);
-        }
-
-        private static void SetReloadMotionTime(Animator animator, float normalized)
-        {
-            if (animator != null && animator.isActiveAndEnabled
-                && HasAnimatorParameter(animator, "ReloadNormalizedTime", AnimatorControllerParameterType.Float))
-                animator.SetFloat("ReloadNormalizedTime", normalized);
-        }
-
-        public void ReportCombatTelemetry()
+        internal void NotifyAmmoChanged()
         {
             if (reportedAmmo != currentAmmo || reportedReserve != reservedAmmo || reportedReload != isReloading)
             {
                 reportedAmmo = currentAmmo; reportedReserve = reservedAmmo; reportedReload = isReloading;
                 AmmoChanged?.Invoke();
             }
-            if (!isOwner) return;
-            if (weaponData == null) return;
-
-            if (combatTelemetry == null)
-                combatTelemetry = GetComponentInParent<PlayerCombatTelemetry>();
-
-            combatTelemetry?.ReportWeaponState(isReloading, currentAmmo, weaponData.magazineSize);
         }
 
-        private void CacheOwnerDependencies()
-        {
-            recoilController = GetComponentInParent<RecoilController>();
-
-            cachedFireHandler = GetComponentInParent<WeaponFireHandler>();
-            cachedWeaponManager = GetComponentInParent<WeaponManager>();
-            cachedPlayerMovement = GetComponentInParent<PlayerMovement>();
-            cachedPlayerHealth = GetComponentInParent<PlayerHealth>();
-            cachedSurvivalInventory = GetComponentInParent<SurvivalInventory>();
-            cachedInfection = GetComponentInParent<PlayerInfectionController>();
-            cachedMouseMovement = GetComponentInParent<MouseMovement>();
-            if (cachedCamera == null)
-                cachedCamera = cachedMouseMovement != null ? cachedMouseMovement.BodyCam : null;
-            cachedWeaponCamera = cachedMouseMovement != null ? cachedMouseMovement.WeaponCam : null;
-            if (!aimPresentationInitialized && cachedCamera != null)
-            {
-                unscopedWorldFov = cachedCamera.fieldOfView;
-                aimPresentationInitialized = true;
-            }
-            combatTelemetry = GetComponentInParent<PlayerCombatTelemetry>();
-        }
-
-        private bool HasCombatPermission()
-        {
-            if (cachedPlayerHealth == null)
-                cachedPlayerHealth = GetComponentInParent<PlayerHealth>();
-            if (cachedSurvivalInventory == null)
-                cachedSurvivalInventory = GetComponentInParent<SurvivalInventory>();
-            return cachedPlayerHealth != null && cachedPlayerHealth.CanUseWeapon(weaponData)
-                && (cachedSurvivalInventory == null || !cachedSurvivalInventory.BlocksWeapon);
-        }
+        private bool HasCombatPermission() => Links.CanUseWeapon(weaponData);
 
         public void SetCombatAvailability(bool canUseCombat)
         {
@@ -1128,287 +577,13 @@ namespace FPS
                 return;
 
             combatInputBlocked = true;
-            continuousAutoFire = false;
-            stabilityPrediction.ClearPending();
-            if (recoilController != null) recoilController.Release(this);
-            reloadPresentationTimeline = default;
-            ForceExitAimPresentation();
-            StopAllCoroutines();
-            isReloading = false;
-            canShoot = false;
-            pendingServerShots = 0;
-            continuousFirePresentationActive = false;
-
-            if (weaponAnimator != null && weaponAnimator.isActiveAndEnabled)
-                weaponAnimator.Play("Idle", 0, 0f);
-            int firstPersonLayer = fpsArmsAnimator != null
-                ? fpsArmsAnimator.GetLayerIndex(GetFirstPersonLayerName())
-                : -1;
-            if (fpsArmsAnimator != null && fpsArmsAnimator.isActiveAndEnabled && firstPersonLayer >= 0)
-                fpsArmsAnimator.Play("Idle", firstPersonLayer, 0f);
-        }
-
-        private void UpdateAimPresentation()
-        {
-            if (weaponData == null || !weaponData.supportsAim)
-            {
-                if (aimRequested || aimBlend > 0f || scopePresentationVisible)
-                    ForceExitAimPresentation();
-                return;
-            }
-
-            CacheOwnerDependencies();
-            if (cachedCamera == null || cachedMouseMovement == null)
-                return;
-
-            if (!HasCombatPermission())
-            {
-                ForceExitAimPresentation();
-                return;
-            }
-
-            InputManager input = InputManager.Instance;
-            bool aimButtonPressed = input != null && input.GetAimInput();
-
-            if (!NetworkMatchStateManager.IsGameplayActive || InputManager.GameplayInputBlocked)
-            {
-                ForceExitAimPresentation();
-                return;
-            }
-
-            bool toggledOn = ResolveToggleAimRequest(aimButtonPressed, input != null && input.GetAimInputDown());
-            bool equipping = IsEquipping();
-            bool wantsAim = toggledOn && !isReloading && !equipping;
-            if (wantsAim && !aimRequested)
-            {
-                GameLog.Info(() => $"[ADS] {name} on frame={Time.frameCount}");
-                aimRequested = true;
-                if (!TryCalculateAimedViewmodelPose())
-                {
-                    aimRequested = false;
-                    aimBlockedUntilRelease = true;
-                    GameLog.Error($"[Weapon] {name} cannot enter physical ADS: bind the first-person arms/camera and assign aimSight plus a child aimSightEnd.");
-                }
-            }
-            else if (!wantsAim)
-            {
-                if (aimRequested)
-                    GameLog.Info(() => $"[ADS] {name} off frame={Time.frameCount} toggle={toggledOn} reloading={isReloading} equipping={equipping}");
-                aimRequested = false;
-            }
-
-            ApplyAimPresentation(wantsAim && aimRequested, Time.unscaledDeltaTime);
-        }
-
-        private bool ResolveToggleAimRequest(bool aimButtonPressed, bool aimButtonDown)
-        {
-            if (!aimButtonPressed)
-                aimBlockedUntilRelease = false;
-
-            return aimButtonDown && !aimBlockedUntilRelease ? !aimRequested : aimRequested;
-        }
-
-        private void ApplyAimPresentation(bool wantsAim, float unscaledDeltaTime)
-        {
-            if (weaponData == null || cachedCamera == null)
-                return;
-
-            if (wantsAim && !aimRequested)
-            {
-                aimRequested = true;
-                if (!TryCalculateAimedViewmodelPose())
-                    aimRequested = false;
-            }
-            else if (!wantsAim)
-            {
-                aimRequested = false;
-            }
-
-            float duration = Mathf.Max(0.01f, weaponData.aimTransitionDuration);
-            // Hand the HUD back to the centered physical optic before lowering.
-            // Single-shot scopes retain their existing post-shot lowering behavior.
-            bool handOffToPhysicalScope = weaponData.showScopeOverlay
-                && scopePresentationVisible && !aimRequested && !weaponData.exitAimAfterShot;
-            if (!handOffToPhysicalScope)
-                aimBlend = Mathf.MoveTowards(
-                    aimBlend,
-                    aimRequested ? 1f : 0f,
-                    Mathf.Max(0f, unscaledDeltaTime) / duration);
-            float easedBlend = Mathf.SmoothStep(0f, 1f, aimBlend);
-
-            float worldFov = CurrentWorldFov;
-            // Cinemachine owns the display framing through both the focus and return blends.
-            if (!CampaignHUD.OwnsTerminalLens(cachedCamera))
-                cachedCamera.fieldOfView = Mathf.Lerp(
-                    worldFov,
-                    weaponData.aimedWorldFov * (worldFov / SettingsManager.DefaultFieldOfView),
-                    easedBlend);
-            if (cachedMouseMovement != null)
-            {
-                cachedMouseMovement.SetLookSensitivityMultiplier(Mathf.Lerp(
-                    1f,
-                    weaponData.aimedSensitivityMultiplier,
-                    easedBlend));
-            }
-
-            ApplyViewmodelAimPose(easedBlend);
-            bool reachedFullScope = aimRequested && aimBlend >= 0.999f;
-            bool retainScopeWhileLowering = !aimRequested
-                && scopePresentationVisible
-                && !handOffToPhysicalScope
-                && aimBlend > 0.55f;
-            SetScopePresentationVisible(reachedFullScope || retainScopeWhileLowering);
-
-            // Keep the physical raise-to-scope animation visible. Once the
-            // scope HUD takes over, stop only the viewmodel camera so the
-            // opaque 3D optic cannot block the target behind the transparent HUD.
-            bool scopeHudOwnsView = weaponData.showScopeOverlay && scopePresentationVisible;
-            if (cachedWeaponCamera != null)
-                cachedWeaponCamera.enabled = isOwner && !scopeHudOwnsView;
-            if (HUDManager.HasInstance)
-            {
-                bool aimHudActive = aimRequested || scopePresentationVisible;
-                HUDManager.Instance.SetAimHudVisible(
-                    aimHudActive,
-                    weaponData.showScopeOverlay && scopePresentationVisible,
-                    weaponData.scopeOverlaySprite,
-                    showAdsReticle: weaponData.showAdsReticle);
-            }
-        }
-
-        private void SetScopePresentationVisible(bool visible)
-        {
-            if (scopePresentationVisible == visible)
-                return;
-
-            scopePresentationVisible = visible;
-        }
-
-        private void ForceExitAimPresentation(
-            [System.Runtime.CompilerServices.CallerMemberName] string caller = "",
-            [System.Runtime.CompilerServices.CallerLineNumber] int line = 0)
-        {
-            if (aimRequested || aimBlend > 0f)
-                GameLog.Info(() => $"[ADS] {name} forced off by {caller}:{line} frame={Time.frameCount} blend={aimBlend:0.00}");
-            bool ownedScopePresentation = isOwner || aimRequested || aimBlend > 0f || scopePresentationVisible;
-            aimBlockedUntilRelease = InputManager.Instance != null
-                && InputManager.Instance.GetAimInput();
-            aimRequested = false;
-            aimBlend = 0f;
-            if (cachedCamera != null && aimPresentationInitialized && !CampaignHUD.OwnsTerminalLens(cachedCamera))
-                cachedCamera.fieldOfView = CurrentWorldFov;
-            if (cachedMouseMovement != null)
-                cachedMouseMovement.SetLookSensitivityMultiplier(1f);
-            if (cachedWeaponCamera != null)
-                cachedWeaponCamera.enabled = isOwner;
-            ApplyViewmodelAimPose(0f);
-            scopePresentationVisible = false;
-            if (ownedScopePresentation && HUDManager.HasInstance)
-                HUDManager.Instance.SetAimHudVisible(false, false);
-        }
-
-        private void BeginExitAimAfterShot()
-        {
-            // Do not swap HUD -> 3D viewmodel at the fully-aimed pose. That
-            // exposes the opaque optic in the center for one frame and looks
-            // like camera recoil. ApplyAimPresentation keeps the HUD until the
-            // lowering blend has moved the weapon clear of the target.
-            GameLog.Info(() => $"[ADS] {name} off after shot frame={Time.frameCount}");
-            aimRequested = false;
-            aimBlockedUntilRelease = true;
-        }
-
-        private void CacheViewmodelHipPose()
-        {
-            if (viewmodelRoot == null)
-                return;
-
-            hipViewmodelLocalPosition = viewmodelRoot.localPosition;
-            hipViewmodelLocalRotation = viewmodelRoot.localRotation;
-            aimedViewmodelLocalPosition = hipViewmodelLocalPosition;
-            aimedViewmodelLocalRotation = hipViewmodelLocalRotation;
-            viewmodelHipPoseCached = true;
-        }
-
-        private bool TryCalculateAimedViewmodelPose()
-        {
-            if (cachedCamera == null
-                || aimSight == null
-                || aimSightEnd == null
-                || !aimSightEnd.IsChildOf(aimSight)
-                || viewmodelRoot == null)
-                return false;
-            if (!viewmodelHipPoseCached)
-                CacheViewmodelHipPose();
-
-            viewmodelRoot.SetLocalPositionAndRotation(
-                hipViewmodelLocalPosition,
-                hipViewmodelLocalRotation);
-
-            if (alignAuthoredSightAxis)
-            {
-                Vector3 sightDirection = aimSightEnd.position - aimSight.position;
-                if (sightDirection.sqrMagnitude < 0.000001f)
-                    return false;
-
-                Vector3 sightUp = Vector3.ProjectOnPlane(aimSight.up, sightDirection.normalized);
-                if (sightUp.sqrMagnitude < 0.000001f)
-                    return false;
-                Quaternion sightRotation = Quaternion.LookRotation(sightDirection, sightUp);
-                viewmodelRoot.rotation = cachedCamera.transform.rotation
-                    * Quaternion.Inverse(sightRotation) * viewmodelRoot.rotation;
-            }
-
-            Vector3 targetSightPosition = cachedCamera.transform.TransformPoint(
-                aimedSightCameraLocalPosition);
-            Vector3 targetRootPosition = viewmodelRoot.position
-                + (targetSightPosition - aimSight.position);
-
-            Transform parent = viewmodelRoot.parent;
-            aimedViewmodelLocalPosition = parent != null
-                ? parent.InverseTransformPoint(targetRootPosition)
-                : targetRootPosition;
-            aimedViewmodelLocalRotation = viewmodelRoot.localRotation;
-            return true;
-        }
-
-        private void ApplyViewmodelAimPose(float blend)
-        {
-            if (!viewmodelHipPoseCached || viewmodelRoot == null)
-                return;
-
-            // Solve against the sight as the arms animation posed it this frame. A pose
-            // captured when aim began drifts as Idle/Fire keep animating the weapon.
-            if (blend > 0f)
-                TryCalculateAimedViewmodelPose();
-
-            viewmodelRoot.SetLocalPositionAndRotation(
-                Vector3.LerpUnclamped(hipViewmodelLocalPosition, aimedViewmodelLocalPosition, blend),
-                Quaternion.SlerpUnclamped(hipViewmodelLocalRotation, aimedViewmodelLocalRotation, blend));
+            ResetCombat(false);
+            Animations.PlayIdle();
         }
 
         private void OnDestroy()
         {
-            ForceExitAimPresentation();
-        }
-
-        private Camera ResolveAimCamera()
-        {
-            if (cachedCamera != null && cachedCamera.isActiveAndEnabled)
-                return cachedCamera;
-
-            if (cachedMouseMovement == null)
-                cachedMouseMovement = GetComponentInParent<MouseMovement>();
-            cachedCamera = cachedMouseMovement != null ? cachedMouseMovement.BodyCam : null;
-            return cachedCamera != null && cachedCamera.isActiveAndEnabled ? cachedCamera : null;
-        }
-
-        private int GetVisualHitMask()
-        {
-            if (weaponData != null && weaponData.hitMask.value != 0)
-                return weaponData.hitMask.value;
-
-            return Physics.DefaultRaycastLayers;
+            Aim.ForceExit();
         }
     }
 }

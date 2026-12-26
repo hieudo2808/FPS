@@ -3,8 +3,6 @@ Shader "FPS/ReporterCamcorder"
     Properties
     {
         [PerRendererData] _MainTex ("Recorder reference", 2D) = "black" {}
-        _Seconds ("Recording time", Float) = 0
-        _Cut ("Signal loss", Range(0,1)) = 0
     }
     SubShader
     {
@@ -18,17 +16,21 @@ Shader "FPS/ReporterCamcorder"
             #pragma fragment frag
             #include "UnityCG.cginc"
             sampler2D _MainTex;
-            float _Seconds, _Cut;
-            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; };
-            v2f vert(appdata_base v)
+            
+            struct v2f { float4 pos : SV_POSITION; float2 uv : TEXCOORD0; fixed4 color : COLOR; };
+            v2f vert(appdata_full v)
             {
                 v2f o;
                 o.pos = UnityObjectToClipPos(v.vertex);
                 o.uv = v.texcoord.xy;
+                o.color = v.color;
                 return o;
             }
             half4 frag(v2f i) : SV_Target
             {
+                float _Seconds = _Time.y;
+                // Signal loss is the overlay tint alpha, animated on the Timeline (1 = clear, 0 = lost).
+                float _Cut = 1 - i.color.a;
                 float2 uv = i.uv;
                 // Preserve the optical bloom around the supplied reticle, removing only the black backing.
                 half3 ink = tex2D(_MainTex, uv).rgb;

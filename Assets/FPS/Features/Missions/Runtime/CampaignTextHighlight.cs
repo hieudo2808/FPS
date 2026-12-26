@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text;
 using System.Text.RegularExpressions;
 using UnityEngine;
@@ -33,7 +34,6 @@ namespace FPS
             }
         }
 
-        private static readonly Regex RichTextTagRegex = new Regex(@"<color=#[0-9A-Fa-f]{6,8}>|</color>|<b>|</b>", RegexOptions.Compiled);
         private static readonly Regex ExistingColorSpanRegex = new Regex(@"<color=#[0-9A-Fa-f]{6,8}>.*?</color>", RegexOptions.Compiled | RegexOptions.Singleline);
         private static readonly Regex MarkdownBoldRegex = new Regex(@"\*\*(.+?)\*\*", RegexOptions.Compiled | RegexOptions.Singleline);
 
@@ -42,90 +42,10 @@ namespace FPS
 
         private static KeywordRule[] BuildRules()
         {
-            var entries = new (string text, bool danger)[]
-            {
-                // Danger / exclusion terms (Theme.Danger)
-                ("TEST RIG (4) OFF", true),
-                ("TEST RIG OFF", true),
-                ("TEST RIG (4)", true),
-                ("Kill any Tank", true),
-                ("ignore that order", true),
-                ("green alarm lamp", true),
-                ("shutters closed", true),
-                ("contradiction", true),
-                ("empty drawer", true),
-                ("refuse receipt", true),
-                ("sample-only", true),
-                ("I'm down!", true),
-                ("DECEASED", true),
-                ("deceased", true),
-                ("Infector", true),
-                ("Screamer", true),
-                ("Overload", true),
-                ("scrubbed", true),
-                ("LOCKED", true),
-                ("03:05", true),
-                ("Tank", true),
-                ("T-9", true),
-
-                // Accent / clues / directives / targets (Theme.Accent)
-                ("SAFETY (2) + DATA (2) + FREIGHT LIFT (2) = 6", false),
-                ("Factory Utilities Procedure", false),
-                ("Emergency Power Allocation", false),
-                ("BACKUP COLD STORE", false),
-                ("maintenance storage", false),
-                ("upper records room", false),
-                ("patient identities", false),
-                ("Delivery Manifest", false),
-                ("B2 Archive Index", false),
-                ("preparation zone", false),
-                ("Dr. Adrian Cole", false),
-                ("B2 Access Card", false),
-                ("Evade the Tank", false),
-                ("physical lever", false),
-                ("boarding zone", false),
-                ("security desk", false),
-                ("FREIGHT LIFT (2)", false),
-                ("FREIGHT LIFT", false),
-                ("Service Fuse", false),
-                ("west breaker", false),
-                ("east breaker", false),
-                ("freight lift", false),
-                ("Northbridge", false),
-                ("NORTHBRIDGE", false),
-                ("Marcus Hale", false),
-                ("service exit", false),
-                ("refrigerated", false),
-                ("PRODUCTION", false),
-                ("Group C12", false),
-                ("SAFETY (2)", false),
-                ("halt order", false),
-                ("full copy", false),
-                ("Maya Reed", false),
-                ("Vanguard", false),
-                ("Level B2", false),
-                ("DATA (2)", false),
-                ("6 units", false),
-                ("T9-17", false),
-                ("AL-04", false),
-                ("02:40", false),
-                ("03:50", false),
-                ("ALIVE", false),
-                ("P046", false),
-                ("E-02", false),
-                ("BRT", false),
-                ("C12", false),
-                ("[F]", false),
-                ("[J]", false),
-                ("[V]", false),
-                ("K6", false)
-            };
-
-            Array.Sort(entries, (a, b) => b.text.Length.CompareTo(a.text.Length));
-            var rules = new KeywordRule[entries.Length];
-            for (int i = 0; i < entries.Length; i++)
-                rules[i] = new KeywordRule(entries[i].text, entries[i].danger);
-            return rules;
+            var theme = SelectedUiTheme.Current;
+            return theme.DangerTerms.Select(term => new KeywordRule(term, true))
+                .Concat(theme.AccentTerms.Select(term => new KeywordRule(term, false)))
+                .OrderByDescending(rule => rule.Pattern.Length).ToArray();
         }
 
         private static bool IsDangerToken(string content)
@@ -152,11 +72,11 @@ namespace FPS
 
         public static void ResolveHexColors(SelectedUiTheme theme, bool onPaper, out string accentHex, out string dangerHex)
         {
-            Color accent = theme != null ? theme.Accent : new Color32(233, 166, 76, 255);
-            Color danger = theme != null ? theme.Danger : new Color32(216, 75, 75, 255);
+            Color accent = theme.Accent;
+            Color danger = theme.Danger;
             if (onPaper)
             {
-                Color bg = theme != null ? theme.Background : new Color32(23, 24, 24, 255);
+                Color bg = theme.Background;
                 accent = Color.Lerp(accent, bg, 0.42f);
                 danger = Color.Lerp(danger, bg, 0.20f);
             }
@@ -214,11 +134,6 @@ namespace FPS
 
             string raw = string.IsNullOrWhiteSpace(body) ? summary : body;
             return Format(raw, theme, onPaper, markdownOnly: raw.Contains("**"));
-        }
-
-        public static string StripRichText(string text)
-        {
-            return string.IsNullOrEmpty(text) ? string.Empty : RichTextTagRegex.Replace(text, string.Empty);
         }
 
         private static string HighlightLine(string line, string accentHex, string dangerHex)

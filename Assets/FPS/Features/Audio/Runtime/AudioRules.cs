@@ -53,13 +53,6 @@ namespace FPS
         public static float FootstepVolume(float speed)
             => Mathf.Lerp(0.35f, 1f, Mathf.InverseLerp(1f, 6f, speed));
 
-        /// <summary>0..1 settings slider to mixer decibels (squared so the whole travel is audible).</summary>
-        public static float SliderToDb(float slider01)
-        {
-            float gain = Mathf.Clamp01(slider01);
-            return gain <= 0.0001f ? -80f : Mathf.Max(-80f, 20f * Mathf.Log10(gain * gain));
-        }
-
         /// <summary>
         /// Seconds after reload start for each sound cue of a magazine reload. The magazine goes in just before
         /// the server commits the ammo, but never later than 70% of the reload: some weapons commit at the very end.

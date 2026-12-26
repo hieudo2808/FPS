@@ -130,9 +130,7 @@ namespace FPS
             slot.started = now;
             slot.fadePerSecond = 0f;
             source.Play();
-            GameAudio.Report(sound, clip, bus, position, local);
-            GameAudio.ReportStart(new AudioStartInfo(slot.id, sound, clip, bus, position, local, source.volume, source.pitch,
-                source.spatialBlend, source.minDistance, source.maxDistance, loop));
+            GameAudio.Report(sound, clip);
             return new AudioVoice(slotIndex, slot.id);
         }
 
@@ -179,7 +177,6 @@ namespace FPS
 
         private static void Release(Slot slot)
         {
-            if (slot.id != 0) GameAudio.ReportEnd(slot.id);
             slot.source.Stop();
             slot.source.clip = null;
             slot.source.loop = false;

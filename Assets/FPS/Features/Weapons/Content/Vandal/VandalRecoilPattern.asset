@@ -12,240 +12,360 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b3215e8370a783e469d986faabf04bf0, type: 3}
   m_Name: VandalRecoilPattern
   m_EditorClassIdentifier: Assembly-CSharp::FPS.RecoilPattern
-  useStabilityCurves: 1
   pitchEnvelope:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 1
-  - time: 1
-    value: 0.4
-    inTangent: 0
-    outTangent: 0
-    mode: 1
-  - time: 2
-    value: 0.9
-    inTangent: 0
-    outTangent: 0
-    mode: 1
-  - time: 7
-    value: 7.6
-    inTangent: 0.967771
-    outTangent: 0.967771
-    mode: 2
-  - time: 8.773702
-    value: 7.455394
-    inTangent: 0.138619
-    outTangent: 0.138619
-    mode: 2
-  - time: 10.48918
-    value: 8.083668
-    inTangent: 0.019691
-    outTangent: 0.019691
-    mode: 2
-  - time: 12.802314
-    value: 7.534721
-    inTangent: 0.018103
-    outTangent: 0.018103
-    mode: 2
-  - time: 14.871182
-    value: 8.162995
-    inTangent: 0.049517
-    outTangent: 0.049517
-    mode: 2
-  - time: 17.608381
-    value: 7.772705
-    inTangent: 0.040253
-    outTangent: 0.040253
-    mode: 2
-  - time: 19.819836
-    value: 8.362191
-    inTangent: 0.034535
-    outTangent: 0.034535
-    mode: 2
-  - time: 22.202414
-    value: 7.93136
-    inTangent: 0.089791
-    outTangent: 0.089791
-    mode: 2
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0.4
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0.4
+      inSlope: 0.4
+      outSlope: 0.5
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 2
+      value: 0.9
+      inSlope: 0.5
+      outSlope: 1.34
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 7
+      value: 7.6
+      inSlope: 1.34
+      outSlope: 0.967771
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 8.773702
+      value: 7.455394
+      inSlope: 0.138619
+      outSlope: 0.138619
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 10.48918
+      value: 8.083668
+      inSlope: 0.019691
+      outSlope: 0.019691
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 12.802314
+      value: 7.534721
+      inSlope: 0.018103
+      outSlope: 0.018103
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 14.871182
+      value: 8.162995
+      inSlope: 0.049517
+      outSlope: 0.049517
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 17.608381
+      value: 7.772705
+      inSlope: 0.040253
+      outSlope: 0.040253
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 19.819836
+      value: 8.362191
+      inSlope: 0.034535
+      outSlope: 0.034535
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 22.202414
+      value: 7.93136
+      inSlope: 0.089791
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   yawEnvelope:
-  - time: 0
-    value: 0
-    inTangent: 0.009512
-    outTangent: 0.009512
-    mode: 2
-  - time: 3
-    value: 0.15
-    inTangent: 0.113663
-    outTangent: 0.113663
-    mode: 2
-  - time: 12.352562
-    value: 2
-    inTangent: 0.149601
-    outTangent: 0.149601
-    mode: 2
-  - time: 14.953112
-    value: 1.9382
-    inTangent: 0.016825
-    outTangent: 0.016825
-    mode: 2
-  - time: 17.167585
-    value: 2.081012
-    inTangent: 0
-    outTangent: 0
-    mode: 2
-  - time: 19.308876
-    value: 1.9382
-    inTangent: 0.008243
-    outTangent: 0.008243
-    mode: 2
-  - time: 21.808086
-    value: 2.119264
-    inTangent: -0.003875
-    outTangent: -0.003875
-    mode: 2
-  - time: 24.053804
-    value: 1.919812
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0.009512
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 3
+      value: 0.15
+      inSlope: 0.113663
+      outSlope: 0.113663
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 12.352562
+      value: 2
+      inSlope: 0.149601
+      outSlope: 0.149601
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 14.953112
+      value: 1.9382
+      inSlope: 0.016825
+      outSlope: 0.016825
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 17.167585
+      value: 2.081012
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 19.308876
+      value: 1.9382
+      inSlope: 0.008243
+      outSlope: 0.008243
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 21.808086
+      value: 2.119264
+      inSlope: -0.003875
+      outSlope: -0.003875
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 24.053804
+      value: 1.919812
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   firingError:
-  - time: 0
-    value: 0.25
-    inTangent: 0
-    outTangent: 0
-    mode: 2
-  - time: 1
-    value: 0.3
-    inTangent: 0.181966
-    outTangent: -0.000834
-    mode: 2
-  - time: 2
-    value: 0.35
-    inTangent: 0.181869
-    outTangent: 0.181869
-    mode: 1
-  - time: 5
-    value: 1
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.25
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0.3
+      inSlope: 0.181966
+      outSlope: -0.000834
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 2
+      value: 0.35
+      inSlope: 0.181869
+      outSlope: 0.216666667
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 5
+      value: 1
+      inSlope: 0.216666667
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   recoveryTime:
-  - time: 0
-    value: 0.025
-    inTangent: 0.2210704
-    outTangent: 0
-    mode: 1
-  - time: 6
-    value: 0.375
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0.025
+      inSlope: 0
+      outSlope: 0.0583333333
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 6
+      value: 0.375
+      inSlope: 0.0583333333
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   walkingError:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 0
-  - time: 0.275
-    value: 3
-    inTangent: 0
-    outTangent: 0
-    mode: 0
-  - time: 0.601
-    value: 5
-    inTangent: 3.6288788
-    outTangent: 0
-    mode: 0
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: Infinity
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.275
+      value: 3
+      inSlope: Infinity
+      outSlope: Infinity
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 0.601
+      value: 5
+      inSlope: Infinity
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   runningError:
-  - time: 0.601
-    value: 6
-    inTangent: 3.6288788
-    outTangent: 0
-    mode: 0
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0.601
+      value: 6
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   jumpingError:
-  - time: 0
-    value: 10
-    inTangent: 0
-    outTangent: 0
-    mode: 1
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 10
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   sprintRecoilMultiplier: {x: 1.8, y: 1.5}
   jumpRecoilMultiplier: {x: 1, y: 1}
   adsRecoilMultiplier: {x: 0.7, y: 0.7}
-  aimedFiringError: []
-  cameraPopPitchCurve:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 1
-  - time: 0.01
-    value: 0.15
-    inTangent: -0.059356
-    outTangent: -0.059356
-    mode: 2
-  - time: 1
-    value: 0
-    inTangent: -0.2993582
-    outTangent: -0.29936376
-    mode: 2
-  cameraPopYawCurve:
-  - time: 0
-    value: 0
-    inTangent: 0
-    outTangent: 0
-    mode: 1
-  - time: 0.01
-    value: 0.15
-    inTangent: -0.059356
-    outTangent: -0.059356
-    mode: 2
-  - time: 1
-    value: 0
-    inTangent: -0.2993582
-    outTangent: -0.29936376
-    mode: 2
-  cameraPopScale: {x: 1, y: 0}
+  aimedFiringError:
+    serializedVersion: 2
+    m_Curve: []
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   cameraRecoilFollow: {x: 1, y: 1}
   adsCameraRecoilFollow: {x: 1, y: 1}
   hipPitchCameraFollow:
-  - time: 0
-    value: 0
-    inTangent: 0.0011315164
-    outTangent: 0.0024416363
-    mode: 2
-  - time: 7
-    value: 1
-    inTangent: 0.4436298
-    outTangent: 0.4436266
-    mode: 2
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0.0024416363
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 7
+      value: 1
+      inSlope: 0.4436298
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
   protectedShots: 6
   yawSwitchDuration: 0.6
   yawSwitchChance: 0.1
   yawSwitchRunningMultiplier: 1.5
   yawSwitchJumpingMultiplier: 1.5
   tapEfficiency: 6
-  adsErrorMultiplier: 1.15
-  adsErrorAddend: -0.13
+  adsErrorMultiplier: 0.5
+  adsErrorAddend: 0
   cameraPop: 0.15
-  shots:
-  - {x: 1.25, y: 0}
-  - {x: 1.35, y: -0.12}
-  - {x: 1.5, y: 0.18}
-  - {x: 1.65, y: 0.12}
-  - {x: 1.75, y: -0.3}
-  - {x: 1.6, y: -0.55}
-  - {x: 1.45, y: 0.75}
-  - {x: 1.25, y: 1.1}
-  - {x: 0.95, y: 0.85}
-  - {x: 0.75, y: -0.9}
   snappiness: 34
-  returnSpeed: 4
-  resetCooldown: 0.32
-  pitchJitter: 0.18
-  yawJitter: 0.55
-  sustainedPitch: 0.7
-  sustainedYaw: 1.9
-  sustainedDirectionHoldShots: 3
-  variationSeed: 4127

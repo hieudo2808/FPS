@@ -14,7 +14,6 @@ namespace FPS
         [SerializeField] private TMP_Text penMark, label, state;
 
         public Button Button => button;
-        public Image Background => background;
         public TMP_Text PenMark => penMark;
         public TMP_Text Label => label;
         public TMP_Text State => state;
@@ -28,7 +27,6 @@ namespace FPS
             terminal = true;
             committed = selected;
             box.gameObject.SetActive(selected);
-            box.color = SelectedUiTheme.Current.Accent;
             PaintFocus(false);
         }
 
@@ -42,7 +40,6 @@ namespace FPS
             background.color = hovered ? theme.Text : committed ? theme.Accent : theme.Border;
             fill.color = committed ? Color.Lerp(theme.Background, theme.Accent, hovered ? .72f : .49f)
                 : hovered ? Color.Lerp(theme.Background, theme.Text, .5f) : theme.DeviceSurface;
-            label.color = theme.Text;
             state.color = committed ? theme.Accent : theme.Muted;
         }
     }

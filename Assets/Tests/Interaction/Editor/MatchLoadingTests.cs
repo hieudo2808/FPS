@@ -31,10 +31,10 @@ namespace FPS.Tests
         {
             int hides = 0;
             sessions.OnMatchLoadingChanged += stage => { if (stage == MatchLoadingStage.Hidden) hides++; };
-            Invoke("SetMatchLoading", MatchLoadingStage.LoadingScene);
-            Invoke("SetMatchLoading", MatchLoadingStage.WaitingForSquad);
-            Invoke("NotifyInsertionPresented");
-            Invoke("NotifyInsertionPresented");
+            Invoke(sessions.LoadingStatus, "SetMatchLoading", MatchLoadingStage.LoadingScene);
+            Invoke(sessions.LoadingStatus, "SetMatchLoading", MatchLoadingStage.WaitingForSquad);
+            Invoke(sessions, "NotifyInsertionPresented");
+            Invoke(sessions, "NotifyInsertionPresented");
             Assert.That(sessions.MatchLoading, Is.EqualTo(MatchLoadingStage.Hidden));
             Assert.That(hides, Is.EqualTo(1));
         }
@@ -45,16 +45,16 @@ namespace FPS.Tests
         [TestCase(SessionState.ShuttingDown)]
         public void RollbackAndExitClearLoading(SessionState next)
         {
-            Invoke("SetMatchLoading", MatchLoadingStage.WaitingForSquad);
-            Invoke("HandleSessionStateChanged", SessionState.LoadingMatch, next);
+            Invoke(sessions.LoadingStatus, "SetMatchLoading", MatchLoadingStage.WaitingForSquad);
+            Invoke(sessions, "HandleSessionStateChanged", SessionState.LoadingMatch, next);
             Assert.That(sessions.MatchLoading, Is.EqualTo(MatchLoadingStage.Hidden));
         }
 
         [Test]
         public void NetworkMatchCompletionDoesNotHideOverlayBeforePresentation()
         {
-            Invoke("SetMatchLoading", MatchLoadingStage.WaitingForSquad);
-            Invoke("HandleSessionStateChanged", SessionState.LoadingMatch, SessionState.InMatch);
+            Invoke(sessions.LoadingStatus, "SetMatchLoading", MatchLoadingStage.WaitingForSquad);
+            Invoke(sessions, "HandleSessionStateChanged", SessionState.LoadingMatch, SessionState.InMatch);
             Assert.That(sessions.MatchLoading, Is.EqualTo(MatchLoadingStage.WaitingForSquad));
         }
 
@@ -64,18 +64,18 @@ namespace FPS.Tests
             var coordinator = BeginMatchLoad(out _);
             try
             {
-                Invoke("SetMatchLoading", MatchLoadingStage.LoadingScene);
+                Invoke(sessions.LoadingStatus, "SetMatchLoading", MatchLoadingStage.LoadingScene);
                 ShowMatchLoading();
                 var screen = LoadingScreenInstance();
                 var status = screen.transform.Find("Content/Status/Loading Label").GetComponent<TMP_Text>();
                 Assert.That(screen.IsVisible, Is.True);
                 Assert.That(status.text, Is.EqualTo(LoadingScreen.LoadingStatus));
 
-                Invoke("SetMatchLoading", MatchLoadingStage.WaitingForSquad);
+                Invoke(sessions.LoadingStatus, "SetMatchLoading", MatchLoadingStage.WaitingForSquad);
                 Assert.That(status.text, Is.EqualTo(LoadingScreen.WaitingForSquadStatus));
 
                 // The stage can clear before this peer finished its own scene load; keep covering the load.
-                Invoke("NotifyInsertionPresented");
+                Invoke(sessions, "NotifyInsertionPresented");
                 Assert.That(sessions.MatchLoading, Is.EqualTo(MatchLoadingStage.Hidden));
                 Assert.That(screen.IsVisible, Is.True);
             }
@@ -91,10 +91,10 @@ namespace FPS.Tests
             var coordinator = BeginMatchLoad(out var operation);
             try
             {
-                Invoke("SetMatchLoading", MatchLoadingStage.LoadingScene);
+                Invoke(sessions.LoadingStatus, "SetMatchLoading", MatchLoadingStage.LoadingScene);
                 ShowMatchLoading();
                 Assert.That(coordinator.Complete(operation, SessionState.Lobby), Is.True);
-                Invoke("HandleSessionStateChanged", SessionState.LoadingMatch, SessionState.Lobby);
+                Invoke(sessions, "HandleSessionStateChanged", SessionState.LoadingMatch, SessionState.Lobby);
                 Assert.That(LoadingScreenInstance().IsVisible, Is.False);
             }
             finally
@@ -114,8 +114,8 @@ namespace FPS.Tests
             Assert.That(coordinator.TryBegin(SessionState.LoadingMatch, TimeSpan.FromSeconds(30), out _), Is.True);
         }
 
-        private void Invoke(string name, params object[] arguments)
-            => typeof(NetworkGameManager).GetMethod(name, Private).Invoke(sessions, arguments);
+        private static void Invoke(object target, string name, params object[] arguments)
+            => target.GetType().GetMethod(name, Private).Invoke(target, arguments);
 
         private SessionCoordinator BeginMatchLoad(out SessionOperation operation)
         {
@@ -128,11 +128,11 @@ namespace FPS.Tests
 
         private void ShowMatchLoading()
         {
-            var destination = typeof(NetworkGameManager).GetNestedType("LoadingDestination", BindingFlags.NonPublic);
-            Invoke("ShowSceneLoading", Enum.Parse(destination, "Match"));
+            var destination = typeof(SceneLoadingOverlay).GetNestedType("LoadingDestination", BindingFlags.NonPublic);
+            Invoke(sessions.LoadingOverlay, "ShowSceneLoading", Enum.Parse(destination, "Match"));
         }
 
         private LoadingScreen LoadingScreenInstance()
-            => (LoadingScreen)typeof(NetworkGameManager).GetField("loadingScreen", Private).GetValue(sessions);
+            => (LoadingScreen)typeof(SceneLoadingOverlay).GetField("loadingScreen", Private).GetValue(sessions.LoadingOverlay);
     }
 }

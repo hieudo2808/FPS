@@ -18,16 +18,17 @@ namespace FPS
         [Min(1)] public float boardingTimeoutSeconds = 20;
         [Min(1)] public float tankSpawnTimeoutSeconds = 20;
         [Min(0)] public float transferSeconds = 6;
-        [Min(1)] public float endingSeconds = 15;
         [Min(1)] public float disconnectGraceSeconds = 30;
         [Min(1)] public float interactionRange = 2.5f;
         [Min(1)] public float bleedoutSeconds = 30;
         [Min(0)] public float bleedoutDamageSeconds = .25f;
         [Min(1)] public float reviveSeconds = 4;
-        [Min(1)] public float reviveHealth = 30;
+        [Min(1), Tooltip("Health after a teammate's hand revive.")] public float reviveHealth = 30;
+        [Min(1), Tooltip("Seconds a dead operator waits before returning beside the squad. A Tank fight or a finale holds the return.")]
+        public float returnSeconds = 90;
+        [Min(1), Tooltip("Health of an operator who returns from the dead, in the field or at the next chapter.")]
+        public float returnHealth = 60;
         [Min(0)] public float reviveProtectionSeconds = 2;
-        [Min(1)] public float medicineSeconds = 3;
-        [Min(1)] public float medicineHealth = 50;
         [Min(0)] public float beatRestSeconds = 25;
         [Min(0)] public float readingGraceSeconds = 25;
         public float TransferDuration(CampaignChapter chapter) =>

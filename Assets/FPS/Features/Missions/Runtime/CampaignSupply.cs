@@ -14,11 +14,11 @@ namespace FPS
         [Tooltip("Factory Tank crate. Shown only while the Factory Tank is active.")]
         public bool tankReserve;
         [Range(1,4)] public int minimumPartySize = 1;
-        [Tooltip("Primary reserve granted once per operator.")]
+        [Tooltip("Pack size, granted once per operator in the ammo type of the primary they carry. 200 fills a whole reserve.")]
         public int ammo = 30;
-        [Tooltip("Selects the crate model.")]
-        public WeaponData ammoWeapon;
-        public string AmmoLabel => "PRIMARY AMMO";
+        private static WeaponData LocalPrimary => WeaponManager.LocalInstance != null ? WeaponManager.LocalInstance.GetWeapon(0)?.Data : null;
+        public string AmmoLabel => LocalPrimary is { } primary ? primary.AmmoLabel.ToUpperInvariant() + " AMMO" : "PRIMARY AMMO";
+        private int LocalRounds => LocalPrimary is { } primary ? primary.PackRounds(ammo) : ammo;
         public bool TryGiveAmmoServer(WeaponFireHandler handler) => handler != null && handler.AddPrimaryAmmoServer(ammo);
         public PickupType survivalReward = PickupType.Ammo;
         private Renderer[] visuals;
@@ -46,9 +46,9 @@ namespace FPS
                 PickupType.IncendiaryGrenade => "INCENDIARY +1",
                 PickupType.Medkit => "MEDKIT +1",
                 PickupType.Antidote => "ANTIDOTE +1",
-                _ => $"{AmmoLabel} +{ammo}"
+                _ => $"{AmmoLabel} +{LocalRounds}"
             };
-            return chooseReward && !AmmoChosen ? $"[{SurvivalHotbar.Key("Interact", "F")}] Take primary ammo +{ammo}{ChoiceNote}"
+            return chooseReward && !AmmoChosen ? $"[{SurvivalHotbar.Key("Interact", "F")}] Take {AmmoLabel.ToLowerInvariant()} +{LocalRounds}{ChoiceNote}"
                 : $"[{SurvivalHotbar.Key("Interact", "F")}] {item}";
         }
         /// <summary>Second prompt line shared by both objects of a pick-one cache.</summary>
@@ -68,7 +68,7 @@ namespace FPS
             {
                 if (c == null || !c.enabled || !c.gameObject.activeInHierarchy) continue;
                 if (chooseReward && (c.GetComponentInParent<CampaignSupplyOption>() != null) != medicine) continue;
-                if (InteractionManager.PickupReachable(eye, c, transform, range, true)) return true;
+                if (InteractionManager.PickupReachable(p.transform, eye, c, transform, range, true)) return true;
             }
             return false;
         }
@@ -96,19 +96,6 @@ namespace FPS
             foreach (var c in colliders)
                 c.enabled = !hideColliders && !(disableOption && option != null && c.transform.IsChildOf(option.transform));
             presentation?.SetAvailable(!hidden);
-        }
-    }
-
-    /// <summary>The medkit half of a pick-one cache. The squad picks one reward type. A medkit consumes the cache.</summary>
-    public sealed class CampaignSupplyOption : MonoBehaviour, INetworkInteractable
-    {
-        public CampaignSupply owner;
-        public bool CanInteract => owner != null && owner.chooseReward && !owner.AmmoChosen && owner.CanInteract;
-        public string GetInteractText() => $"[{SurvivalHotbar.Key("Interact", "F")}] Take medkit{CampaignSupply.ChoiceNote}";
-        public void Interact(NetworkObject actor) => RequestNetworkInteraction(actor);
-        public void RequestNetworkInteraction(NetworkObject actor)
-        {
-            if (CanInteract) CampaignMissionController.Instance?.RequestSupply(owner.supplyId, true);
         }
     }
 }

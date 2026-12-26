@@ -18,6 +18,7 @@ MonoBehaviour:
   enemiesGroup: {fileID: 8620877688568082018, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
   playerGroup: {fileID: -6166838161314872191, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
   ambienceGroup: {fileID: -859423165270687891, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
+  worldGroup: {fileID: 3426996174495243238, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
   uiGroup: {fileID: 7193626019507658152, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
   sfxFallbackGroup: {fileID: -5980589732119488723, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
   calm:

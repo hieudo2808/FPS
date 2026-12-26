@@ -37,7 +37,7 @@ namespace FPS
             }
         }
 
-        public bool CanInteract => accessObjective != CampaignObjectiveId.None && !IsFactoryInterlock
+        public bool CanInteract => accessObjective != CampaignObjectiveId.None && !IsOpen && !IsFactoryInterlock
             && CampaignMissionController.Instance != null && CampaignMissionController.Instance.IsSpawned
             && !CampaignMissionController.Instance.BlocksInput;
         public string GetInteractText() => $"[{SurvivalHotbar.Key("Interact", "F")}] INSPECT {displayName?.ToUpperInvariant()}";

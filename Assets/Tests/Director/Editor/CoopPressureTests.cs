@@ -116,12 +116,5 @@ namespace FPS.Tests
                 Object.DestroyImmediate(origin);
             }
         }
-
-        [Test] public void CampaignPressureControlsOnlySpawnRate()
-        {
-            var policy = AssetDatabase.LoadAssetAtPath<AdaptiveDifficultyPolicyAsset>("Assets/FPS/Features/AI/Content/Difficulty/AdaptiveDifficultyPolicy.asset");
-            Assert.That(policy.ActiveEvaluator, Is.EqualTo(DifficultyEvaluatorMode.Pressure));
-            Assert.That(policy.Actuation, Is.EqualTo(DifficultyActuationProfile.SpawnRateOnly));
-        }
     }
 }

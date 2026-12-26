@@ -28,9 +28,7 @@ namespace FPS
         {
             ShowOpenSlot(false);
             playerName.text = name;
-            playerName.color = MenuTheme.Text;
             detail.text = ((byte)character == PlayerLobbyData.Unselected ? "Not selected" : CampaignCodename.For(character)) + (host ? "  \u00b7  Leader" : "");
-            detail.color = MenuTheme.Muted;
             readiness.text = ready ? "Ready" : "Not ready";
             readiness.color = ready ? MenuTheme.Text : MenuTheme.Muted;
         }

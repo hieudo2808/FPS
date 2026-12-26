@@ -31,6 +31,17 @@ namespace FPS.Tests
         private int qualityLevel;
         private bool inputBlocked;
 
+        // An earlier Play Mode test can leave the MainMenu services alive. They are singletons that keep the
+        // player's saved values and win over the copies created here.
+        [UnitySetUp]
+        public IEnumerator RemoveLeftoverServices()
+        {
+            if (SettingsManager.HasInstance) Object.Destroy(SettingsManager.Instance.gameObject);
+            if (AudioManager.HasInstance) Object.Destroy(AudioManager.Instance.gameObject);
+            if (InputManager.Instance != null) Object.Destroy(InputManager.Instance.gameObject);
+            yield return null;
+        }
+
         [SetUp]
         public void BackUpPreferences()
         {
@@ -39,10 +50,10 @@ namespace FPS.Tests
             inputBlocked = InputManager.GameplayInputBlocked;
             bindings = PlayerPrefs.HasKey("InputBindings") ? PlayerPrefs.GetString("InputBindings") : null;
             foreach (string key in new[] { "MouseSensitivity", "MouseSensitivity.v2", "master", "master.v2",
-                "music", "music.v2", "sfx", "sfx.v2", HudSkin.PanelOpacityKey })
+                "music", "music.v2", "sfx", "sfx.v2", HudSkin.PanelOpacityKey, "FieldOfView", "Brightness" })
                 floatPreferences.Add(key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetFloat(key) : null);
             foreach (string key in new[] { "GraphicsQuality", "ResolutionWidth", "ResolutionHeight",
-                "Fullscreen", "ResolutionConfigured" })
+                "Fullscreen", "ResolutionConfigured", "WindowMode", "ReduceMotion", "HighContrast" })
                 integerPreferences.Add(key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : null);
             mixer = GameAudioSettings.Load().mixer;
             Assert.That(mixer.GetFloat("sfx", out originalSfx), Is.True);
@@ -119,10 +130,10 @@ namespace FPS.Tests
             settingsRoot.SetActive(true);
             yield return null;
 
-            var sensitivity = Field<Slider>(settings, "sensitivitySlider");
-            var master = Field<Slider>(settings, "masterVolumeSlider");
-            var music = Field<Slider>(settings, "musicVolumeSlider");
-            var sfx = Field<Slider>(settings, "sfxVolumeSlider");
+            var sensitivity = Row(settings, SettingId.MouseSensitivity).Slider;
+            var master = Row(settings, SettingId.MasterVolume).Slider;
+            var music = Row(settings, SettingId.MusicVolume).Slider;
+            var sfx = Row(settings, SettingId.SfxVolume).Slider;
             var audio = AudioManager.Instance;
             var menuMusic = Field<AudioSource>(audio, "musicSource");
 
@@ -130,7 +141,7 @@ namespace FPS.Tests
             Assert.That(sensitivity.maxValue, Is.EqualTo(2f));
             Assert.That(sensitivity.value, Is.EqualTo(0.35f).Within(0.00001f));
             Assert.That(PlayerPrefs.HasKey("MouseSensitivity"), Is.False);
-            Assert.That(Field<TMP_Text>(settings, "sensitivityValueText").text, Is.EqualTo(0.35f.ToString("F2")));
+            Assert.That(Row(settings, SettingId.MouseSensitivity).ValueText.text, Is.EqualTo("0.35"));
             Assert.That(master.value, Is.EqualTo(0.5f));
             Assert.That(AudioListener.volume, Is.EqualTo(0.25f));
             Assert.That(music.value, Is.Zero);
@@ -233,6 +244,9 @@ namespace FPS.Tests
             Assert.That(mixer.GetFloat(name, out float result), Is.True);
             Assert.That(result, Is.EqualTo(expectedDb).Within(0.01f));
         }
+
+        private static SettingRow Row(SettingsUI settings, SettingId id)
+            => System.Array.Find(settings.GetComponentsInChildren<SettingRow>(true), row => row.Setting == id);
 
         private static T Field<T>(object instance, string name) where T : class
             => (T)instance.GetType().GetField(name, Private).GetValue(instance);

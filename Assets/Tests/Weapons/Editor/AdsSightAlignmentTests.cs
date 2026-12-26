@@ -25,13 +25,6 @@ namespace FPS.Tests.Weapons.Editor
         [TearDown]
         public void TearDown() => EditorSceneManager.ClosePreviewScene(scene);
 
-        private static void Invoke(Weapon weapon, string method, params object[] args)
-        {
-            MethodInfo info = typeof(Weapon).GetMethod(method, Private);
-            Assert.That(info, Is.Not.Null, method);
-            info.Invoke(weapon, args);
-        }
-
         private static void SetSight(Weapon weapon, Transform sight, Transform sightEnd)
         {
             var so = new SerializedObject(weapon);
@@ -77,12 +70,12 @@ namespace FPS.Tests.Weapons.Editor
             // Aim starts during one animation frame...
             bone.localPosition = new Vector3(0.01f, -0.015f, -0.04f);
             bone.localRotation = Quaternion.Euler(-3f, 1.5f, 0f);
-            Invoke(weapon, "TryCalculateAimedViewmodelPose");
+            Assert.That(weapon.Aim.TrySolveAimedPose(), Is.True);
 
             // ...and the Idle/Fire animation then poses the weapon bone differently.
             bone.localPosition = new Vector3(-0.005f, 0.01f, 0.02f);
             bone.localRotation = Quaternion.Euler(2f, -1f, 0.5f);
-            Invoke(weapon, "ApplyViewmodelAimPose", 1f);
+            weapon.Aim.ApplyPose(1f);
 
             AssertSightCentered(camera, sight, sightEnd);
         }
@@ -110,8 +103,8 @@ namespace FPS.Tests.Weapons.Editor
                 Assert.That(rifle, Is.Not.Null, "first-person Cinder AR");
 
                 rifle.BindFirstPersonPresentation(camera, arms);
-                Invoke(rifle, "TryCalculateAimedViewmodelPose");
-                Invoke(rifle, "ApplyViewmodelAimPose", 1f);
+                Assert.That(rifle.Aim.TrySolveAimedPose(), Is.True);
+                rifle.Aim.ApplyPose(1f);
                 // The deep character rig accumulates float error; a millimetre is invisible at 0.35 m.
                 AssertSightCentered(camera, rifle.AimSight, rifle.AimSightEnd, 1e-3f);
 
@@ -172,7 +165,7 @@ namespace FPS.Tests.Weapons.Editor
             weaponCam.aspect = 16f / 9f;
             var muzzle = new Vector3(0.25f, -0.2f, 0.9f);
 
-            Vector3 start = Weapon.ProjectViewmodelPoint(weaponCam, world, muzzle);
+            Vector3 start = WeaponShotEffects.ProjectViewmodelPoint(weaponCam, world, muzzle);
 
             Vector3 seen = weaponCam.WorldToViewportPoint(muzzle);
             Vector3 drawn = world.WorldToViewportPoint(start);

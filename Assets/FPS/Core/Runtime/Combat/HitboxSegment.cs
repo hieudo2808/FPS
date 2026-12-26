@@ -1,3 +1,4 @@
+using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -24,17 +25,7 @@ namespace FPS
             ? damageMultiplier
             : GetDefaultMultiplier(Zone);
 
-        public bool IsHeadshot => Zone == HitboxZone.Head;
-        public NetworkObject OwnerNetworkObject => ownerNetworkObject;
         public IDamageable DamageTarget => damageTarget as IDamageable;
-
-        public void Configure(HitboxZone newZone, float multiplier, NetworkObject netObj, MonoBehaviour target)
-        {
-            zone = newZone;
-            damageMultiplier = multiplier;
-            ownerNetworkObject = netObj;
-            damageTarget = target is IDamageable ? target : null;
-        }
 
 #if UNITY_EDITOR
         private void Reset()
@@ -66,6 +57,28 @@ namespace FPS
             return null;
         }
 #endif
+
+        private static readonly List<HitboxSegment> Inside = new();
+
+        /// <summary>The segment a ray counts against, after it has hit <paramref name="collider"/>.</summary>
+        public static HitboxSegment Struck(Collider collider, Ray ray)
+        {
+            HitboxSegment body = collider.GetComponentInParent<HitboxSegment>();
+            if (body == null || body.Zone != HitboxZone.Body) return body;
+
+            // A body segment wraps its whole owner, so a ray always meets it before the head or limb inside.
+            body.GetComponentsInChildren(Inside);
+            HitboxSegment nearest = null;
+            float distance = float.PositiveInfinity;
+            foreach (HitboxSegment segment in Inside)
+                if (segment != body && segment.TryGetComponent(out Collider part)
+                    && part.Raycast(ray, out RaycastHit hit, distance))
+                {
+                    nearest = segment;
+                    distance = hit.distance;
+                }
+            return nearest != null ? nearest : body;
+        }
 
         public static float GetDefaultMultiplier(HitboxZone hitboxZone)
         {

@@ -39,9 +39,7 @@ namespace FPS
         [TextArea(2, 6)] public string summary;
         [TextArea(4, 30)] public string body;
         [TextArea(4, 30)] public string bodyVietnamese;
-        public AudioClip audio;
         public Sprite icon;
-        public Sprite preview;
         public CampaignObjectiveId autoDiscoverAfter = CampaignObjectiveId.None;
         public int order;
 
@@ -215,7 +213,38 @@ namespace FPS
         LockArchivePower = 43,
         LockRecordArchive = 44,
         LockLabCase = 45,
-        LockCurrentObjective = 46
+        LockCurrentObjective = 46,
+        GateClearDoor = 47,
+        TrackerTankActive = 48,
+        TrackerTankIncoming = 49,
+        TrackerEvadeTank = 50,
+        TrackerPrepareExtraction = 51,
+        TrackerDefense = 52,
+        TrackerHospitalRoad = 53,
+        TrackerBoardSquad = 54,
+        TrackerHoldFormation = 55,
+        TrackerReachFacility = 56,
+        TrackerCampaignComplete = 57,
+        TrackerMissionFailed = 58,
+        TrackerSurviveAnywhere = 59,
+        TrackerWaitSafeLanding = 60,
+        TrackerClearDoorCountdown = 61,
+        TrackerMoveInside = 62,
+        TrackerAutoTransfer = 63,
+        TrackerOpeningHospitalGate = 64,
+        TrackerClosingElevator = 65,
+        TrackerClosingGate = 66,
+        TrackerDescendingB2 = 67,
+        TrackerTransferringSquad = 68,
+        TrackerWaitingPlayers = 69,
+        ReaderPowerLimitError = 70,
+        ReaderMissingTransfer = 71,
+        ReaderMissingPaper = 72,
+        ReaderMissingTerminal = 73,
+        ReaderRecordedBySquad = 74,
+        ReaderRecordingSource = 75,
+        ReaderSavedToJournal = 76,
+        ReaderReleaseRejected = 77
     }
 
     [Serializable]
@@ -266,14 +295,6 @@ namespace FPS
             if (id == CampaignFileId.None || files == null) return null;
             for (int i = 0; i < files.Length; i++)
                 if (files[i] != null && files[i].id == id) return files[i];
-            return null;
-        }
-
-        public CampaignKeyItemDefinition FindKeyItem(CampaignKeyItemId id)
-        {
-            if (id == CampaignKeyItemId.None || keyItems == null) return null;
-            for (int i = 0; i < keyItems.Length; i++)
-                if (keyItems[i] != null && keyItems[i].id == id) return keyItems[i];
             return null;
         }
 

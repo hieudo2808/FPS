@@ -194,7 +194,7 @@ namespace FPS.Tests.HudGuidance
             CampaignChapter chapter, CampaignPhase phase, bool transmitted, bool expected)
         {
             var state = new CampaignState { chapter = chapter, phase = phase, evidenceTransmitted = transmitted };
-            Assert.That(CampaignHUD.UsesBoardingDestination(state), Is.EqualTo(expected));
+            Assert.That(CampaignHudWaypoint.UsesBoardingDestination(state), Is.EqualTo(expected));
         }
 
         private static CampaignFileDefinition File(CampaignFileId id, CampaignChapter chapter, int order) =>

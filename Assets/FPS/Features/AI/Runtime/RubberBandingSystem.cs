@@ -7,7 +7,6 @@ namespace FPS
 {
     public class RubberBandingSystem : SceneSingleton<RubberBandingSystem>
     {
-        private readonly List<EnemyAI> removalBuffer = new List<EnemyAI>();
         [Header("Teleport Settings")]
         [SerializeField] private float maxDistanceFromPlayer = 50f;
         [SerializeField] private float teleportCheckInterval = 2f;
@@ -26,8 +25,6 @@ namespace FPS
 
         private class ZombieTrackingData
         {
-            public EnemyHealth health;
-            public System.Action onDeath;
             public float timeOutOfRange;
             public float originalSpeed;
             public bool isSpeedBoosted;
@@ -53,14 +50,6 @@ namespace FPS
             StopAllCoroutines();
         }
 
-        protected override void OnDestroy()
-        {
-            base.OnDestroy();
-            foreach (var data in trackedZombies.Values)
-                if (data.health != null) data.health.OnDeathServer -= data.onDeath;
-            trackedZombies.Clear();
-        }
-
         private IEnumerator CatchUpSpeedLoop()
         {
             var wait = new WaitForSeconds(0.1f);
@@ -83,14 +72,6 @@ namespace FPS
                 isSpeedBoosted = false
             };
 
-            var health = zombie.GetComponent<EnemyHealth>();
-            if (health != null)
-            {
-                var data = trackedZombies[zombie];
-                data.health = health;
-                data.onDeath = () => UnregisterZombie(zombie);
-                health.OnDeathServer += data.onDeath;
-            }
         }
 
         public void UpdateZombieBaseSpeed(EnemyAI zombie, float speed)
@@ -102,31 +83,17 @@ namespace FPS
             data.isSpeedBoosted = false;
         }
 
-        public void UnregisterZombie(EnemyAI zombie)
-        {
-            if (trackedZombies.Remove(zombie, out var data) && data.health != null)
-                data.health.OnDeathServer -= data.onDeath;
-        }
+        public void UnregisterZombie(EnemyAI zombie) => trackedZombies.Remove(zombie);
 
         private void CheckAndTeleportDistantZombies()
         {
             if (PlayerProfiler.Instance == null || AIDirector.Instance?.AdaptiveSpawningBlocked == true) return;
 
 
-
-            List<EnemyAI> toRemove = removalBuffer;
-            toRemove.Clear();
-
             foreach (var kvp in trackedZombies)
             {
                 EnemyAI zombie = kvp.Key;
                 ZombieTrackingData data = kvp.Value;
-
-                if (zombie == null)
-                {
-                    toRemove.Add(zombie);
-                    continue;
-                }
 
                 var nearestPlayer = GetNearestPlayer(zombie.transform.position);
                 if (nearestPlayer == null) continue;
@@ -155,9 +122,6 @@ namespace FPS
                 }
             }
 
-            foreach (var zombie in toRemove)
-                if (trackedZombies.Remove(zombie, out var data) && data.health != null)
-                data.health.OnDeathServer -= data.onDeath;
         }
 
         private void TeleportZombie(EnemyAI zombie)
@@ -187,8 +151,6 @@ namespace FPS
             {
                 EnemyAI zombie = kvp.Key;
                 ZombieTrackingData data = kvp.Value;
-
-                if (zombie == null) continue;
 
                 var agent = zombie.GetComponent<NavMeshAgent>();
                 if (agent == null || !agent.enabled) continue;

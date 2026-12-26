@@ -1,5 +1,4 @@
 using System;
-using System.Collections.Generic;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -23,16 +22,11 @@ namespace FPS
         public const float SepsisThreshold = 100f;
 
         [Header("Infection Settings")]
-        [SerializeField, Range(0f, 100f)] private float initialInfection = 0f;
         [SerializeField] private float passiveProgressionPerSecond = 0.1f; // Tăng 0,1 điểm nhiễm mỗi giây khi đã nhiễm và chưa vào Sepsis
 
         [Header("Critical Stage Settings")]
         [SerializeField] private float coughInterval = 9f;
         [SerializeField] private float coughNoiseRadius = 15f;
-        [SerializeField] private bool enableContagion = false;
-        [SerializeField] private float contagionRadius = 2.5f;
-        [SerializeField] private float contagionExposureRequired = 5f;
-        [SerializeField] private float contagionAmount = 15f;
 
         [Header("Sepsis Stage Settings")]
         [SerializeField] private float sepsisNoiseInterval = 3f;
@@ -41,13 +35,9 @@ namespace FPS
         [SerializeField] private float sepsisDamagePerTick = 5f;
 
         [Header("Audio & SFX")]
-        [SerializeField] private AudioClip coughSound;
         [SerializeField] private AudioClip criticalCoughSound;
         [SerializeField] private AudioClip sepsisCoughSound;
 
-        // =========================================================
-        // REPLICATED NETWORK STATE
-        // =========================================================
         private readonly NetworkVariable<float> networkInfection = new(
             0f,
             NetworkVariableReadPermission.Everyone,
@@ -58,13 +48,9 @@ namespace FPS
             NetworkVariableReadPermission.Everyone,
             NetworkVariableWritePermission.Server);
 
-        // =========================================================
-        // LOCAL TIMERS & STATE
-        // =========================================================
         private float lastCoughTime;
         private float lastSepsisNoiseTime;
         private float lastSepsisDrainTime;
-        private readonly Dictionary<ulong, float> nearbyTeammateExposures = new();
 
         private float localInfection;
         private InfectionStage localStage = InfectionStage.None;
@@ -80,33 +66,17 @@ namespace FPS
         [SerializeField] private PlayerHealth cachedHealth;
         [SerializeField] private PlayerMovement cachedMovement;
 
-        // =========================================================
-        // EVENTS
-        // =========================================================
         public event Action<float, float, InfectionStage> OnInfectionChanged;
-        public event Action<InfectionStage, InfectionStage> OnStageChanged;
-        public event Action<Vector3, float> OnNoiseEmittedServer;
-        public event Action<float> OnSepsisDrainServer;
 
         // Static event for global AI awareness (zombies listen to this)
         public static event Action<Vector3, float, PlayerInfectionController> GlobalInfectionNoiseServer;
 
-        // =========================================================
-        // PUBLIC GETTERS
-        // =========================================================
         public float CurrentInfection => HasBoundNetworkState ? networkInfection.Value : localInfection;
         public InfectionStage CurrentStage => HasBoundNetworkState ? networkStage.Value : localStage;
         public bool IsInfected => CurrentInfection > 0.01f;
-        public bool IsCritical => CurrentStage >= InfectionStage.Critical;
         public bool IsSepsis => CurrentStage == InfectionStage.Sepsis;
         private SurvivalInventory inventory;
         private SurvivalInventory Inventory => inventory != null ? inventory : inventory = GetComponent<SurvivalInventory>();
-        private bool IsUsingAntidote => Inventory != null && Inventory.IsUsingItem && Inventory.ActiveConsumable == ConsumableKind.Antidote;
-        public bool IsTreatingSelf => IsUsingAntidote && Inventory.IsSelfUse;
-        public bool IsTreatingTeammate => IsUsingAntidote && !Inventory.IsSelfUse;
-        public float SelfTreatmentProgress => IsTreatingSelf ? Inventory.UseProgress : 0f;
-        public float TeammateTreatmentProgress => IsTreatingTeammate ? Inventory.UseProgress : 0f;
-        public float ActiveTreatmentProgress => IsUsingAntidote ? Inventory.UseProgress : 0f;
 
         // Gameplay Modifiers
         public float MovementSpeedMultiplier
@@ -167,22 +137,12 @@ namespace FPS
         {
             base.OnNetworkSpawn();
 
-            if (IsServer)
-            {
-                if (initialInfection > 0f)
-                {
-                    SetInfectionServer(initialInfection);
-                }
-            }
-
             networkInfection.OnValueChanged += HandleInfectionValueChanged;
-            networkStage.OnValueChanged += HandleStageValueChanged;
         }
 
         public override void OnNetworkDespawn()
         {
             networkInfection.OnValueChanged -= HandleInfectionValueChanged;
-            networkStage.OnValueChanged -= HandleStageValueChanged;
             base.OnNetworkDespawn();
         }
 
@@ -193,17 +153,9 @@ namespace FPS
                 ? IsServer
                 : true; // Offline / TestMode support
 
-            if (canRunServer)
-            {
-                ServerUpdate();
-            }
-
-
+            if (canRunServer) ServerUpdate();
         }
 
-        // =========================================================
-        // SERVER LOGIC
-        // =========================================================
         private void ServerUpdate()
         {
             if (passiveProgressionPerSecond > 0f && IsInfected && !IsSepsis)
@@ -222,7 +174,6 @@ namespace FPS
                 UpdateSepsisServer();
             }
 
-
         }
 
         private void UpdateCriticalServer()
@@ -232,52 +183,6 @@ namespace FPS
             {
                 lastCoughTime = Time.time;
                 EmitNoiseServer(InfectionStage.Critical, coughNoiseRadius);
-            }
-
-            if (enableContagion)
-                UpdateContagionServer();
-        }
-
-        private void UpdateContagionServer()
-        {
-            if (PlayerProfiler.Instance == null) return;
-
-            var profiles = PlayerProfiler.Instance.AllProfiles;
-            if (profiles == null) return;
-
-            Vector3 myPos = transform.position;
-
-            for (int i = 0; i < profiles.Count; i++)
-            {
-                var profile = profiles[i];
-                if (profile?.playerTransform == null || profile.playerTransform == transform)
-                    continue;
-
-                float distance = Vector3.Distance(myPos, profile.playerTransform.position);
-                ulong targetId = profile.clientId;
-
-                if (distance <= contagionRadius)
-                {
-                    if (!nearbyTeammateExposures.ContainsKey(targetId))
-                        nearbyTeammateExposures[targetId] = 0f;
-
-                    nearbyTeammateExposures[targetId] += Time.deltaTime;
-
-                    if (nearbyTeammateExposures[targetId] >= contagionExposureRequired)
-                    {
-                        nearbyTeammateExposures[targetId] = 0f;
-                        var targetInfection = profile.playerTransform.GetComponent<PlayerInfectionController>();
-                        if (targetInfection != null)
-                        {
-                            targetInfection.AddInfectionServer(contagionAmount);
-                            GameLog.Info(() => $"[Infection] Contagion spread to client {targetId} (+{contagionAmount}%)");
-                        }
-                    }
-                }
-                else
-                {
-                    nearbyTeammateExposures.Remove(targetId);
-                }
             }
         }
 
@@ -294,11 +199,7 @@ namespace FPS
             if (Time.time - lastSepsisDrainTime >= sepsisDrainInterval)
             {
                 lastSepsisDrainTime = Time.time;
-                if (cachedHealth != null && !cachedHealth.IsDead)
-                {
-                    cachedHealth.TakeInfectionDamage(sepsisDamagePerTick);
-                    OnSepsisDrainServer?.Invoke(sepsisDamagePerTick);
-                }
+                if (!cachedHealth.IsDead) cachedHealth.TakeInfectionDamage(sepsisDamagePerTick);
             }
 
         }
@@ -306,7 +207,6 @@ namespace FPS
         private void EmitNoiseServer(InfectionStage stage, float radius)
         {
             Vector3 pos = transform.position;
-            OnNoiseEmittedServer?.Invoke(pos, radius);
             GlobalInfectionNoiseServer?.Invoke(pos, radius, this);
 
             // Trigger sound on clients if available
@@ -324,14 +224,11 @@ namespace FPS
 
         internal AudioClip ResolveCoughClip(InfectionStage stage) => stage switch
         {
-            InfectionStage.Critical => criticalCoughSound != null ? criticalCoughSound : coughSound,
-            InfectionStage.Sepsis => sepsisCoughSound != null ? sepsisCoughSound : coughSound,
+            InfectionStage.Critical => criticalCoughSound,
+            InfectionStage.Sepsis => sepsisCoughSound,
             _ => null
         };
 
-        // =========================================================
-        // INFECTION MUTATION API (SERVER-AUTHORITATIVE)
-        // =========================================================
         public void AddInfectionServer(float amount)
         {
             if (!CanMutateAuthoritativeState || !float.IsFinite(amount) || amount <= 0f) return;
@@ -344,12 +241,6 @@ namespace FPS
             if (!CanMutateAuthoritativeState || !float.IsFinite(amount) || amount <= 0f) return;
             float newInfection = Mathf.Clamp(CurrentInfection - amount, 0f, MaxInfection);
             SetInfectionServer(newInfection);
-        }
-
-        public void CureServer()
-        {
-            if (!CanMutateAuthoritativeState) return;
-            SetInfectionServer(0f);
         }
 
         public void SetInfectionServer(float amount)
@@ -371,19 +262,10 @@ namespace FPS
             if (HasBoundNetworkState)
             {
                 networkInfection.Value = clamped;
-                if (networkStage.Value != newStage)
-                {
-                    networkStage.Value = newStage;
-                }
+                networkStage.Value = newStage;
             }
-
-            if (!HasBoundNetworkState)
-            {
-                if (!Mathf.Approximately(prevInfection, clamped))
-                    OnInfectionChanged?.Invoke(prevInfection, clamped, newStage);
-                if (prevStage != newStage)
-                    OnStageChanged?.Invoke(prevStage, newStage);
-            }
+            else if (!Mathf.Approximately(prevInfection, clamped))
+                OnInfectionChanged?.Invoke(prevInfection, clamped, newStage);
         }
 
         public static InfectionStage CalculateStage(float infectionAmount)
@@ -400,29 +282,10 @@ namespace FPS
             return InfectionStage.None;
         }
 
-        // =========================================================
-        // TREATMENT ACTIONS & RPCs
-        // =========================================================
-        public void StartSelfTreatment() => GetComponent<SurvivalInventory>()?.RequestUse(ConsumableKind.Antidote);
-        public void CancelSelfTreatment() => GetComponent<SurvivalInventory>()?.CancelUse();
-        public void StartTeammateTreatment(PlayerInfectionController target)
-        {
-            if (target != null && target.TryGetComponent(out SurvivalInventory targetInventory))
-                GetComponent<SurvivalInventory>()?.RequestUse(ConsumableKind.Antidote, targetInventory);
-        }
-        public void CancelTeammateTreatment() => CancelSelfTreatment();
         public void CancelActiveTreatmentServer() => GetComponent<SurvivalInventory>()?.CancelUseServer();
-        // =========================================================
-        // REPLICATED VALUE CHANGED HANDLERS
-        // =========================================================
         private void HandleInfectionValueChanged(float oldVal, float newVal)
         {
             OnInfectionChanged?.Invoke(oldVal, newVal, CalculateStage(newVal));
-        }
-
-        private void HandleStageValueChanged(InfectionStage oldStage, InfectionStage newStage)
-        {
-            OnStageChanged?.Invoke(oldStage, newStage);
         }
     }
 }

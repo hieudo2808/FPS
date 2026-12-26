@@ -13,26 +13,6 @@ namespace FPS
         public bool IsValid => Id != 0;
     }
 
-    /// <summary>What a started voice is playing, for diagnostics and capture tools.</summary>
-    public readonly struct AudioStartInfo
-    {
-        public readonly int Id;
-        public readonly SoundEvent Sound;
-        public readonly AudioClip Clip;
-        public readonly AudioBus Bus;
-        public readonly Vector3 Position;
-        public readonly bool Local;
-        public readonly float Volume, Pitch, SpatialBlend, MinDistance, MaxDistance;
-        public readonly bool Loop;
-
-        public AudioStartInfo(int id, SoundEvent sound, AudioClip clip, AudioBus bus, Vector3 position, bool local,
-            float volume, float pitch, float spatialBlend, float minDistance, float maxDistance, bool loop)
-        {
-            Id = id; Sound = sound; Clip = clip; Bus = bus; Position = position; Local = local;
-            Volume = volume; Pitch = pitch; SpatialBlend = spatialBlend; MinDistance = minDistance; MaxDistance = maxDistance; Loop = loop;
-        }
-    }
-
     /// <summary>
     /// Client-side sound playback: pooled AudioSources routed through the project mixer, take variation,
     /// voice limits, distance culling and near/distant takes. Every peer plays what it sees replicated;
@@ -43,45 +23,17 @@ namespace FPS
         private static GameAudioHost host;
         private static bool? batchAudioOptIn;
 
-        public static int PlayedCount { get; private set; }
-        public static readonly int[] PlayedPerBus = new int[System.Enum.GetValues(typeof(AudioBus)).Length];
-        public static string LastEventName { get; private set; }
         private static readonly Dictionary<string, int> counts = new();
 
         /// <summary>How many voices of the named SoundEvent this peer has started.</summary>
         public static int CountOf(string eventName) => counts.TryGetValue(eventName, out int n) ? n : 0;
-
-        /// <summary>"name=count;..." for every event played on this peer (diagnostics).</summary>
-        public static string CountsSummary()
-        {
-            var parts = new List<string>();
-            foreach (var pair in counts) parts.Add(pair.Key + "=" + pair.Value);
-            parts.Sort(System.StringComparer.Ordinal);
-            return string.Join(";", parts);
-        }
-
-        public static MusicCue CurrentMusic => GameMusic.CurrentCue;
-        public static MusicCue WantedMusic => GameMusic.WantedCue;
-        public static bool AmbiencePlaying => GameMusic.AmbiencePlaying;
-        /// <summary>Raised for every voice actually started: event (null for a raw clip), position, local 2D.</summary>
-        public static event System.Action<SoundEvent, Vector3, bool> Played;
-        /// <summary>Every voice started on this peer (pooled voices and enemy one-shots), with what it plays.</summary>
-        public static event System.Action<AudioStartInfo> VoiceStarted;
-        /// <summary>A pooled voice ended (finished, faded, stolen or stopped); the id matches VoiceStarted.</summary>
-        public static event System.Action<int> VoiceEnded;
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()
         {
             host = null;
             batchAudioOptIn = null;
-            PlayedCount = 0;
             counts.Clear();
-            System.Array.Clear(PlayedPerBus, 0, PlayedPerBus.Length);
-            LastEventName = null;
-            Played = null;
-            VoiceStarted = null;
-            VoiceEnded = null;
         }
 
         /// <summary>No sound in batch mode unless an explicit Development/Editor test opt-in is supplied.</summary>
@@ -147,9 +99,9 @@ namespace FPS
             => clip != null && Host != null ? Host.Play(null, clip, bus, position, follow, local, volume, minDistance, maxDistance) : default;
 
         internal static AudioVoice PlayCue(SoundEvent sound, AudioBus bus, Vector3 position,
-            bool local = false, bool loop = false, float volume = 1f, Transform follow = null, float pitchScale = 1f)
+            bool local = false, bool loop = false, float volume = 1f, float pitchScale = 1f)
             => sound != null && Host != null
-                ? Host.Play(sound, null, bus, position, follow, local, volume, 0f, 0f, loop, pitchScale)
+                ? Host.Play(sound, null, bus, position, null, local, volume, 0f, 0f, loop, pitchScale)
                 : default;
 
         internal static void RefreshListener() => host?.RefreshListener();
@@ -168,25 +120,11 @@ namespace FPS
             return listener != null;
         }
 
-        internal static void ReportStart(in AudioStartInfo info) => VoiceStarted?.Invoke(info);
-        internal static void ReportEnd(int id) => VoiceEnded?.Invoke(id);
-
-        /// <summary>A one-shot played outside the pool (an enemy's own AudioSource), reported for diagnostics.</summary>
-        public static void ReportExternal(AudioClip clip, AudioBus bus, Vector3 position, float volume, float pitch,
-            float minDistance, float maxDistance)
+        internal static void Report(SoundEvent sound, AudioClip clip)
         {
-            if (clip == null || VoiceStarted == null) return;
-            VoiceStarted.Invoke(new AudioStartInfo(0, null, clip, bus, position, false, volume, pitch, 1f, minDistance, maxDistance, false));
-        }
-
-        internal static void Report(SoundEvent sound, AudioClip clip, AudioBus bus, Vector3 position, bool local)
-        {
-            PlayedCount++;
-            PlayedPerBus[(int)bus]++;
             // A bare clip (weapon foley) is counted under its clip name.
-            LastEventName = sound != null ? sound.name : clip != null ? clip.name : "clip";
-            counts[LastEventName] = CountOf(LastEventName) + 1;
-            Played?.Invoke(sound, position, local);
+            string name = sound != null ? sound.name : clip.name;
+            counts[name] = CountOf(name) + 1;
         }
     }
 }

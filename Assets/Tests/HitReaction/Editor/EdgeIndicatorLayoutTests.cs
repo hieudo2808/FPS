@@ -68,16 +68,6 @@ namespace FPS.Tests
             Assert.That(backRight.xMax, Is.LessThanOrEqualTo(Hd.x * .5f + .01f), "the length stays inside the screen");
         }
 
-        [TestCase(1.5f, 1f)]
-        [TestCase(.6f, 1f)]
-        [TestCase(.25f, .5f)]
-        [TestCase(0f, 0f)]
-        public void HitHoldsOneSecondThenFadesOverHalfASecond(float remaining, float alpha)
-        {
-            Assert.That(EdgeIndicatorLayout.HitLifetimeSeconds, Is.EqualTo(1.5f));
-            Assert.That(EdgeIndicatorLayout.HitAlpha(remaining), Is.EqualTo(alpha).Within(1e-4f));
-        }
-
         [TestCase(10f, 50f, true)]
         [TestCase(170f, -170f, true)]
         [TestCase(0f, 90f, false)]

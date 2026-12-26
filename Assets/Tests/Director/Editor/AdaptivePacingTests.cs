@@ -190,9 +190,9 @@ namespace FPS.Tests
             var director = new DirectorDecision(DirectorPhase.Peak, 1.5f, true, false, 0, 0);
             var stats = new DifficultyStats
             {
-                maxAliveMultiplier = 1.2f,
+                maxAliveMultiplier = 1.5f,
                 spawnIntervalMultiplier = 1f,
-                specialSpawnChance = .20f
+                specialSpawnChance = .25f
             };
 
             var result = controller.Decide(director, stats, 1.25f, alive, baseMaxAlive: 8, playerCount: 1,

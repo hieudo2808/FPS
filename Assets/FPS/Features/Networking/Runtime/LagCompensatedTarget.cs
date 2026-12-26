@@ -3,23 +3,6 @@ using UnityEngine;
 
 namespace FPS
 {
-    public struct HitboxSegmentSnapshot
-    {
-        public HitboxSegment segment;
-        public IDamageable damageTarget;
-        public Bounds bounds;
-        public int layer;
-        public HitboxZone zone;
-        public float damageMultiplier;
-    }
-
-    public sealed class HitboxSnapshot
-    {
-        public double time;
-        public int count;
-        public HitboxSegmentSnapshot[] segments;
-    }
-
     public class LagCompensatedTarget : MonoBehaviour
     {
         [SerializeField] private HitboxSegment[] hitboxSegments;
@@ -30,8 +13,6 @@ namespace FPS
         private int sampleCount;
         private double nextSampleTime;
 
-        public int SnapshotCount => sampleCount;
-        public int HistoryCapacity => history != null ? history.Length : 0;
 
         private void Awake()
         {
@@ -157,6 +138,49 @@ namespace FPS
 
             writeIndex = (writeIndex + 1) % history.Length;
             sampleCount = Mathf.Min(sampleCount + 1, history.Length);
+        }
+    }
+
+    public sealed class HitboxSnapshot
+    {
+        public double time;
+        public int count;
+        public HitboxSegmentSnapshot[] segments;
+    }
+
+    public struct HitboxSegmentSnapshot
+    {
+        public HitboxSegment segment;
+        public IDamageable damageTarget;
+        public Bounds bounds;
+        public int layer;
+        public HitboxZone zone;
+        public float damageMultiplier;
+    }
+
+    public readonly struct LagCompensatedHit
+    {
+        public readonly HitboxSegment segment;
+        public readonly IDamageable damageTarget;
+        public readonly Vector3 point;
+        public readonly float distance;
+        public readonly HitboxZone zone;
+        public readonly float damageMultiplier;
+
+        public LagCompensatedHit(
+            HitboxSegment segment,
+            IDamageable damageTarget,
+            Vector3 point,
+            float distance,
+            HitboxZone zone,
+            float damageMultiplier)
+        {
+            this.segment = segment;
+            this.damageTarget = damageTarget;
+            this.point = point;
+            this.distance = distance;
+            this.zone = zone;
+            this.damageMultiplier = damageMultiplier;
         }
     }
 }

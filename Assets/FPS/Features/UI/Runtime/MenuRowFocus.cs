@@ -1,7 +1,7 @@
 using TMPro;
-using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace FPS
 {
@@ -22,13 +22,45 @@ namespace FPS
         private void Update()
         {
             var selected = EventSystem.current != null ? EventSystem.current.currentSelectedGameObject : null;
-            bool focused = hovered || (selected != null && control != null && selected.transform.IsChildOf(control.transform));
+            bool focused = hovered || (selected != null && selected.transform.IsChildOf(control.transform));
             float target = focused ? 1 : 0;
             float next = focus < 0 ? target : Mathf.MoveTowards(focus, target, Time.unscaledDeltaTime / .12f);
             if (Mathf.Approximately(next, focus)) return;
             focus = next;
-            if (label != null) label.color = Color.Lerp(MenuTheme.Muted, MenuTheme.Text, focus);
-            if (smear != null) smear.color = MenuTheme.WithAlpha(Color.white, MenuTheme.SmearAlpha * focus);
+            label.color = Color.Lerp(MenuTheme.Muted, MenuTheme.Text, focus);
+            smear.color = MenuTheme.WithAlpha(Color.white, MenuTheme.SmearAlpha * focus);
         }
+    }
+
+    internal sealed class FocusMemory
+    {
+        private Selectable opener;
+
+        public void Push(Selectable control = null)
+        {
+            opener = control;
+            var selected = EventSystem.current?.currentSelectedGameObject;
+            if (opener == null && selected != null)
+                opener = selected.GetComponent<Selectable>();
+        }
+
+        public void Restore(Selectable fallback = null)
+        {
+            Select(Resolve(opener, fallback));
+            opener = null;
+        }
+
+        internal static Selectable Resolve(Selectable control, Selectable fallback) =>
+            CanSelect(control) ? control : CanSelect(fallback) ? fallback : null;
+
+        public static void Select(Selectable control)
+        {
+            var system = EventSystem.current;
+            if (CanSelect(control) && system != null && !system.alreadySelecting)
+                system.SetSelectedGameObject(control.gameObject);
+        }
+
+        private static bool CanSelect(Selectable control) =>
+            control != null && control.isActiveAndEnabled && control.IsInteractable();
     }
 }

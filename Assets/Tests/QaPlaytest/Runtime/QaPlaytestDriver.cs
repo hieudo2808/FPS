@@ -63,6 +63,8 @@ namespace FPS.QaPlaytest
         Request activeRun; float runStart, runLength; Command runCmd; Result runResult;
         readonly HashSet<Key> held = new(); Vector2 frameLook, mousePos; float frameScroll; ushort buttons; int lastQueuedFrame = -1;
         bool god; float pxPerDeg = 41f, runLookPx, runYaw0; // mouse pixels per degree of yaw, re-measured from every run that turns
+        private List<string> specialLog;
+        QaFrameRecorder recorder; // While it records, the clip ring is off: its readbacks would be measured too.
         readonly Queue<byte[]> ring = new(); float nextRing; RenderTexture fullRT; bool ringBusy;
 
         void Awake()
@@ -150,7 +152,7 @@ namespace FPS.QaPlaytest
             while (inbox.TryDequeue(out var r)) Handle(r);
             if (god) ApplyGod();
             if (activeRun != null) TickRun();
-            if (Time.unscaledTime >= nextRing && !ringBusy) { nextRing = Time.unscaledTime + RingInterval; StartCoroutine(CaptureRing()); }
+            if (!recorder && Time.unscaledTime >= nextRing && !ringBusy) { nextRing = Time.unscaledTime + RingInterval; StartCoroutine(CaptureRing()); }
         }
 
         void Handle(Request r)
@@ -394,6 +396,14 @@ namespace FPS.QaPlaytest
         Result Assist(Command c)
         {
             var res = new Result(); var ph = PlayerHealth.LocalInstance; var nm = NetworkManager.Singleton;
+            if (c.mode == "frames") // Works from the menu. name = markers to record, comma separated; empty stops and writes the files.
+            {
+                if (recorder) Destroy(recorder);
+                recorder = null;
+                if (string.IsNullOrEmpty(c.name)) return res;
+                recorder = gameObject.AddComponent<QaFrameRecorder>(); recorder.folder = root; recorder.markers = c.name;
+                return res;
+            }
             if (c.mode == "doors")
             {
                 // This peer's view of every campaign door (works on clients).
@@ -414,6 +424,7 @@ namespace FPS.QaPlaytest
                     res.events.Add($"{c.mode} {DateTime.Now:HH:mm:ss.fff}"); return res;
                 }
             if (!ph || nm == null || !nm.IsServer && !(c.mode == "idoor" && c.y != 1)) { res.ok = false; res.error = "assist needs a local player on the host"; return res; }
+            PlayerHealth Subject() => c.x != 1 ? ph : CampaignMissionController.Instance.Players.First(p => p != ph);
             switch ((c.mode ?? "").ToLowerInvariant())
             {
                 case "god_on": god = true; break;
@@ -606,7 +617,28 @@ namespace FPS.QaPlaytest
                     }
                     break;
                 }
+                case "specials":
+                {
+                    // Every special the registry spawns, counted from the first call (server only).
+                    var registry = SpecialInfectedRegistry.Instance; if (!registry) { res.ok = false; res.error = "no registry"; return res; }
+                    if (specialLog == null)
+                    {
+                        specialLog = new List<string>();
+                        registry.OnSpecialSpawned += g => specialLog.Add($"t={Time.time:0} {g.name} dist={Vector3.Distance(g.transform.position, Subject().transform.position):0} phase={AIDirector.Instance.AdaptivePhase}");
+                    }
+                    res.events.Add($"now t={Time.time:0} phase={AIDirector.Instance.AdaptivePhase} alive={AIDirector.Instance.ZombiesAlive} overdue={registry.SpecialOverdue}"
+                        + string.Concat(FindObjectsByType<SpecialInfectedBase>().Where(x => x.isActiveAndEnabled).Select(x => $" living {x.Type} dist={Vector3.Distance(x.transform.position, Subject().transform.position):0}")));
+                    res.events.AddRange(specialLog); break;
+                }
                 case "speed": Time.timeScale = Mathf.Clamp(c.x <= 0 ? 1f : c.x, .25f, 4f); res.events.Add($"timeScale {Time.timeScale}"); break;
+                // The local player, or with x = 1 the first teammate.
+                case "trace": // Writes the server's verdict on every shot to <out>/fire.txt.
+                    typeof(PlayerHealth).Assembly.GetType("FPS.DirectorTrace").GetProperty("Receiver", System.Reflection.BindingFlags.Static | System.Reflection.BindingFlags.Public | System.Reflection.BindingFlags.NonPublic)
+                        .SetValue(null, (Action<string>)(s => { if (s.StartsWith("result,")) File.AppendAllText(Path.Combine(root, "fire.txt"), $"{Time.realtimeSinceStartup:0.000},{s}\n"); })); break;
+                case "hurt": Subject().TakeDamage(5f); break;
+                case "down": Subject().TakeDamage(10000f); break;
+                case "weapon": Subject().GetComponent<WeaponManager>().TryReplacePrimaryWeaponServer(Enum.Parse<PrimaryWeaponId>(c.name)); break;
+                case "heal" when c.x == 1: Subject().ReviveCampaign(100f); break;
                 case "heal": if (ph.LifeState != PlayerLifeState.Alive) ph.ReviveCampaign(ph.MaxHealth); else ph.Heal(ph.MaxHealth); break;
                 case "lightscan":
                 {
@@ -734,9 +766,9 @@ namespace FPS.QaPlaytest
                         res.events.Add($"placed {k} players at {door.name}");
                     }
                     else if (c.y == 2) { door.RequestNetworkInteraction(ph.NetworkObject); res.events.Add($"toggle requested {door.name}"); }
-                    var leaf = door.leaves.Length > 0 ? door.leaves[0] : default;
-                    float shown = leaf.transform ? Vector3.Distance(leaf.transform.localPosition, leaf.closedPosition) + Quaternion.Angle(leaf.transform.localRotation, leaf.closedRotation) / 90f : -1f;
-                    res.events.Add($"idoor {i} {door.transform.parent?.name}/{door.name} open={door.IsOpen} leafFromClosed={shown:F2} playerDist={Vector3.Distance(ph.transform.position, dc):F1} prompt='{door.GetInteractText()}'");
+                    var leaf = door.leafAnimators.Length > 0 ? door.leafAnimators[0] : null;
+                    string shown = leaf ? leaf.transform.localPosition.ToString("F2") + " " + leaf.transform.localEulerAngles.ToString("F0") : "-";
+                    res.events.Add($"idoor {i} {door.transform.parent?.name}/{door.name} open={door.IsOpen} leafPose={shown} playerDist={Vector3.Distance(ph.transform.position, dc):F1} prompt='{door.GetInteractText()}'");
                     break;
                 }
                 case "interact":

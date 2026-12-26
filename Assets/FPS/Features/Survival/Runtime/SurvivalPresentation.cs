@@ -42,6 +42,7 @@ namespace FPS
         private bool[] previousForceHidden;
         private Animator activeGrenadeAnimator;
         private int activeGrenadeLayer = -1;
+        private float grenadeHeldSince;
         private ThrowableKind heldKind = (ThrowableKind)255;
         [SerializeField] private AnimationClip treatSelf, treatAlly;
         private Transform treatmentBody;
@@ -62,7 +63,7 @@ namespace FPS
                 cameraTransform = look?.BodyCam?.transform;
                 SurvivalEffects.Blast += OnBlast;
             }
-            if (treatmentAudio != null) treatmentAudio.spatialBlend = IsOwner ? 0f : 1f;
+            treatmentAudio.spatialBlend = IsOwner ? 0f : 1f;
             if (originalHands != null && originalHands.Length > 0)
                 previousHandsHidden = new bool[originalHands.Length];
             var renderers = new System.Collections.Generic.HashSet<Renderer>();
@@ -102,7 +103,7 @@ namespace FPS
             HideAimLine();
             HideWeapons(false);
             if (activeItem != null) { activeItem.SetActive(false); activeItem = null; }
-            if (treatmentAudio != null) treatmentAudio.Stop();
+            treatmentAudio.Stop();
             wasUsing = false;
         }
 
@@ -175,20 +176,26 @@ namespace FPS
             Animator animator = IsOwner ? firstPersonAnimator : thirdPersonAnimator;
             if (animator != null && animator.isActiveAndEnabled && definition != null)
             {
-                if (activeGrenadeAnimator != animator) { ResetGrenadeThrow(); activeGrenadeAnimator = animator; }
+                if (activeGrenadeAnimator != animator) { ResetGrenadeThrow(); activeGrenadeAnimator = animator; grenadeHeldSince = Time.time; }
                 activeGrenadeLayer = animator.GetLayerIndex(GrenadeThrowDefinition.LayerName);
                 if (activeGrenadeLayer >= 0)
                 {
                     int hash = Animator.StringToHash(GrenadeThrowDefinition.LayerName + "." + GrenadeThrowDefinition.StateName);
                     if (!inventory.IsThrowing)
                     {
-                        animator.SetLayerWeight(activeGrenadeLayer, 1f);
-                        animator.Play(hash, activeGrenadeLayer, 0f);
+                        float raised = Mathf.Clamp01((Time.time - grenadeHeldSince) / definition.raiseDuration);
+                        // The owner sees the authored raise; teammates see the body blend from the gun to the same pose.
+                        animator.SetLayerWeight(activeGrenadeLayer, IsOwner ? 1f : Mathf.SmoothStep(0f, 1f, raised));
+                        if (IsOwner) hash = Animator.StringToHash(GrenadeThrowDefinition.LayerName + "." + GrenadeThrowDefinition.RaiseStateName);
+                        animator.Play(hash, activeGrenadeLayer, IsOwner ? raised : 0f);
                     }
                     else
                     {
                         float elapsed = (float)(inventory.ServerNow - state.StartedAt);
-                        float weight = Mathf.Min(Mathf.Clamp01(elapsed / Mathf.Max(.01f, definition.blendIn)),
+                        // Continue from the current weight: a grenade already held in hand must not blend in again.
+                        float blendIn = Mathf.MoveTowards(animator.GetLayerWeight(activeGrenadeLayer), 1f,
+                            Time.deltaTime / Mathf.Max(.01f, definition.blendIn));
+                        float weight = Mathf.Min(blendIn,
                             Mathf.Clamp01((definition.duration - elapsed) / Mathf.Max(.01f, definition.blendOut)));
                         animator.SetLayerWeight(activeGrenadeLayer, weight);
                         animator.Play(hash, activeGrenadeLayer, Mathf.Clamp01(elapsed / definition.duration));
@@ -228,13 +235,13 @@ namespace FPS
                 activeGrenadeAnimator.SetLayerWeight(activeGrenadeLayer, 0f);
             activeGrenadeAnimator = null;
             activeGrenadeLayer = -1;
-            if (firstPersonHeldGrenade != null) firstPersonHeldGrenade.SetActive(false);
-            if (thirdPersonHeldGrenade != null) thirdPersonHeldGrenade.SetActive(false);
+            firstPersonHeldGrenade.SetActive(false);
+            thirdPersonHeldGrenade.SetActive(false);
         }
 
         private void UpdateAimLine()
         {
-            if (!IsOwner || grenadeAimLine == null || look == null
+            if (!IsOwner || look == null
                 || InputManager.GameplayInputBlocked || !HudLayout.GameplayVisible
                 || !inventory.TryGetGrenadePreviewDirection(look.AimDirection, out Vector3 direction))
             {
@@ -245,17 +252,15 @@ namespace FPS
             grenadeAimLine.enabled = count > 1;
             grenadeAimLine.positionCount = count;
             for (int i = 0; i < count; i++) grenadeAimLine.SetPosition(i, flightPoints[i]);
-            if (grenadeImpactMarker != null)
-            {
-                grenadeImpactMarker.gameObject.SetActive(hasImpact);
-                if (hasImpact) grenadeImpactMarker.position = impactPoint;
-            }
+            grenadeImpactMarker.gameObject.SetActive(hasImpact);
+            if (hasImpact) grenadeImpactMarker.position = impactPoint;
         }
 
         private void HideAimLine()
         {
-            if (grenadeAimLine != null) { grenadeAimLine.enabled = false; grenadeAimLine.positionCount = 0; }
-            if (grenadeImpactMarker != null) grenadeImpactMarker.gameObject.SetActive(false);
+            grenadeAimLine.enabled = false;
+            grenadeAimLine.positionCount = 0;
+            grenadeImpactMarker.gameObject.SetActive(false);
         }
 
         private void LateUpdate()
@@ -266,11 +271,8 @@ namespace FPS
             HideWeapons(inventory.IsBusy || inventory.ShowsHeldGrenade || Time.time < throwUntil);
             if (usingItem != wasUsing)
             {
-                if (treatmentAudio != null)
-                {
-                    if (usingItem && treatmentAudio.clip != null) treatmentAudio.Play();
-                    else treatmentAudio.Stop();
-                }
+                if (usingItem) treatmentAudio.Play();
+                else treatmentAudio.Stop();
                 wasUsing = usingItem;
             }
             bool medicalAnimation = usingItem && IsOwner && inventory.IsSelfUse

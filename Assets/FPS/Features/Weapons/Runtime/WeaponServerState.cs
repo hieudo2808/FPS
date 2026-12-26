@@ -33,7 +33,6 @@ namespace FPS
         public int MagazineAmmo => magazineAmmo;
         public int ReserveAmmo => reserveAmmo;
         public double NextAllowedFireTime => nextAllowedFireTime;
-        public double ReloadAmmoCommitTime => reloadAmmoCommitTime;
         public double ReloadCompleteTime => reloadCompleteTime;
         public double NextReloadEventTime
         {
@@ -112,7 +111,6 @@ namespace FPS
             WeaponData weaponData,
             double now,
             ushort fireSequence = 0,
-            bool enforceSequence = false,
             WeaponStabilityContext stabilityContext = default,
             uint shotSeed = 0,
             bool continuousAuto = false)
@@ -141,7 +139,7 @@ namespace FPS
             {
                 return false;
             }
-            if (enforceSequence && !CanAcceptFireSequence(fireSequence))
+            if (!CanAcceptFireSequence(fireSequence))
                 return false;
 
             // Cancel only after every other validation passes. A rejected
@@ -154,17 +152,14 @@ namespace FPS
             double shotTime = WeaponFireClock.ShotTime(now, nextAllowedFireTime, weaponData.FireInterval,
                 continuousAuto && weaponData.fireMode == FireMode.Auto);
             stabilityContext.aimed &= weaponData.supportsAim;
-            LastShotSpread = profile != null && profile.useStabilityCurves
+            LastShotSpread = profile != null
                 ? stability.Fire(profile, shotTime, weaponData.FireInterval, stabilityContext, shotSeed)
-                : weaponData.GetSpreadAngle(stabilityContext.aimed);
+                : 0f;
             Stability = stability;
             magazineAmmo--;
             nextAllowedFireTime = shotTime + weaponData.FireInterval;
-            if (enforceSequence)
-            {
-                lastAcceptedFireSequence = fireSequence;
-                hasAcceptedFireSequence = true;
-            }
+            lastAcceptedFireSequence = fireSequence;
+            hasAcceptedFireSequence = true;
             return true;
         }
 
@@ -269,10 +264,10 @@ namespace FPS
             return amount > 0 && capacity >= reserveAmmo && amount <= capacity - reserveAmmo;
         }
 
-        public bool AddReserveAmmo(int amount, int capacity = int.MaxValue)
+        public bool AddReserveAmmo(int amount)
         {
             // ponytail: whole packs only; partial packs need replicated remaining quantities and checkpoint support.
-            if (!CanReceiveAmmo(amount, capacity)) return false;
+            if (!CanReceiveAmmo(amount, int.MaxValue)) return false;
             reserveAmmo += amount;
             return true;
         }

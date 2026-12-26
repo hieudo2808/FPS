@@ -120,14 +120,14 @@ namespace FPS.Tests
             Assert.That(Advance(radio, 6), Is.EqualTo("Command: Second cue."));
             var expected = new[] { "Client: First cue.", "Command: Second cue." };
             Assert.That(radio.Transcript, Is.EqualTo(expected));
-            Assert.That(CampaignDialogue.Journal(state, radio.Transcript).Trim().Split(new[] { "\r\n", "\n" }, StringSplitOptions.None),
+            Assert.That(CampaignDialogue.Journal(radio.Transcript).Trim().Split(new[] { "\r\n", "\n" }, StringSplitOptions.None),
                 Is.EqualTo(new[] { "RECORDED TRANSMISSIONS", expected[0], expected[1] }));
 
             radio.Clear();
             Assert.That(radio.Transcript, Is.EqualTo(expected));
             radio.ResetTranscript();
             Assert.That(radio.Transcript, Is.Empty);
-            Assert.That(CampaignDialogue.Journal(state, radio.Transcript), Does.Contain("No transmissions received yet."));
+            Assert.That(CampaignDialogue.Journal(radio.Transcript), Does.Contain("No transmissions received yet."));
         }
 
         [TestCase(CampaignObjectiveId.AsylumInstall, CampaignChapter.Asylum)]

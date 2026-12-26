@@ -17,7 +17,6 @@ namespace FPS
         [Header("Main Menu Buttons")]
         [SerializeField] private Button openPlayBtn;
         [SerializeField] private Button openSettingsBtn;
-        [SerializeField] private Button quitBtn;
 
         [Header("Play Popup Elements")]
         [SerializeField] private Button hostButton;
@@ -27,7 +26,6 @@ namespace FPS
         [SerializeField] private TextMeshProUGUI statusText;
 
         [Header("Settings Popup Elements")]
-        [SerializeField] private Button closeSettingsPopupBtn;
         [SerializeField] private Button saveNameBtn;
         [SerializeField] private TMP_InputField playerNameInput;
 
@@ -37,30 +35,20 @@ namespace FPS
 
         private void Update()
         {
-            if (settingsPopup != null && settingsPopup.activeSelf && settingsPopup.TryGetComponent<SettingsUI>(out var settings) && settings.BlocksBack) return;
+            if (settingsPopup.activeSelf && settingsPopup.TryGetComponent<SettingsUI>(out var settings) && settings.BlocksBack) return;
             if (connectionPending || !InputManager.MenuBackPressed) return;
-            if ((playPopup != null && playPopup.activeSelf) || (settingsPopup != null && settingsPopup.activeSelf))
+            if (playPopup.activeSelf || settingsPopup.activeSelf)
                 OpenMainMenu();
         }
 
         private void Start()
         {
-            foreach (var button in new[] { openPlayBtn, openSettingsBtn, quitBtn })
-                if (button != null && button.TryGetComponent<SurvivalMenuItem>(out var item))
-                    item.SelectOnHover = true;
-
             buildIdentityLabel.GetComponent<TMP_Text>().text = BuildIdentity.MenuLabel;
             // Initial Window State
             OpenMainMenu();
 
-            // Input field callbacks
-            RegisterUiListeners();
-
             // Load Player Name from Prefs
-            if (playerNameInput != null)
-            {
-                playerNameInput.text = PlayerPrefs.GetString("PlayerName", "Player" + Random.Range(1000, 9999));
-            }
+            playerNameInput.text = PlayerPrefs.GetString("PlayerName", "Player" + Random.Range(1000, 9999));
 
             // Đăng ký callback MỘT LẦN DUY NHẤT
             SubscribeNetworkCallbacks();
@@ -79,29 +67,12 @@ namespace FPS
 
         private void OnEnable()
         {
-            if (initialized)
-            {
-                RegisterUiListeners();
-                SubscribeNetworkCallbacks();
-            }
+            if (initialized) SubscribeNetworkCallbacks();
         }
 
         private void OnDisable()
         {
-            UnregisterUiListeners();
             UnsubscribeNetworkCallbacks();
-        }
-
-        private void RegisterUiListeners()
-        {
-            playerNameInput?.onEndEdit.AddListener(OnPlayerNameEndEdit);
-            playerNameInput?.onValueChanged.AddListener(OnPlayerNameValueChanged);
-        }
-
-        private void UnregisterUiListeners()
-        {
-            playerNameInput?.onEndEdit.RemoveListener(OnPlayerNameEndEdit);
-            playerNameInput?.onValueChanged.RemoveListener(OnPlayerNameValueChanged);
         }
 
         private void SubscribeNetworkCallbacks()
@@ -128,7 +99,6 @@ namespace FPS
 
         private void OnDestroy()
         {
-            UnregisterUiListeners();
             UnsubscribeNetworkCallbacks();
         }
 
@@ -158,9 +128,9 @@ namespace FPS
 
         public void OpenMainMenu()
         {
-            if (mainPanel) mainPanel.SetActive(true);
-            if (playPopup) playPopup.SetActive(false);
-            if (settingsPopup) settingsPopup.SetActive(false);
+            mainPanel.SetActive(true);
+            playPopup.SetActive(false);
+            settingsPopup.SetActive(false);
             SetMainInteraction(true);
             UpdateStatus("");
             popupFocus.Restore(openPlayBtn);
@@ -169,11 +139,11 @@ namespace FPS
         public void OpenPlayPopup()
         {
             popupFocus.Push(openPlayBtn);
-            if (mainPanel) mainPanel.SetActive(true); // Keep background
-            if (playPopup) playPopup.SetActive(true);
-            if (settingsPopup) settingsPopup.SetActive(false);
+            mainPanel.SetActive(true); // Keep background
+            playPopup.SetActive(true);
+            settingsPopup.SetActive(false);
             SetMainInteraction(false);
-            if (playPopup) playPopup.transform.SetAsLastSibling();
+            playPopup.transform.SetAsLastSibling();
             UpdateStatus("");
             Select(hostButton);
         }
@@ -181,12 +151,12 @@ namespace FPS
         public void OpenSettingsPopup()
         {
             popupFocus.Push(openSettingsBtn);
-            if (mainPanel) mainPanel.SetActive(true);
-            if (playPopup) playPopup.SetActive(false);
-            if (settingsPopup) settingsPopup.SetActive(true);
+            mainPanel.SetActive(true);
+            playPopup.SetActive(false);
+            settingsPopup.SetActive(true);
             SetMainInteraction(false);
-            if (settingsPopup) settingsPopup.transform.SetAsLastSibling();
-            Select(settingsPopup != null ? settingsPopup.GetComponentInChildren<Selectable>() : null);
+            settingsPopup.transform.SetAsLastSibling();
+            Select(settingsPopup.GetComponentInChildren<Selectable>());
         }
 
         // Keyboard and gamepad always land on a control when a screen opens.
@@ -198,15 +168,14 @@ namespace FPS
 
         private void SetMainInteraction(bool enabled)
         {
-            if (mainPanel == null) return;
             // The CanvasGroup is authored on the main panel.
             if (mainPanel.TryGetComponent(out CanvasGroup group))
             {
                 group.interactable = enabled;
                 group.blocksRaycasts = enabled;
             }
-            if (mainContent != null) mainContent.SetActive(enabled);
-            if (buildIdentityLabel != null) buildIdentityLabel.SetActive(enabled);
+            mainContent.SetActive(enabled);
+            buildIdentityLabel.SetActive(enabled);
             EventSystem.current?.SetSelectedGameObject(null);
         }
 
@@ -215,15 +184,8 @@ namespace FPS
             PersistPlayerName(showStatus: true);
         }
 
-        private void OnPlayerNameEndEdit(string _)
-        {
-            PersistPlayerName(showStatus: false);
-        }
-
-        private void OnPlayerNameValueChanged(string _)
-        {
-            PersistPlayerName(showStatus: false);
-        }
+        /// <summary>Called by the name field on every edit.</summary>
+        public void OnPlayerNameChanged(string _) => PersistPlayerName(showStatus: false);
 
         public void QuitApplication()
         {
@@ -232,7 +194,7 @@ namespace FPS
 
         private string PersistPlayerName(bool showStatus)
         {
-            if (playerNameInput != null && !string.IsNullOrEmpty(playerNameInput.text))
+            if (!string.IsNullOrEmpty(playerNameInput.text))
             {
                 string newName = SanitizePlayerName(playerNameInput.text);
                 playerNameInput.SetTextWithoutNotify(newName);
@@ -282,7 +244,7 @@ namespace FPS
                 return;
             }
 
-            string code = joinCodeInput != null ? joinCodeInput.text.Trim().ToUpperInvariant() : "";
+            string code = joinCodeInput.text.Trim().ToUpperInvariant();
             if (string.IsNullOrEmpty(code))
             {
                 UpdateStatus("Enter a room code.", true);
@@ -297,17 +259,16 @@ namespace FPS
         private void SetButtonsInteractable(bool interactable)
         {
             connectionPending = !interactable;
-            if (hostButton != null) hostButton.interactable = interactable;
-            if (joinButton != null) joinButton.interactable = interactable;
-            if (closePlayPopupBtn != null) closePlayPopupBtn.interactable = interactable;
-            if (joinCodeInput != null) joinCodeInput.interactable = interactable;
-            if (playerNameInput != null) playerNameInput.interactable = interactable;
-            if (saveNameBtn != null) saveNameBtn.interactable = interactable;
+            hostButton.interactable = interactable;
+            joinButton.interactable = interactable;
+            closePlayPopupBtn.interactable = interactable;
+            joinCodeInput.interactable = interactable;
+            playerNameInput.interactable = interactable;
+            saveNameBtn.interactable = interactable;
         }
 
         private void UpdateStatus(string message, bool problem = false)
         {
-            if (statusText == null) return;
             statusText.text = message;
             statusText.color = problem ? MenuTheme.Danger : MenuTheme.Muted;
         }

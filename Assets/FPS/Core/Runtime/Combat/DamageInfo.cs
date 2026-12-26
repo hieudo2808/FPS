@@ -14,9 +14,9 @@ namespace FPS
         Infection = 1 << 4
     }
 
-    public readonly struct DamageInfo
+    public struct DamageInfo
     {
-        public readonly float amount;
+        public float amount;
         public readonly ulong attackerClientId;
         public readonly int attackerPlayerIndex;
         public readonly ulong attackerSessionId;
@@ -24,15 +24,10 @@ namespace FPS
         public readonly Vector3 hitPoint;
         public readonly Vector3? sourcePosition;
         public readonly bool isHeadshot;
-        public readonly float reactionTime;
         public readonly DamageType damageType;
         public readonly HitboxZone hitZone;
-        public readonly float damageMultiplier;
 
         public bool HasAttacker => amount > 0f && (attackerSessionId != 0 || attackerPlayerIndex >= 0 || attackerClientId != ulong.MaxValue);
-        public DamageType DamageType => damageType;
-        public HitboxZone HitZone => hitZone;
-        public float DamageMultiplier => damageMultiplier;
 
         public DamageInfo(
             float amount,
@@ -40,10 +35,8 @@ namespace FPS
             int attackerPlayerIndex = -1,
             Vector3 hitPoint = default,
             bool isHeadshot = false,
-            float reactionTime = 0f,
             DamageType damageType = DamageType.Unspecified,
             HitboxZone hitZone = HitboxZone.Body,
-            float damageMultiplier = 1f,
             Vector3? sourcePosition = null,
             ulong attackerSessionId = 0, bool commonMelee = false)
         {
@@ -56,11 +49,15 @@ namespace FPS
             this.hitPoint = hitPoint;
             this.sourcePosition = sourcePosition;
             this.isHeadshot = resolvedHeadshot;
-            this.reactionTime = reactionTime;
             this.damageType = damageType;
             this.hitZone = resolvedHeadshot && hitZone == HitboxZone.Body ? HitboxZone.Head : hitZone;
-            this.damageMultiplier = Mathf.Max(0f, damageMultiplier);
         }
+    }
+
+    public interface IDamageable
+    {
+        void TakeDamage(float amount);
+        bool IsDead { get; }
     }
 
     public interface IAttributedDamageable : IDamageable

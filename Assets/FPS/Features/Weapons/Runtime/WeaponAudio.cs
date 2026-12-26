@@ -34,10 +34,6 @@ namespace FPS
         private bool reloadScheduled;
         private float nextDryFire;
 
-        public int FiredCount { get; private set; }
-        public int ReloadCuesPlayed { get; private set; }
-        public int ReloadsScheduled { get; private set; }
-        public int EquipCuesPlayed { get; private set; }
 
         private void Awake() => network = GetComponent<NetworkObject>();
         private void OnDisable() { cues.Clear(); reloadScheduled = false; }
@@ -48,7 +44,6 @@ namespace FPS
         public void Fire(WeaponData data)
         {
             if (data == null || !GameAudio.CanPlay) return;
-            FiredCount++;
             if (data.fireSound != null) Emit(data.fireSound);
             if (data.fireCues == null || data.fireCues.Length == 0) return;
             cues.RemoveAll(cue => cue.kind == CueKind.Fire);
@@ -78,7 +73,6 @@ namespace FPS
             {
                 if (data.reloadInsertSound == null) return;
                 GameAudio.PlayLocal(data.reloadInsertSound);
-                ReloadCuesPlayed++;
                 return;
             }
 
@@ -87,7 +81,6 @@ namespace FPS
                 if (!cue.atAmmoCommit || cue.clip == null || cue.volume <= 0f) continue;
                 GameAudio.PlayClip(cue.clip, AudioBus.Weapons, Muzzle, cue.volume, FoleyMinDistance, FoleyMaxDistance,
                     transform, local: true);
-                ReloadCuesPlayed++;
             }
         }
 
@@ -113,7 +106,6 @@ namespace FPS
             reloadScheduled = true;
             scheduledReload = timeline;
             scheduledData = data;
-            ReloadsScheduled++;
 
             float elapsed = (float)(serverNow - timeline.startedAt);
             float multiplier = timeline.timingMultiplier;
@@ -186,8 +178,6 @@ namespace FPS
                 if (cue.sound != null) Emit(cue.sound);
                 else GameAudio.PlayClip(cue.clip, AudioBus.Weapons, Muzzle, cue.volume, FoleyMinDistance, FoleyMaxDistance,
                     transform, IsLocal);
-                if (cue.kind == CueKind.Reload) ReloadCuesPlayed++;
-                else if (cue.kind == CueKind.Equip) EquipCuesPlayed++;
             }
         }
 

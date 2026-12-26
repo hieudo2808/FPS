@@ -1,45 +1,11 @@
-using System;
 using System.Threading.Tasks;
+using System;
 using Unity.Collections;
 using Unity.Netcode;
 using UnityEngine;
 
 namespace FPS
 {
-    /// <summary>
-    /// Data cho mỗi player trong lobby. Sync qua NetworkList.
-    /// </summary>
-    public struct PlayerLobbyData : INetworkSerializable, IEquatable<PlayerLobbyData>
-    {
-        public const byte Unselected = byte.MaxValue;
-        public ulong clientId;
-        public FixedString64Bytes playerName;
-        public bool isReady;
-        // Keep this as a byte on the wire so enum additions remain explicit and bounded.
-        public byte characterId;
-
-        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
-        {
-            serializer.SerializeValue(ref clientId);
-            serializer.SerializeValue(ref playerName);
-            serializer.SerializeValue(ref isReady);
-            serializer.SerializeValue(ref characterId);
-        }
-
-        public bool Equals(PlayerLobbyData other)
-        {
-            return clientId == other.clientId
-                && playerName.Equals(other.playerName)
-                && isReady == other.isReady
-                && characterId == other.characterId;
-        }
-
-        public override int GetHashCode()
-        {
-            return clientId.GetHashCode();
-        }
-    }
-
     /// <summary>
     /// Server-authoritative lobby manager. Đặt trong LobbyScene.
     /// Quản lý player list, ready state, và start match.
@@ -111,10 +77,6 @@ namespace FPS
             if (Instance == this) Instance = null;
         }
 
-        // ==========================================
-        // SERVER — Player join/leave
-        // ==========================================
-
         private void HandleClientConnected(ulong clientId)
         {
             if (!IsServer) return;
@@ -156,10 +118,6 @@ namespace FPS
 
             ApplyApprovedName(clientId);
         }
-
-        // ==========================================
-        // NAME SYNC — Server applies the name carried in connection approval.
-        // ==========================================
 
         private void ApplyApprovedNames()
         {
@@ -228,30 +186,10 @@ namespace FPS
             }
         }
 
-        public bool TryGetCharacter(ulong clientId, out PlayerCharacterId characterId)
-        {
-            for (int i = 0; i < Players.Count; i++)
-            {
-                if (Players[i].clientId == clientId
-                    && Enum.IsDefined(typeof(PlayerCharacterId), Players[i].characterId))
-                {
-                    characterId = (PlayerCharacterId)Players[i].characterId;
-                    return true;
-                }
-            }
-
-            characterId = PlayerCharacterId.Clove;
-            return false;
-        }
-
         public string GetCharacterDisplayName(PlayerCharacterId id)
         {
             return playerPrefabCatalog != null ? playerPrefabCatalog.GetDisplayName(id) : id.ToString();
         }
-
-        // ==========================================
-        // READY SYSTEM
-        // ==========================================
 
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void ToggleReadyServerRpc(RpcParams rpcParams = default)
@@ -306,10 +244,6 @@ namespace FPS
             return true;
         }
 
-        // ==========================================
-        // SET DIFFICULTY — Host only
-        // ==========================================
-
         [Rpc(SendTo.Server, InvokePermission = RpcInvokePermission.Everyone)]
         public void SetDifficultyServerRpc(DifficultyLevel level, RpcParams rpcParams = default)
         {
@@ -323,12 +257,6 @@ namespace FPS
             if (NetworkGameManager.Instance != null)
                 NetworkGameManager.Instance.SelectedDifficulty = level;
         }
-
-        // ==========================================
-        // START MATCH — Host only
-        // ==========================================
-
-        public void StartMatch() => _ = StartMatchAsync();
 
         public Task<SessionOperationResult> StartMatchAsync()
         {
@@ -364,10 +292,6 @@ namespace FPS
             return SessionOperationResult.Success();
         }
 
-        // ==========================================
-        // UI EVENTS
-        // ==========================================
-
         private void HandlePlayerListChanged(NetworkListEvent<PlayerLobbyData> changeEvent)
         {
             OnPlayerListChanged?.Invoke();
@@ -378,6 +302,40 @@ namespace FPS
                 cachedAllReady = allReady;
                 OnAllReadyChanged?.Invoke(allReady);
             }
+        }
+    }
+
+    /// <summary>
+    /// Data cho mỗi player trong lobby. Sync qua NetworkList.
+    /// </summary>
+    public struct PlayerLobbyData : INetworkSerializable, IEquatable<PlayerLobbyData>
+    {
+        public const byte Unselected = byte.MaxValue;
+        public ulong clientId;
+        public FixedString64Bytes playerName;
+        public bool isReady;
+        // Keep this as a byte on the wire so enum additions remain explicit and bounded.
+        public byte characterId;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref clientId);
+            serializer.SerializeValue(ref playerName);
+            serializer.SerializeValue(ref isReady);
+            serializer.SerializeValue(ref characterId);
+        }
+
+        public bool Equals(PlayerLobbyData other)
+        {
+            return clientId == other.clientId
+                && playerName.Equals(other.playerName)
+                && isReady == other.isReady
+                && characterId == other.characterId;
+        }
+
+        public override int GetHashCode()
+        {
+            return clientId.GetHashCode();
         }
     }
 }

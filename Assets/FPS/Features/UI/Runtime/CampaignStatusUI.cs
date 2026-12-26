@@ -1,8 +1,8 @@
 using System.Collections.Generic;
 using System.Linq;
 using TMPro;
-using UnityEngine;
 using UnityEngine.UI;
+using UnityEngine;
 
 namespace FPS
 {
@@ -16,8 +16,7 @@ namespace FPS
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         public static CampaignStatusUI Instance { get; private set; }
         public static bool IsDebriefOpen => UiStateStack.Contains(UiScreen.Debrief);
-        internal static bool HasLifePanels => Instance != null && Instance.downedPanel != null
-            && Instance.spectatingPanel != null && CampaignMissionController.Instance != null;
+        internal static bool HasLifePanels => Instance != null && CampaignMissionController.Instance != null;
         internal static bool ShowsSpectating(PlayerHealth player) => HasLifePanels && player != null
             && player.LifeState is PlayerLifeState.Dead or PlayerLifeState.Spectating;
         private CampaignMissionController campaign;
@@ -28,7 +27,7 @@ namespace FPS
         [SerializeField] private TMP_Text phaseText;
         [SerializeField] private TMP_Text lifeText;
         [SerializeField] private GameObject downedPanel, spectatingPanel;
-        [SerializeField] private TMP_Text bleedOutTime, nextOperatorKey, previousOperatorKey;
+        [SerializeField] private TMP_Text bleedOutTime, nextOperatorKey, previousOperatorKey, returnStatus;
         [SerializeField] private GameObject debriefPanel;
         [SerializeField] private RectTransform debriefContent;
         [SerializeField] private TMP_Text debriefText, debriefDescription;
@@ -50,7 +49,6 @@ namespace FPS
         private void Awake()
         {
             Instance = this;
-            if (debriefPanel == null) return;
             discoveryColor = debriefDiscovery.color;
             debriefTexts = debriefPanel.GetComponentsInChildren<TMP_Text>(true);
             debriefBaseSizes = debriefTexts.Select(text => text.fontSize).ToArray();
@@ -68,7 +66,7 @@ namespace FPS
             InputManager.InputStateChanged -= Render;
             UiStateStack.Changed -= Render;
             UnbindSources(); CancelInvoke(nameof(Render)); UiStateStack.Remove(UiScreen.Debrief);
-            if (canvas != null) canvas.enabled = false;
+            canvas.enabled = false;
             HideFirstPersonRig(false);
         }
 
@@ -93,7 +91,7 @@ namespace FPS
         private void OnDestroy() { if (Instance == this) Instance = null; }
         private void LateUpdate()
         {
-            if (debriefPanel == null || !debriefPanel.activeInHierarchy || canvas.scaleFactor <= 0 || Screen.safeArea.width <= 0) return;
+            if (!debriefPanel.activeInHierarchy || canvas.scaleFactor <= 0 || Screen.safeArea.width <= 0) return;
             if (Mathf.Approximately(debriefScale, canvas.scaleFactor) && Mathf.Approximately(debriefSafeWidth, Screen.safeArea.width)) return;
             debriefScale = canvas.scaleFactor;
             debriefSafeWidth = Screen.safeArea.width;
@@ -127,7 +125,7 @@ namespace FPS
         private void Refresh()
         {
             CancelInvoke(nameof(Render)); Render();
-            if (campaign != null && owner != null && (owner.LifeState == PlayerLifeState.Downed
+            if (campaign != null && owner != null && (owner.LifeState is PlayerLifeState.Downed or PlayerLifeState.Dead
                 || campaign.State.phase is CampaignPhase.Encounter or CampaignPhase.Completed))
                 InvokeRepeating(nameof(Render), .25f, .25f);
         }
@@ -158,16 +156,14 @@ namespace FPS
             else UiStateStack.Remove(UiScreen.Debrief);
             HideFirstPersonRig(finished);
             retryButton.gameObject.SetActive(finished);
-            if (!finished && endButton != null) endButton.gameObject.SetActive(false);
-            if (!finished) returnError = null;
-            if (finished)
+            if (!finished)
+            {
+                endButton.gameObject.SetActive(false);
+                returnError = null;
+            }
+            else
             {
                 CampaignRunSummary summary = campaign.RunSummary;
-                if (summary == null)
-                {
-                    debriefPanel.SetActive(false);
-                    return;
-                }
                 int optionalTotal = summary.optionalFilesTotal > 0 ? summary.optionalFilesTotal
                     : campaign.ContentCatalog?.files?.Count(f => f != null && !f.required) ?? 0;
                 RenderSummary(summary, optionalTotal);
@@ -181,22 +177,33 @@ namespace FPS
             bool showDowned = downed && !finished;
             bool showSpectating = dead && !failed && !finished;
             int seconds = downed ? Mathf.Max(0, Mathf.CeilToInt((float)(owner.LifeStateDeadline - campaign.Now))) : 0;
-            if (downedPanel != null) downedPanel.SetActive(showDowned);
-            if (spectatingPanel != null) spectatingPanel.SetActive(showSpectating);
-            if (showDowned && bleedOutTime != null) bleedOutTime.SetText("{0}<size=60%>s</size>", seconds);
-            if (showSpectating) UpdateSpectatorKeys();
-            if (lifeText == null) return;
-            lifeText.gameObject.SetActive(!finished && (downed && downedPanel == null || dead && (failed || spectatingPanel == null)));
-            if (lifeText.gameObject.activeSelf)
-                lifeText.text = downed ? $"Downed\nBleed out in {seconds}\nWait for revive"
-                    : failed ? "Mission failed" : "Spectating\nFire / Aim  ·  change operator";
+            downedPanel.SetActive(showDowned);
+            spectatingPanel.SetActive(showSpectating);
+            if (showDowned) bleedOutTime.SetText("{0}<size=60%>s</size>", seconds);
+            if (showSpectating)
+            {
+                UpdateSpectatorKeys();
+                returnStatus.text = ReturnText();
+            }
+            lifeText.gameObject.SetActive(!finished && dead && failed);
+            if (lifeText.gameObject.activeSelf) lifeText.text = "Mission failed";
+        }
+
+        private string ReturnText()
+        {
+            if (owner.LifeState == PlayerLifeState.Spectating) return "Joining in the next area";
+            if (campaign.State.tankStage == CampaignTankStage.Active) return "Operator lost  ·  back after the Tank";
+            if (!CampaignRules.CanReturnDead(campaign.State))
+                return campaign.State.chapter == CampaignChapter.Laboratory ? "Operator lost" : "Operator lost  ·  back in the next area";
+            int seconds = Mathf.CeilToInt((float)(owner.LifeStateDeadline - campaign.Now));
+            return seconds > 0 ? $"Operator lost  ·  back in {seconds}s" : "Operator lost  ·  returning to the squad";
         }
 
         private void UpdateSpectatorKeys()
         {
-            if (spectatingPanel == null || !spectatingPanel.activeSelf) return;
-            if (nextOperatorKey != null) nextOperatorKey.text = SurvivalHotbar.Key("Fire", "LMB");
-            if (previousOperatorKey != null) previousOperatorKey.text = SurvivalHotbar.Key("Aim", "RMB");
+            if (!spectatingPanel.activeSelf) return;
+            nextOperatorKey.text = SurvivalHotbar.Key("Fire", "LMB");
+            previousOperatorKey.text = SurvivalHotbar.Key("Aim", "RMB");
         }
 
         private void RenderSummary(CampaignRunSummary summary, int optionalTotal)
@@ -226,23 +233,14 @@ namespace FPS
             retryLabel.text = actions.Primary;
             retryLabel.color = host ? Theme.Accent : Theme.Text;
             retryButton.gameObject.SetActive(true);
-            if (endButton != null)
-            {
-                endButton.gameObject.SetActive(actions.ShowEndSession);
-                if (actions.ShowEndSession) RefreshEndKey();
-            }
+            endButton.gameObject.SetActive(actions.ShowEndSession);
+            if (actions.ShowEndSession) endKeyText.text = SurvivalHotbar.Key("Pause", "Esc");
         }
 
         private static int Teammates()
         {
             var network = Unity.Netcode.NetworkManager.Singleton;
             return network != null && network.IsServer ? Mathf.Max(0, network.ConnectedClientsIds.Count - 1) : 0;
-        }
-
-        private void RefreshEndKey()
-        {
-            if (endKeyText == null) return;
-            endKeyText.text = InputManager.Instance != null ? InputManager.Instance.GetPromptDisplayName("Pause") : "Esc";
         }
 
         /// <summary>Esc on the debrief (UiStateStack back action): the host is always asked before the session ends.</summary>
@@ -286,5 +284,31 @@ namespace FPS
             return $"{total / 60:00}:{total % 60:00}";
         }
 
+    }
+
+    /// <summary>
+    /// Debrief actions per peer and outcome (QA D7-03, approved 2026-12-07). The host always has a confirmed way to
+    /// end the session; after a failure "Retry checkpoint" stays the focused primary action.
+    /// </summary>
+    public readonly struct DebriefActions
+    {
+        public readonly string Primary;
+        /// <summary>A red "End session" action on the left, also reached with Esc.</summary>
+        public readonly bool ShowEndSession;
+        /// <summary>Whether ending the session from this debrief asks first.</summary>
+        public readonly bool EndAsksFirst;
+        public readonly string Footer;
+
+        private DebriefActions(string primary, bool showEnd, bool asks, string footer)
+        { Primary = primary; ShowEndSession = showEnd; EndAsksFirst = asks; Footer = footer; }
+
+        public static DebriefActions For(bool isHost, bool failed, int teammates)
+        {
+            if (!isHost)
+                return new DebriefActions("Return to menu", false, false,
+                    failed ? "Wait for the host to retry, or return to menu." : "Waiting for the host. Return to menu.");
+            if (failed) return new DebriefActions("Retry checkpoint", true, true, "");
+            return new DebriefActions("Return to lobby", true, teammates > 0, "");
+        }
     }
 }

@@ -6,13 +6,12 @@ namespace FPS
 {
     public static class GameLog
     {
-        public static bool Enabled => UnityDebug.isDebugBuild;
-
         [Conditional("UNITY_EDITOR")]
         [Conditional("DEVELOPMENT_BUILD")]
         public static void Info(string message)
         {
-            UnityDebug.Log(message);
+            // Info lines run during combat; a stack trace on each one made the log many times larger.
+            UnityDebug.LogFormat(UnityEngine.LogType.Log, UnityEngine.LogOption.NoStacktrace, null, "{0}", message);
         }
 
         [Conditional("UNITY_EDITOR")]
@@ -20,7 +19,7 @@ namespace FPS
         public static void Info(Func<string> messageFactory)
         {
             if (messageFactory != null)
-                UnityDebug.Log(messageFactory());
+                Info(messageFactory());
         }
 
         [Conditional("UNITY_EDITOR")]

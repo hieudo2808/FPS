@@ -1,40 +1,12 @@
-using System;
 using System.Collections.Generic;
+using System;
 using Unity.Cinemachine;
-using UnityEngine;
 using UnityEngine.Playables;
 using UnityEngine.Timeline;
+using UnityEngine;
 
 namespace FPS
 {
-    /// <summary>One party size of the Factory insertion as authored in FactoryInsertion.playable.</summary>
-    [Serializable]
-    public sealed class InsertionPartyCut
-    {
-        [Tooltip("The Timeline group this party size plays. The groups of the other party sizes stay unbound.")]
-        public GroupTrack group;
-        [Tooltip("Per slot, in roster order.")]
-        public InsertionSlotCut[] slots = Array.Empty<InsertionSlotCut>();
-        [Tooltip("Per rope: its Timeline group and the slots that ride it. A rope comes out while one of them is connected.")]
-        public InsertionRopeCut[] ropes = Array.Empty<InsertionRopeCut>();
-    }
-
-    [Serializable]
-    public sealed class InsertionSlotCut
-    {
-        [Tooltip("Animated by the slot path track; the operator stands on it.")]
-        public Transform mount;
-        [Tooltip("Plays the operator's own take Timeline; the clip window is when the operator is on screen.")]
-        public ControlTrack operatorTrack;
-    }
-
-    [Serializable]
-    public sealed class InsertionRopeCut
-    {
-        public GroupTrack group;
-        public int[] slots = Array.Empty<int>();
-    }
-
     /// <summary>
     /// Plays the authored Factory insertion on every peer from the replicated clock. All motion, timing, framing and
     /// visibility live in FactoryInsertion.playable and the operator take Timelines; this component only binds the
@@ -54,8 +26,6 @@ namespace FPS
         [Header("Operators: inactive templates that carry their take Timeline")]
         public PlayableDirector[] operatorTemplates = new PlayableDirector[4];
         public PlayerCharacterId[] operatorCharacters = { PlayerCharacterId.Brimstone, PlayerCharacterId.Clove, PlayerCharacterId.Gekko, PlayerCharacterId.Sage };
-        [Header("Insertion visuals")]
-        public GameObject doorModel;
 #if UNITY_EDITOR
         private int previewFrame;
 #endif
@@ -72,7 +42,6 @@ namespace FPS
         public float Duration => (float)shotDirector.playableAsset.duration;
         public IReadOnlyList<PlayableDirector> Operators => operators;
         public InsertionPartyCut Party(int count) => parties[count - 1];
-        public CampaignInsertionParticipant Participant(int slot) => participants[slot];
 
         private void Awake() { Initialize(); StopPresentation(); }
         private void OnDisable() => StopPresentation();
@@ -268,6 +237,90 @@ namespace FPS
                 if (child is not GroupTrack) yield return child;
                 foreach (var nested in Tracks(child)) yield return nested;
             }
+        }
+    }
+
+    /// <summary>One party size of the Factory insertion as authored in FactoryInsertion.playable.</summary>
+    [Serializable]
+    public sealed class InsertionPartyCut
+    {
+        [Tooltip("The Timeline group this party size plays. The groups of the other party sizes stay unbound.")]
+        public GroupTrack group;
+        [Tooltip("Per slot, in roster order.")]
+        public InsertionSlotCut[] slots = Array.Empty<InsertionSlotCut>();
+        [Tooltip("Per rope: its Timeline group and the slots that ride it. A rope comes out while one of them is connected.")]
+        public InsertionRopeCut[] ropes = Array.Empty<InsertionRopeCut>();
+    }
+
+    [Serializable]
+    public sealed class InsertionSlotCut
+    {
+        [Tooltip("Animated by the slot path track; the operator stands on it.")]
+        public Transform mount;
+        [Tooltip("Plays the operator's own take Timeline; the clip window is when the operator is on screen.")]
+        public ControlTrack operatorTrack;
+    }
+
+    [Serializable]
+    public sealed class InsertionRopeCut
+    {
+        public GroupTrack group;
+        public int[] slots = Array.Empty<int>();
+    }
+
+    /// <summary>
+    /// Hands the active AudioListener to the insertion shot camera while FactoryInsertion.playable runs.
+    /// Rotor and cabin-door cues are authored directly as AudioSources driven by ActivationTracks on the Timeline.
+    /// </summary>
+    internal sealed class InsertionAudio
+    {
+        private static AudioListener shotListener;
+        private static AudioListener gameplayListener;
+        private AudioListener ownedListener;
+
+        internal void EnsureShotListener(Camera camera)
+        {
+            if (ownedListener == null && camera != null && camera.isActiveAndEnabled && GameAudio.CanPlay
+                && camera.TryGetComponent(out AudioListener listener))
+                AcquireListener(listener);
+        }
+
+        private void AcquireListener(AudioListener listener)
+        {
+            foreach (var candidate in UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+            {
+                if (candidate == listener || !candidate.isActiveAndEnabled) continue;
+                if (gameplayListener == null) gameplayListener = candidate;
+                candidate.enabled = false;
+            }
+            ownedListener = shotListener = listener;
+            listener.enabled = true;
+            GameAudio.RefreshListener();
+        }
+
+        // Body-camera spawn and fallback selection can happen while the insertion is on screen.
+        internal static AudioListener PreferShotListener(AudioListener requested)
+        {
+            if (shotListener == null || !shotListener.gameObject.activeInHierarchy) return requested;
+            gameplayListener = requested;
+            return shotListener;
+        }
+
+        internal void Stop()
+        {
+            if (ReferenceEquals(ownedListener, null) || !ReferenceEquals(ownedListener, shotListener)) return;
+
+            if (ownedListener != null) ownedListener.enabled = false;
+            ownedListener = shotListener = null;
+            var restore = gameplayListener;
+            gameplayListener = null;
+            foreach (var active in UnityEngine.Object.FindObjectsByType<AudioListener>(FindObjectsSortMode.None))
+                if (active.isActiveAndEnabled) { GameAudio.RefreshListener(); return; }
+            if (restore != null && restore.gameObject.activeInHierarchy)
+                restore.enabled = true;
+            else
+                MouseMovement.EnableFallbackAudioListener();
+            GameAudio.RefreshListener();
         }
     }
 }

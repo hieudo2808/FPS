@@ -53,7 +53,7 @@ namespace FPS.Tests
             var settings = new UnityEngine.TextGenerationSettings
             {
                 font = theme.LegacyBody,
-                fontSize = (int)theme.Size(26),
+                fontSize = (int)theme.Body,
                 fontStyle = UnityEngine.FontStyle.Bold,
                 lineSpacing = 1,
                 richText = true,

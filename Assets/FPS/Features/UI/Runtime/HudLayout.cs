@@ -10,8 +10,7 @@ namespace FPS
         public const float CombatWidth = 490f;
         internal const float CombatInset = 22f;
         internal const float LoadoutHeight = 126f, VitalsHeight = 146f;
-        internal const float HotbarWidth = 440f, HotbarHeight = 136f;
-        public const float HotbarUsePromptRise = 34f;
+        internal const float HotbarWidth = 440f;
         internal const float SquadBottom = 280f, SquadWidth = 410f, SquadHeight = 148f;
 
         public static RectTransform PeripheralRoot(Canvas canvas)

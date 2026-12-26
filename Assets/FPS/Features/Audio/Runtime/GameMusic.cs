@@ -11,10 +11,6 @@ namespace FPS
     /// </summary>
     internal sealed class GameMusic : MonoBehaviour
     {
-        public static MusicCue CurrentCue { get; private set; }
-        public static MusicCue WantedCue { get; private set; }
-        public static bool AmbiencePlaying { get; private set; }
-
         [SerializeField] private GameAudioSettings settings;
         [Tooltip("Two authored looping music sources for crossfades.")]
         [SerializeField] private AudioSource[] music = new AudioSource[2];
@@ -29,14 +25,6 @@ namespace FPS
         private float nextTankScan;
         private bool tankAlive;
         private float ambienceLevel;
-
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
-        {
-            CurrentCue = MusicCue.None;
-            WantedCue = MusicCue.None;
-            AmbiencePlaying = false;
-        }
 
         private void Update()
         {
@@ -54,7 +42,6 @@ namespace FPS
 
             MusicCue want = gameplay ? AudioRules.CueFor(director.AdaptivePhase, tankAlive) : MusicCue.None;
             if (want != wanted) { wanted = want; wantedSince = now; }
-            WantedCue = wanted;
             MusicCue next = AudioRules.Settle(playing, wanted, now - wantedSince, activeSettings.stepDownHoldSeconds);
             if (next != playing) SwitchTo(next, activeSettings);
 
@@ -76,7 +63,6 @@ namespace FPS
                 resumeAt[playing] = old.time;
             musicTarget[active] = 0f;
             playing = cue;
-            CurrentCue = cue;
             if (cue == MusicCue.None) return;
 
             GameAudioSettings.MusicTrack track = settings.Track(cue);
@@ -98,7 +84,6 @@ namespace FPS
                 Time.unscaledDeltaTime / Mathf.Max(0.1f, settings.ambienceFadeSeconds));
             Drive(bed, settings.ambienceBed, settings.ambienceBedVolume * ambienceLevel, gameplay);
             Drive(wind, settings.ambienceWind, settings.ambienceWindVolume * ambienceLevel, gameplay);
-            AmbiencePlaying = bed.isPlaying || wind.isPlaying;
         }
 
         private static void Drive(AudioSource source, AudioClip clip, float volume, bool wanted)

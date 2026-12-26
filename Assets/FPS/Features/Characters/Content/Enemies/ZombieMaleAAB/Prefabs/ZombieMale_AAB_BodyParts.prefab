@@ -9813,9 +9813,9 @@ NavMeshAgent:
   m_GameObject: {fileID: 3669583981091525361}
   m_Enabled: 1
   m_AgentTypeID: 0
-  m_Radius: 1
-  m_Speed: 3.5
-  m_Acceleration: 8
+  m_Radius: 0.6
+  m_Speed: 5.5
+  m_Acceleration: 24
   avoidancePriority: 50
   m_AngularSpeed: 120
   m_StoppingDistance: 0
@@ -9865,25 +9865,25 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   ShowTopMostFoldoutHeaderGroup: 1
-  hitBloodVfx: {fileID: 2571573318522358630}
   agent: {fileID: 4613850502620269968}
   animator: {fileID: 8018385668946334257}
   detectionRange: 20
   attackRange: 2.5
+  attackStartRange: 2.2
   attackDamage: 10
   attackCooldown: 1.5
-  attackDelay: 0.5
-  minimumAttackImpactDelay: 0.65
-  attackActionLockDuration: 0.9
+  attackDelay: 0.45
+  minimumAttackImpactDelay: 0.45
+  attackActionLockDuration: 0.85
   attackHitArcDegrees: 130
-  runSpeed: 5
-  rotationSpeed: 5
+  runSpeed: 5.5
+  rotationSpeed: 10
   pathRefreshInterval: 0.15
-  destinationRepathDistance: 0.75
+  destinationRepathDistance: 0.3
   locomotionCalibration:
-    clipStrideSpeed: 5
+    clipStrideSpeed: 3.05
     minimumPlaybackRate: 0.75
-    maximumPlaybackRate: 1.35
+    maximumPlaybackRate: 2.25
     stationarySpeedThreshold: 0.05
   attackSound: {fileID: 0}
   deathSound: {fileID: 0}
@@ -9895,6 +9895,7 @@ MonoBehaviour:
   targetSwitchCooldown: 2
   maxTargetDistance: 30
   spatialAudio: {fileID: 398088533234788928}
+  hitBloodVfx: {fileID: 2571573318522358630}
 --- !u!136 &3967511200432527476
 CapsuleCollider:
   m_ObjectHideFlags: 0

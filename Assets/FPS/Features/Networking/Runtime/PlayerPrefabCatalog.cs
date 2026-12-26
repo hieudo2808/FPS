@@ -1,5 +1,5 @@
-using System;
 using System.Collections.Generic;
+using System;
 using Unity.Netcode;
 using UnityEngine;
 
@@ -78,5 +78,26 @@ namespace FPS
                 Debug.LogWarning($"{name}: {error}", this);
         }
 #endif
+    }
+
+    /// <summary>Stable, network-safe identifier for the playable character.</summary>
+    public enum PlayerCharacterId : byte
+    {
+        Clove = 0,
+        Brimstone = 1,
+        Sage = 2,
+        Gekko = 3
+    }
+
+    public static class CampaignCodename
+    {
+        public static string For(PlayerCharacterId character) => character switch
+        {
+            PlayerCharacterId.Brimstone => "MASON",
+            PlayerCharacterId.Sage => "DOC",
+            PlayerCharacterId.Gekko => "VEGA",
+            PlayerCharacterId.Clove => "RAVEN",
+            _ => "OPERATOR"
+        };
     }
 }

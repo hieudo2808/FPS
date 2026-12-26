@@ -5,9 +5,8 @@ namespace FPS.Tests
 {
     public sealed class AdaptiveTelemetryTests
     {
-        private static ServerTelemetrySnapshot Snapshot(ulong id, int tick, int shots = 1) =>
-            new ServerTelemetrySnapshot(tick, new SessionPlayerId(id), false, false, 0, 0, 0,
-                0, 0, 0, 0, shotsFired: shots);
+        private static ServerTelemetrySnapshot Snapshot(ulong id, int tick, int downs = 1) =>
+            new ServerTelemetrySnapshot { ServerTick = tick, PlayerId = new SessionPlayerId(id), DownedCount = downs };
 
         [Test]
         public void DuplicateSealedPlayerTick_IsCountedOnlyOnce()
@@ -19,7 +18,7 @@ namespace FPS.Tests
             var samples = collector.BuildSamples();
             Assert.That(samples, Has.Count.EqualTo(1));
             Assert.That(samples[0].StablePlayerId, Is.EqualTo(1UL));
-            Assert.That(samples[0].ShotsFired, Is.EqualTo(3));
+            Assert.That(samples[0].DownedCount, Is.EqualTo(3));
         }
 
         [Test]
@@ -29,13 +28,13 @@ namespace FPS.Tests
             collector.Record(Snapshot(1, 12, 3));
             collector.Record(Snapshot(2, 12, 7));
 
-            var shotsByPlayer = new Dictionary<ulong, int>();
+            var downsByPlayer = new Dictionary<ulong, int>();
             foreach (var sample in collector.BuildSamples())
-                shotsByPlayer.Add(sample.StablePlayerId, sample.ShotsFired);
+                downsByPlayer.Add(sample.StablePlayerId, sample.DownedCount);
 
-            Assert.That(shotsByPlayer, Has.Count.EqualTo(2));
-            Assert.That(shotsByPlayer[1], Is.EqualTo(3));
-            Assert.That(shotsByPlayer[2], Is.EqualTo(7));
+            Assert.That(downsByPlayer, Has.Count.EqualTo(2));
+            Assert.That(downsByPlayer[1], Is.EqualTo(3));
+            Assert.That(downsByPlayer[2], Is.EqualTo(7));
         }
 
         [Test]
@@ -44,10 +43,10 @@ namespace FPS.Tests
             var aggregator = new ServerTelemetryAggregator();
             var snapshots = new List<ServerTelemetrySnapshot>();
             var id = new SessionPlayerId(1);
-            aggregator.RecordShot(id, 10, true);
+            aggregator.RecordShot(id, 10);
             aggregator.SealBefore(11, snapshots.Add);
-            aggregator.RecordShot(id, 10, false);
-            aggregator.RecordShot(id, 11, false);
+            aggregator.RecordShot(id, 10);
+            aggregator.RecordShot(id, 11);
             aggregator.SealBefore(12, snapshots.Add);
 
             Assert.That(snapshots, Has.Count.EqualTo(2));
@@ -67,7 +66,7 @@ namespace FPS.Tests
             Assert.That(collector.PlayerCount, Is.Zero);
 
             collector.Record(Snapshot(1, 11, 2));
-            Assert.That(collector.BuildSamples()[0].ShotsFired, Is.EqualTo(2));
+            Assert.That(collector.BuildSamples()[0].DownedCount, Is.EqualTo(2));
         }
 
         [Test]
@@ -85,14 +84,14 @@ namespace FPS.Tests
 
             var archived = collector.BuildSamples();
             Assert.That(archived, Has.Count.EqualTo(1));
-            Assert.That(archived[0].ShotsFired, Is.EqualTo(5));
+            Assert.That(archived[0].DownedCount, Is.EqualTo(5));
             Assert.That(archived[0].CombatExposureSeconds, Is.EqualTo(.125f));
 
             collector.CompleteBoundary();
-            Assert.That(archived[0].ShotsFired, Is.EqualTo(5));
+            Assert.That(archived[0].DownedCount, Is.EqualTo(5));
             var next = collector.BuildSamples();
             Assert.That(next, Has.Count.EqualTo(1));
-            Assert.That(next[0].ShotsFired, Is.EqualTo(7));
+            Assert.That(next[0].DownedCount, Is.EqualTo(7));
             Assert.That(next[0].CombatExposureSeconds, Is.EqualTo(.25f));
             Assert.That(collector.PendingBoundaryTick, Is.Null);
         }
@@ -112,7 +111,7 @@ namespace FPS.Tests
             Assert.That(collector.PlayerCount, Is.Zero);
 
             collector.Record(Snapshot(1, 12, 2));
-            Assert.That(collector.BuildSamples()[0].ShotsFired, Is.EqualTo(2));
+            Assert.That(collector.BuildSamples()[0].DownedCount, Is.EqualTo(2));
         }
 
         [Test]
@@ -128,7 +127,7 @@ namespace FPS.Tests
             collector.Record(Snapshot(1, 1, 2));
             var samples = collector.BuildSamples();
             Assert.That(samples, Has.Count.EqualTo(1));
-            Assert.That(samples[0].ShotsFired, Is.EqualTo(2));
+            Assert.That(samples[0].DownedCount, Is.EqualTo(2));
         }
 
         [Test]
@@ -147,7 +146,7 @@ namespace FPS.Tests
             var samples = collector.BuildSamples();
             Assert.That(samples, Has.Count.EqualTo(1));
             Assert.That(samples[0].StablePlayerId, Is.EqualTo(credentials.PlayerId.Value));
-            Assert.That(samples[0].ShotsFired, Is.EqualTo(5));
+            Assert.That(samples[0].DownedCount, Is.EqualTo(5));
             Assert.That(reconnected.ClientId, Is.EqualTo(9UL));
         }
     }

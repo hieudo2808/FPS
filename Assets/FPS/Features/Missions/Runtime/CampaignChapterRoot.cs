@@ -6,7 +6,6 @@ namespace FPS
     public sealed class CampaignChapterRoot : MonoBehaviour
     {
         public CampaignChapter chapter;
-        public Transform environment;
         public Transform[] arrivals;
         public BoxCollider preparationArea;
         public BoxCollider boardingArea;

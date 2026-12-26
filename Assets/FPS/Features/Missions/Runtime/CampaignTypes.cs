@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 
 namespace FPS
 {
@@ -25,7 +24,7 @@ namespace FPS
         AsylumPatient, AsylumTransfer, AsylumLift, LabTrace, LabIndex, LabPower,
         LabArchive, LabCase, LabTransmit
     }
-    public enum CampaignResult : byte { Accepted, AlreadyDone, WrongChapter, WrongPhase, Prerequisite, WrongAnswer, InvalidActor, Busy, OutOfRange, Obstructed, Interrupted, AmmoUnavailable, MissingSelection, OutsidePreparation }
+    public enum CampaignResult : byte { Accepted, AlreadyDone, WrongChapter, WrongPhase, Prerequisite, WrongAnswer, InvalidActor, Busy, OutOfRange, Obstructed, Interrupted, AmmoUnavailable, MissingSelection, OutsidePreparation, InterruptedByDamage, InterruptedByShot }
     [Flags] public enum CampaignShippingGroup : byte { None = 0, ShipmentSeal = 1, DestinationReceivingTime = 2 }
 
     public readonly struct CampaignAvailability
@@ -85,26 +84,6 @@ namespace FPS
         }
     }
 
-    public sealed class CampaignHintProgress
-    {
-        public float Seconds { get; private set; }
-        private CampaignObjectiveId target;
-        private ulong files, completed;
-        private CampaignChapter chapter;
-        private bool exploring;
-        public void Observe(CampaignState state, CampaignObjectiveId next)
-        {
-            if (state == null) { Seconds = 0; target = CampaignObjectiveId.None; exploring = false; return; }
-            if (target != next || files != state.discoveredFiles || completed != state.completed || chapter != state.chapter) Seconds = 0;
-            target = next; files = state.discoveredFiles; completed = state.completed; chapter = state.chapter;
-            exploring = state.phase == CampaignPhase.Exploring;
-        }
-        public void Advance(float delta, bool paused)
-        { if (!paused && exploring && target != CampaignObjectiveId.None) Seconds += Math.Max(0, delta); }
-        public void Tick(CampaignState state, CampaignObjectiveId next, float delta, bool paused)
-        { Observe(state, next); Advance(delta, paused); }
-    }
-
     public sealed class CampaignTankAttempt
     {
         private double last = -1;
@@ -117,7 +96,7 @@ namespace FPS
         }
         public bool Fallback(double timeout) => Elapsed >= Math.Max(1, timeout) * .5;
         public bool TimedOut(double timeout) => Elapsed >= Math.Max(1, timeout);
-        // Escalation: 0 strict, 1 reversed anchors, 2 relaxed placement, 3 the encounter cannot be staged at all.
+        // Escalation: 0 authored spots, 1 also around the squad, 2 relaxed placement, 3 the encounter cannot be staged at all.
         public int Tier(double timeout) => Elapsed >= Math.Max(1, timeout) * 3 ? 3 : TimedOut(timeout) ? 2 : Fallback(timeout) ? 1 : 0;
     }
 
@@ -251,12 +230,12 @@ namespace FPS
         }
 
         /// <summary>The squad is struggling enough for the Director to open a station's reserve.</summary>
-        public static bool SquadNeedsReserve(float averageHealth01, int downed, float secondsSinceLastDown, float averageReserveAmmo01) =>
-            downed > 0 || secondsSinceLastDown >= 0f && secondsSinceLastDown <= 30f || averageHealth01 < .5f || averageReserveAmmo01 < .25f;
+        public static bool SquadNeedsReserve(float averageHealth01, int downed, float secondsSinceLastDown, float lowestPrimaryReserve01) =>
+            downed > 0 || secondsSinceLastDown >= 0f && secondsSinceLastDown <= 30f || averageHealth01 < .5f || lowestPrimaryReserve01 < .2f;
 
-        /// <summary>Base and Tank supplies scale with party size. Tank supplies require an active Tank, and Director reserves require a released station.</summary>
+        /// <summary>Base and Tank supplies scale with party size, and a solo operator gets the two-player set. Tank supplies require an active Tank, and Director reserves require a released station.</summary>
         public static bool SupplyWanted(bool reserve, bool tank, int minimumPartySize, int partySize, bool stationReleased, bool tankActive) =>
-            tank ? tankActive && partySize >= minimumPartySize : reserve ? stationReleased : partySize >= minimumPartySize;
+            tank ? tankActive && Math.Max(2, partySize) >= minimumPartySize : reserve ? stationReleased : Math.Max(2, partySize) >= minimumPartySize;
 
         public static int HintTier(float seconds) => seconds >= 75 ? 3 : seconds >= 45 ? 2 : seconds >= 25 ? 1 : 0;
         public static string HintText(CampaignState state, CampaignObjectiveDefinition definition, float seconds, CampaignContentCatalog catalog)
@@ -360,14 +339,12 @@ namespace FPS
                 CampaignGateWaitReason.DisconnectGrace => catalog.RuleText(CampaignRuleTextId.GateDisconnectGrace),
                 CampaignGateWaitReason.Revive => catalog.RuleText(CampaignRuleTextId.GateRevive),
                 CampaignGateWaitReason.EnterVolume => catalog.RuleText(CampaignRuleTextId.GateEnterVolume, volume),
-                CampaignGateWaitReason.ClearDoor => "Door blocked. Move fully inside.",
+                CampaignGateWaitReason.ClearDoor => catalog.RuleText(CampaignRuleTextId.GateClearDoor),
                 CampaignGateWaitReason.Countdown => catalog.RuleText(CampaignRuleTextId.GateCountdown, volume, gate.countdownRemaining),
                 _ => catalog.RuleText(CampaignRuleTextId.GateUnknown)
             };
             return reason + catalog.RuleText(CampaignRuleTextId.GateCount, gate.insideCount, gate.eligibleCount);
         }
-        public static bool CanOpenShipping(CampaignState s) => s != null && s.HasFile(CampaignFileId.FactoryManifest)
-            && s.chapter == CampaignChapter.Factory && s.phase == CampaignPhase.Exploring;
         public static CampaignShippingGroup ShippingMissing(int first, int second) => (first < 0 ? CampaignShippingGroup.ShipmentSeal : 0)
             | (second < 0 ? CampaignShippingGroup.DestinationReceivingTime : 0);
         public static CampaignShippingGroup ShippingMismatch(int first, int second) => (first != 1 ? CampaignShippingGroup.ShipmentSeal : 0)
@@ -381,6 +358,10 @@ namespace FPS
         public static bool LabSecured(CampaignState s) => s.Has(CampaignObjectiveId.LabArchive) && s.Has(CampaignObjectiveId.LabCase);
 
         public static bool FactoryTankResolved(CampaignState state) => state.factoryTankDefeated || state.factoryTankSkipped;
+
+        /// <summary>The dead rejoin the squad between fights, never into a Tank fight, a finale or a boarding.</summary>
+        public static bool CanReturnDead(CampaignState state) => state.tankStage != CampaignTankStage.Active
+            && state.phase is CampaignPhase.Exploring or CampaignPhase.Preparing;
 
         public static bool ShouldArmTank(CampaignState state)
         {
