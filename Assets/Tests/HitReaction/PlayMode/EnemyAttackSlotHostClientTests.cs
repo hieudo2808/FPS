@@ -800,6 +800,8 @@ namespace FPS.Tests
             body.cullingMode = AnimatorCullingMode.AlwaysAnimate;
             // Both peers share one physics scene here: the client copy's arms must not block the server's line of sight.
             foreach (var shape in body.GetComponentsInChildren<Collider>()) shape.enabled = false;
+            // Nor may the client's copy of the player count as a second player, or the Tank slams instead of swinging.
+            foreach (var shape in client.SpawnManager.SpawnedObjects[target.NetworkObjectId].GetComponentsInChildren<Collider>()) shape.enabled = false;
             int attackLayer = body.GetLayerIndex("Attack");
             ai.BeginDirectorPursuit(target.transform);
 

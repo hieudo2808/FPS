@@ -419,7 +419,9 @@ namespace FPS.Tests.Weapons.PlayMode
             var permission = typeof(Weapon).GetMethod("HasCombatPermission", AnyMember);
             var blocked = typeof(Weapon).GetField("combatInputBlocked", AnyMember);
             var serverState = typeof(ServerWeaponSlots).GetMethod("GetCurrentServerState", AnyMember);
+            var continuous = typeof(Weapon).GetField("continuousAutoFire", AnyMember);
             Assert.That(fire, Is.Not.Null);
+            Assert.That(continuous, Is.Not.Null);
             Assert.That(isEquipping, Is.Not.Null);
             Assert.That(permission, Is.Not.Null);
             Assert.That(blocked, Is.Not.Null);
@@ -433,6 +435,8 @@ namespace FPS.Tests.Weapons.PlayMode
             int ammoBefore = vandal.CurrentAmmo;
             for (int i = 0; i < Shots; i++)
             {
+                // Held trigger, as Weapon.Update marks it; otherwise frame time counts as recovery between rounds.
+                continuous.SetValue(vandal, i > 0);
                 fire.Invoke(vandal, null);
                 float until = Time.time + vandal.Data.FireInterval;
                 while (Time.time < until)
