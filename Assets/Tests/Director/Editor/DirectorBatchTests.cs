@@ -202,10 +202,10 @@ namespace FPS.Tests
             try
             {
                 var registry = Registry(host, prefab, out _);
-                Set(registry, "maxTimeBetweenSpecials", 90f);
-                Set(registry, "lastSpecialSpawnTime", Time.time - 89f);
+                float gap = DifficultyStats.Medium.specialMaxGapSeconds;
+                Set(registry, "lastSpecialSpawnTime", Time.time - gap + 1f);
                 Assert.That(registry.SpecialOverdue, Is.False);
-                Set(registry, "lastSpecialSpawnTime", Time.time - 91f);
+                Set(registry, "lastSpecialSpawnTime", Time.time - gap - 1f);
                 Assert.That(registry.SpecialOverdue, Is.True);
             }
             finally { UnityEngine.Object.DestroyImmediate(host); UnityEngine.Object.DestroyImmediate(prefab); }

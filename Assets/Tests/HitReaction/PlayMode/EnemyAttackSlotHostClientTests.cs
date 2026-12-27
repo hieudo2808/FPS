@@ -952,15 +952,14 @@ namespace FPS.Tests
                 snapshot.weaponSlot0.magazineAmmo = 2;
                 snapshot.weaponSlot0.reserveAmmo = 100;
                 handler.RestoreServerSnapshot(snapshot);
-                var carried = server.GetWeapon(0).Data;
                 Assert.That(handler.CaptureWeaponSnapshot(0).magazineAmmo, Is.EqualTo(2));
                 Assert.That(pickup.Invoke(server, new object[] { next }), Is.True);
                 var data = server.GetWeapon(0).Data;
                 var result = handler.CaptureWeaponSnapshot(0);
-                int reserve = 100 * data.ReserveCapacity / carried.ReserveCapacity;
+                int reserve = data.totalAmmo - data.magazineSize;
                 Assert.That((result.magazineAmmo, result.reserveAmmo), Is.EqualTo((data.magazineSize, reserve)));
                 yield return WaitFor(() => owner.ActivePrimaryWeaponId == next && owner.GetWeapon(0).CurrentAmmo == data.magazineSize
-                    && owner.GetWeapon(0).ReservedAmmo == reserve, "exchanged reserve on owner " + next);
+                    && owner.GetWeapon(0).ReservedAmmo == reserve, "full ammo on owner " + next);
             }
             var identity = new GameObject("Supply authority").AddComponent<NetworkObject>();
             identity.SpawnWithObservers = false;

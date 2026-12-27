@@ -147,14 +147,10 @@ namespace FPS
         internal static SoundEvent ResolveFootstep(Collider support, GameAudioSettings settings,
             SoundEvent fallback, bool local, float distance)
         {
-            if (settings == null || support == null || !support.TryGetComponent(out FootstepSurface marker))
+            if (settings == null || support == null || support.sharedMaterial == null)
                 return fallback;
-            SoundEvent variant = marker.surface switch
-            {
-                FootstepSurface.Material.Metal => settings.footstepMetal,
-                FootstepSurface.Material.Gravel => settings.footstepGravel,
-                _ => null
-            };
+            SoundEvent variant = support.sharedMaterial == settings.metalSurface ? settings.footstepMetal
+                : support.sharedMaterial == settings.gravelSurface ? settings.footstepGravel : null;
             return variant != null && variant.HasPlayableTakes(local, distance) ? variant : fallback;
         }
 

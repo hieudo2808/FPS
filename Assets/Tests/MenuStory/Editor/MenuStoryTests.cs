@@ -2,6 +2,7 @@ using System;
 using System.IO;
 using System.Text;
 using NUnit.Framework;
+using UnityEditor;
 
 namespace FPS.Tests.MenuStory
 {
@@ -24,7 +25,9 @@ namespace FPS.Tests.MenuStory
             Assert.That(actions.Primary, Is.EqualTo("Return to menu"));
             Assert.That(actions.ShowEndSession, Is.False);
             Assert.That(actions.Footer, Is.EqualTo("Waiting for the host. Return to menu."));
-            Assert.That(CampaignStatusUI.WinEpilogue.Split('\n'), Has.Length.EqualTo(3));
+            var catalog = AssetDatabase.LoadAssetAtPath<CampaignContentCatalog>(
+                "Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset");
+            Assert.That(catalog.winEpilogue.Split('\n'), Has.Length.EqualTo(3));
         }
 
         [Test]

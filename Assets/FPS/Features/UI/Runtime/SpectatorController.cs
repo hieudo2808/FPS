@@ -33,7 +33,6 @@ namespace FPS
                 return;
             }
             spectatorListener = spectatorCamera.GetComponent<AudioListener>();
-            spectatorCamera.cullingMask &= ~LayerMask.GetMask("FirstPerson", "Weapon");
         }
 
         private void LateUpdate()

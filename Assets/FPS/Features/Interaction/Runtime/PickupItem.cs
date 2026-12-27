@@ -15,6 +15,7 @@ namespace FPS
 
         [Header("After Pickup")]
         [SerializeField, Tooltip("Weapon rack, never consumed.")] private bool reusable;
+        [SerializeField] private AudioClip pickupClip;
 
         private bool canInteract = true;
         public bool CanInteract => canInteract;
@@ -104,10 +105,8 @@ namespace FPS
         [ClientRpc]
         private void PickupFeedbackClientRpc()
         {
-            int index = (int)pickupType - (int)PickupType.FragGrenade;
-            var catalog = SurvivalCatalog.Load();
-            if (catalog != null && index >= 0 && index < catalog.pickupClips.Length)
-                SurvivalEffects.PlayOneShot(catalog.pickupClips[index], transform.position, .4f);
+            if (pickupClip != null)
+                SurvivalEffects.PlayOneShot(pickupClip, transform.position, .4f);
         }
 
         private void DespawnItem()

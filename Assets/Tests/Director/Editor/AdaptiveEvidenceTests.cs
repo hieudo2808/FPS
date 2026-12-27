@@ -6,19 +6,19 @@ namespace FPS.Tests
 {
     public sealed class AdaptiveEvidenceTests
     {
-        [TestCase(DifficultyLevel.Easy, .85f, .55f, .8f, 2, 2.3f, .5f, .03f, false)]
-        [TestCase(DifficultyLevel.Medium, 1f, 1f, 1f, 3, 1.4f, .8f, .12f, false)]
-        [TestCase(DifficultyLevel.Hard, 1.1f, 1.15f, 1.1f, 4, 1.285f, .9f, .14f, true)]
-        [TestCase(DifficultyLevel.Pandemonium, 1.15f, 1.5f, 1.25f, 5, 1.06f, 1.1f, .22f, true)]
+        [TestCase(DifficultyLevel.Easy, .85f, .55f, .8f, 2, 2.3f, .5f, .03f, 75f, false)]
+        [TestCase(DifficultyLevel.Medium, 1f, 1f, 1f, 3, 1.4f, .8f, .12f, 60f, false)]
+        [TestCase(DifficultyLevel.Hard, 1.1f, 1.15f, 1.1f, 4, 1.285f, .9f, .14f, 45f, true)]
+        [TestCase(DifficultyLevel.Pandemonium, 1.15f, 1.5f, 1.25f, 5, 1.06f, 1.1f, .22f, 30f, true)]
         public void TierBalance_AssetsAndDefaultsMatchApprovedValues(
             DifficultyLevel tier, float hp, float damage, float speed, int attackers,
-            float interval, float alive, float special, bool rubber)
+            float interval, float alive, float special, float specialGap, bool rubber)
         {
             var expected = new DifficultyStats
             {
                 hpMultiplier = hp, damageMultiplier = damage, speedMultiplier = speed,
                 maxConcurrentAttackers = attackers, spawnIntervalMultiplier = interval,
-                maxAliveMultiplier = alive, specialSpawnChance = special, enableRubberBanding = rubber
+                maxAliveMultiplier = alive, specialSpawnChance = special, specialMaxGapSeconds = specialGap, enableRubberBanding = rubber
             };
             var asset = AssetDatabase.LoadAssetAtPath<StaticDifficultyProfileAsset>(
                 $"Assets/FPS/Features/AI/Content/Difficulty/StaticDifficulty_{tier}.asset");
@@ -137,6 +137,8 @@ namespace FPS.Tests
                 Assert.That(easier.maxConcurrentAttackers, Is.LessThanOrEqualTo(harder.maxConcurrentAttackers));
                 Assert.That(easier.maxAliveMultiplier, Is.LessThanOrEqualTo(harder.maxAliveMultiplier));
                 Assert.That(easier.specialSpawnChance, Is.LessThanOrEqualTo(harder.specialSpawnChance));
+                Assert.That(easier.specialMaxGapSeconds, Is.GreaterThanOrEqualTo(harder.specialMaxGapSeconds));
+                Assert.That(harder.specialMaxGapSeconds, Is.GreaterThan(0f));
                 Assert.That(easier.spawnIntervalMultiplier, Is.GreaterThanOrEqualTo(harder.spawnIntervalMultiplier));
                 Assert.That(!easier.enableRubberBanding || harder.enableRubberBanding, Is.True);
             }

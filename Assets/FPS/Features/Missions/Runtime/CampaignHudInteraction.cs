@@ -282,8 +282,7 @@ namespace FPS
             hud.Tracking.ResolveTracking(Owner);
             hud.MarkStepDone(receipt.Objective);
             hud.Waypoint.CueNextStep();
-            SurvivalEffects.PlayOneShot(SurvivalCatalog.Load()?.completionClip,
-                Owner != null ? Owner.transform.position : Vector3.zero, .25f);
+            SurvivalEffects.PlayCompletion(Owner != null ? Owner.transform.position : Vector3.zero);
             // Opening the manifest is what completes it, so its page stays up for reading; every other step is confirmed on the page.
             if (focused != null && focused.objectiveId == receipt.Objective && receipt.Objective != CampaignObjectiveId.FactoryManifest) Close();
         }

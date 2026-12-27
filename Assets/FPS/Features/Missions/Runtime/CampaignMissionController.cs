@@ -445,8 +445,7 @@ namespace FPS
 
         public bool AllowsSpecial(string typeName)
         {
-            if (SuppressSpawns || state.chapter == CampaignChapter.Asylum
-                || CampaignRules.ShouldArmTank(state) || state.tankStage is CampaignTankStage.Pending or CampaignTankStage.Active) return false;
+            if (SuppressSpawns || CampaignRules.ShouldArmTank(state) || state.tankStage is CampaignTankStage.Pending or CampaignTankStage.Active) return false;
             return !string.IsNullOrEmpty(typeName) && typeName.IndexOf("tank", StringComparison.OrdinalIgnoreCase) < 0;
         }
 
@@ -575,9 +574,7 @@ namespace FPS
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]
         internal void SupplyFeedbackRpc(Vector3 point, int index)
         {
-            var catalog = SurvivalCatalog.Load();
-            if (catalog != null && index >= 0 && index < catalog.pickupClips.Length)
-                SurvivalEffects.PlayOneShot(catalog.pickupClips[index], point, .4f);
+            SurvivalEffects.PlaySupplyPickup(point, index);
         }
 
         [Rpc(SendTo.ClientsAndHost, InvokePermission = RpcInvokePermission.Server)]

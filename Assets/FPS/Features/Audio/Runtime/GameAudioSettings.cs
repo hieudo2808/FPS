@@ -8,8 +8,6 @@ namespace FPS
     [CreateAssetMenu(menuName = "FPS/Audio/Game Audio Settings")]
     public sealed class GameAudioSettings : ScriptableObject
     {
-        public const string ResourceName = "GameAudioSettings";
-
         [Serializable]
         public struct MusicTrack
         {
@@ -67,6 +65,9 @@ namespace FPS
         public SoundEvent hitConfirm;
         public SoundEvent footstepMetal;
         public SoundEvent footstepGravel;
+        [Header("Footstep surface physics materials")]
+        public PhysicsMaterial metalSurface;
+        public PhysicsMaterial gravelSurface;
 
         public MusicTrack Track(MusicCue cue)
         {
@@ -82,7 +83,8 @@ namespace FPS
 
         public bool IsMenuScene(string sceneName) => Array.IndexOf(menuScenes, sceneName) >= 0;
 
-        private static GameAudioSettings cached;
-        public static GameAudioSettings Load() => cached != null ? cached : cached = Resources.Load<GameAudioSettings>(ResourceName);
+        private static GameAudioSettings current;
+        public static void SetCurrent(GameAudioSettings settings) => current = settings;
+        public static GameAudioSettings Load() => current;
     }
 }

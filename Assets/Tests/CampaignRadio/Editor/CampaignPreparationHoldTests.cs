@@ -2,6 +2,7 @@ using System;
 using System.Linq;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace FPS.Tests
@@ -37,7 +38,8 @@ namespace FPS.Tests
             Assert.That(text, Is.EqualTo("Not in the preparation area. <color=#E9A64C>Step closer and try again.</color>"));
             Assert.That(Regex.Matches(text, "<[^>]+>").Count, Is.EqualTo(2), "one colour span, no other rich-text tags");
 
-            var theme = SelectedUiTheme.Current;
+            var theme = AssetDatabase.LoadAssetAtPath<SelectedUiTheme>(
+                "Assets/FPS/Features/UI/Content/Resources/HudSkin/SelectedTheme.asset");
             Assert.That(theme, Is.Not.Null);
             StringAssert.Contains("<color=#" + ColorUtility.ToHtmlStringRGB(theme.Accent) + ">Step closer",
                 CampaignHudInteraction.OutsidePreparationMessage(theme.Accent));

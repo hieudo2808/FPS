@@ -18,6 +18,8 @@ namespace FPS
         [SerializeField] private GameObject firstPersonArms;
         [Tooltip("Full body model - Survivalist (Other players thấy)")]
         [SerializeField] private GameObject thirdPersonBody;
+        [Tooltip("Head bone on the third-person rig, used for teammate name tags and visibility checks.")]
+        [SerializeField] private Transform headBone;
 
         [Header("Weapons")]
         [Tooltip("First-person weapon representation for each WeaponManager slot.")]
@@ -35,6 +37,7 @@ namespace FPS
 
         public GameObject FirstPersonArms => firstPersonArms;
         internal Transform Body => thirdPersonBody != null ? thirdPersonBody.transform : null;
+        internal Transform HeadBone => headBone;
         internal static Vector3 Eye(Transform actor)
         {
             var camera = actor.GetComponent<MouseMovement>()?.BodyCam;
@@ -101,6 +104,8 @@ namespace FPS
         }
 
         public void RefreshWeaponPresentation(int index) => RefreshWeaponVisibility(index);
+
+        internal ThirdPersonWeaponPresentation CurrentThirdPersonWeapon => GetThirdPersonWeaponPresentation(GetCurrentWeaponIndex());
 
         private int GetCurrentWeaponIndex() => weaponManager != null ? weaponManager.CurrentWeaponIndex : 0;
 
@@ -226,11 +231,16 @@ namespace FPS
             "Avatar restored for Authored Avatar mode. Keep this authored per "
             + "presentation so switching away from a Generic weapon is deterministic.")]
         [SerializeField] private Avatar characterAvatar;
+        [Tooltip("Weapon bone relative to the right hand (metres, degrees) in this weapon's standing hold. Used while downed or dead.")]
+        [SerializeField] private Vector3 gripPosition;
+        [SerializeField] private Vector3 gripRotation;
         public WeaponData WeaponData => weaponData;
         public GameObject WeaponObject => weaponObject;
         public Transform MuzzlePoint => muzzlePoint;
         public RuntimeAnimatorController CharacterController => characterController;
         public ThirdPersonCharacterRigMode CharacterRigMode => characterRigMode;
         public Avatar CharacterAvatar => characterAvatar;
+        public Vector3 GripPosition => gripPosition;
+        public Vector3 GripRotation => gripRotation;
     }
 }

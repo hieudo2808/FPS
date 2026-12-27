@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: StaticDifficulty_Medium
   m_EditorClassIdentifier: FPS::FPS.StaticDifficultyProfileAsset
   difficulty: 1
+  description: The intended balance.
   stats:
     hpMultiplier: 1
     damageMultiplier: 1
@@ -21,4 +22,5 @@ MonoBehaviour:
     spawnIntervalMultiplier: 1.4
     maxAliveMultiplier: 0.8
     specialSpawnChance: 0.12
+    specialMaxGapSeconds: 60
     enableRubberBanding: 0

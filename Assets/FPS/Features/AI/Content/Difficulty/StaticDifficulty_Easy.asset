@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: StaticDifficulty_Easy
   m_EditorClassIdentifier: FPS::FPS.StaticDifficultyProfileAsset
   difficulty: 0
+  description: Infected hit half as hard and move slower.
   stats:
     hpMultiplier: 0.85
     damageMultiplier: 0.55
@@ -21,4 +22,5 @@ MonoBehaviour:
     spawnIntervalMultiplier: 2.3
     maxAliveMultiplier: 0.5
     specialSpawnChance: 0.03
+    specialMaxGapSeconds: 75
     enableRubberBanding: 0

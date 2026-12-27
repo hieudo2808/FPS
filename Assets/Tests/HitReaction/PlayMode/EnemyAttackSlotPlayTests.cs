@@ -280,6 +280,40 @@ namespace FPS.Tests
             Assert.That(actor.Damage, Is.Zero);
         }
 
+        // The Asylum basement corner of 2026-12-23: 0.97 m past the mesh edge, on a prop. Nobody could hit players there.
+        [UnityTest]
+        public IEnumerator ActorOnAPropPastTheMeshEdgeIsStillHit()
+        {
+            BuildFloor(22f);
+            CreateSlots(1);
+            Assert.That(NavMesh.FindClosestEdge(Origin + 9f * Vector3.forward, out NavMeshHit edge, NavMesh.AllAreas), Is.True);
+            Target actor = CreateTarget(0f);
+            actor.transform.position = new Vector3(Origin.x, Origin.y + 0.74f, edge.position.z + 0.97f);
+            EnemyAI zombie = CreateEnemy(4f);
+            zombie.BeginDirectorPursuit(actor.transform);
+            yield return Until(() => actor.Damage > 0f, 4f, "Zombie reaches the mesh edge and hits the actor");
+        }
+
+        // The Tank dropped any player it had no route to, so it stood still while they were on a prop off the mesh.
+        [UnityTest]
+        public IEnumerator TankKeepsAPlayerWhoStandsOffTheMesh()
+        {
+            BuildFloor(22f);
+            Assert.That(NavMesh.FindClosestEdge(Origin + 9f * Vector3.forward, out NavMeshHit edge, NavMesh.AllAreas), Is.True);
+            Assert.That(NavMesh.SamplePosition(Origin + 4f * Vector3.forward, out NavMeshHit start, 0.5f, NavMesh.AllAreas), Is.True);
+            GameObject obj = CreateObject("Test Tank", start.position);
+            obj.AddComponent<NetworkObject>();
+            obj.AddComponent<NavMeshAgent>();
+            var tank = obj.AddComponent<SI_Tank>();
+            GameObject player = CreateObject("Off-mesh player", new Vector3(Origin.x, Origin.y, edge.position.z + 2f));
+            yield return null;
+
+            var aggro = new TankAggro(tank);
+            Assert.That(aggro.CanReach(player.transform), Is.True, "A player on a prop beside the mesh stays a target");
+            player.transform.position += 3f * Vector3.forward;
+            Assert.That(aggro.CanReach(player.transform), Is.False, "A player far from the mesh does not");
+        }
+
         [UnityTest]
         public IEnumerator LosingActorDuringWindupClearsAssignmentAndPoolReuseCanRetarget()
         {

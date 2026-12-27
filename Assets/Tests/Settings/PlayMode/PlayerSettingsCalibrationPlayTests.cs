@@ -55,7 +55,8 @@ namespace FPS.Tests
             foreach (string key in new[] { "GraphicsQuality", "ResolutionWidth", "ResolutionHeight",
                 "Fullscreen", "ResolutionConfigured", "WindowMode", "ReduceMotion", "HighContrast" })
                 integerPreferences.Add(key, PlayerPrefs.HasKey(key) ? PlayerPrefs.GetInt(key) : null);
-            mixer = GameAudioSettings.Load().mixer;
+            mixer = AssetDatabase.LoadAssetAtPath<GameAudioSettings>(
+                "Assets/FPS/Features/Audio/Content/Resources/GameAudioSettings.asset").mixer;
             Assert.That(mixer.GetFloat("sfx", out originalSfx), Is.True);
             Assert.That(mixer.GetFloat("music", out originalMusic), Is.True);
         }

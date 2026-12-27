@@ -26,15 +26,9 @@ namespace FPS
         [SerializeField] private TMP_Dropdown characterDropdown;
         [SerializeField] private TMP_Dropdown chapterDropdown;
 
-        [Header("Character avatars")]
-        [SerializeField] private CharacterAvatar[] characterAvatars;
-
-        [System.Serializable]
-        private struct CharacterAvatar
-        {
-            public PlayerCharacterId character;
-            public Sprite sprite;
-        }
+        [Header("Data")]
+        [SerializeField] private PlayerPrefabCatalog characterCatalog;
+        [SerializeField] private StaticDifficultyProfileAsset[] difficultyProfiles;
 
         [Header("Info")]
         [SerializeField] private TextMeshProUGUI playerCountText;
@@ -154,12 +148,13 @@ namespace FPS
             FocusMemory.Select(FocusMemory.Resolve(characterDropdown, readyButton));
         }
 
-        private Sprite AvatarFor(PlayerCharacterId character)
+        private Sprite AvatarFor(PlayerCharacterId character) => characterCatalog.GetAvatar(character);
+
+        private string DifficultyDescriptionFor(DifficultyLevel level)
         {
-            if (characterAvatars == null) return null;
-            foreach (var entry in characterAvatars)
-                if (entry.character == character) return entry.sprite;
-            return null;
+            foreach (var profile in difficultyProfiles)
+                if (profile.Difficulty == level) return profile.Description;
+            return string.Empty;
         }
 
         private void BindSelection(WaitingRoomManager room, PlayerLobbyData local)
@@ -215,7 +210,10 @@ namespace FPS
             {
                 if (i >= count) { roster[i].SetOpenSlot(); continue; }
                 var data = players[i];
-                roster[i].SetPlayer(data.playerName.ToString(), i == 0, data.isReady, (PlayerCharacterId)data.characterId);
+                string role = data.characterId == PlayerLobbyData.Unselected
+                    ? "Not selected"
+                    : characterCatalog.GetCodename((PlayerCharacterId)data.characterId);
+                roster[i].SetPlayer(data.playerName.ToString(), i == 0, data.isReady, role);
             }
 
             playerCountText.text = $"{count} / 4";
@@ -230,7 +228,7 @@ namespace FPS
         private void HandleDifficultyChanged(DifficultyLevel previousValue, DifficultyLevel newValue)
         {
             difficultyDropdown.SetValueWithoutNotify((int)newValue);
-            difficultyDescription.text = DifficultyCopy.For(newValue);
+            difficultyDescription.text = DifficultyDescriptionFor(newValue);
         }
 
         public void OnReadyClicked()
@@ -357,19 +355,6 @@ namespace FPS
         }
 
         private void UpdateStatus(string message, bool danger = false) => hintBar.SetStatus(message, danger);
-    }
-
-    public static class DifficultyCopy
-    {
-        public const string Operator = "All operators carry the same kit. The codename is your callsign.";
-
-        public static string For(DifficultyLevel level) => level switch
-        {
-            DifficultyLevel.Easy => "Infected hit half as hard and move slower.",
-            DifficultyLevel.Hard => "Infected are tougher, faster and hit harder. More specials.",
-            DifficultyLevel.Pandemonium => "Infected hit 50% harder and move 25% faster. Up to five attack at once.",
-            _ => "The intended balance."
-        };
     }
 
     /// <summary>QA D3-08: a host with teammates confirms before Leave room closes the lobby.</summary>

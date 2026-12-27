@@ -8,6 +8,10 @@ namespace FPS.Tests
     public sealed class CampaignStep2ContentTests
     {
         private const string CatalogPath = "Assets/FPS/Features/World/Content/Campaign/Data/CampaignContentCatalog.asset";
+        private const string ThemePath = "Assets/FPS/Features/UI/Content/Resources/HudSkin/SelectedTheme.asset";
+
+        [OneTimeSetUp]
+        public void LoadTheme() => SelectedUiTheme.SetCurrent(AssetDatabase.LoadAssetAtPath<SelectedUiTheme>(ThemePath));
 
         [Test]
         public void HintTier_UsesShortened25_45_75Thresholds()

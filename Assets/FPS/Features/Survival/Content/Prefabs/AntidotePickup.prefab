@@ -98,14 +98,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.PickupItem
   ShowTopMostFoldoutHeaderGroup: 1
   pickupType: 6
-  ammoAmount: 30
-  ammoWeapon: {fileID: 0}
-  healthAmount: 25
   primaryWeaponId: 0
   displayName: Antidote
   itemAmount: 1
   reusable: 0
-  despawnDelay: 0
+  pickupClip: {fileID: 8300000, guid: 2de8bae925256e042b29c3c7f6715a1b, type: 3}
 --- !u!114 &6540954402903868659
 MonoBehaviour:
   m_ObjectHideFlags: 0

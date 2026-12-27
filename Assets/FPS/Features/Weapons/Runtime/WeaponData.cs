@@ -81,9 +81,6 @@ namespace FPS
             AmmoType.Shell => "Shotgun",
             _ => "Machine gun"
         };
-        /// <summary>The reserve after a swap to another weapon: the same share of its capacity, never more.</summary>
-        public int ConvertReserve(int reserve, WeaponData from) => from == null || from == this || from.ReserveCapacity <= 0
-            ? reserve : (int)((long)reserve * ReserveCapacity / from.ReserveCapacity);
         [Tooltip("Magazine fills at once; PerShell inserts one round and repeats Reload until full.")]
         public ReloadMode reloadMode = ReloadMode.Magazine;
         [Tooltip("Normalized start/end of the insert cycle in the third-person Reload clips. Authored separately from the first-person clip.")]

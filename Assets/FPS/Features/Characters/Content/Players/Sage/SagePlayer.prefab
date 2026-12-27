@@ -38017,6 +38017,9 @@ MonoBehaviour:
   mouseMovement: {fileID: 3398006519943495899}
   visualRoot: {fileID: 7042802866491620607}
   groundCheck: {fileID: 3219884493669091377}
+  groundMask:
+    serializedVersion: 2
+    m_Bits: 8
   speed: 7
   walkMultiplier: 2
   jumpHeight: 2
@@ -38042,6 +38045,7 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   firstPersonArms: {fileID: 7905945653055783724}
   thirdPersonBody: {fileID: 7707593312938862149}
+  headBone: {fileID: 6983146957462230082}
   firstPersonWeaponSlots:
   - {fileID: 5401549983300449250}
   - {fileID: 3078655983838820032}
@@ -38055,36 +38059,48 @@ MonoBehaviour:
     characterController: {fileID: 9100000, guid: 6bf3547a7a1842045a04be7add395ea0, type: 2}
     characterRigMode: 2
     characterAvatar: {fileID: 0}
+    gripPosition: {x: 0.085123084, y: 0.03998619, z: -0.038447093}
+    gripRotation: {x: 7.8530407, y: 87.65258, z: 263.26874}
   - weaponData: {fileID: 11400000, guid: 8e6f43511c4dbb44f95ae75082734a49, type: 2}
     weaponObject: {fileID: 8602693452986295768}
     muzzlePoint: {fileID: 266070647549174173}
     characterController: {fileID: 9100000, guid: edb0cc7ba4ff91f4fa6ec3979ecd56c2, type: 2}
     characterRigMode: 2
     characterAvatar: {fileID: 0}
+    gripPosition: {x: 0.07412258, y: 0.03872177, z: -0.038798478}
+    gripRotation: {x: 5.3233476, y: 83.22774, z: 264.0641}
   - weaponData: {fileID: 11400000, guid: 3aded0a99f7ce6c4993a7fc72015452c, type: 2}
     weaponObject: {fileID: 6741882506753231745}
     muzzlePoint: {fileID: 7722463526452438962}
     characterController: {fileID: 9100000, guid: 9066b8143a40e03458c2460e27422782, type: 2}
     characterRigMode: 2
     characterAvatar: {fileID: 0}
+    gripPosition: {x: 0.08964719, y: 0.039695162, z: -0.023239056}
+    gripRotation: {x: 4.0009775, y: 89.175026, z: 264.17984}
   - weaponData: {fileID: 11400000, guid: 6dd614847f0ddcf4080bdd5314fadd66, type: 2}
     weaponObject: {fileID: 5062450327108411820}
     muzzlePoint: {fileID: 1796687855115306924}
     characterController: {fileID: 9100000, guid: 11bf921a47d0e4d4c928cea63107aa7b, type: 2}
     characterRigMode: 2
     characterAvatar: {fileID: 0}
+    gripPosition: {x: 0.3032836, y: 0.026091404, z: -0.20087573}
+    gripRotation: {x: 4.0009255, y: 149.07158, z: 264.1799}
   - weaponData: {fileID: 11400000, guid: fb507f756e314324c8dfa763600954b6, type: 2}
     weaponObject: {fileID: 7723155789968491807}
     muzzlePoint: {fileID: 430637203999458026}
     characterController: {fileID: 9100000, guid: 2886411cf3444bd4ab8fdaa69ca83296, type: 2}
     characterRigMode: 2
     characterAvatar: {fileID: 0}
+    gripPosition: {x: 0.1184327, y: 0.035158504, z: -0.013279203}
+    gripRotation: {x: 4.2887354, y: 87.41865, z: 278.35883}
   - weaponData: {fileID: 11400000, guid: 6649472dfa24f104b97896cccd503ea6, type: 2}
     weaponObject: {fileID: 8090157619179869841}
     muzzlePoint: {fileID: 4327813968326875832}
     characterController: {fileID: 9100000, guid: 9dc19ff7307bb7c4b9f6c7407791d560, type: 2}
     characterRigMode: 2
     characterAvatar: {fileID: 0}
+    gripPosition: {x: 0.0760941, y: 0.041492462, z: -0.03653631}
+    gripRotation: {x: 7.8530493, y: 87.65251, z: 263.26874}
 --- !u!114 &3287133991871853548
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -38281,6 +38297,8 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.PlayerLifePresenter
   lifeController: {fileID: 9100000, guid: 94d63ec73dd890642843a419229986a2, type: 2}
   humanoidAvatar: {fileID: 9000000, guid: 9cecaa6ca8644b54c9770e614eeedebd, type: 3}
+  downedController: {fileID: 9100000, guid: 91b0c37a1d604264b9e03043f34a3618, type: 2}
+  weaponGrip: {fileID: 481651298526283792}
   downedView: {fileID: 4446399962983943516}
   downedYawHalfArc: 60
   downedPitchUp: -55
@@ -46268,6 +46286,9 @@ PrefabInstance:
       insertIndex: -1
       addedObject: {fileID: 1465748043290326075}
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: -1705005502122597805, guid: c3a9a22df93b7c84697131f91b94fbd1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 481651298526283792}
     - targetCorrespondingSourceObject: {fileID: 8553106461816158937, guid: c3a9a22df93b7c84697131f91b94fbd1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 8749457896205188688}
@@ -46277,6 +46298,38 @@ Transform:
   m_CorrespondingSourceObject: {fileID: -1524221811659022066, guid: c3a9a22df93b7c84697131f91b94fbd1, type: 3}
   m_PrefabInstance: {fileID: 7365556487976426260}
   m_PrefabAsset: {fileID: 0}
+--- !u!1 &1036157898629970247 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -1705005502122597805, guid: c3a9a22df93b7c84697131f91b94fbd1, type: 3}
+  m_PrefabInstance: {fileID: 7365556487976426260}
+  m_PrefabAsset: {fileID: 0}
+--- !u!1773428102 &481651298526283792
+ParentConstraint:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1036157898629970247}
+  m_Enabled: 1
+  serializedVersion: 2
+  m_Weight: 1
+  m_TranslationAtRest: {x: -5.1117267e-17, y: 1.4844987e-16, z: -1.2549823e-16}
+  m_RotationAtRest: {x: -3.053337e-13, y: 3.0332188e-21, z: -2.035555e-12}
+  m_TranslationOffsets:
+  - {x: 0.07412249, y: 0.03872175, z: -0.038798727}
+  m_RotationOffsets:
+  - {x: 5.3233476, y: 83.22774, z: 264.0641}
+  m_AffectTranslationX: 1
+  m_AffectTranslationY: 1
+  m_AffectTranslationZ: 1
+  m_AffectRotationX: 1
+  m_AffectRotationY: 1
+  m_AffectRotationZ: 1
+  m_Active: 0
+  m_IsLocked: 1
+  m_Sources:
+  - sourceTransform: {fileID: 932059096889293338}
+    weight: 1
 --- !u!1 &1190370438070329805 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 8553106461816158937, guid: c3a9a22df93b7c84697131f91b94fbd1, type: 3}
@@ -46313,6 +46366,11 @@ Transform:
 --- !u!4 &6810556754636839485 stripped
 Transform:
   m_CorrespondingSourceObject: {fileID: -5137406709388771031, guid: c3a9a22df93b7c84697131f91b94fbd1, type: 3}
+  m_PrefabInstance: {fileID: 7365556487976426260}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &6983146957462230082 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: -8728352449535258794, guid: c3a9a22df93b7c84697131f91b94fbd1, type: 3}
   m_PrefabInstance: {fileID: 7365556487976426260}
   m_PrefabAsset: {fileID: 0}
 --- !u!4 &7042802866491620607 stripped

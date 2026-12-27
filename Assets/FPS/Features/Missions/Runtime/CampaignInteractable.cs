@@ -13,10 +13,6 @@ namespace FPS
         public bool documentOnly;
         [Tooltip("Only this child visual is hidden after pickup. Never assign the console/door owner.")]
         public GameObject pickupVisual;
-        public string displayName;
-        [TextArea(3, 12)] public string document;
-        public string[] choices;
-        public string[] secondaryChoices;
         [Min(0)] public float holdSeconds = 2;
         public Transform interactionPoint;
         public Collider interactionBody;
@@ -25,7 +21,6 @@ namespace FPS
         [Tooltip("Reference camera pose for this monitor. Narrow displays can move it back to fit the glass.")]
         public Transform screenShot;
         [Min(0)] public float screenOverscan;
-        [TextArea] public string hint;
         [Tooltip("Factory objectives: authored point light (CampaignTargetLight, range 3, intensity 1.4, disabled) "
             + "lit while this objective is tracked and the local player is within 10 m.")]
         [SerializeField] private Light presentationLight;
@@ -46,13 +41,13 @@ namespace FPS
             return documentOnly ? fileId == file.id
                 : file.required && catalog?.FindObjective(objectiveId)?.file == file.id;
         }
-        public string Title => documentOnly ? CampaignMissionController.Instance?.ContentCatalog?.FindFile(fileId)?.title ?? displayName
-            : Definition?.title ?? displayName;
+        public string Title => documentOnly ? CampaignMissionController.Instance?.ContentCatalog?.FindFile(fileId)?.title
+            : Definition?.title;
         public string TargetLabel => documentOnly || string.IsNullOrWhiteSpace(Definition?.targetLabel)
             ? Title : Definition.targetLabel;
-        public string Instructions => Definition?.instructions ?? document;
-        public string[] Choices => Definition?.choices ?? choices;
-        public string[] SecondaryChoices => Definition?.secondaryChoices ?? secondaryChoices;
+        public string Instructions => Definition?.instructions;
+        public string[] Choices => Definition?.choices;
+        public string[] SecondaryChoices => Definition?.secondaryChoices;
         public bool CanInteract => CampaignMissionController.Instance != null
             && CampaignMissionController.Instance.State.phase == CampaignPhase.Exploring
             && (documentOnly

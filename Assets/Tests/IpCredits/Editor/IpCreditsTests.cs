@@ -12,6 +12,10 @@ namespace FPS.Tests.IpCredits
         private const string PlayerPrefab = "Assets/FPS/Features/Characters/Content/Players/Brimstone/BrimstonePlayer.prefab";
         private const BindingFlags InstancePrivate = BindingFlags.Instance | BindingFlags.NonPublic;
 
+        [OneTimeSetUp]
+        public void LoadTheme() => SelectedUiTheme.SetCurrent(
+            AssetDatabase.LoadAssetAtPath<SelectedUiTheme>("Assets/FPS/Features/UI/Content/Resources/HudSkin/SelectedTheme.asset"));
+
         [TestCase("Vandal", "Cinder AR", 0)]
         [TestCase("Classic", "Relay 9", -1)]
         [TestCase("Warden", "Sable DMR", 4)]

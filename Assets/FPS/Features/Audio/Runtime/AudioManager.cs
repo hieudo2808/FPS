@@ -8,6 +8,7 @@ namespace FPS
 {
     public class AudioManager : Singleton<AudioManager>
     {
+        [SerializeField] private GameAudioSettings audioSettings;
         [SerializeField] private AudioMixer audioMixer;
         [SerializeField] private AudioSource musicSource;
         [SerializeField] private AudioClip menuMusic;
@@ -68,8 +69,7 @@ namespace FPS
         // Nhạc nền chỉ chạy ở menu/lobby; vào gameplay thì dừng để nhường ambience/SFX.
         private void UpdateMusicForScene(string sceneName)
         {
-
-            bool wantsMusic = sceneName == "MainMenu" || sceneName == "LobbyScene";
+            bool wantsMusic = audioSettings.IsMenuScene(sceneName);
             if (wantsMusic)
             {
                 if (musicSource.clip != menuMusic || !musicSource.isPlaying)

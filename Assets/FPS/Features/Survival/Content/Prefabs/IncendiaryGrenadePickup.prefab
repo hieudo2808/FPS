@@ -98,14 +98,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.PickupItem
   ShowTopMostFoldoutHeaderGroup: 1
   pickupType: 4
-  ammoAmount: 30
-  ammoWeapon: {fileID: 0}
-  healthAmount: 25
   primaryWeaponId: 0
   displayName: IncendiaryGrenade
   itemAmount: 1
   reusable: 0
-  despawnDelay: 0
+  pickupClip: {fileID: 8300000, guid: 40d788c9287a811449236c486f4f878d, type: 3}
 --- !u!114 &486379015875773059
 MonoBehaviour:
   m_ObjectHideFlags: 0

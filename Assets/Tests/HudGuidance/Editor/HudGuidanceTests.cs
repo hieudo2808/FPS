@@ -1,5 +1,6 @@
 using System.Linq;
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
 
@@ -7,6 +8,9 @@ namespace FPS.Tests.HudGuidance
 {
     public sealed class HudGuidanceTests
     {
+        [OneTimeSetUp]
+        public void LoadTheme() => SelectedUiTheme.SetCurrent(
+            AssetDatabase.LoadAssetAtPath<SelectedUiTheme>("Assets/FPS/Features/UI/Content/Resources/HudSkin/SelectedTheme.asset"));
         [Test]
         public void PaperReader_AllowsGameplayUntilCoveredByAModalMenu()
         {

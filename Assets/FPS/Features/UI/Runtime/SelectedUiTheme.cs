@@ -1,4 +1,3 @@
-using System.Collections.Generic;
 using System;
 using TMPro;
 using UnityEngine.UI;
@@ -9,8 +8,8 @@ namespace FPS
     // Visual tokens for the nine approved campaign screens, independent of the menu skin.
     public sealed class SelectedUiTheme : ScriptableObject
     {
-        private static SelectedUiTheme current;
-        public static SelectedUiTheme Current => current != null ? current : current = Resources.Load<SelectedUiTheme>("HudSkin/SelectedTheme");
+        public static SelectedUiTheme Current { get; private set; }
+        public static void SetCurrent(SelectedUiTheme theme) => Current = theme;
         public Color Text = new Color32(243, 243, 243, 255);
         public Color Muted = new Color32(174, 178, 178, 255);
         public Color Accent = new Color32(233, 166, 76, 255);
@@ -34,6 +33,8 @@ namespace FPS
         public Font LegacyBody;
         public TMP_FontAsset BodyFont;
         public Sprite Panel, Tracker, Vitals, Loadout, ControlBezel, ManifestBezel, Module, Screen, Sidebar, NoticeSurface, HoldSurface, LockedSurface;
+        [Header("Journal and inventory icons")]
+        public Sprite KeyItemIcon, CompleteIcon, MissionIcon, LockedIcon;
 
         /// <summary>TMP material presets for HUD text: a soft drop shadow and a solid dark rim, per font material.</summary>
         [System.Serializable]
@@ -89,10 +90,9 @@ namespace FPS
         public const float MinimumReadableTextPixels = 16f;
     }
 
-    /// <summary>Selected licensed sprites shared by authored HUD and runtime inventory.</summary>
+    /// <summary>Shared HUD panel opacity preference.</summary>
     public static class HudSkin
     {
-        private static readonly Dictionary<string, Sprite> sprites = new();
         public const string PanelOpacityKey = "HudPanelOpacity";
         public static event Action<float> PanelOpacityChanged;
         public static float PanelOpacity => Mathf.Clamp01(PlayerPrefs.GetFloat(PanelOpacityKey, 1f));
@@ -113,15 +113,6 @@ namespace FPS
             var color = image.color;
             color.a = HighContrast.Enabled ? 1f : originalAlpha * opacity;
             image.color = color;
-        }
-
-        public static Sprite Get(string name)
-        {
-            if (sprites.TryGetValue(name, out var sprite) && sprite != null) return sprite;
-            sprite = Resources.Load<Sprite>("HudSkin/" + name);
-            if (sprite == null) throw new InvalidOperationException("Missing HUD skin sprite: " + name);
-            sprites[name] = sprite;
-            return sprite;
         }
     }
 }

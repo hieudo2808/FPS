@@ -1,4 +1,7 @@
 using UnityEngine;
+using System.Collections.Generic;
+using System;
+using Unity.Netcode;
 
 namespace FPS
 {
@@ -253,12 +256,6 @@ namespace FPS
             magazineAmmo += bulletsToReload;
         }
 
-        internal void SetCarriedAmmo(int magazine, int reserve)
-        {
-            magazineAmmo = magazine;
-            reserveAmmo = reserve;
-        }
-
         public bool CanReceiveAmmo(int amount, int capacity)
         {
             return amount > 0 && capacity >= reserveAmmo && amount <= capacity - reserveAmmo;
@@ -310,6 +307,446 @@ namespace FPS
             Stability = snapshot.stability;
             ResolvedFireSequence = snapshot.resolvedFireSequence;
             HasResolvedFireSequence = snapshot.hasResolvedFireSequence;
+        }
+    }
+
+    /// <summary>Host side: adds picked-up ammo and measures how much primary reserve is left.</summary>
+    public sealed class ServerAmmo
+    {
+        private readonly WeaponFireHandler handler;
+
+        public ServerAmmo(WeaponFireHandler handler) => this.handler = handler;
+
+        /// <summary>Gives a pack in the ammo type of the primary being carried.</summary>
+        internal bool AddPrimaryAmmoServer(int packSize)
+        {
+            WeaponData primary = handler.IsServer && handler.CanUseCombat() ? handler.Slots.GetWeapon(0)?.Data : null;
+            if (primary == null || !handler.Slots.GetServerState(0, true).AddReserveAmmo(primary.PackRounds(packSize))) return false;
+            handler.Publisher.PublishOwnerState(FireRejectReason.None, 0, handler.GetServerTick());
+            return true;
+        }
+
+        internal float GetPrimaryReserveFraction()
+        {
+            WeaponData data = handler.Slots.GetWeapon(0)?.Data;
+            if (data == null || data.ReserveCapacity <= 0) return 1f;
+            // A slot the server has not touched yet still holds its full starting load.
+            int reserve = handler.Slots.GetServerState(0, false)?.ReserveAmmo ?? data.ReserveCapacity;
+            return Mathf.Clamp01((float)reserve / data.ReserveCapacity);
+        }
+    }
+
+    /// <summary>Host side: starts a reload and advances it to the next ammo step.</summary>
+    public sealed class ServerReload
+    {
+        private readonly WeaponFireHandler handler;
+
+        public ServerReload(WeaponFireHandler handler) => this.handler = handler;
+
+        internal void Tick()
+        {
+            Weapon weapon = handler.Slots.GetCurrentWeaponAndEnsureServerState();
+            WeaponServerState state = handler.Slots.GetCurrentServerState(false);
+            if (weapon == null || weapon.Data == null || state == null || state.NextReloadEventTime < 0.0)
+                return;
+
+            double reloadDue = state.NextReloadEventTime;
+            if (reloadDue < 0.0 || handler.GetServerTime() < reloadDue)
+                return;
+
+            state.AdvanceReloadIfReady(weapon.Data, handler.GetServerTime());
+            handler.Publisher.PublishOwnerState(FireRejectReason.None, state.LastAcceptedFireSequence, handler.GetServerTick());
+        }
+
+        internal bool TryBeginServerReload()
+        {
+            if (!handler.CanUseCombat())
+            {
+                handler.Publisher.PublishOwnerState(FireRejectReason.Incapacitated, 0, handler.GetServerTick());
+                return false;
+            }
+
+            Weapon weapon = handler.Slots.GetCurrentWeaponAndEnsureServerState();
+            if (weapon == null || weapon.Data == null) return false;
+
+            WeaponServerState state = handler.Slots.GetCurrentServerState(true);
+            var infectionController = handler.ResolveInfection();
+            float timingMultiplier = infectionController != null
+                ? infectionController.ReloadSpeedMultiplier
+                : 1f;
+            bool accepted = state != null
+                && state.TryBeginReload(weapon.Data, handler.GetServerTime(), timingMultiplier);
+            if (accepted)
+            {
+                handler.Requests.CancelWaiting();
+                infectionController?.CancelActiveTreatmentServer();
+            }
+            handler.Publisher.PublishOwnerState(FireRejectReason.None, state?.LastAcceptedFireSequence ?? 0, handler.GetServerTick());
+            return accepted;
+        }
+    }
+
+    /// <summary>Host side: the ammo, reload and equip state of each weapon slot, and the weapon in it.</summary>
+    public sealed class ServerWeaponSlots
+    {
+        private readonly WeaponFireHandler handler;
+        private readonly Dictionary<int, WeaponServerState> serverStates = new();
+
+        public ServerWeaponSlots(WeaponFireHandler handler) => this.handler = handler;
+
+        internal WeaponServerState GetCurrentServerState(bool initialize)
+        {
+            handler.ResolveWeapons();
+
+            int slot = handler.weaponManager != null ? handler.weaponManager.CurrentWeaponIndex : 0;
+            return GetServerState(slot, initialize);
+        }
+
+        internal WeaponServerState GetServerState(int slot, bool initialize)
+        {
+            if (!serverStates.TryGetValue(slot, out WeaponServerState state))
+            {
+                if (!initialize)
+                    return null;
+
+                state = new WeaponServerState();
+                serverStates.Add(slot, state);
+            }
+
+            if (initialize)
+            {
+                Weapon weapon = GetWeapon(slot);
+                if (weapon != null && weapon.Data != null)
+                    state.EnsureInitialized(weapon.GetEntityId().GetHashCode(), weapon.Data);
+            }
+
+            return state;
+        }
+
+        internal Weapon GetCurrentWeaponAndEnsureServerState()
+        {
+            Weapon weapon = GetCurrentWeapon();
+            if (weapon == null || weapon.Data == null)
+                return null;
+
+            GetCurrentServerState(true)?.EnsureInitialized(weapon.GetEntityId().GetHashCode(), weapon.Data);
+            return weapon;
+        }
+
+        internal Weapon GetCurrentWeapon()
+        {
+            handler.ResolveWeapons();
+
+            if (handler.weaponManager == null || handler.weaponManager.WeaponCount == 0)
+                return null;
+
+            GameObject currentWeaponGo = handler.weaponManager.CurrentWeapon;
+            return currentWeaponGo != null ? currentWeaponGo.GetComponent<Weapon>() : null;
+        }
+
+        internal Weapon GetWeapon(int slot)
+        {
+            handler.ResolveWeapons();
+            return handler.weaponManager != null ? handler.weaponManager.GetWeapon(slot) : null;
+        }
+
+        internal void BeginEquipForSlot(int slotIndex, bool beginEquip)
+        {
+            Weapon weapon = GetWeapon(slotIndex);
+            WeaponServerState state = GetServerState(slotIndex, weapon != null);
+            if (beginEquip && weapon != null && weapon.Data != null && state != null)
+                state.BeginEquip(weapon.Data, handler.GetServerTime());
+        }
+
+        internal void Remove(int slot) => serverStates.Remove(slot);
+
+        internal void CancelTransientActions()
+        {
+            foreach (WeaponServerState state in serverStates.Values)
+                state?.CancelTransientActions();
+        }
+
+        internal WeaponRuntimeSnapshot CaptureWeaponSnapshot(int slotIndex)
+        {
+            Weapon weapon = GetWeapon(slotIndex);
+            WeaponServerState state = GetServerState(slotIndex, weapon != null);
+            return state != null
+                ? state.Capture((byte)Mathf.Clamp(slotIndex, 0, byte.MaxValue), weapon != null ? weapon.Data : null)
+                : default;
+        }
+
+        internal void RestoreSlot(WeaponRuntimeSnapshot snapshot)
+        {
+            int slot = snapshot.slotIndex;
+            Weapon weapon = GetWeapon(slot);
+            if (weapon == null)
+                return;
+
+            WeaponServerState state = GetServerState(slot, false);
+            if (state == null)
+            {
+                state = new WeaponServerState();
+                serverStates[slot] = state;
+            }
+
+            // Unity 6000.5 removed the legacy instance-ID API; entity IDs remain stable for this runtime state key.
+            state.Restore(snapshot, weapon.GetEntityId().GetHashCode());
+            state.CompleteReloadIfReady(weapon.Data, handler.GetServerTime());
+        }
+    }
+
+    /// <summary>Host side: checks each fire request and holds those that arrive before the weapon is ready.</summary>
+    public sealed class FireRequestQueue
+    {
+        private struct DeferredShot
+        {
+            public FireCommand command;
+            public ulong sender;
+            public Weapon weapon;
+            public Vector3 origin, direction;
+            public bool aimed;
+            public WeaponStabilityContext context;
+            public double rewind;
+            public FireRejectReason rejected;
+            public int tick;
+        }
+
+        private readonly WeaponFireHandler handler;
+        private readonly Queue<DeferredShot> waiting = new();
+        private ushort lastWaitingSequence;
+        private double lastWaitingDue;
+        private readonly FireRequestBudget budget = new();
+
+        public FireRequestQueue(WeaponFireHandler handler) => this.handler = handler;
+
+        internal bool TryProcessRuntimeFire(FireCommand command, ulong senderClientId)
+        {
+            if (senderClientId != handler.OwnerClientId)
+            {
+                handler.Publisher.PublishFireResult(FireRejectReason.NotOwner, command.sequence, handler.GetServerTick());
+                return false;
+            }
+
+            Weapon weapon = handler.Slots.GetCurrentWeaponAndEnsureServerState();
+            int currentSlot = handler.weaponManager != null ? handler.weaponManager.CurrentWeaponIndex : 0;
+            if (weapon == null || weapon.Data == null || command.weaponSlot != currentSlot)
+            {
+                handler.Publisher.PublishFireResult(FireRejectReason.WrongWeapon, command.sequence, handler.GetServerTick());
+                return false;
+            }
+
+            // Reliable requests are ordered. Never acknowledge a later request ahead of a held one.
+            double raw = LagCompensationManager.GetServerTime();
+            double receivedAt = LagCompensationManager.ReceiveTime(raw,
+                NetworkUpdateLoop.UpdateStage == NetworkUpdateStage.EarlyUpdate && !handler.IsOwner,
+                Time.unscaledDeltaTime);
+            double now = handler.GetServerTime() + (receivedAt - raw);
+            if (waiting.Count > 0)
+            {
+                if (!NetworkSequence.IsNewer(command.sequence, lastWaitingSequence)) return false;
+                ResolveWaiting(now);
+            }
+
+            // Sequences belong to a weapon slot, even when combat is interrupted.
+            if (!handler.CanUseCombat())
+            {
+                Reject(FireRejectReason.Incapacitated, command, handler.GetServerTick());
+                return false;
+            }
+
+            WeaponServerState state = handler.Slots.GetCurrentServerState(true);
+            if (state == null || !state.CanAcceptFireSequence(command.sequence))
+            {
+                Reject(FireRejectReason.DuplicateSequence, command, handler.GetServerTick());
+                return false;
+            }
+
+            if (state.IsEquipping(now))
+            {
+                Reject(FireRejectReason.Equipping, command, handler.GetServerTick());
+                return false;
+            }
+
+            if (!budget.TryConsume(weapon.Data, receivedAt))
+            {
+                Reject(FireRejectReason.RequestLimit, command, handler.GetServerTick());
+                return false;
+            }
+
+            if (!NetworkMatchStateManager.IsGameplayActive)
+            {
+                Reject(FireRejectReason.MatchBlocked, command, handler.GetServerTick());
+                return false;
+            }
+
+            PlayerMovement movement = handler.GetComponent<PlayerMovement>();
+            if (movement == null || !movement.TryBuildServerAim(
+                    command.inputTick,
+                    command.inputSequence,
+                    out Vector3 origin,
+                    out Vector3 direction,
+                    out bool aimed, out WeaponStabilityContext stabilityContext))
+            {
+                Reject(FireRejectReason.InvalidAim, command, handler.GetServerTick());
+                return false;
+            }
+
+            double rttSeconds = 0.0;
+            if (handler.NetworkManager != null && handler.NetworkManager.IsListening && handler.NetworkManager.NetworkConfig.NetworkTransport != null)
+                rttSeconds = handler.NetworkManager.NetworkConfig.NetworkTransport.GetCurrentRtt(senderClientId) / 1000.0;
+
+            int tickRate = handler.NetworkManager != null && handler.NetworkManager.NetworkConfig.TickRate > 0
+                ? (int)handler.NetworkManager.NetworkConfig.TickRate : NetworkGameplayPolicy.SimulationHz;
+            int tick = (int)Math.Floor(receivedAt * tickRate);
+            if (!LagCompensationManager.TryResolveRewindTime(receivedAt, tick, command.estimatedServerTick,
+                    tickRate, rttSeconds, out double rewindTime) || command.estimatedServerTick <= 0)
+            {
+                var reason = command.estimatedServerTick > tick ? FireRejectReason.FutureTick : FireRejectReason.StaleTick;
+                Reject(reason, command, tick);
+                return false;
+            }
+
+            var shot = new DeferredShot
+            {
+                command = command, sender = senderClientId, weapon = weapon, origin = origin, direction = direction,
+                aimed = aimed, context = stabilityContext, rewind = rewindTime
+            };
+            double due = waiting.Count > 0 ? lastWaitingDue + weapon.Data.FireInterval : state.NextAllowedFireTime;
+            if (!handler.IsOwner && state.MagazineAmmo > 0 && !state.IsReloading(now) && WeaponFireClock.CanWait(now, due))
+            {
+                Hold(shot);
+                lastWaitingDue = due;
+                DirectorTrace.Receiver?.Invoke($"wait,{tick},{senderClientId},{command.sequence},{(due-now)*1000:F3}");
+                return false;
+            }
+            if (waiting.Count > 0)
+            {
+                Reject(FireRejectReason.CooldownOrAmmo, command, tick);
+                return false;
+            }
+            return CompleteShot(shot, now, tick);
+        }
+
+        private void Hold(DeferredShot shot)
+        {
+            waiting.Enqueue(shot);
+            lastWaitingSequence = shot.command.sequence;
+        }
+
+        // A result also resolves every earlier shot, so it must wait behind the held ones.
+        private void Reject(FireRejectReason reason, FireCommand command, int tick)
+        {
+            if (waiting.Count > 0) Hold(new DeferredShot { command = command, rejected = reason, tick = tick });
+            else handler.Publisher.PublishFireResult(reason, command.sequence, tick);
+        }
+
+        internal void Tick()
+        {
+            if (waiting.Count > 0) ResolveWaiting(handler.GetServerTime());
+        }
+
+        internal void Clear() => waiting.Clear();
+
+        internal void CancelWaitingForSlot(int slot)
+        {
+            if (waiting.Count > 0 && waiting.Peek().command.weaponSlot == slot) CancelWaiting();
+        }
+
+        internal void CancelWaiting()
+        {
+            if (waiting.Count == 0) return;
+            int slot = waiting.Peek().command.weaponSlot;
+            waiting.Clear();
+            handler.Slots.GetServerState(slot, false)?.RecordFireResult(lastWaitingSequence);
+            handler.Publisher.PublishOwnerState(FireRejectReason.Superseded, lastWaitingSequence, handler.GetServerTick());
+            DirectorTrace.Receiver?.Invoke($"result,{handler.GetServerTick()},{handler.OwnerClientId},{lastWaitingSequence},Superseded");
+        }
+
+        private void ResolveWaiting(double now)
+        {
+            while (waiting.Count > 0)
+            {
+                var shot = waiting.Peek();
+                if (shot.rejected != FireRejectReason.None)
+                {
+                    waiting.Dequeue();
+                    handler.Publisher.PublishFireResult(shot.rejected, shot.command.sequence, shot.tick);
+                    continue;
+                }
+                if (shot.sender != handler.OwnerClientId || shot.weapon == null || shot.weapon != handler.Slots.GetCurrentWeapon()
+                    || !handler.CanUseCombat() || !NetworkMatchStateManager.IsGameplayActive)
+                {
+                    CancelWaiting();
+                    return;
+                }
+                if (now < (handler.Slots.GetCurrentServerState(false)?.NextAllowedFireTime ?? 0d)) return;
+                waiting.Dequeue();
+                CompleteShot(shot, now, handler.GetServerTick());
+            }
+        }
+
+        private bool CompleteShot(DeferredShot shot, double now, int tick)
+        {
+            var state = handler.Slots.GetCurrentServerState(false);
+            // Holding a shot must not let it look back further than the window.
+            double rewind = Math.Max(shot.rewind,
+                LagCompensationManager.GetServerTime() - NetworkHardeningRuntime.Current.MaxRewindSeconds);
+            bool accepted = handler.Shots.TryProcessFireServer(shot.origin, shot.direction, now, rewind,
+                shot.command.sequence, shot.sender, shot.aimed, shot.context, shot.command.continuousAuto);
+            var result = accepted ? FireRejectReason.None : state?.MagazineAmmo == 0 ? FireRejectReason.EmptyMagazine
+                : state?.IsReloading(now) == true ? FireRejectReason.Reloading : FireRejectReason.CooldownOrAmmo;
+            handler.Publisher.PublishFireResult(result, shot.command.sequence, tick);
+            return accepted;
+        }
+    }
+
+    public struct FireCommand : INetworkSerializable
+    {
+        public ushort sequence;
+        public int inputTick;
+        public int estimatedServerTick;
+        public uint inputSequence;
+        public byte weaponSlot;
+        public bool continuousAuto;
+
+        public void NetworkSerialize<T>(BufferSerializer<T> serializer) where T : IReaderWriter
+        {
+            serializer.SerializeValue(ref sequence);
+            serializer.SerializeValue(ref inputTick);
+            serializer.SerializeValue(ref estimatedServerTick);
+            serializer.SerializeValue(ref inputSequence);
+            serializer.SerializeValue(ref weaponSlot);
+            serializer.SerializeValue(ref continuousAuto);
+        }
+    }
+
+    /// <summary>Limits how many fire requests a client may send in one second.</summary>
+    public sealed class FireRequestBudget
+    {
+        private readonly double[] recentFireRequests = new double[64];
+        private int fireRequestHead;
+        private int fireRequestCount;
+
+        public bool TryConsume(WeaponData weaponData, double now)
+        {
+            while (fireRequestCount > 0
+                && now - recentFireRequests[fireRequestHead] >= 1.0)
+            {
+                fireRequestHead = (fireRequestHead + 1) % recentFireRequests.Length;
+                fireRequestCount--;
+            }
+
+            float interval = weaponData != null ? weaponData.FireInterval : 0.001f;
+            int burstAllowance = weaponData != null ? 6 : 4;
+            int allowedPerSecond = Mathf.Clamp(Mathf.CeilToInt(1.5f / interval) + burstAllowance,
+                15, recentFireRequests.Length);
+            if (fireRequestCount >= allowedPerSecond)
+                return false;
+
+            int tail = (fireRequestHead + fireRequestCount) % recentFireRequests.Length;
+            recentFireRequests[tail] = now;
+            fireRequestCount++;
+            return true;
         }
     }
 }

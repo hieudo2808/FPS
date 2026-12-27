@@ -626,10 +626,11 @@ namespace FPS.QaPlaytest
                         specialLog = new List<string>();
                         registry.OnSpecialSpawned += g => specialLog.Add($"t={Time.time:0} {g.name} dist={Vector3.Distance(g.transform.position, Subject().transform.position):0} phase={AIDirector.Instance.AdaptivePhase}");
                     }
-                    res.events.Add($"now t={Time.time:0} phase={AIDirector.Instance.AdaptivePhase} alive={AIDirector.Instance.ZombiesAlive} overdue={registry.SpecialOverdue}"
+                    res.events.Add($"now t={Time.time:0} phase={AIDirector.Instance.AdaptivePhase} alive={AIDirector.Instance.ZombiesAlive} overdue={registry.SpecialOverdue} can={registry.CanSpawnSpecial()} run={AIDirector.Instance.RunState} chapter={CampaignMissionController.Instance.State.chapter}"
                         + string.Concat(FindObjectsByType<SpecialInfectedBase>().Where(x => x.isActiveAndEnabled).Select(x => $" living {x.Type} dist={Vector3.Distance(x.transform.position, Subject().transform.position):0}")));
                     res.events.AddRange(specialLog); break;
                 }
+                case "difficulty": DifficultyManager.Instance.CurrentDifficulty.Value = (DifficultyLevel)(int)c.x; res.events.Add($"difficulty {DifficultyManager.Instance.CurrentDifficulty.Value}"); break;
                 case "speed": Time.timeScale = Mathf.Clamp(c.x <= 0 ? 1f : c.x, .25f, 4f); res.events.Add($"timeScale {Time.timeScale}"); break;
                 // The local player, or with x = 1 the first teammate.
                 case "trace": // Writes the server's verdict on every shot to <out>/fire.txt.
@@ -736,7 +737,7 @@ namespace FPS.QaPlaytest
                         var face = aimPoint - spot; face.y = 0;
                         ph.RelocateCampaign(spot, face.sqrMagnitude > .01f ? Quaternion.LookRotation(face) : ph.transform.rotation);
                         StartCoroutine(AimAt(ph, aimPoint));
-                        res.events.Add($"goto {target.objectiveId} '{target.displayName}' stand=({spot.x:0.0},{spot.y:0.0},{spot.z:0.0}) aim=({aimPoint.x:0.0},{aimPoint.y:0.0},{aimPoint.z:0.0})"); break;
+                        res.events.Add($"goto {target.objectiveId} '{target.Title}' stand=({spot.x:0.0},{spot.y:0.0},{spot.z:0.0}) aim=({aimPoint.x:0.0},{aimPoint.y:0.0},{aimPoint.z:0.0})"); break;
                     }
                     res.events.Add("goto: no reachable stand point, falling back to 1.2 m");
                     Vector3 tp = target.TargetPosition, from = ph.transform.position - tp; from.y = 0;
@@ -746,7 +747,7 @@ namespace FPS.QaPlaytest
                     else stand.y = ph.transform.position.y;
                     var look = tp - stand; look.y = 0;
                     ph.RelocateCampaign(stand, look.sqrMagnitude > .01f ? Quaternion.LookRotation(look) : ph.transform.rotation);
-                    res.events.Add($"goto {target.objectiveId} '{target.displayName}'"); break;
+                    res.events.Add($"goto {target.objectiveId} '{target.Title}'"); break;
                 }
                 case "idoor":
                 {
@@ -775,7 +776,7 @@ namespace FPS.QaPlaytest
                 {
                     var target = TrackedTarget(ph, 6f); if (!target) { res.ok = false; res.error = "no open objective target within 6 m"; return res; }
                     target.Interact(ph.NetworkObject);
-                    res.events.Add($"interact {target.objectiveId} '{target.displayName}'"); break;
+                    res.events.Add($"interact {target.objectiveId} '{target.Title}'"); break;
                 }
                 default: res.ok = false; res.error = "mode: god_on | god_off | heal | nudge (x right, y up, z forward metres) | goto | interact | speed N (game time scale, 1-4) | kill [radius m] | tank | tank_skip | board | prepare | audit | drop_net"; return res;
             }

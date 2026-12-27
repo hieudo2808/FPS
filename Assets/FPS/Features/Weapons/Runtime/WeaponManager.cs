@@ -290,4 +290,307 @@ namespace FPS
             return -1;
         }
     }
+
+    /// <summary>The components of the player holding a weapon, resolved from the weapon's parents.</summary>
+    public sealed class WeaponOwnerLinks
+    {
+        private readonly Component weapon;
+        private WeaponManager manager;
+        private PlayerHealth health;
+        private SurvivalInventory inventory;
+
+        public WeaponOwnerLinks(Component weapon) => this.weapon = weapon;
+
+        public WeaponFireHandler FireHandler { get; private set; }
+        public RecoilController Recoil { get; private set; }
+        public PlayerInfectionController Infection { get; private set; }
+        public MouseMovement Mouse { get; private set; }
+        public Camera WorldCamera { get; private set; }
+        public Camera WeaponCamera { get; private set; }
+
+        public WeaponManager Manager
+        {
+            get
+            {
+                if (manager == null) manager = weapon.GetComponentInParent<WeaponManager>();
+                return manager;
+            }
+        }
+
+        public WeaponAudio Audio => Manager != null ? Manager.Audio : null;
+
+        public double PresentationTime =>
+            GameplayClock.Now(FireHandler != null ? FireHandler.NetworkManager : null);
+
+        public void BindWorldCamera(Camera camera) => WorldCamera = camera;
+
+        public void Refresh()
+        {
+            Recoil = weapon.GetComponentInParent<RecoilController>();
+            FireHandler = weapon.GetComponentInParent<WeaponFireHandler>();
+            manager = weapon.GetComponentInParent<WeaponManager>();
+            health = weapon.GetComponentInParent<PlayerHealth>();
+            inventory = weapon.GetComponentInParent<SurvivalInventory>();
+            Infection = weapon.GetComponentInParent<PlayerInfectionController>();
+            Mouse = weapon.GetComponentInParent<MouseMovement>();
+            if (WorldCamera == null)
+                WorldCamera = Mouse != null ? Mouse.BodyCam : null;
+            WeaponCamera = Mouse != null ? Mouse.WeaponCam : null;
+        }
+
+        public bool CanUseWeapon(WeaponData data)
+        {
+            if (health == null)
+                health = weapon.GetComponentInParent<PlayerHealth>();
+            if (inventory == null)
+                inventory = weapon.GetComponentInParent<SurvivalInventory>();
+            return health != null && health.CanUseWeapon(data)
+                && (inventory == null || !inventory.BlocksWeapon);
+        }
+
+        public Camera ResolveActiveWorldCamera()
+        {
+            if (WorldCamera != null && WorldCamera.isActiveAndEnabled)
+                return WorldCamera;
+
+            if (Mouse == null)
+                Mouse = weapon.GetComponentInParent<MouseMovement>();
+            WorldCamera = Mouse != null ? Mouse.BodyCam : null;
+            return WorldCamera != null && WorldCamera.isActiveAndEnabled ? WorldCamera : null;
+        }
+    }
+
+    /// <summary>The weapon objects this player carries: finds, binds and shows them.</summary>
+    public sealed class WeaponRack
+    {
+        private readonly WeaponManager manager;
+
+        public WeaponRack(WeaponManager manager) => this.manager = manager;
+
+        internal Weapon GetWeapon(int slotIndex)
+        {
+            if (manager.weapons == null || slotIndex < 0 || slotIndex >= manager.weapons.Count)
+                return null;
+
+            return manager.weapons[slotIndex] != null ? manager.weapons[slotIndex].GetComponent<Weapon>() : null;
+        }
+
+        internal void AddWeapon(GameObject newWeapon)
+        {
+            if (manager.weapons == null)
+                manager.weapons = new List<GameObject>();
+
+            if (manager.weapons.Count < manager.maxWeaponSlots)
+                manager.weapons.Add(newWeapon);
+        }
+
+        internal IEnumerable<GameObject> EnumerateConfiguredWeapons()
+        {
+            var seen = new HashSet<GameObject>();
+            if (manager.weapons != null)
+            {
+                foreach (GameObject weapon in manager.weapons)
+                    if (weapon != null && seen.Add(weapon))
+                        yield return weapon;
+            }
+            if (manager.primaryWeaponCandidates == null)
+                yield break;
+            foreach (PrimaryWeaponCandidate candidate in manager.primaryWeaponCandidates)
+            {
+                GameObject weapon = candidate?.WeaponObject;
+                if (weapon != null && seen.Add(weapon))
+                    yield return weapon;
+            }
+        }
+
+        internal void ApplyOwnerStateToWeapons()
+        {
+            foreach (GameObject weaponObj in EnumerateConfiguredWeapons())
+            {
+                if (weaponObj == null)
+                    continue;
+
+                var weapon = weaponObj.GetComponent<Weapon>();
+                if (weapon != null)
+                {
+                    weapon.BindFirstPersonPresentation(manager.GetComponent<MouseMovement>()?.BodyCam, manager.firstPersonArmsAnimator);
+                    weapon.SetOwner(manager.IsOwner);
+                }
+            }
+        }
+
+        internal void BindFirstPersonPresentation()
+        {
+            Camera bodyCamera = manager.GetComponent<MouseMovement>()?.BodyCam;
+            foreach (GameObject weaponObject in EnumerateConfiguredWeapons())
+                weaponObject?.GetComponent<Weapon>()?.BindFirstPersonPresentation(bodyCamera, manager.firstPersonArmsAnimator);
+        }
+
+        internal void UpdateWeaponVisibility(int index)
+        {
+            if (manager.weapons == null) return;
+
+            if (manager.primaryWeaponCandidates != null)
+            {
+                foreach (PrimaryWeaponCandidate candidate in manager.primaryWeaponCandidates)
+                    if (candidate?.WeaponObject != null && candidate.WeaponObject != manager.CurrentWeapon)
+                        candidate.WeaponObject.SetActive(false);
+            }
+
+            for (int i = 0; i < manager.weapons.Count; i++)
+            {
+                if (manager.weapons[i] == null)
+                    continue;
+
+                manager.weapons[i].SetActive(i == index);
+            }
+
+            // Bind renderers and the animation profile only after the new object is active.
+            manager.GetComponent<PlayerVisibilityController>()?.RefreshWeaponPresentation(index);
+            if (manager.IsOwner && HUDManager.HasInstance)
+                HUDManager.Instance.UpdateWeaponUI();
+        }
+    }
+
+    /// <summary>Chooses the primary weapon: the starting one, pickups, swaps and restored saves.</summary>
+    public sealed class PrimaryWeaponSelector
+    {
+        private readonly WeaponManager manager;
+        private const int PrimarySlotIndex = 0;
+        private bool primaryWeaponSelectionPrepared;
+
+        public PrimaryWeaponSelector(WeaponManager manager) => this.manager = manager;
+
+        internal void SelectInitial()
+        {
+            // The server chooses the prefab's loadout; clients use the replicated
+            // value so a late join never replaces an already selected primary.
+            if (manager.IsServer && !primaryWeaponSelectionPrepared
+                && TryGetPrimaryCandidate(manager.defaultPrimaryWeapon, out GameObject initialPrimary)
+                && initialPrimary.GetComponent<Weapon>()?.Data != null)
+            {
+                manager.networkedPrimaryWeapon.Value = manager.defaultPrimaryWeapon;
+            }
+        }
+
+        // Every pickup is a new weapon with its own full magazine and reserve, whatever was carried before. Slot switches and
+        // snapshot restore never pass through this path. A same-ID pickup does not trigger NetworkVariable.OnValueChanged.
+        internal bool TryPickUpPrimaryServer(PrimaryWeaponId weaponId)
+        {
+            if (!manager.IsServer || !TryGetPrimaryCandidate(weaponId, out var candidate)
+                || !candidate.TryGetComponent(out Weapon weapon) || weapon.Data == null
+                || !manager.TryGetComponent(out WeaponFireHandler handler)) return false;
+
+            if (manager.networkedPrimaryWeapon.Value == weaponId)
+            {
+                handler.HandleServerPrimaryWeaponReplaced(manager.CurrentWeaponIndex == PrimarySlotIndex);
+                manager.ReportCurrentWeaponTelemetry();
+                return true;
+            }
+            return TryReplacePrimaryWeaponServer(weaponId);
+        }
+
+        internal bool TryReplacePrimaryWeaponServer(PrimaryWeaponId weaponId)
+        {
+            if (manager.IsSpawned && !manager.IsServer) return false;
+            PrimaryWeaponId previous = manager.networkedPrimaryWeapon.Value;
+            if (!TryGetPrimaryCandidate(weaponId, out GameObject candidate) || candidate == null
+                || candidate.GetComponent<Weapon>()?.Data == null) return false;
+
+            // Snapshot restoration may run in a sibling's OnNetworkSpawn before
+            // this manager. Preserve that selection instead of applying defaults.
+            primaryWeaponSelectionPrepared = true;
+            if (previous == weaponId && manager.Rack.GetWeapon(PrimarySlotIndex) == candidate)
+                return true;
+
+            manager.networkedPrimaryWeapon.Value = weaponId;
+            if (!manager.networkCallbacksRegistered)
+                OnPrimaryWeaponChanged(previous, weaponId);
+            return true;
+        }
+
+        internal void RestorePrimaryWeaponServer(PrimaryWeaponId weaponId)
+        {
+            if (manager.IsSpawned && !manager.IsServer)
+                return;
+
+            if (!TryReplacePrimaryWeaponServer(weaponId))
+                TryReplacePrimaryWeaponServer(PrimaryWeaponId.Vandal);
+        }
+
+        internal bool TryGetPrimaryCandidate(PrimaryWeaponId weaponId, out GameObject weaponObject)
+        {
+            if (manager.primaryWeaponCandidates != null)
+            {
+                foreach (PrimaryWeaponCandidate candidate in manager.primaryWeaponCandidates)
+                {
+                    if (candidate != null && candidate.Id == weaponId)
+                    {
+                        weaponObject = candidate.WeaponObject;
+                        return weaponObject != null;
+                    }
+                }
+            }
+
+            weaponObject = null;
+            return false;
+        }
+
+        internal void OnPrimaryWeaponChanged(PrimaryWeaponId previous, PrimaryWeaponId current)
+        {
+            if (!ApplyPrimaryWeapon(current))
+                return;
+
+            bool primaryIsEquipped = manager.CurrentWeaponIndex == PrimarySlotIndex;
+            if (primaryIsEquipped)
+                manager.RefreshEquippedWeapon();
+            else if (manager.IsOwner && HUDManager.HasInstance)
+                HUDManager.Instance.UpdateWeaponUI();
+            // Reset the old pose before publishing Equip: the host applies the
+            // NetworkVariable callback synchronously during this publication.
+            if (manager.IsServer)
+                manager.GetComponent<WeaponFireHandler>()?.HandleServerPrimaryWeaponReplaced(primaryIsEquipped);
+            manager.ReportCurrentWeaponTelemetry();
+        }
+
+        internal bool ApplyPrimaryWeapon(PrimaryWeaponId weaponId)
+        {
+            if (!TryGetPrimaryCandidate(weaponId, out GameObject selected))
+                return false;
+            if (manager.weapons == null)
+                manager.weapons = new List<GameObject>();
+            while (manager.weapons.Count <= PrimarySlotIndex)
+                manager.weapons.Add(null);
+
+            manager.weapons[PrimarySlotIndex] = selected;
+            Weapon weapon = selected.GetComponent<Weapon>();
+            weapon?.BindFirstPersonPresentation(manager.GetComponent<MouseMovement>()?.BodyCam, manager.firstPersonArmsAnimator);
+            // SetOwner also switches the shared arms layer. Never change the sidearm pose
+            // when replacing the holstered primary (ownership is bound at spawn).
+            if (manager.CurrentWeaponIndex == PrimarySlotIndex)
+                weapon?.SetOwner(manager.IsOwner);
+            if (!manager.IsSpawned)
+                manager.Rack.UpdateWeaponVisibility(manager.CurrentWeaponIndex);
+            return true;
+        }
+    }
+
+    public enum PrimaryWeaponId : byte
+    {
+        Vandal,
+        Operator,
+        Odin,
+        Bucky,
+        Warden
+    }
+
+    [Serializable]
+    public sealed class PrimaryWeaponCandidate
+    {
+        [SerializeField] private PrimaryWeaponId id;
+        [SerializeField] private GameObject weaponObject;
+
+        public PrimaryWeaponId Id => id;
+        public GameObject WeaponObject => weaponObject;
+    }
 }

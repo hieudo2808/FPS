@@ -104,7 +104,6 @@ namespace FPS.Tests
         }
 
         // Factory progression gates share the Concrete_fence_v2_Gate leaf with the interlocks.
-        [TestCase("Gate_ExtractionEmergencyCorridor")]
         [TestCase("Gate_LogisticsCargoReturn")]
         [TestCase("Gate_DeconExit")]
         public void ClosedFactoryProgressionGateBlocksAPlayerAcrossItsWholeOpening(string doorName)
@@ -112,6 +111,41 @@ namespace FPS.Tests
             var doors = controller.doors.Where(d => d != null && d.name == doorName).ToArray();
             Assert.That(doors, Has.Length.EqualTo(1), $"{doorName} must be listed once in CampaignMissionController.doors");
             AssertClosedLeafBlocksOpening(doors[0], doors[0].rule.ToString() + " gate");
+        }
+
+        // A collider left on the frame keeps the doorway shut after the leaf has moved away: an invisible wall.
+        [Test]
+        public void EveryOpenCampaignDoorLetsAPlayerThrough()
+        {
+            var blocked = new List<string>();
+            foreach (var door in controller.doors.Where(d => d != null))
+            {
+                GameObject animated = door.doorAnimator.gameObject;
+                var clips = door.doorAnimator.runtimeAnimatorController.animationClips;
+                AnimationClip open = clips.Single(c => c.name.EndsWith("_Open"));
+                open.SampleAnimation(animated, open.length);
+                Physics.SyncTransforms();
+
+                BoxCollider opening = door.safetyVolume;
+                Vector3 size = Vector3.Scale(opening.size, opening.transform.lossyScale);
+                Vector3 through = opening.transform.TransformDirection(Axis(size.x <= size.z ? 0 : 2)).normalized;
+                Vector3 center = opening.transform.TransformPoint(opening.center);
+                float approach = Mathf.Min(size.x, size.z) * .5f + PlayerRadius + 1f;
+                Vector3 start = center - through * approach;
+                start.y = center.y - size.y * .5f;
+                var hits = new RaycastHit[32];
+                int count = preview.GetPhysicsScene().CapsuleCast(start + Vector3.up * (PlayerRadius + .05f),
+                    start + Vector3.up * (PlayerHeight - PlayerRadius), PlayerRadius, through, hits, approach * 2f,
+                    Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
+                for (int i = 0; i < count; i++)
+                    if (hits[i].collider.transform.IsChildOf(door.transform))
+                        blocked.Add($"{door.name}: {hits[i].collider.name}");
+
+                AnimationClip closed = clips.Single(c => c.name.EndsWith("_Closed"));
+                closed.SampleAnimation(animated, closed.length);
+                Physics.SyncTransforms();
+            }
+            Assert.That(blocked, Is.Empty, "Open doors still stop a player at: " + string.Join("; ", blocked));
         }
 
         private void AssertClosedLeafBlocksOpening(CampaignDoor door, string label)

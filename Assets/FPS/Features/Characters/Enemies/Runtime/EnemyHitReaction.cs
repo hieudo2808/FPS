@@ -306,4 +306,256 @@ namespace FPS
 
         public static sbyte QuantizeCentimetres(float metres) => (sbyte)Mathf.Clamp(Mathf.RoundToInt(metres * 100f), -127, 127);
     }
+
+    /// <summary>Drives the animator and plays sounds at the body.</summary>
+    public sealed class EnemyPresentation
+    {
+        private readonly EnemyAI ai;
+
+        public EnemyPresentation(EnemyAI ai) => this.ai = ai;
+
+        public static readonly int AnimSpeed = Animator.StringToHash("Speed");
+        public static readonly int AnimLocomotionRate = Animator.StringToHash("LocomotionRate");
+        public static readonly int AnimAttack = Animator.StringToHash("Attack");
+        public static readonly int AnimDead = Animator.StringToHash("Die");
+        public static readonly int DeathStateHash = Animator.StringToHash("Death");
+
+        /// <summary>Animator layer that swings the upper body while the base layer keeps the legs running.</summary>
+        public const string AttackLayer = "Attack";
+        private static readonly int EmptyStateHash = Animator.StringToHash("Empty");
+
+        /// <summary>Movement speed last shown on the server, also published to clients.</summary>
+        public float Speed { get; private set; }
+
+        public void ShowMovement(float speed)
+        {
+            Speed = speed;
+            SetFloat(AnimSpeed, speed, 0.08f, Time.deltaTime);
+            SetFloat(AnimLocomotionRate, ai.LocomotionCalibration.ResolvePlaybackRate(speed), 0.08f, Time.deltaTime);
+        }
+
+        public void Reset() => Speed = 0f;
+
+        public void SetTrigger(int triggerHash)
+        {
+            // UnityEngine.Object can be a CLR-non-null destroyed/missing reference.
+            // Use Unity's overloaded null check instead of the null-conditional operator.
+            if (ai.BodyAnimator != null)
+                ai.BodyAnimator.SetTrigger(triggerHash);
+        }
+
+        /// <summary>Drops the upper-body swing. The legs keep whatever the base layer is doing.</summary>
+        public void CancelAttack()
+        {
+            Animator body = ai.BodyAnimator;
+            if (body == null) return;
+            body.ResetTrigger(AnimAttack);
+            int layer = body.GetLayerIndex(AttackLayer);
+            if (layer >= 0) body.CrossFadeInFixedTime(EmptyStateHash, 0.12f, layer);
+        }
+
+        public void SetFloat(
+            int parameterHash,
+            float value,
+            float dampTime = 0f,
+            float deltaTime = 0f)
+        {
+            if (ai.BodyAnimator == null)
+                return;
+
+            if (dampTime > 0f)
+                ai.BodyAnimator.SetFloat(parameterHash, value, dampTime, deltaTime);
+            else
+                ai.BodyAnimator.SetFloat(parameterHash, value);
+        }
+
+        public void PlaySound(AudioClip clip, float minimumDistance, float maximumDistance, float volumeMultiplier)
+        {
+            AudioSource spatialAudio = clip != null ? ai.SpatialAudio : null;
+            if (spatialAudio == null)
+                return;
+
+            spatialAudio.minDistance = Mathf.Max(0.01f, minimumDistance);
+            spatialAudio.maxDistance = Mathf.Max(spatialAudio.minDistance + 0.01f, maximumDistance);
+            spatialAudio.PlayOneShot(clip, Mathf.Clamp01(ai.SoundVolume * Mathf.Max(0f, volumeMultiplier)));
+        }
+    }
+
+    /// <summary>Publishes what the enemy is doing from the server and presents it on clients.</summary>
+    public sealed class EnemyReplication
+    {
+        private readonly EnemyAI ai;
+
+        public EnemyReplication(EnemyAI ai) => this.ai = ai;
+
+        // Server side.
+        private ushort serverActionSequence;
+        private int serverActionStartTick;
+        private EnemySpecialActionKind specialActionKind;
+        private int specialAbilityDeadlineTick;
+        // Client side.
+        private ushort lastPresentedActionSequence;
+
+        public bool SpecialActive { get; private set; }
+
+        public void BeginAction()
+        {
+            serverActionSequence++;
+            serverActionStartTick = GetServerTick();
+        }
+
+        public void StartSpecialAction(
+            EnemySpecialActionKind actionKind,
+            double deadlineServerTime)
+        {
+            if (!ai.CanRunServerLogic())
+                return;
+
+            if (actionKind == EnemySpecialActionKind.None)
+            {
+                EndSpecialAction();
+                return;
+            }
+
+            if (!SpecialActive || specialActionKind != actionKind)
+                BeginAction();
+
+            SpecialActive = true;
+            specialActionKind = actionKind;
+            specialAbilityDeadlineTick = ServerTimeToTick(deadlineServerTime);
+            Publish(force: true);
+        }
+
+        public void EndSpecialAction()
+        {
+            if (!ai.CanRunServerLogic())
+                return;
+
+            DropSpecialAction();
+            Publish(force: true);
+        }
+
+        /// <summary>Forgets the special action without publishing it.</summary>
+        public void DropSpecialAction()
+        {
+            SpecialActive = false;
+            specialActionKind = EnemySpecialActionKind.None;
+            specialAbilityDeadlineTick = 0;
+        }
+
+        public void Publish(bool force = false)
+        {
+            if (!ai.IsServer || !ai.IsSpawned)
+                return;
+
+            EnemyActionFlags flags = EnemyActionFlags.None;
+            if (ai.BrainState == EnemyBrainState.Attack && ai.Melee.IsSwinging())
+                flags |= EnemyActionFlags.Attack;
+            if (ai.BrainState == EnemyBrainState.Dead)
+                flags |= EnemyActionFlags.Dead;
+            if (SpecialActive)
+                flags |= EnemyActionFlags.SpecialAbility;
+            if (specialActionKind == EnemySpecialActionKind.Stagger)
+                flags |= EnemyActionFlags.Stagger;
+
+            EnemyReplicatedState next = new EnemyReplicatedState
+            {
+                locomotion = ai.PublishedLocomotion(),
+                speedSteps = EnemyReplicatedState.QuantizeSpeed(ai.Presentation.Speed),
+                actionFlags = flags,
+                specialActionKind = specialActionKind,
+                actionSequence = serverActionSequence,
+                actionStartServerTick = serverActionStartTick,
+                specialAbilityDeadlineTick = specialAbilityDeadlineTick
+            };
+            ai.HitReaction.WriteTo(ref next);
+
+            if (force || !next.Equals(ai.ReplicatedState))
+                ai.ReplicatedState = next;
+        }
+
+        public void Apply(
+            EnemyReplicatedState previous,
+            EnemyReplicatedState current,
+            bool force)
+        {
+            if (ai.BodyAnimator != null)
+            {
+                ai.Presentation.SetFloat(EnemyPresentation.AnimSpeed, current.PlanarSpeed);
+                ai.Presentation.SetFloat(
+                    EnemyPresentation.AnimLocomotionRate,
+                    ai.LocomotionCalibration.ResolvePlaybackRate(current.PlanarSpeed));
+            }
+
+            bool newAction = force || current.actionSequence != lastPresentedActionSequence;
+            int elapsedTicks = Mathf.Max(0, GetServerTick() - current.actionStartServerTick);
+            int attackPresentationTicks = Mathf.CeilToInt(
+                ai.AttackPresentationSeconds * GetNetworkTickRate());
+
+            if ((current.actionFlags & EnemyActionFlags.Dead) != 0
+                && (force || (previous.actionFlags & EnemyActionFlags.Dead) == 0))
+            {
+                if (force && ai.BodyAnimator != null && ai.BodyAnimator.HasState(0, EnemyPresentation.DeathStateHash))
+                {
+                    ai.BodyAnimator.Play(EnemyPresentation.DeathStateHash, 0, 1f);
+                    ai.BodyAnimator.Update(0f);
+                }
+                else
+                {
+                    ai.Presentation.SetTrigger(EnemyPresentation.AnimDead);
+                }
+
+                if (!force)
+                    ai.PresentDeathVoice();
+            }
+            else if (newAction
+                && (current.actionFlags & EnemyActionFlags.Attack) != 0
+                && elapsedTicks <= attackPresentationTicks)
+            {
+                ai.Presentation.SetTrigger(EnemyPresentation.AnimAttack);
+                ai.PlayAttackVoice();
+            }
+
+            bool specialStarted = (current.actionFlags & EnemyActionFlags.SpecialAbility) != 0
+                && (force || (previous.actionFlags & EnemyActionFlags.SpecialAbility) == 0 || newAction);
+            bool specialEnded = (current.actionFlags & EnemyActionFlags.SpecialAbility) == 0
+                && (previous.actionFlags & EnemyActionFlags.SpecialAbility) != 0;
+            if (specialStarted && GetServerTick() < current.specialAbilityDeadlineTick)
+                ai.PresentSpecialActionStarted(current.specialActionKind, elapsedTicks);
+            else if (specialEnded)
+                ai.PresentSpecialActionEnded(previous.specialActionKind);
+
+            lastPresentedActionSequence = current.actionSequence;
+            ai.HitReaction.PresentReplicated(current, force);
+        }
+
+        public void Reset()
+        {
+            serverActionSequence = 0;
+            serverActionStartTick = 0;
+            DropSpecialAction();
+            lastPresentedActionSequence = 0;
+        }
+
+        private int GetServerTick()
+        {
+            // These ticks describe gameplay animation age; NGO transport ticks keep running during a reading pause.
+            return Mathf.FloorToInt((float)(GameplayClock.Now(ai.NetworkManager) * GetNetworkTickRate()));
+        }
+
+        private int ServerTimeToTick(double serverTime)
+        {
+            if (serverTime <= 0.0)
+                return 0;
+
+            return Mathf.CeilToInt((float)(serverTime * GetNetworkTickRate()));
+        }
+
+        private int GetNetworkTickRate()
+        {
+            return ai.NetworkManager != null && ai.NetworkManager.NetworkConfig != null
+                ? Mathf.Max(1, (int)ai.NetworkManager.NetworkConfig.TickRate)
+                : NetworkGameplayPolicy.SimulationHz;
+        }
+    }
 }

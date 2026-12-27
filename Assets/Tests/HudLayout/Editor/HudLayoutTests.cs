@@ -54,12 +54,18 @@ namespace FPS.Tests.HudLayout
             try
             {
                 var lobby = scene.GetRootGameObjects().SelectMany(root => root.GetComponentsInChildren<WaitingRoomUI>(true)).Single();
-                var label = (TMP_Text)new SerializedObject(lobby).FindProperty("difficultyDescription").objectReferenceValue;
-                foreach (DifficultyLevel level in System.Enum.GetValues(typeof(DifficultyLevel)))
+                var so = new SerializedObject(lobby);
+                var label = (TMP_Text)so.FindProperty("difficultyDescription").objectReferenceValue;
+                var profilesProp = so.FindProperty("difficultyProfiles");
+                Assert.That(profilesProp.arraySize, Is.EqualTo(System.Enum.GetValues(typeof(DifficultyLevel)).Length));
+                for (int i = 0; i < profilesProp.arraySize; i++)
                 {
-                    string text = DifficultyCopy.For(level);
+                    var profile = (StaticDifficultyProfileAsset)profilesProp.GetArrayElementAtIndex(i).objectReferenceValue;
+                    Assert.That(profile, Is.Not.Null);
+                    string text = profile.Description;
+                    Assert.That(text, Is.Not.Empty, profile.name);
                     Vector2 box = label.rectTransform.rect.size, needed = label.GetPreferredValues(text, box.x, 0f);
-                    Assert.That(needed.y, Is.LessThanOrEqualTo(box.y), $"{level} needs {needed} in {box}");
+                    Assert.That(needed.y, Is.LessThanOrEqualTo(box.y), $"{profile.Difficulty} needs {needed} in {box}");
                 }
             }
             finally { EditorSceneManager.ClosePreviewScene(scene); }

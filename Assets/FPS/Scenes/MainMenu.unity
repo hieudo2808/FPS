@@ -4970,7 +4970,7 @@ MonoBehaviour:
   volumeTrigger: {fileID: 875606027}
   volumeLayer:
     serializedVersion: 2
-    m_Bits: 1
+    m_Bits: 65
   stopNaNPropagation: 1
   finalBlitToCameraTarget: 0
   antialiasingMode: 0

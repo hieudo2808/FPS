@@ -18,6 +18,7 @@ namespace FPS
             public float fadePerSecond;
         }
 
+        [SerializeField] private GameAudioSettings settings;
         [Tooltip("Authored pooled voice sources (48 on CoreServices).")]
         [SerializeField] private AudioSource[] voices = new AudioSource[0];
         private readonly List<Slot> slots = new();
@@ -29,6 +30,7 @@ namespace FPS
 
         private void Awake()
         {
+            GameAudioSettings.SetCurrent(settings);
             if (!GameAudio.Register(this))
             {
                 // A later scene's CoreServices copy: the first one (DontDestroyOnLoad) keeps playing.

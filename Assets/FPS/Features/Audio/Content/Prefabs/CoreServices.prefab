@@ -4105,8 +4105,8 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b3d1ba3c437ec384e9d6129c1598a3ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: 
+  audioSettings: {fileID: 11400000, guid: dfd8b033d524a814e80f507227813cbb, type: 2}
   audioMixer: {fileID: 24100000, guid: 5876823618ed49e42a64c37d4f029c6e, type: 2}
-  sfxSource: {fileID: 0}
   musicSource: {fileID: 7067132144287508052}
   menuMusic: {fileID: 8300000, guid: 10389a25e06961b448e3deeaff9de14b, type: 3}
   fallbackAudioListener: {fileID: 5667232507165518875}
@@ -4122,6 +4122,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: f1e6e8a22161ce04a8e5529d1db416ed, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.SettingsManager
+  uiTheme: {fileID: 11400000, guid: 2e8ca8797ff2f0c468b85b51a27a8d08, type: 2}
 --- !u!114 &8780796957813579345
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -4134,6 +4135,7 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: b5c72bcb3eee6484bb8561628c5ff7ee, type: 3}
   m_Name: 
   m_EditorClassIdentifier: FPS::FPS.GameAudioHost
+  settings: {fileID: 11400000, guid: dfd8b033d524a814e80f507227813cbb, type: 2}
   voices:
   - {fileID: 979194097110243460}
   - {fileID: 1012109178620967079}
@@ -4183,7 +4185,6 @@ MonoBehaviour:
   - {fileID: 7328718439695791449}
   - {fileID: 1045695796876487774}
   - {fileID: 2620157608248049173}
-  voiceTemplate: {fileID: 0}
 --- !u!114 &6649003378333536241
 MonoBehaviour:
   m_ObjectHideFlags: 0

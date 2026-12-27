@@ -36,6 +36,10 @@ MonoBehaviour:
   NoticeSurface: {fileID: 21300000, guid: 3afde04f4f6d7f54a9902deeb8cca479, type: 3}
   HoldSurface: {fileID: 21300000, guid: e3a071052324970498bf959ed82660fb, type: 3}
   LockedSurface: {fileID: 21300000, guid: 91133e0301bd9c247892c34c4c0dc0d7, type: 3}
+  KeyItemIcon: {fileID: 21300000, guid: 26eda653644f930419d5ec2858bfd4ee, type: 3}
+  CompleteIcon: {fileID: 21300000, guid: a292d684cbf5ba14da504fdf821a0be1, type: 3}
+  MissionIcon: {fileID: 21300000, guid: 7aea4ea254ff18c49b0e16a76435f778, type: 3}
+  LockedIcon: {fileID: 21300000, guid: 56bcde7848e846f4d90f93269dfa19f2, type: 3}
   HudTextMaterials:
   - source: {fileID: 2180264, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
     outline: {fileID: 2100000, guid: 84cfc06fa55804447aa5fbf16725d0d7, type: 2}

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using NUnit.Framework;
+using UnityEditor;
 
 namespace FPS.Tests.SessionExit
 {
@@ -8,6 +9,10 @@ namespace FPS.Tests.SessionExit
     {
         private readonly List<string> toasts = new();
         private int changes;
+
+        [OneTimeSetUp]
+        public void LoadTheme() => SelectedUiTheme.SetCurrent(
+            AssetDatabase.LoadAssetAtPath<SelectedUiTheme>("Assets/FPS/Features/UI/Content/Resources/HudSkin/SelectedTheme.asset"));
 
         [SetUp]
         public void SetUp()

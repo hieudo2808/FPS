@@ -9,10 +9,6 @@ namespace FPS
     /// <summary>Campaign-only downed, phase, extraction and debrief presentation.</summary>
     public sealed class CampaignStatusUI : MonoBehaviour
     {
-        public const string WinEpilogue = "BRT holds the complete E-02 archive. Patient fields intact.\n"
-            + "P046 was marked dead, then logged alive in a transfer to B2.\n"
-            + "Northbridge stays under quarantine. The investigation begins.";
-
         private static SelectedUiTheme Theme => SelectedUiTheme.Current;
         public static CampaignStatusUI Instance { get; private set; }
         public static bool IsDebriefOpen => UiStateStack.Contains(UiScreen.Debrief);
@@ -32,6 +28,7 @@ namespace FPS
         [SerializeField] private RectTransform debriefContent;
         [SerializeField] private TMP_Text debriefText, debriefDescription;
         [SerializeField] private TMP_Text[] debriefStats = new TMP_Text[4];
+        [SerializeField] private TMP_Text[] debriefStatLabels = new TMP_Text[4];
         [SerializeField] private TMP_Text debriefDiscovery, debriefDiscoveryValues, debriefFooter;
         [SerializeField] private Button retryButton;
         [SerializeField] private TMP_Text retryLabel;
@@ -98,8 +95,7 @@ namespace FPS
             float minimum = Theme.Small * debriefScale >= TacticalUiTheme.MinimumReadableTextPixels ? Theme.Small : Theme.Body;
             for (int index = 0; index < debriefTexts.Length; index++)
                 debriefTexts[index].fontSize = Mathf.Max(debriefBaseSizes[index], minimum);
-            float labelWidth = debriefTexts.Where(text => text.name.StartsWith("StatisticLabel"))
-                .Max(text => text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x);
+            float labelWidth = debriefStatLabels.Max(text => text.GetPreferredValues(text.text, float.PositiveInfinity, float.PositiveInfinity).x);
             float parentWidth = ((RectTransform)debriefContent.parent).rect.width;
             float width = Mathf.Clamp01(Mathf.Max(.448f, 600f / debriefSafeWidth, (labelWidth / .22f + 16) / parentWidth));
             debriefContent.anchorMin = new Vector2(.5f - width / 2, 226f/1080);
@@ -216,7 +212,7 @@ namespace FPS
             debriefStats[1].text = $"{summary.survivors}/{summary.rosterSize}";
             debriefStats[2].text = summary.teamDowns.ToString();
             debriefStats[3].text = summary.zombieKills.ToString();
-            debriefDiscovery.text = failed ? "Optional files\nFactory case\nLab case" : WinEpilogue;
+            debriefDiscovery.text = failed ? "Optional files\nFactory case\nLab case" : campaign.ContentCatalog.winEpilogue;
             debriefDiscovery.color = failed ? discoveryColor : Theme.Text;
             debriefDiscoveryValues.gameObject.SetActive(failed);
             if (failed)

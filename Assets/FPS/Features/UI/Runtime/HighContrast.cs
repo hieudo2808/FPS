@@ -54,16 +54,20 @@ namespace FPS
         {
             SelectedUiTheme theme = SelectedUiTheme.Current;
             if (theme == null) return;
+            if (CampaignHUD.Instance != null)
+            {
+                foreach (Outline ring in CampaignHUD.Instance.waypointOutlines)
+                {
+                    if (ring.enabled) continue;
+                    ring.enabled = true;
+                    rings.Add(ring);
+                }
+            }
             foreach (Canvas canvas in FindObjectsByType<Canvas>(FindObjectsInactive.Include))
             {
                 if (!canvas.isRootCanvas || canvas.renderMode == RenderMode.WorldSpace) continue;
                 foreach (Image image in canvas.GetComponentsInChildren<Image>(true))
                 {
-                    if (IsWaypointDot(image) && image.TryGetComponent<Outline>(out var ring) && !ring.enabled)
-                    {
-                        ring.enabled = true;
-                        rings.Add(ring);
-                    }
                     if (!IsPlate(image, theme) || !plates.TryAdd(image, image.color)) continue;
                     image.color = SelectedUiTheme.WithAlpha(image.color, 1f);
                 }
@@ -84,10 +88,6 @@ namespace FPS
                 }
             }
         }
-
-        private static bool IsWaypointDot(Image image) => image.name == "Destination" &&
-            image.transform.parent != null && image.transform.parent.name is
-                "NavigationMarker" or "FactoryPowerMarker" or "FactoryLogisticsMarker";
 
         private static bool HasPlate(Transform node, SelectedUiTheme theme)
         {

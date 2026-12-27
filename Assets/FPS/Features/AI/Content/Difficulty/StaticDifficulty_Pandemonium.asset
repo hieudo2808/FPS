@@ -13,6 +13,8 @@ MonoBehaviour:
   m_Name: StaticDifficulty_Pandemonium
   m_EditorClassIdentifier: FPS::FPS.StaticDifficultyProfileAsset
   difficulty: 3
+  description: Infected hit 50% harder and move 25% faster. Up to five attack at
+    once.
   stats:
     hpMultiplier: 1.15
     damageMultiplier: 1.5
@@ -21,4 +23,5 @@ MonoBehaviour:
     spawnIntervalMultiplier: 1.06
     maxAliveMultiplier: 1.1
     specialSpawnChance: 0.22
+    specialMaxGapSeconds: 30
     enableRubberBanding: 1

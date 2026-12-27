@@ -195,14 +195,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.PickupItem
   ShowTopMostFoldoutHeaderGroup: 1
   pickupType: 5
-  ammoAmount: 30
-  ammoWeapon: {fileID: 0}
-  healthAmount: 25
   primaryWeaponId: 0
   displayName: Medkit
   itemAmount: 1
   reusable: 0
-  despawnDelay: 0
+  pickupClip: {fileID: 8300000, guid: fdb6e0657ffb9ad46ac591d5924dc5d9, type: 3}
 --- !u!114 &1461706265246574581
 MonoBehaviour:
   m_ObjectHideFlags: 0

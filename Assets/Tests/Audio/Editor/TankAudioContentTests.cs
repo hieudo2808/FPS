@@ -18,15 +18,15 @@ namespace FPS.Tests
             Assert.That(prefab, Is.Not.Null);
             var tank = prefab.GetComponent<SI_Tank>();
             Assert.That(tank, Is.Not.Null);
-            var profile = new SerializedObject(tank).FindProperty("audioProfile").objectReferenceValue as TankAudioProfile;
-            Assert.That(profile, Is.Not.Null);
-
-            CheckSound(profile.AttackWindup, "voice/attack/tank_attack_05.wav", "voice/attack/tank_attack_06.wav");
-            CheckSound(profile.SlamImpact, "hit/pound_victim_1.wav");
-            CheckSound(profile.Stagger, "voice/yell/tank_yell_01.wav");
-            CheckSound(profile.Death, "voice/die/tank_death_01.wav");
+            var serialized = new SerializedObject(tank);
+            CheckSound(serialized.FindProperty("attackWindupSound").objectReferenceValue as SoundEvent, "voice/attack/tank_attack_05.wav", "voice/attack/tank_attack_06.wav");
+            CheckSound(serialized.FindProperty("slamImpactSound").objectReferenceValue as SoundEvent, "hit/pound_victim_1.wav");
+            CheckSound(serialized.FindProperty("staggerSound").objectReferenceValue as SoundEvent, "voice/yell/tank_yell_01.wav");
+            CheckSound(serialized.FindProperty("tankDeathSound").objectReferenceValue as SoundEvent, "voice/die/tank_death_01.wav");
             Assert.That(prefab.GetComponent<EnemyVoice>().Hurt.name, Is.EqualTo("Tank_Hurt"));
-            Assert.That(GameAudioSettings.Load().Track(MusicCue.Tank).clip, Is.Not.Null);
+            var settings = AssetDatabase.LoadAssetAtPath<GameAudioSettings>(
+                "Assets/FPS/Features/Audio/Content/Resources/GameAudioSettings.asset");
+            Assert.That(settings.Track(MusicCue.Tank).clip, Is.Not.Null);
         }
 
         private static void CheckSound(SoundEvent sound, params string[] clips)

@@ -31,8 +31,8 @@ namespace FPS.Tests
         [Test]
         public void SettingsResourceDrivesFourMusicCuesAndAmbience()
         {
-            var settings = Resources.Load<GameAudioSettings>(GameAudioSettings.ResourceName);
-            Assert.That(settings, Is.Not.Null, "Resources/GameAudioSettings");
+            var settings = AssetDatabase.LoadAssetAtPath<GameAudioSettings>(Root + "/Resources/GameAudioSettings.asset");
+            Assert.That(settings, Is.Not.Null, "GameAudioSettings.asset");
             Assert.That(settings.mixer, Is.Not.Null);
             foreach (MusicCue cue in new[] { MusicCue.Calm, MusicCue.Build, MusicCue.Combat, MusicCue.Tank })
             {

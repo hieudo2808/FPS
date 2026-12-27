@@ -19,6 +19,7 @@ namespace FPS
         [SerializeField] internal MouseMovement mouseMovement;
         [SerializeField] internal Transform visualRoot;
         [SerializeField] internal Transform groundCheck;
+        [SerializeField] internal LayerMask groundMask = Physics.DefaultRaycastLayers;
 
         [Header("Movement")]
         [SerializeField] internal float speed = 5f;
@@ -89,6 +90,7 @@ namespace FPS
 
         private void Awake()
         {
+            Motor.groundMask = groundMask;
             Visual.CacheVisualRootPose();
         }
 
@@ -106,7 +108,7 @@ namespace FPS
                     : 0
             };
             Commands.lastServerSampleTick = networkTimer.CurrentTick;
-            Motor.groundMask = LayerMask.GetMask("Ground");
+            Motor.groundMask = groundMask;
             playerHealth = GetComponent<PlayerHealth>();
             weaponManager = GetComponent<WeaponManager>();
             infectionController = GetComponent<PlayerInfectionController>();

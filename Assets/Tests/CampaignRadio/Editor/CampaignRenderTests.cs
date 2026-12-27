@@ -196,12 +196,13 @@ namespace FPS.Tests
             const BindingFlags shared = BindingFlags.Static | BindingFlags.NonPublic;
             var field = typeof(SurvivalEffects).GetField("instance", shared);
             var previous = field.GetValue(null);
-            var catalogField = typeof(SurvivalEffects).GetField("catalog",Private);
-            var authored = (SurvivalCatalog)catalogField.GetValue(pool);
-            var muted = Object.Instantiate(authored != null ? authored : SurvivalCatalog.Load());
-            muted.fireClip = muted.explosionClip = null;
-            field.SetValue(null,pool);
-            catalogField.SetValue(pool,muted);
+            var fireClipField = typeof(SurvivalEffects).GetField("fireClip", Private);
+            var explosionClipField = typeof(SurvivalEffects).GetField("explosionClip", Private);
+            var previousFireClip = fireClipField.GetValue(pool);
+            var previousExplosionClip = explosionClipField.GetValue(pool);
+            field.SetValue(null, pool);
+            fireClipField.SetValue(pool, null);
+            explosionClipField.SetValue(pool, null);
             Vector3 centre = new Vector3(124,.22f,115);
             try
             {
@@ -248,9 +249,10 @@ namespace FPS.Tests
                 SurvivalEffects.Return(loop);
                 Assert.AreSame(loop, SurvivalEffects.BeginFire(centre, Quaternion.identity));
                 SurvivalEffects.Return(loop);
-                Assert.IsNotNull(muted.fireBurstEffect);
-                Assert.IsFalse(muted.fireBurstEffect.GetComponentInChildren<Light>(true).enabled);
-                foreach (var p in muted.fireBurstEffect.GetComponentsInChildren<ParticleSystem>(true))
+                var fireBurst = (GameObject)typeof(SurvivalEffects).GetField("fireBurstEffect", Private).GetValue(pool);
+                Assert.IsNotNull(fireBurst);
+                Assert.IsFalse(fireBurst.GetComponentInChildren<Light>(true).enabled);
+                foreach (var p in fireBurst.GetComponentsInChildren<ParticleSystem>(true))
                 {
                     Assert.AreEqual(p.name == "Flames", p.emission.enabled, p.name);
                     if (p.name == "Flames") Assert.AreEqual(22, p.emission.GetBurst(0).count.constant);
@@ -258,9 +260,9 @@ namespace FPS.Tests
             }
             finally
             {
-                catalogField.SetValue(pool,authored);
-                field.SetValue(null,previous);
-                Object.DestroyImmediate(muted);
+                fireClipField.SetValue(pool, previousFireClip);
+                explosionClipField.SetValue(pool, previousExplosionClip);
+                field.SetValue(null, previous);
             }
         }
 

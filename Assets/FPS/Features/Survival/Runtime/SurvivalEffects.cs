@@ -23,7 +23,22 @@ namespace FPS
         }
         [Tooltip("Disabled authored child with a 3D AudioSource, cloned for sound-only entries.")]
         [SerializeField] private AudioSource audioTemplate;
-        [SerializeField] private SurvivalCatalog catalog;
+        [Header("Effect prefabs")]
+        [SerializeField] private GameObject fragEffect;
+        [SerializeField] private GameObject fireEffect;
+        [SerializeField] private GameObject fireBurstEffect;
+        [SerializeField] private GameObject medicalEffect;
+        [SerializeField] private GameObject scorchEffect;
+        [Header("Fire prefab emitters (drag child ParticleSystems from FireLoop / FireBurst prefabs)")]
+        [SerializeField] private ParticleSystem fireLoopFlames;
+        [SerializeField] private ParticleSystem fireLoopGround;
+        [SerializeField] private ParticleSystem fireLoopHeat;
+        [SerializeField] private ParticleSystem fireBurstFlames;
+        [Header("Audio clips")]
+        [SerializeField] private AudioClip explosionClip;
+        [SerializeField] private AudioClip completionClip;
+        [SerializeField] private AudioClip fireClip;
+        [SerializeField] private AudioClip[] supplyPickupClips = new AudioClip[4];
         private readonly List<Entry> entries = new();
         private static readonly System.Random visualRandom = new();
         private static SurvivalEffects instance;
@@ -63,11 +78,12 @@ namespace FPS
                 entry.audio = go.GetComponent<AudioSource>();
                 if (fire != FireEffect.None)
                 {
-                    entry.flames = System.Array.Find(entry.particles, p => p.name == "Flames");
+                    var prefabParticles = source.GetComponentsInChildren<ParticleSystem>(true);
+                    entry.flames = ResolveEmitter(prefabParticles, entry.particles, fire == FireEffect.Burst ? fireBurstFlames : fireLoopFlames);
                     if (fire == FireEffect.Loop)
                     {
-                        entry.heat = System.Array.Find(entry.particles, p => p.name == "LocalHeat");
-                        entry.ground = System.Array.Find(entry.particles, p => p.name == "Ground Flames");
+                        entry.heat = ResolveEmitter(prefabParticles, entry.particles, fireLoopHeat);
+                        entry.ground = ResolveEmitter(prefabParticles, entry.particles, fireLoopGround);
                         entry.fireSites = new List<Vector3>(38);
                     }
                 }
@@ -121,14 +137,27 @@ namespace FPS
             foreach (var entry in instance.entries)
                 if (entry.instance == visual) { instance.Release(entry); return; }
         }
+        private static ParticleSystem ResolveEmitter(ParticleSystem[] prefabParticles, ParticleSystem[] clonedParticles, ParticleSystem target)
+            => clonedParticles[System.Array.IndexOf(prefabParticles, target)];
+
         public static void PlayOneShot(AudioClip clip, Vector3 point, float volume = .6f)
         { if (clip != null) Instance?.Rent(null, point, Quaternion.identity, clip.length + .1f, clip, volume); }
-        private static SurvivalCatalog Catalog => Instance?.catalog != null ? Instance.catalog : SurvivalCatalog.Load();
+        public static void PlayCompletion(Vector3 point)
+        {
+            var pool = Instance;
+            if (pool != null) PlayOneShot(pool.completionClip, point, .25f);
+        }
+        public static void PlaySupplyPickup(Vector3 point, int index)
+        {
+            var pool = Instance;
+            if (pool != null && pool.supplyPickupClips != null && index >= 0 && index < pool.supplyPickupClips.Length)
+                PlayOneShot(pool.supplyPickupClips[index], point, .4f);
+        }
         public static GameObject BeginFire(Vector3 point, Quaternion rotation)
         {
-            var catalog = Catalog;
-            if (catalog == null || catalog.fireEffect == null) return null;
-            var entry = Instance?.Rent(catalog.fireEffect, point, rotation, float.PositiveInfinity, catalog.fireClip, .24f,
+            var pool = Instance;
+            if (pool == null || pool.fireEffect == null) return null;
+            var entry = pool.Rent(pool.fireEffect, point, rotation, float.PositiveInfinity, pool.fireClip, .24f,
                 fire: FireEffect.Loop);
             if (entry == null) return null;
             if (entry.fireSites != null)
@@ -199,21 +228,21 @@ namespace FPS
 
         public static void Explosion(Vector3 point, Vector3 normal, ThrowableKind kind)
         {
-            var catalog = Catalog;
-            if (catalog == null) return;
+            var pool = Instance;
+            if (pool == null) return;
             var orientation = Quaternion.FromToRotation(Vector3.forward, normal);
             if (kind == ThrowableKind.Frag)
-                Instance?.Rent(catalog.fragEffect, point, orientation, 3f, catalog.explosionClip, .8f);
+                pool.Rent(pool.fragEffect, point, orientation, 3f, pool.explosionClip, .8f);
             else
-                Instance?.Rent(catalog.fireBurstEffect, point, orientation, .5f, catalog.fireClip, .32f, fire: FireEffect.Burst);
-            if (catalog.scorchEffect != null && Physics.Raycast(point, -normal, out var hit, .5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
-                Instance?.Rent(catalog.scorchEffect, hit.point + hit.normal * .015f, Quaternion.LookRotation(hit.normal), 12f);
+                pool.Rent(pool.fireBurstEffect, point, orientation, .5f, pool.fireClip, .32f, fire: FireEffect.Burst);
+            if (pool.scorchEffect != null && Physics.Raycast(point, -normal, out var hit, .5f, Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore))
+                pool.Rent(pool.scorchEffect, hit.point + hit.normal * .015f, Quaternion.LookRotation(hit.normal), 12f);
             Blast?.Invoke(point);
         }
         public static void Medical(Vector3 point)
         {
-            var catalog = Catalog;
-            if (catalog != null) Instance?.Rent(catalog.medicalEffect, point, Quaternion.identity, 1.5f, catalog.completionClip, .25f);
+            var pool = Instance;
+            if (pool != null) pool.Rent(pool.medicalEffect, point, Quaternion.identity, 1.5f, pool.completionClip, .25f);
         }
     }
 }

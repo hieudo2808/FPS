@@ -48,6 +48,8 @@ namespace FPS
             DefaultGraphicsQuality = QualitySettings.GetQualityLevel();
         }
 
+        [SerializeField] private SelectedUiTheme uiTheme;
+
         private bool settingsLoaded;
         private float mouseSensitivity;
         private int graphicsQuality;
@@ -82,6 +84,7 @@ namespace FPS
         {
             base.Awake();
             if (Instance != this) return;
+            SelectedUiTheme.SetCurrent(uiTheme);
             EnsureSettingsLoaded();
             if (!Application.isPlaying) return;
             GetComponent<BrightnessApplier>()?.Initialize(this);

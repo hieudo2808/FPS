@@ -1,5 +1,9 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using Unity.Netcode;
+using UnityEngine;
+using UnityEngine.AI;
 
 namespace FPS
 {
@@ -571,5 +575,295 @@ namespace FPS
         public static bool IsPowerAnswer(int mask) => mask == 13;
         public static int Load(int mask) => ((mask & 1) != 0 ? 2 : 0) + ((mask & 2) != 0 ? 4 : 0) + ((mask & 4) != 0 ? 2 : 0) + ((mask & 8) != 0 ? 2 : 0);
         public static bool CanSelectPower(int mask) => mask >= 0 && mask <= 15 && (mask & 1) != 0 && Load(mask) <= 6;
+    }
+
+    /// <summary>Discovery of campaign files and the matching look of file and key pickups in the scene.</summary>
+    public sealed class CampaignFiles
+    {
+        private readonly CampaignMissionController mission;
+
+        public CampaignFiles(CampaignMissionController mission) => this.mission = mission;
+
+        /// <summary>Records required files whose objective already reveals them.</summary>
+        public void DiscoverAutomatic()
+        {
+            CampaignFileDefinition[] files = mission.ContentCatalog?.files;
+            if (files == null) return;
+            for (int i = 0; i < files.Length; i++)
+            {
+                CampaignFileDefinition file = files[i];
+                if (file != null && file.required && file.id != CampaignFileId.None
+                    && file.autoDiscoverAfter != CampaignObjectiveId.None
+                    && mission.State.Has(file.autoDiscoverAfter))
+                    mission.State.discoveredFiles |= CampaignState.FileBit(file.id);
+            }
+        }
+
+        public void DiscoverFor(CampaignFileId id, ulong client)
+        {
+            CampaignFileDefinition definition = mission.ContentCatalog?.FindFile(id);
+            if (definition == null || mission.BlocksInput || mission.settings == null) return;
+            if (!mission.TryPlayer(client, out var actor) || !actor.CanUseCombat) return;
+            // The client sends only an ID. The server chooses a registered, reachable source;
+            // optional lore never receives the objective/console fallback.
+            CampaignInteractable document = ReachableFileSource(definition, actor, out bool bound);
+            // A source that exists but is out of reach reads as "move closer", not as missing prerequisites.
+            CampaignResult result = CampaignRules.CanDiscover(mission.State, definition, actor.LifeState == PlayerLifeState.Alive,
+                bound && CombatRoster.IsParticipating(actor), document != null);
+            if (result == CampaignResult.Accepted)
+            {
+                CampaignRules.RecordFile(mission.State, id);
+                mission.Publish();
+                if (id == CampaignFileId.FactoryManifest)
+                    mission.ObjectiveFeedbackRpc(Unity.Netcode.NetworkManager.ServerClientId, CampaignObjectiveId.FactoryManifest, result, mission.State.revision);
+            }
+            if (result == CampaignResult.Accepted || result == CampaignResult.AlreadyDone)
+                mission.FileDiscoveryFeedbackRpc(id, result, mission.State.revision, mission.RpcTarget.Single(client, RpcTargetUse.Temp));
+            else mission.Feedback(client, result);
+        }
+
+        private CampaignInteractable ReachableFileSource(CampaignFileDefinition definition, PlayerHealth actor, out bool bound)
+        {
+            var candidates = (mission.fileSources ?? Array.Empty<CampaignInteractable>()).Where(item =>
+                item != null && item.isActiveAndEnabled && item.ProvidesFile(definition, mission.ContentCatalog));
+            // Required clues may be surfaced by a terminal/console instead of a loose paper pickup.
+            // The catalog's objective.file link is the authority; never accept an ID without a reachable scene object.
+            if (definition.required)
+                candidates = candidates.Concat((mission.Current != null ? mission.Current.objectives ?? Array.Empty<CampaignInteractable>() : Array.Empty<CampaignInteractable>())
+                    .Where(item => item != null && item.isActiveAndEnabled && item.ProvidesFile(definition, mission.ContentCatalog)));
+            bound = false;
+            foreach (var item in candidates)
+            {
+                bound = true;
+                if (item.InReach(actor, mission.settings.interactionRange)) return item;
+            }
+            return null;
+        }
+
+        public void RefreshDocuments()
+        {
+            foreach (var item in mission.fileSources ?? Array.Empty<CampaignInteractable>())
+                if (item != null) item.SetRecorded(mission.State.HasFile(item.fileId));
+        }
+
+        public void RefreshKeyPickups()
+        {
+            if (mission.chapters == null) return;
+            foreach (var chapter in mission.chapters)
+            {
+                if (chapter == null || chapter.objectives == null) continue;
+                foreach (var item in chapter.objectives)
+                    if (item != null) item.RefreshKeyPickup(mission.State);
+            }
+        }
+    }
+
+    /// <summary>Validates the actual walkable floor, chapter ownership and body clearance.</summary>
+    public static class CampaignPlacement
+    {
+        public static bool TryFloor(CampaignChapterRoot chapter, Vector3 position, out Vector3 floor)
+        {
+            floor = position;
+            if (chapter == null || !float.IsFinite(position.x) || !float.IsFinite(position.y) || !float.IsFinite(position.z)
+                || !NavMesh.SamplePosition(position, out var hit, .65f, NavMesh.AllAreas)
+                || Mathf.Abs(position.y - hit.position.y) > .55f) return false;
+            if (!Physics.Raycast(hit.position + Vector3.up * .4f, Vector3.down, out var ground, .85f, ~0, QueryTriggerInteraction.Ignore)) return false;
+            var owner = ground.collider.GetComponentInParent<CampaignChapterRoot>();
+            if (owner != chapter && !SharesFloor(chapter, ground.transform)) return false;
+            floor = hit.position;
+            return true;
+        }
+
+        private static bool SharesFloor(CampaignChapterRoot chapter, Transform floor)
+        {
+            if (chapter.sharedFloors != null)
+                foreach (var shared in chapter.sharedFloors)
+                    if (shared != null && floor.IsChildOf(shared)) return true;
+            return false;
+        }
+
+        public static bool Clear(Vector3 floor, ulong ignoredPlayerId = 0)
+        {
+            foreach (var collider in Physics.OverlapCapsule(floor + Vector3.up * .57f,
+                floor + Vector3.up * 1.55f, .5f, ~0, QueryTriggerInteraction.Ignore))
+            {
+                var player = collider.GetComponentInParent<PlayerHealth>();
+                if (player != null && player.StablePlayerId.Value == ignoredPlayerId) continue;
+                return false;
+            }
+            return true;
+        }
+
+        public static bool CompletePath(Vector3 source, Vector3 destination, out float distance)
+        {
+            distance = 0;
+            var path = new NavMeshPath();
+            if (!NavMesh.CalculatePath(source, destination, NavMesh.AllAreas, path) || path.status != NavMeshPathStatus.PathComplete) return false;
+            var corners = path.corners;
+            for (int i = 1; i < corners.Length; i++) distance += Vector3.Distance(corners[i - 1], corners[i]);
+            return true;
+        }
+
+        /// <summary>A saved pose must have a way out, not just a clear body and a NavMesh floor.</summary>
+        public static bool TrySafeFloor(CampaignChapterRoot chapter, Vector3 position, ulong playerId, out Vector3 floor)
+        {
+            if (!TryFloor(chapter, position, out floor) || !Clear(floor, playerId) || chapter.recoveryPoints == null) return false;
+            foreach (var point in chapter.recoveryPoints)
+                if (point != null && point.gameObject.activeInHierarchy
+                    && TryFloor(chapter, point.position, out var destination)
+                    && CompletePath(floor, destination, out _)) return true;
+            return false;
+        }
+
+        public static bool TryReconnectPosition(CampaignChapterRoot chapter, Vector3 requested, ulong playerId, out Vector3 result)
+        {
+            result = requested;
+            if (chapter == null || chapter.recoveryPoints == null) return false;
+            // A small search stays on the saved floor. Never use a large 3D sample through stacked maps.
+            for (int ring = 0; ring <= 3; ring++)
+                for (int i = 0; i < (ring == 0 ? 1 : 8); i++)
+                {
+                    float angle = i * Mathf.PI / 4;
+                    Vector3 candidate = requested + new Vector3(Mathf.Cos(angle), 0, Mathf.Sin(angle)) * (ring * .6f);
+                    if (!TrySafeFloor(chapter, candidate, playerId, out var floor)) continue;
+                    result = floor + Vector3.up * .12f;
+                    return true;
+                }
+            return false;
+        }
+    }
+
+    /// <summary>Server memory of everyone who joined this campaign: identities, last known state, disconnect grace and reconnect placement.</summary>
+    public sealed class CampaignRoster
+    {
+        private readonly CampaignMissionController mission;
+
+        public CampaignRoster(CampaignMissionController mission) => this.mission = mission;
+
+        private readonly HashSet<ulong> knownPlayers = new();
+        // Players who were in the fight at some point this session, late joiners included (R1-1).
+        private readonly HashSet<ulong> tookPart = new();
+        // Last verified checkpoint owner per player, kept when the live value is lost (R1-2).
+        private readonly Dictionary<ulong, string> verifiedOwners = new();
+        private readonly Dictionary<ulong, ulong> clientPlayers = new();
+        private readonly Dictionary<ulong, double> disconnected = new();
+        private double nextReturnCheck;
+
+        public Dictionary<ulong, PlayerRuntimeSnapshot> Snapshots { get; } = new();
+        public IEnumerable<ulong> Participants => tookPart;
+
+        public void Bind(ulong client, ulong player) => clientPlayers[client] = player;
+
+        /// <summary>Registers everyone present when the session starts; latecomers to the insertion watch it.</summary>
+        public void RegisterPresentPlayers()
+        {
+            foreach (var p in mission.Players)
+            {
+                knownPlayers.Add(p.StablePlayerId.Value);
+                if (mission.State.phase == CampaignPhase.Insertion && !mission.Party.Includes(p.StablePlayerId.Value)) p.SetCampaignSpectating();
+            }
+        }
+
+        public void Track()
+        {
+            foreach (var p in mission.Players)
+            {
+                if (!p.IsInputReady) continue;
+                ulong id = p.StablePlayerId.Value;
+                clientPlayers[p.OwnerClientId] = id;
+                if (knownPlayers.Add(id))
+                {
+                    if (mission.State.chapter != CampaignChapter.Factory || mission.State.phase != CampaignPhase.Insertion || !mission.Party.Includes(id))
+                        p.SetCampaignSpectating();
+                }
+                mission.Party.Reconnect(p);
+                if (CombatRoster.IsParticipating(p)) tookPart.Add(id);
+                RememberVerifiedOwner(p.StablePlayerId);
+                disconnected.Remove(id);
+                Remember(p.CaptureRuntimeSnapshot());
+            }
+        }
+
+        /// <summary>Brings one waiting dead operator back beside a standing teammate, outside fights.</summary>
+        public void ReturnTheDead()
+        {
+            if (!CampaignRules.CanReturnDead(mission.State) || mission.Now < nextReturnCheck) return;
+            nextReturnCheck = mission.Now + .5;
+            foreach (var p in mission.Players)
+            {
+                if (p.LifeState != PlayerLifeState.Dead || !p.IsInputReady || mission.Now < p.LifeStateDeadline) continue;
+                foreach (var mate in mission.Players)
+                {
+                    if (!mate.CanUseCombat || !CampaignPlacement.TryReconnectPosition(mission.Current, mate.transform.position,
+                        p.StablePlayerId.Value, out var position)) continue;
+                    p.RelocateCampaign(position, mate.transform.rotation);
+                    p.ReviveCampaign(mission.settings.returnHealth);
+                    return;
+                }
+            }
+        }
+
+        public void Remember(PlayerRuntimeSnapshot snapshot)
+        {
+            if (!mission.IsServer || !snapshot.sessionPlayerId.IsValid || snapshot.lifeState == PlayerLifeState.Spectating) return;
+            Snapshots[snapshot.sessionPlayerId.Value] = snapshot;
+        }
+
+        // A grace timer prevents a transient disconnect from immediately closing a gate.
+        public void StartDisconnectGrace(ulong client)
+        {
+            if (clientPlayers.TryGetValue(client, out ulong id)) disconnected[id] = mission.Now + mission.settings.disconnectGraceSeconds;
+            clientPlayers.Remove(client);
+        }
+
+        public void ClearDisconnectGrace() => disconnected.Clear();
+
+        public bool HasDisconnectGrace() => disconnected.Any(p => p.Value > mission.Now);
+
+        public bool TookPart(ulong id) => mission.Party.Includes(id) || tookPart.Contains(id);
+
+        private void RememberVerifiedOwner(SessionPlayerId id)
+        {
+            string owner = NetworkGameManager.Instance?.GetVerifiedCampaignOwner(id);
+            if (!string.IsNullOrEmpty(owner)) verifiedOwners[id.Value] = owner;
+        }
+
+        public string SaveOwner(NetworkGameManager network, SessionPlayerId id, CampaignCheckpoint previous)
+        {
+            verifiedOwners.TryGetValue(id.Value, out string cached);
+            string earlier = previous?.players?.FirstOrDefault(p => p.playerId == id.Value)?.unityPlayerId;
+            return CampaignSessionRules.ResolveSaveOwner(network?.GetVerifiedCampaignOwner(id), cached, earlier);
+        }
+
+        public PlayerRuntimeSnapshot PrepareReconnect(PlayerRuntimeSnapshot saved, ulong client)
+        {
+            // Retry may have rewound the checkpoint while this peer was disconnected.
+            if (Snapshots.TryGetValue(saved.sessionPlayerId.Value, out var retained)) saved = retained;
+            TrackRestored(saved, client);
+            return PlaceRestored(saved, client, mission.SnapshotChapter, mission.chapters[(int)mission.SnapshotChapter]);
+        }
+
+        public void TrackRestored(PlayerRuntimeSnapshot saved, ulong client)
+        {
+            knownPlayers.Add(saved.sessionPlayerId.Value);
+            clientPlayers[client] = saved.sessionPlayerId.Value;
+            disconnected.Remove(saved.sessionPlayerId.Value);
+        }
+
+        public PlayerRuntimeSnapshot PlaceRestored(PlayerRuntimeSnapshot saved, ulong client,
+            CampaignChapter chapter, CampaignChapterRoot destination)
+        {
+            bool sameChapter = saved.campaignChapter == (byte)((int)chapter + 1);
+            // Validate after choosing the retained snapshot; otherwise it can overwrite the
+            // spawn service's validated position with a stale wall/fall/closed-chapter pose.
+            if (sameChapter && CampaignPlacement.TryReconnectPosition(destination, saved.position, saved.sessionPlayerId.Value, out var safe))
+            { saved.position = safe; return saved; }
+            var target = destination.arrivals[(int)(client % (ulong)destination.arrivals.Length)];
+            saved.position = target.position; saved.rotation = target.rotation;
+            saved.campaignChapter = (byte)((int)chapter + 1);
+            if (!sameChapter && saved.lifeState != PlayerLifeState.Alive)
+            { saved.lifeState = PlayerLifeState.Alive; saved.health = mission.settings.returnHealth; saved.lifeStateDeadline = 0; }
+            return saved;
+        }
     }
 }

@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using UnityEditor;
 using UnityEngine;
 
 namespace FPS.Tests
@@ -20,7 +21,9 @@ namespace FPS.Tests
         {
             Assert.That(TeammateCue.OutlineColor(PlayerLifeState.Alive), Is.EqualTo(TeammateCue.Ally));
             Assert.That(TeammateCue.OutlineColor(PlayerLifeState.Downed), Is.EqualTo((Color)new Color32(0xF9, 0x73, 0x16, 0xFF)));
-            Assert.That(TeammateCue.Downed, Is.Not.EqualTo(SelectedUiTheme.Current.Accent), "downed must not read as an objective");
+            var theme = AssetDatabase.LoadAssetAtPath<SelectedUiTheme>(
+                "Assets/FPS/Features/UI/Content/Resources/HudSkin/SelectedTheme.asset");
+            Assert.That(TeammateCue.Downed, Is.Not.EqualTo(theme.Accent), "downed must not read as an objective");
         }
 
         [TestCase(50f, 8f, true)]

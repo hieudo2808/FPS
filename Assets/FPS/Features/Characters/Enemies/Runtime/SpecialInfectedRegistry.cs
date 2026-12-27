@@ -15,9 +15,7 @@ namespace FPS
 
         [Header("Spawn Settings")]
         [SerializeField] private float minTimeBetweenSpecials = 30f;
-        [Tooltip("Without a special for this long, the next wave outside Relax is one. Peak alone is too short to rely on.")]
-        [SerializeField] private float maxTimeBetweenSpecials = 90f;
-        [SerializeField] private int maxSpecialsAlive = 2;
+        [SerializeField] private int maxSpecialsAlive = 3;
 
         private float lastSpecialSpawnTime;
         private List<GameObject> aliveSpecials = new List<GameObject>();
@@ -65,7 +63,8 @@ namespace FPS
             }
         }
 
-        public bool SpecialOverdue => Time.time - lastSpecialSpawnTime >= maxTimeBetweenSpecials;
+        public bool SpecialOverdue => Time.time - lastSpecialSpawnTime
+            >= (DifficultyManager.Instance != null ? DifficultyManager.Instance.GetCurrentStats() : DifficultyStats.Medium).specialMaxGapSeconds;
 
         public bool CanSpawnSpecial()
         {
@@ -93,9 +92,10 @@ namespace FPS
                 && PassesSpawnRules(special));
         }
 
-        public SpecialInfectedData GetRandomSpecial()
+        /// <summary>Picks among the types whose body fits here, so a tight spot gets a Screamer instead of nothing.</summary>
+        public SpecialInfectedData GetRandomSpecial(Vector3 position = default)
         {
-            List<SpecialInfectedData> available = AvailableSpecials().ToList();
+            List<SpecialInfectedData> available = AvailableSpecials().Where(special => FitsAt(special.type, position)).ToList();
             if (available.Count == 0)
                 return null;
 
@@ -127,17 +127,16 @@ namespace FPS
         {
             if (!CanSpawnSpecial()) return null;
 
-            var data = GetRandomSpecial();
-            if (data == null)
-                return null;
-            
-            if (CampaignMissionController.Instance != null
-                && (DirectorSpawnService.Instance == null
-                    || !DirectorSpawnService.Instance.ValidateCampaignSpecialPosition(position, data.type == SpecialType.Tank, data.type == SpecialType.Infector)))
-                return null;
-
-            return SpawnRegisteredSpecial(data, position);
+            var data = GetRandomSpecial(position);
+            return data != null ? SpawnRegisteredSpecial(data, position) : null;
         }
+
+        internal bool AnyFitsAt(Vector3 position) => AvailableSpecials().Any(special => FitsAt(special.type, position));
+
+        private static bool FitsAt(SpecialType type, Vector3 position) =>
+            CampaignMissionController.Instance == null
+            || DirectorSpawnService.Instance != null
+                && DirectorSpawnService.Instance.ValidateCampaignSpecialPosition(position, type == SpecialType.Tank, type == SpecialType.Infector);
 
         private static bool AdaptiveGateClosed()
         {
@@ -224,19 +223,10 @@ namespace FPS
             return Mathf.Max(0, Budget - spent);
         }
 
-        /// <summary>One of each type at a time, so a Screamer in hiding does not hold back an Infector.</summary>
-        private bool HasReachedTypeCap(SpecialType type)
-        {
-            for (int i = 0; i < aliveSpecials.Count; i++)
-            {
-                SpecialInfectedBase brain = aliveSpecials[i] != null
-                    ? aliveSpecials[i].GetComponent<SpecialInfectedBase>()
-                    : null;
-                if (brain != null && brain.Type == type)
-                    return true;
-            }
-            return false;
-        }
+        /// <summary>One Infector, two Screamers: one still in hiding does not hold back the next special.</summary>
+        private bool HasReachedTypeCap(SpecialType type) =>
+            aliveSpecials.Count(special => special != null && special.TryGetComponent(out SpecialInfectedBase brain) && brain.Type == type)
+                >= (type == SpecialType.Screamer ? 2 : 1);
 
         private bool PassesSpawnRules(SpecialInfectedData special)
         {

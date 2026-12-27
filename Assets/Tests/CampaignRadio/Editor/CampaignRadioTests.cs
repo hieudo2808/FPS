@@ -48,7 +48,8 @@ namespace FPS.Tests
         // in bold LegacyBody at Theme.Size(26) [CampaignHUD.cs subtitle Label].
         private static int SubtitleLines(string caption)
         {
-            var theme = SelectedUiTheme.Current;
+            var theme = AssetDatabase.LoadAssetAtPath<SelectedUiTheme>(
+                "Assets/FPS/Features/UI/Content/Resources/HudSkin/SelectedTheme.asset");
             float width = HudLayout.CentralBandWidth(1920f) * .96f;
             var settings = new UnityEngine.TextGenerationSettings
             {

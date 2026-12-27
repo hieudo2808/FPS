@@ -48,3 +48,5 @@ MonoBehaviour:
   hitConfirm: {fileID: 11400000, guid: 551e254492d94ee594485bebabb1f0fd, type: 2}
   footstepMetal: {fileID: 11400000, guid: 6808cff07e9d462c89d41c9820936168, type: 2}
   footstepGravel: {fileID: 11400000, guid: 6a270679dff946afa9e4ae7920cdcb65, type: 2}
+  metalSurface: {fileID: 13400000, guid: d6eb18a36ad74e5448eec7c8b8919b9a, type: 2}
+  gravelSurface: {fileID: 13400000, guid: ae252746e1bbe7848bae6eece459e749, type: 2}

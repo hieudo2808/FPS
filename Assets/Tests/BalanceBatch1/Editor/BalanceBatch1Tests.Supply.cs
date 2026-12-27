@@ -169,7 +169,7 @@ namespace FPS.Tests
         }
 
         [Test]
-        public void AmmoPacksAndSwaps_FollowTheAmmoTypeOfTheWeapon()
+        public void AmmoPacks_FollowTheAmmoTypeOfTheWeapon()
         {
             WeaponData Load(string name) => UnityEditor.AssetDatabase.LoadAssetAtPath<WeaponData>($"Assets/FPS/Features/Weapons/Content/{name}/{name}.asset");
             var weapons = new[] { "Vandal", "Warden", "Operator", "Bucky", "Odin", "Classic" }.Select(Load).ToArray();
@@ -178,11 +178,6 @@ namespace FPS.Tests
             {
                 Assert.That(weapon.PackRounds(WeaponData.FullReservePackSize), Is.EqualTo(weapon.ReserveCapacity));
                 Assert.That(weapon.PackRounds(30), Is.EqualTo(Mathf.CeilToInt(weapon.ReserveCapacity * .15f)).Within(1));
-                foreach (var other in weapons)
-                {
-                    Assert.That(other.ConvertReserve(weapon.ReserveCapacity, weapon), Is.EqualTo(other.ReserveCapacity), "a full reserve stays full");
-                    Assert.That(weapon.ConvertReserve(other.ConvertReserve(37, weapon), other), Is.LessThanOrEqualTo(37), "swapping back and forth never gains ammo");
-                }
             }
         }
 

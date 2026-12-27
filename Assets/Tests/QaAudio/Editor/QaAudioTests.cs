@@ -133,12 +133,14 @@ namespace FPS.Tests.QaAudio
         [Test]
         public void Footsteps_SelectClosestExternalGroundAndFallBackForEmptyTakes()
         {
+            var metalMat = Own(new PhysicsMaterial("Metal"));
+            var gravelMat = Own(new PhysicsMaterial("Gravel"));
             var player = Own(new GameObject());
             player.transform.position = new Vector3(0f, 2500f, 0f);
-            var self = Support(0f, FootstepSurface.Material.Gravel);
+            var self = Support(0f, gravelMat);
             self.transform.SetParent(player.transform);
-            var metal = Support(-1f, FootstepSurface.Material.Metal);
-            var gravel = Support(-2f, FootstepSurface.Material.Gravel);
+            var metal = Support(-1f, metalMat);
+            var gravel = Support(-2f, gravelMat);
             Physics.SyncTransforms();
             var hits = Physics.RaycastAll(player.transform.position + Vector3.up, Vector3.down, 4f,
                 Physics.DefaultRaycastLayers, QueryTriggerInteraction.Ignore);
@@ -148,6 +150,8 @@ namespace FPS.Tests.QaAudio
             Assert.That(PlayerAudio.ClosestGround(hits, 0, player.transform), Is.Null);
 
             var settings = Own(ScriptableObject.CreateInstance<GameAudioSettings>());
+            settings.metalSurface = metalMat;
+            settings.gravelSurface = gravelMat;
             var concrete = Event();
             settings.footstepMetal = Event();
             settings.footstepMetal.clips = new[] { Clip("metal") };
@@ -160,12 +164,13 @@ namespace FPS.Tests.QaAudio
             Assert.That(PlayerAudio.ResolveFootstep(gravel, settings, concrete, false, 0f), Is.SameAs(settings.footstepGravel));
             Assert.That(PlayerAudio.ResolveFootstep(null, settings, concrete, true, 0f), Is.SameAs(concrete));
 
-            Collider Support(float height, FootstepSurface.Material material)
+            Collider Support(float height, PhysicsMaterial material)
             {
                 var support = Own(new GameObject());
                 support.transform.position = player.transform.position + Vector3.up * height;
-                support.AddComponent<FootstepSurface>().surface = material;
-                return support.AddComponent<BoxCollider>();
+                var box = support.AddComponent<BoxCollider>();
+                box.sharedMaterial = material;
+                return box;
             }
         }
 

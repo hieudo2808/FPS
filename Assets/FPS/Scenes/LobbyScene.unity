@@ -9038,15 +9038,12 @@ MonoBehaviour:
   difficultyDropdown: {fileID: 1162787443}
   characterDropdown: {fileID: 2114657264}
   chapterDropdown: {fileID: 205299821}
-  characterAvatars:
-  - character: 0
-    sprite: {fileID: 21300000, guid: 5e2f4ef70508d494ca65fad29f073daa, type: 3}
-  - character: 1
-    sprite: {fileID: 21300000, guid: 78a602fdb8d76d140827a137582e1874, type: 3}
-  - character: 2
-    sprite: {fileID: 21300000, guid: a71b708f024d8e5428e6595cfd88f770, type: 3}
-  - character: 3
-    sprite: {fileID: 21300000, guid: bb10b6634c8758541a64631d45d396c3, type: 3}
+  characterCatalog: {fileID: 11400000, guid: 4f3f5a49fcb547c8a5c7f704d9f5bc1e, type: 2}
+  difficultyProfiles:
+  - {fileID: 11400000, guid: 2f791659cb4079047b41b71a04ce4f08, type: 2}
+  - {fileID: 11400000, guid: c045285fab1923d4fa575921358a53d1, type: 2}
+  - {fileID: 11400000, guid: 25f62388b2258d64cae9e4dbdabbdd69, type: 2}
+  - {fileID: 11400000, guid: 4c5c17f054f1d314faa4defcae22e850, type: 2}
   playerCountText: {fileID: 377043257}
   hintBar: {fileID: 408240174}
   difficultyLabel: {fileID: 262781998}
@@ -9973,7 +9970,7 @@ MonoBehaviour:
   volumeTrigger: {fileID: 1664647957}
   volumeLayer:
     serializedVersion: 2
-    m_Bits: 1
+    m_Bits: 65
   stopNaNPropagation: 1
   finalBlitToCameraTarget: 0
   antialiasingMode: 0

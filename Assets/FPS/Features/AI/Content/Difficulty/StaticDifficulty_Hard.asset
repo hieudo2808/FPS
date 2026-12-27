@@ -13,6 +13,7 @@ MonoBehaviour:
   m_Name: StaticDifficulty_Hard
   m_EditorClassIdentifier: FPS::FPS.StaticDifficultyProfileAsset
   difficulty: 2
+  description: Infected are tougher, faster and hit harder. More specials.
   stats:
     hpMultiplier: 1.1
     damageMultiplier: 1.15
@@ -21,4 +22,5 @@ MonoBehaviour:
     spawnIntervalMultiplier: 1.285
     maxAliveMultiplier: 0.9
     specialSpawnChance: 0.14
+    specialMaxGapSeconds: 45
     enableRubberBanding: 1

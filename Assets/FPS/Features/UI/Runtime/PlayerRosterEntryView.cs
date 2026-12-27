@@ -24,11 +24,11 @@ namespace FPS
             readiness.gameObject.SetActive(!open);
         }
 
-        public void SetPlayer(string name, bool host, bool ready, PlayerCharacterId character)
+        public void SetPlayer(string name, bool host, bool ready, string roleLabel)
         {
             ShowOpenSlot(false);
             playerName.text = name;
-            detail.text = ((byte)character == PlayerLobbyData.Unselected ? "Not selected" : CampaignCodename.For(character)) + (host ? "  \u00b7  Leader" : "");
+            detail.text = roleLabel + (host ? "  \u00b7  Leader" : "");
             readiness.text = ready ? "Ready" : "Not ready";
             readiness.color = ready ? MenuTheme.Text : MenuTheme.Muted;
         }

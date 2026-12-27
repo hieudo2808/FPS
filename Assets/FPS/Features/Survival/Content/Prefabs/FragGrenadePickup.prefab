@@ -465,14 +465,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: FPS::FPS.PickupItem
   ShowTopMostFoldoutHeaderGroup: 1
   pickupType: 3
-  ammoAmount: 30
-  ammoWeapon: {fileID: 0}
-  healthAmount: 25
   primaryWeaponId: 0
   displayName: FragGrenade
   itemAmount: 1
   reusable: 0
-  despawnDelay: 0
+  pickupClip: {fileID: 8300000, guid: 06b384a95eabf7942aa43934e6488ca0, type: 3}
 --- !u!114 &2751581087969758235
 MonoBehaviour:
   m_ObjectHideFlags: 0

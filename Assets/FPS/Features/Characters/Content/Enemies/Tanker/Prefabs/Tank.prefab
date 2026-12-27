@@ -13794,7 +13794,7 @@ NavMeshAgent:
   m_Radius: 0.8
   m_Speed: 4.75
   m_Acceleration: 14
-  avoidancePriority: 50
+  avoidancePriority: 10
   m_AngularSpeed: 120
   m_StoppingDistance: 2
   m_AutoTraverseOffMeshLink: 1
@@ -13842,7 +13842,6 @@ MonoBehaviour:
   ShowTopMostFoldoutHeaderGroup: 1
   maxHealth: 2500
   destroyDelay: 3
-  usePooling: 1
 --- !u!114 &866251816084597770
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -13904,8 +13903,10 @@ MonoBehaviour:
   staggerDamageFraction: 0.15
   staggerWindow: 3
   staggerImmunityDuration: 5
-  allowAuthoredMiniBossEncounter: 0
-  audioProfile: {fileID: 11400000, guid: 17a6fb7bd068b8e45b956332446e8ffe, type: 2}
+  attackWindupSound: {fileID: 11400000, guid: dda4420c9f51e874daaef991222adae8, type: 2}
+  slamImpactSound: {fileID: 11400000, guid: 794ed07950fc5fc4aba29cdf3ec65795, type: 2}
+  staggerSound: {fileID: 11400000, guid: 51e7ca41400dd2844aa0f45ed6842058, type: 2}
+  tankDeathSound: {fileID: 11400000, guid: 7dfd79c613dda7b4588daa7cb9dbc35e, type: 2}
   audioVolume: 1
   roarSound: {fileID: 8300000, guid: 56c641d3faf022b4b9b9591f035765df, type: 3}
   slamSound: {fileID: 8300000, guid: 77c370b68645de841ade2a9dc23dbb0f, type: 3}

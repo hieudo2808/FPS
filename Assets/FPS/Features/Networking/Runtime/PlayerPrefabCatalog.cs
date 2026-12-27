@@ -17,6 +17,8 @@ namespace FPS
         {
             public PlayerCharacterId id;
             public string displayName;
+            public string codename;
+            public Sprite avatar;
             public GameObject prefab;
         }
 
@@ -49,6 +51,28 @@ namespace FPS
             }
 
             return id.ToString();
+        }
+
+        public string GetCodename(PlayerCharacterId id)
+        {
+            for (int i = 0; i < entries.Count; i++)
+            {
+                Entry entry = entries[i];
+                if (entry != null && entry.id == id && !string.IsNullOrWhiteSpace(entry.codename))
+                    return entry.codename;
+            }
+            return "OPERATOR";
+        }
+
+        public Sprite GetAvatar(PlayerCharacterId id)
+        {
+            for (int i = 0; i < entries.Count; i++)
+            {
+                Entry entry = entries[i];
+                if (entry != null && entry.id == id)
+                    return entry.avatar;
+            }
+            return null;
         }
 
 #if UNITY_EDITOR
@@ -87,17 +111,5 @@ namespace FPS
         Brimstone = 1,
         Sage = 2,
         Gekko = 3
-    }
-
-    public static class CampaignCodename
-    {
-        public static string For(PlayerCharacterId character) => character switch
-        {
-            PlayerCharacterId.Brimstone => "MASON",
-            PlayerCharacterId.Sage => "DOC",
-            PlayerCharacterId.Gekko => "VEGA",
-            PlayerCharacterId.Clove => "RAVEN",
-            _ => "OPERATOR"
-        };
     }
 }
